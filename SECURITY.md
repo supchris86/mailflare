@@ -40,6 +40,9 @@ The new Worker refuses requests until these are done, so set them up before you 
 2. **Cloudflare Access for the web app.** In Cloudflare Zero Trust → Access → Applications, add a self-hosted app for
    `mail.williamsfyi.com`. Policy: Allow, Emails = the four family addresses. Login method: One-time PIN.
    Copy the app's **AUD tag** and your team domain (`<team>.cloudflareaccess.com`) into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`.
+   Then add a second Access application on the same hostname with paths `manifest.webmanifest`, `icon-192.png`,
+   `icon-512.png` and `icon-maskable-512.png`, policy action **Bypass**, Everyone. These files hold no mail; Android
+   needs to read them without a login to update the installed app's colours and icon.
 3. **Actions hostname.** Add `actions.williamsfyi.com` as a custom domain for the Worker (see `wrangler.toml.example`).
    Do **not** put it behind Access: ntfy and Mailflare call it. Set `WORKER_ORIGIN = https://actions.williamsfyi.com`.
 4. **Secrets.** `npx wrangler secret put` each of: `ACTION_SECRET`, `SYNC_SECRET`, `PINS_SECRET`, `INBOUND_WEBHOOK_SECRET`,
