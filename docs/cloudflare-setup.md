@@ -3,7 +3,7 @@
 What is configured in Cloudflare for Mailflare, so it can be rebuilt or checked later.
 No secret values are written here: those live only in Cloudflare.
 
-Last checked: 4 December 2026, 5:45 PM Central, by testing the live addresses from outside.
+Last checked: 4 December 2026, 5:55 PM Central, by testing the live addresses from outside.
 
 ## Worker
 
@@ -17,9 +17,9 @@ Last checked: 4 December 2026, 5:45 PM Central, by testing the live addresses fr
 
 ## Cloudflare Access (Zero Trust)
 
-**Team domain:** `delicate-butterfly-9b52.cloudflareaccess.com`
-This is the address of your Access sign-in page. Cloudflare picked the name when Zero Trust was turned on;
-it is not a secret and you do not choose it. The Worker uses it to check that a login came from your Access.
+**Team domain:** `williamsfyi.cloudflareaccess.com` (renamed on 4 December from the name Cloudflare first assigned)
+This is the address of your Access sign-in page. You can rename it in Zero Trust → Settings → Custom Pages → Team domain;
+it is not a secret. If you rename it again, update `ACCESS_TEAM_DOMAIN` at the same time, or every login will be refused. The Worker uses it to check that a login came from your Access.
 
 | Access application | Destination | Policy | Login methods | Status |
 | --- | --- | --- | --- | --- |
@@ -43,7 +43,7 @@ Workers → `mailflare-email-relay` → Settings → Variables and Secrets.
 
 | Name | Type | Expected value | Status from outside |
 | --- | --- | --- | --- |
-| `ACCESS_TEAM_DOMAIN` | Text | `delicate-butterfly-9b52.cloudflareaccess.com` | Cannot check until you sign in through Access |
+| `ACCESS_TEAM_DOMAIN` | Text | `williamsfyi.cloudflareaccess.com` | Cannot check until you sign in through Access |
 | `ACCESS_AUD` | Text | Access app → Mailflare → Overview → **Application Audience (AUD) Tag** | Cannot check until you sign in through Access |
 | `WORKER_ORIGIN` | Text | `https://actions.williamsfyi.com` | Check with a test email (buttons appear and work) |
 | `MAILFLARE_URL` | Text | Mailflare's address, starting `https://` | |
