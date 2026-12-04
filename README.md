@@ -1,2 +1,92 @@
-# mailflare
-Mialflare Email Client
+# Mailflare
+
+Self-hosted family mail for williamsfyi.com, built on Mailflare and Cloudflare.
+One Cloudflare Worker (`worker/WORKER.js`) relays inbound mail into Mailflare, sends ntfy push notifications
+with action buttons, and wraps the mail.williamsfyi.com web app with mobile gestures.
+
+**Security is deny by default.** Every route needs a verified identity or signature, and an unconfigured
+route refuses requests. See [SECURITY.md](SECURITY.md) for the model and the one-time setup steps;
+the Worker will not serve mail until they are done.
+
+## What's in this repo
+
+| Path | What it is |
+| --- | --- |
+| `worker/WORKER.js` | The Cloudflare Worker: inbound relay, ntfy push, PWA gestures, cross-device sync, Pebble pins |
+| `worker/wrangler.toml.example` | Deploy config template: routes, cron, variable names (no secrets) |
+| `worker/.dev.vars.example` | Local development variables template (throwaway values only) |
+| `site/index.html`, `site/fonts/` | Landing page for williamsfyi.com in Mailflare's design, no scripts, self-hosted font |
+| `vps/` | Caddy and ntfy config templates for the VPS |
+| `tools/` | Secret generator, Pebble token maker, pre-commit secret scanner |
+| `SECURITY.md` | Security model, setup checklist, rotation |
+
+## How the stack fits together
+
+```
+Incoming mail ──► Cloudflare Email Routing ──► Worker (email) ──► Mailflare /api/inbound (signed)
+                                                   │
+                                                   └──► ntfy on VPS (deny-all, behind Caddy) ──► phone, desktop, Pebble
+                                                                                                   │ signed button taps
+Web app (PWA) ──► Cloudflare Access ──► Worker on mail.williamsfyi.com ──► Mailflare        ◄─────┘ actions.williamsfyi.com
+Cron (every minute) ──► Worker (scheduled) ──► clears stale ntfy notifications
+Mailflare webhook ──► actions.williamsfyi.com/mailflare-sync (SYNC_SECRET) ──► clears or deletes notifications
+```
+
+## Worker entry points
+
+**`email`** refuses to run without its signing secret, rejects mail over 25 MiB, signs the raw message
+(HMAC-SHA256, `v2` scheme), uploads messages over 4 MB to storage first, posts to Mailflare `/api/inbound`,
+applies Mailflare's decision, and on `store` sends an ntfy push. The push's buttons carry a per-message
+signature that expires after 30 days; the shared secret never leaves the Worker.
+
+**`fetch`** routes:
+
+| Route | Host | Method | Auth |
+| --- | --- | --- | --- |
+| `/load-more` | mail.williamsfyi.com | GET | Cloudflare Access JWT; mailbox from the JWT |
+| `/pwa-action` | mail.williamsfyi.com | POST | Access JWT + same-origin check |
+| anything else | mail.williamsfyi.com | any | Access, then Mailflare's login; Worker injects the gesture script |
+| `/mail-action` | actions.williamsfyi.com | POST | Per-message signature |
+| `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
+| `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
+| `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
+
+**`scheduled`** runs every minute and clears or deletes notifications for the 10 newest messages per mailbox
+that were read, moved or trashed.
+
+## Configuration
+
+Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret put <NAME>`.
+
+| Variable | Kind | Used for |
+| --- | --- | --- |
+| `MAILFLARE_URL` | plain | Mailflare base URL (https only) |
+| `NTFY_URL` | plain | ntfy server (https only) |
+| `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
+| `WORKER_ORIGIN` | plain | Where notification buttons point, e.g. `https://actions.williamsfyi.com` |
+| `ACCESS_TEAM_DOMAIN` | plain | `<team>.cloudflareaccess.com` |
+| `ACCESS_AUD` | plain | AUD tag of the Access app for mail.williamsfyi.com |
+| `INBOUND_WEBHOOK_SECRET` | secret | Signs inbound mail to Mailflare |
+| `ACTION_SECRET` | secret | Signs notification buttons |
+| `SYNC_SECRET` | secret | Mailflare outbound webhook |
+| `PINS_SECRET` | secret | Derives per-mailbox Pebble tokens |
+| `NTFY_TOKEN` | secret | ntfy publish, clear and delete |
+| `MAILFLARE_JMAP_TOKEN`, `JMAP_TOKEN_SARAH`, `JMAP_TOKEN_OLIVIA`, `JMAP_TOKEN_DOM` | secret | JMAP tokens per mailbox |
+
+## Deploying
+
+```sh
+git config core.hooksPath .githooks       # once per clone: blocks commits that contain secrets
+node tools/new-secrets.mjs                # fresh ACTION_SECRET, SYNC_SECRET, PINS_SECRET
+cd worker
+cp wrangler.toml.example wrangler.toml    # fill in Access and hostnames
+npx wrangler secret put ACTION_SECRET     # repeat for every secret above
+npx wrangler deploy
+```
+
+Serve `site/` at the root of williamsfyi.com with Caddy (`vps/Caddyfile.example`) or Cloudflare Pages.
+
+## Remaining limits
+
+- The cron job re-clears already-read notifications each minute (about 40 harmless extra ntfy calls a minute).
+- The gesture script depends on Mailflare's page structure; a Mailflare update can break pull-up until the selectors are adjusted.

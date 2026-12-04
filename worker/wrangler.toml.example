@@ -1,0 +1,44 @@
+# Copy to wrangler.toml and fill in. wrangler.toml is git-ignored.
+# Secrets are NEVER written here: set them with `npx wrangler secret put <NAME>`.
+name = "mailflare-worker"
+main = "WORKER.js"
+compatibility_date = "2026-12-01"
+
+# Deny by default: no *.workers.dev address and no preview URLs, so the Worker is reachable only
+# through the routes below.
+workers_dev = false
+preview_urls = false
+
+routes = [
+  # Web app proxy, /load-more, /pwa-action. Put this hostname behind Cloudflare Access.
+  { pattern = "mail.williamsfyi.com/*", zone_name = "williamsfyi.com" },
+  # Notification buttons, Mailflare webhook, Pebble pins. NOT behind Access (ntfy and Mailflare call it).
+  { pattern = "actions.williamsfyi.com", custom_domain = true }
+]
+
+[triggers]
+crons = ["* * * * *"]
+
+[observability]
+enabled = true
+
+[vars]
+MAILFLARE_URL = "https://williamsfyi.com"
+NTFY_URL = "https://ntfy.example.com"            # your ntfy server on the VPS (https only)
+NTFY_TOPIC = "mail-chris"
+WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
+ACCESS_TEAM_DOMAIN = "YOUR-TEAM.cloudflareaccess.com"
+ACCESS_AUD = "YOUR-ACCESS-APPLICATION-AUD-TAG"
+
+# Secrets (set each with `npx wrangler secret put NAME`; generate values with `node tools/new-secrets.mjs`):
+#   INBOUND_WEBHOOK_SECRET   signs inbound mail to Mailflare (must match Mailflare's setting)
+#   ACTION_SECRET            signs notification buttons (never leaves the Worker)
+#   SYNC_SECRET              Mailflare outbound webhook only
+#   PINS_SECRET              derives one Pebble pins token per mailbox
+#   NTFY_TOKEN               ntfy publish/clear/delete
+#   MAILFLARE_JMAP_TOKEN     JMAP token, chris@
+#   JMAP_TOKEN_SARAH         JMAP token, sarah@
+#   JMAP_TOKEN_OLIVIA        JMAP token, olivia@
+#   JMAP_TOKEN_DOM           JMAP token, dom@
+#
+# Email Routing: point williamsfyi.com's addresses at this Worker in the Cloudflare dashboard.
