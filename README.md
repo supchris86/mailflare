@@ -19,6 +19,7 @@ the Worker will not serve mail until they are done.
 | `vps/` | Caddy and ntfy config templates for the VPS |
 | `tools/` | Secret generator, Pebble token maker, pre-commit secret scanner |
 | `SECURITY.md` | Security model, setup checklist, rotation |
+| `docs/cloudflare-setup.md` | Record of the live Cloudflare setup, what is verified, quick tests, backups |
 
 ## How the stack fits together
 

@@ -1,6 +1,6 @@
 # Copy to wrangler.toml and fill in. wrangler.toml is git-ignored.
 # Secrets are NEVER written here: set them with `npx wrangler secret put <NAME>`.
-name = "mailflare-worker"
+name = "mailflare-email-relay"   # must match the live Worker, or wrangler creates a second one
 main = "WORKER.js"
 compatibility_date = "2026-12-01"
 
@@ -8,6 +8,9 @@ compatibility_date = "2026-12-01"
 # through the routes below.
 workers_dev = false
 preview_urls = false
+
+# Keep variables set in the dashboard. Anything under [vars] below still replaces the dashboard value.
+keep_vars = true
 
 routes = [
   # Web app proxy, /load-more, /pwa-action. Put this hostname behind Cloudflare Access.
@@ -27,8 +30,8 @@ MAILFLARE_URL = "https://williamsfyi.com"
 NTFY_URL = "https://ntfy.example.com"            # your ntfy server on the VPS (https only)
 NTFY_TOPIC = "mail-chris"
 WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
-ACCESS_TEAM_DOMAIN = "YOUR-TEAM.cloudflareaccess.com"
-ACCESS_AUD = "YOUR-ACCESS-APPLICATION-AUD-TAG"
+ACCESS_TEAM_DOMAIN = "delicate-butterfly-9b52.cloudflareaccess.com"
+ACCESS_AUD = "YOUR-ACCESS-APPLICATION-AUD-TAG"   # Access app > Mailflare > Overview > Application Audience (AUD) Tag
 
 # Secrets (set each with `npx wrangler secret put NAME`; generate values with `node tools/new-secrets.mjs`):
 #   INBOUND_WEBHOOK_SECRET   signs inbound mail to Mailflare (must match Mailflare's setting)
