@@ -89,7 +89,7 @@ Serve `site/` at the root of williamsfyi.com with Caddy (`vps/Caddyfile.example`
 ## App appearance
 
 - The Worker serves Mailflare's manifest with the dark surface colour (`#202124`), so Android draws a dark system bar instead of a white strip. An installed app picks this up at Chrome's next manifest check (usually within a day), or straight away if you remove and reinstall it.
-- Swiping a row shows a coloured action behind it: green Archive to the right, red Delete to the left, with "Release to …" once the swipe is far enough.
+- Rows loaded by pull-up swipe exactly like Mailflare's own rows: right shows blue **Mark read** (or **Mark unread** on a read message), left shows green **Archive**. The pull-down and pull-up messages stay hidden during a sideways swipe.
 
 ## Remaining limits
 
