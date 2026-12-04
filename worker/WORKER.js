@@ -32,7 +32,8 @@ const CLOCK_SKEW_SECONDS = 60;
 
 const EMAIL_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const HEX64_RE = /^[0-9a-f]{64}$/;
-const ACTIONS = ["archive", "delete", "read"];
+const ACTIONS = ["archive", "delete", "read"]; // notification buttons
+const PWA_ACTIONS = ["archive", "delete", "read", "unread"]; // swipes in the web app
 
 // Family mailboxes. Add a mailbox here and give it a JMAP token secret.
 const FAMILY = [
@@ -511,14 +512,14 @@ async function loadMore(env, url, user) {
 async function pwaAction(env, url, user) {
   const action = url.searchParams.get("action");
   const emailId = url.searchParams.get("id") || "";
-  if (!ACTIONS.includes(action) || !EMAIL_ID_RE.test(emailId)) return badRequest();
+  if (!PWA_ACTIONS.includes(action) || !EMAIL_ID_RE.test(emailId)) return badRequest();
 
   const route = getFamilyRoute(env, user);
   if (!route || !route.jmapToken) return notConfigured();
 
   const { accountId, apiUrl } = await getJmapSession(mailflareBase(env), route.jmapToken);
   await applyEmailAction(apiUrl, route.jmapToken, accountId, emailId, action);
-  await syncNotification(env, route.topic, emailId, action === "delete");
+  if (action !== "unread") await syncNotification(env, route.topic, emailId, action === "delete");
   return json({ ok: true, action, emailId });
 }
 
@@ -813,6 +814,8 @@ async function applyEmailAction(apiUrl, jmapToken, accountId, emailId, action) {
   let updatePatch;
   if (action === "read") {
     updatePatch = { "keywords/$seen": true };
+  } else if (action === "unread") {
+    updatePatch = { "keywords/$seen": null };
   } else if (action === "archive") {
     if (!byRole.archive || !byRole.inbox) throw new Error("Archive mailbox not found");
     updatePatch = { ["mailboxIds/" + byRole.inbox]: null, ["mailboxIds/" + byRole.archive]: true, "keywords/$seen": true };
@@ -917,16 +920,11 @@ const PWA_SCRIPT = [
   "html, body, main, .overflow-y-auto, .overflow-auto { overscroll-behavior-y: auto !important; }",
   "#ptr-top { position: fixed; top: -56px; left: 50%; transform: translateX(-50%); background: #2563eb; color: #fff; padding: 8px 18px; border-radius: 999px; font: 600 13px system-ui, sans-serif; z-index: 99999; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: top 0.15s ease; pointer-events: none; white-space: nowrap; }",
   "html.dark { background-color: #202124 !important; } html:not(.dark) { background-color: #f6f8fc !important; }",
-  ".mf-swipe-bg { position: absolute; z-index: 0; display: flex; align-items: center; padding: 0 24px; box-sizing: border-box; pointer-events: none; font: 600 15px Geist, system-ui, sans-serif; letter-spacing: -0.01em; color: #fff; background: #0d542b; transition: background-color 0.12s ease; }",
-  ".mf-swipe-bg[data-act=archive] { justify-content: flex-start; background: #0d542b; }",
-  ".mf-swipe-bg[data-act=archive].armed { background: #008138; }",
-  ".mf-swipe-bg[data-act=delete] { justify-content: flex-end; background: #82181a; }",
-  ".mf-swipe-bg[data-act=delete].armed { background: #bf000f; }",
-  "html:not(.dark) .mf-swipe-bg[data-act=archive] { background: #b9f8cf; color: #016630; } html:not(.dark) .mf-swipe-bg[data-act=archive].armed { background: #00a544; color: #fff; }",
-  "html:not(.dark) .mf-swipe-bg[data-act=delete] { background: #ffcaca; color: #9f0712; } html:not(.dark) .mf-swipe-bg[data-act=delete].armed { background: #e40014; color: #fff; }",
-  ".mf-swipe-label { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }",
-  ".mf-swipe-icon { display: inline-flex; transition: transform 0.12s ease; }",
-  "@media (prefers-reduced-motion: reduce) { .mf-swipe-bg, .mf-swipe-icon { transition: none; } }",
+  ".mf-swipe-bg { position: absolute; z-index: 0; display: flex; align-items: center; padding: 0 20px; box-sizing: border-box; pointer-events: none; font: 500 16px Geist, system-ui, sans-serif; color: #fff; }",
+  ".mf-swipe-bg[data-act=read], .mf-swipe-bg[data-act=unread] { justify-content: flex-start; background: #155dfc; }",
+  ".mf-swipe-bg[data-act=archive] { justify-content: flex-end; background: #00d492; }",
+  ".mf-swipe-label { display: inline-flex; align-items: center; gap: 12px; white-space: nowrap; }",
+  ".mf-swipe-icon { display: inline-flex; }",
   "#ptr-indicator { position: fixed; bottom: -56px; left: 50%; transform: translateX(-50%); background: #2563eb; color: #fff; padding: 8px 18px; border-radius: 999px; font: 600 13px system-ui, sans-serif; z-index: 99999; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: bottom 0.15s ease; pointer-events: none; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
   "</style>",
   '<div id="ptr-top" role="status" aria-live="polite">Pull down to refresh</div>',
@@ -934,7 +932,7 @@ const PWA_SCRIPT = [
   "<script>",
   "(function() {",
   "  'use strict';",
-  "  let isLoading = false, startY = 0, mode = null, loadedOffset = null;",
+  "  let isLoading = false, startX = 0, startY = 0, mode = null, loadedOffset = null, rowSwiping = false;",
   "  const threshold = 85;",
   "  const topPill = document.getElementById('ptr-top');",
   "  const botPill = document.getElementById('ptr-indicator');",
@@ -986,8 +984,9 @@ const PWA_SCRIPT = [
   "    attachRowSwipe(row, em.id);",
   "    return row;",
   "  }",
-  "  var ICON_ARCHIVE = '<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg>';",
-  "  var ICON_DELETE = '<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/></svg>';",
+  "  var ICON_READ = '<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21.2 8.4c.5.38.8.97.8 1.6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V10a2 2 0 0 1 .8-1.6l8-6a2 2 0 0 1 2.4 0l8 6Z\"/><path d=\"m22 10-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 10\"/></svg>';",
+  "  var ICON_UNREAD = '<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"20\" height=\"16\" x=\"2\" y=\"4\" rx=\"2\"/><path d=\"m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7\"/></svg>';",
+  "  var ICON_ARCHIVE = '<svg width=\"22\" height=\"22\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"18\" height=\"16\" x=\"3\" y=\"5\" rx=\"3\"/><path d=\"M3 9h18\"/><path d=\"M12 12v6\"/><path d=\"m9 15 3 3 3-3\"/></svg>';",
   "  var SWIPE_AT = 100;",
   "  function surfaceColor(el) {",
   "    while (el && el !== document.documentElement) {",
@@ -995,7 +994,16 @@ const PWA_SCRIPT = [
   "      if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c;",
   "      el = el.parentElement;",
   "    }",
-  "    return document.documentElement.classList.contains('dark') ? '#202124' : '#ffffff';",
+  "    return document.documentElement.classList.contains('dark') ? '#292a2d' : '#ffffff';",
+  "  }",
+  "  function setRowUnread(row, unread) {",
+  "    var a = Array.from(row.querySelectorAll('a')).filter(isRowLink)[0];",
+  "    if (!a || !a.children[0]) return;",
+  "    var senderEl = a.children[0].children[0], subjEl = a.children[1];",
+  "    var sr = senderEl.querySelector('.sr-only');",
+  "    if (unread && !sr) { var s = document.createElement('span'); s.className = 'sr-only'; s.textContent = 'Unread '; senderEl.insertBefore(s, senderEl.firstChild); }",
+  "    if (!unread && sr) sr.remove();",
+  "    [senderEl, subjEl].forEach(function(el) { if (el) { el.classList.toggle('font-bold', unread); el.classList.toggle('text-neutral-900', unread); } });",
   "  }",
   "  function makeSwipeBg(row) {",
   "    var host = row.parentElement;",
@@ -1014,19 +1022,15 @@ const PWA_SCRIPT = [
   "    row.style.backgroundColor = surfaceColor(host);",
   "    return bg;",
   "  }",
-  "  function paintSwipeBg(bg, dx, busyText) {",
-  "    var act = dx > 0 ? 'archive' : 'delete';",
-  "    var armed = Math.abs(dx) >= SWIPE_AT;",
-  "    if (bg.getAttribute('data-act') !== act) {",
-  "      bg.setAttribute('data-act', act);",
-  "      bg.querySelector('.mf-swipe-icon').innerHTML = act === 'archive' ? ICON_ARCHIVE : ICON_DELETE;",
-  "    }",
-  "    bg.classList.toggle('armed', armed || !!busyText);",
-  "    var word = act === 'archive' ? 'Archive' : 'Delete';",
-  "    bg.querySelector('.mf-swipe-text').textContent = busyText || (armed ? 'Release to ' + word.toLowerCase() : word);",
-  "    var reveal = Math.min(Math.abs(dx) / SWIPE_AT, 1);",
-  "    bg.querySelector('.mf-swipe-label').style.opacity = String(0.35 + 0.65 * reveal);",
-  "    bg.querySelector('.mf-swipe-icon').style.transform = 'scale(' + (0.85 + 0.15 * reveal) + ')';",
+  "  function swipeAction(row, dx) {",
+  "    if (dx < 0) return 'archive';",
+  "    return isUnreadRow(row) ? 'read' : 'unread';",
+  "  }",
+  "  function paintSwipeBg(bg, act) {",
+  "    if (bg.getAttribute('data-act') === act) return;",
+  "    bg.setAttribute('data-act', act);",
+  "    bg.querySelector('.mf-swipe-icon').innerHTML = act === 'archive' ? ICON_ARCHIVE : act === 'read' ? ICON_READ : ICON_UNREAD;",
+  "    bg.querySelector('.mf-swipe-text').textContent = act === 'archive' ? 'Archive' : act === 'read' ? 'Mark read' : 'Mark unread';",
   "  }",
   "  function collapse(row, bg) {",
   "    var h = row.offsetHeight;",
@@ -1050,43 +1054,49 @@ const PWA_SCRIPT = [
   "      var mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;",
   "      if (horizontal === null && (Math.abs(mx) > 12 || Math.abs(my) > 12)) horizontal = Math.abs(mx) > Math.abs(my);",
   "      if (!horizontal) return;",
+  "      rowSwiping = true;",
   "      dx = mx;",
   "      if (!bg) bg = makeSwipeBg(row);",
-  "      paintSwipeBg(bg, dx);",
+  "      paintSwipeBg(bg, swipeAction(row, dx));",
   "      var armed = Math.abs(dx) >= SWIPE_AT;",
   "      if (armed !== wasArmed) { wasArmed = armed; if (armed && navigator.vibrate) navigator.vibrate(8); }",
   "      row.style.transform = 'translateX(' + dx + 'px)';",
   "    }, { passive: true });",
-  "    function reset() {",
+  "    function reset(after) {",
   "      row.style.transition = 'transform 0.2s ease';",
   "      row.style.transform = 'translateX(0)';",
   "      var old = bg; bg = null;",
-  "      setTimeout(function() { if (old) old.remove(); row.style.zIndex = ''; }, 200);",
+  "      setTimeout(function() { if (old) old.remove(); row.style.zIndex = ''; row.style.transition = ''; if (after) after(); }, 200);",
   "    }",
-  "    row.addEventListener('touchcancel', function() { if (tracking) { tracking = false; reset(); } });",
+  "    row.addEventListener('touchcancel', function() { rowSwiping = false; if (tracking) { tracking = false; reset(); } });",
   "    row.addEventListener('touchend', async function() {",
+  "      rowSwiping = false;",
   "      if (!tracking) return;",
   "      tracking = false;",
   "      if (!horizontal || !bg) return;",
   "      if (Math.abs(dx) < SWIPE_AT) { reset(); return; }",
-  "      var act = dx > 0 ? 'archive' : 'delete';",
+  "      var act = swipeAction(row, dx);",
   "      row.setAttribute('data-busy', '1');",
-  "      paintSwipeBg(bg, dx, act === 'archive' ? 'Archiving...' : 'Deleting...');",
-  "      row.style.transition = 'transform 0.2s ease';",
-  "      row.style.transform = 'translateX(' + (dx > 0 ? '100%' : '-100%') + ')';",
+  "      if (act === 'archive') {",
+  "        row.style.transition = 'transform 0.2s ease';",
+  "        row.style.transform = 'translateX(-100%)';",
+  "      } else {",
+  "        reset();",
+  "      }",
   "      var ok = false;",
   "      try {",
   "        var res = await fetch('/pwa-action?id=' + encodeURIComponent(emailId) + '&action=' + act, { method: 'POST', credentials: 'same-origin' });",
   "        ok = res.ok;",
   "      } catch (err) { ok = false; }",
-  "      if (ok) {",
-  "        paintSwipeBg(bg, dx, act === 'archive' ? 'Archived' : 'Deleted');",
+  "      row.removeAttribute('data-busy');",
+  "      if (ok && act === 'archive') {",
   "        collapse(row, bg);",
   "        if (loadedOffset !== null && loadedOffset > 0) loadedOffset -= 1;",
+  "      } else if (ok) {",
+  "        setRowUnread(row, act === 'unread');",
   "      } else {",
-  "        row.removeAttribute('data-busy');",
-  "        reset();",
-  "        botPill.textContent = 'Could not ' + act + ' - try again';",
+  "        if (act === 'archive') reset();",
+  "        botPill.textContent = act === 'archive' ? 'Could not archive - try again' : 'Could not update - try again';",
   "        botPill.style.bottom = '24px';",
   "        setTimeout(function() { botPill.style.bottom = '-56px'; }, 2000);",
   "      }",
@@ -1119,14 +1129,15 @@ const PWA_SCRIPT = [
   "  }",
   "  window.addEventListener('touchstart', function(e) {",
   "    if (e.touches.length !== 1) return;",
-  "    startY = e.touches[0].clientY;",
+  "    startX = e.touches[0].clientX; startY = e.touches[0].clientY;",
   "    if (isAtTop()) mode = 'down';",
   "    else if (isAtBottom()) mode = 'up';",
   "    else mode = null;",
   "  }, { passive: true });",
   "  window.addEventListener('touchmove', function(e) {",
   "    if (!mode) return;",
-  "    const dy = e.touches[0].clientY - startY;",
+  "    const dy = e.touches[0].clientY - startY, dxPage = e.touches[0].clientX - startX;",
+  "    if (rowSwiping || Math.abs(dxPage) > Math.abs(dy)) { topPill.style.top = '-56px'; botPill.style.bottom = '-56px'; if (rowSwiping || Math.abs(dxPage) > 20) mode = null; return; }",
   "    if (mode === 'down' && dy > 20 && isAtTop()) {",
   "      topPill.style.top = Math.min(dy - 56, 24) + 'px';",
   "      topPill.textContent = dy > threshold ? 'Release to refresh' : 'Pull down to refresh';",
