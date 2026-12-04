@@ -439,7 +439,42 @@ async function handleAppHost(request, env, url) {
     return pwaAction(env, url, access.user);
   }
 
+  if (url.pathname === "/manifest.webmanifest" && request.method === "GET") return proxyManifest(request);
+
   return proxyApp(request);
+}
+
+/**
+ * Mailflare's manifest asks Android for a white system bar (background_color #ffffff, theme_color #f6f8fc),
+ * which shows as a white strip under the dark app. Serve it with the dark surface colour instead.
+ */
+const APP_SURFACE = "#202124";
+
+async function proxyManifest(request) {
+  let response;
+  try {
+    response = await fetch(request);
+  } catch (err) {
+    console.error("Manifest proxy error:", err && err.message);
+    return text("Mail is temporarily unavailable.", 502);
+  }
+  if (!response.ok) return hardenProxied(response);
+
+  let manifest;
+  try {
+    manifest = await response.clone().json();
+  } catch {
+    return hardenProxied(response);
+  }
+  if (!manifest || typeof manifest !== "object") return hardenProxied(response);
+
+  manifest.background_color = APP_SURFACE;
+  manifest.theme_color = APP_SURFACE;
+  const res = new Response(JSON.stringify(manifest), {
+    status: 200,
+    headers: { "Content-Type": "application/manifest+json; charset=utf-8", "Cache-Control": "no-cache" }
+  });
+  return hardenProxied(res);
 }
 
 async function loadMore(env, url, user) {
@@ -500,6 +535,8 @@ async function proxyApp(request) {
   if (!response.ok || !contentType.includes("text/html")) return hardenProxied(response);
 
   const transformed = new HTMLRewriter()
+    // Send the Access cookie with the manifest request, so the browser can read the dark manifest.
+    .on('link[rel="manifest"]', { element(el) { el.setAttribute("crossorigin", "use-credentials"); } })
     .on("body", { element(el) { el.append(PWA_SCRIPT, { html: true }); } })
     .transform(response);
   return hardenProxied(transformed);
@@ -879,6 +916,17 @@ const PWA_SCRIPT = [
   "<style>",
   "html, body, main, .overflow-y-auto, .overflow-auto { overscroll-behavior-y: auto !important; }",
   "#ptr-top { position: fixed; top: -56px; left: 50%; transform: translateX(-50%); background: #2563eb; color: #fff; padding: 8px 18px; border-radius: 999px; font: 600 13px system-ui, sans-serif; z-index: 99999; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: top 0.15s ease; pointer-events: none; white-space: nowrap; }",
+  "html.dark { background-color: #202124 !important; } html:not(.dark) { background-color: #f6f8fc !important; }",
+  ".mf-swipe-bg { position: absolute; z-index: 0; display: flex; align-items: center; padding: 0 24px; box-sizing: border-box; pointer-events: none; font: 600 15px Geist, system-ui, sans-serif; letter-spacing: -0.01em; color: #fff; background: #0d542b; transition: background-color 0.12s ease; }",
+  ".mf-swipe-bg[data-act=archive] { justify-content: flex-start; background: #0d542b; }",
+  ".mf-swipe-bg[data-act=archive].armed { background: #008138; }",
+  ".mf-swipe-bg[data-act=delete] { justify-content: flex-end; background: #82181a; }",
+  ".mf-swipe-bg[data-act=delete].armed { background: #bf000f; }",
+  "html:not(.dark) .mf-swipe-bg[data-act=archive] { background: #b9f8cf; color: #016630; } html:not(.dark) .mf-swipe-bg[data-act=archive].armed { background: #00a544; color: #fff; }",
+  "html:not(.dark) .mf-swipe-bg[data-act=delete] { background: #ffcaca; color: #9f0712; } html:not(.dark) .mf-swipe-bg[data-act=delete].armed { background: #e40014; color: #fff; }",
+  ".mf-swipe-label { display: inline-flex; align-items: center; gap: 10px; white-space: nowrap; }",
+  ".mf-swipe-icon { display: inline-flex; transition: transform 0.12s ease; }",
+  "@media (prefers-reduced-motion: reduce) { .mf-swipe-bg, .mf-swipe-icon { transition: none; } }",
   "#ptr-indicator { position: fixed; bottom: -56px; left: 50%; transform: translateX(-50%); background: #2563eb; color: #fff; padding: 8px 18px; border-radius: 999px; font: 600 13px system-ui, sans-serif; z-index: 99999; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: bottom 0.15s ease; pointer-events: none; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
   "</style>",
   '<div id="ptr-top" role="status" aria-live="polite">Pull down to refresh</div>',
@@ -938,24 +986,110 @@ const PWA_SCRIPT = [
   "    attachRowSwipe(row, em.id);",
   "    return row;",
   "  }",
+  "  var ICON_ARCHIVE = '<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect width=\"20\" height=\"5\" x=\"2\" y=\"3\" rx=\"1\"/><path d=\"M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8\"/><path d=\"M10 12h4\"/></svg>';",
+  "  var ICON_DELETE = '<svg width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18\"/><path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/><path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/></svg>';",
+  "  var SWIPE_AT = 100;",
+  "  function surfaceColor(el) {",
+  "    while (el && el !== document.documentElement) {",
+  "      var c = getComputedStyle(el).backgroundColor;",
+  "      if (c && c !== 'transparent' && c !== 'rgba(0, 0, 0, 0)') return c;",
+  "      el = el.parentElement;",
+  "    }",
+  "    return document.documentElement.classList.contains('dark') ? '#202124' : '#ffffff';",
+  "  }",
+  "  function makeSwipeBg(row) {",
+  "    var host = row.parentElement;",
+  "    if (getComputedStyle(host).position === 'static') host.style.position = 'relative';",
+  "    var bg = document.createElement('div');",
+  "    bg.className = 'mf-swipe-bg';",
+  "    bg.setAttribute('aria-hidden', 'true');",
+  "    bg.style.left = row.offsetLeft + 'px';",
+  "    bg.style.top = row.offsetTop + 'px';",
+  "    bg.style.width = row.offsetWidth + 'px';",
+  "    bg.style.height = row.offsetHeight + 'px';",
+  "    bg.innerHTML = '<span class=\"mf-swipe-label\"><span class=\"mf-swipe-icon\"></span><span class=\"mf-swipe-text\"></span></span>';",
+  "    host.insertBefore(bg, row);",
+  "    row.style.position = 'relative';",
+  "    row.style.zIndex = '1';",
+  "    row.style.backgroundColor = surfaceColor(host);",
+  "    return bg;",
+  "  }",
+  "  function paintSwipeBg(bg, dx, busyText) {",
+  "    var act = dx > 0 ? 'archive' : 'delete';",
+  "    var armed = Math.abs(dx) >= SWIPE_AT;",
+  "    if (bg.getAttribute('data-act') !== act) {",
+  "      bg.setAttribute('data-act', act);",
+  "      bg.querySelector('.mf-swipe-icon').innerHTML = act === 'archive' ? ICON_ARCHIVE : ICON_DELETE;",
+  "    }",
+  "    bg.classList.toggle('armed', armed || !!busyText);",
+  "    var word = act === 'archive' ? 'Archive' : 'Delete';",
+  "    bg.querySelector('.mf-swipe-text').textContent = busyText || (armed ? 'Release to ' + word.toLowerCase() : word);",
+  "    var reveal = Math.min(Math.abs(dx) / SWIPE_AT, 1);",
+  "    bg.querySelector('.mf-swipe-label').style.opacity = String(0.35 + 0.65 * reveal);",
+  "    bg.querySelector('.mf-swipe-icon').style.transform = 'scale(' + (0.85 + 0.15 * reveal) + ')';",
+  "  }",
+  "  function collapse(row, bg) {",
+  "    var h = row.offsetHeight;",
+  "    [row, bg].forEach(function(el) { el.style.overflow = 'hidden'; el.style.height = h + 'px'; });",
+  "    requestAnimationFrame(function() {",
+  "      [row, bg].forEach(function(el) { el.style.transition = 'height 0.2s ease, opacity 0.2s ease'; el.style.height = '0px'; el.style.opacity = '0'; });",
+  "      setTimeout(function() { row.remove(); bg.remove(); }, 220);",
+  "    });",
+  "  }",
   "  function attachRowSwipe(row, emailId) {",
-  "    let sx = 0, sy = 0, swiping = false;",
-  "    row.style.transition = 'transform 0.18s ease, opacity 0.18s ease';",
-  "    row.addEventListener('touchstart', function(e) { if (e.touches.length !== 1) return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; swiping = true; }, { passive: true });",
-  "    row.addEventListener('touchmove', function(e) { if (!swiping) return; const dx = e.touches[0].clientX - sx, dy = e.touches[0].clientY - sy; if (Math.abs(dx) > 15 && Math.abs(dx) > Math.abs(dy)) row.style.transform = 'translateX(' + dx + 'px)'; }, { passive: true });",
-  "    row.addEventListener('touchend', async function(e) {",
-  "      if (!swiping) return; swiping = false;",
-  "      const dx = e.changedTouches[0].clientX - sx;",
-  "      if (Math.abs(dx) <= 100) { row.style.transform = 'translateX(0)'; return; }",
-  "      const act = dx > 0 ? 'archive' : 'delete';",
-  "      row.style.transform = 'translateX(' + (dx > 0 ? '100%' : '-100%') + ')'; row.style.opacity = '0';",
-  "      let ok = false;",
+  "    var sx = 0, sy = 0, dx = 0, tracking = false, horizontal = null, wasArmed = false, bg = null;",
+  "    row.style.touchAction = 'pan-y';",
+  "    row.addEventListener('touchstart', function(e) {",
+  "      if (e.touches.length !== 1 || row.getAttribute('data-busy')) return;",
+  "      sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0;",
+  "      tracking = true; horizontal = null; wasArmed = false;",
+  "      row.style.transition = 'none';",
+  "    }, { passive: true });",
+  "    row.addEventListener('touchmove', function(e) {",
+  "      if (!tracking) return;",
+  "      var mx = e.touches[0].clientX - sx, my = e.touches[0].clientY - sy;",
+  "      if (horizontal === null && (Math.abs(mx) > 12 || Math.abs(my) > 12)) horizontal = Math.abs(mx) > Math.abs(my);",
+  "      if (!horizontal) return;",
+  "      dx = mx;",
+  "      if (!bg) bg = makeSwipeBg(row);",
+  "      paintSwipeBg(bg, dx);",
+  "      var armed = Math.abs(dx) >= SWIPE_AT;",
+  "      if (armed !== wasArmed) { wasArmed = armed; if (armed && navigator.vibrate) navigator.vibrate(8); }",
+  "      row.style.transform = 'translateX(' + dx + 'px)';",
+  "    }, { passive: true });",
+  "    function reset() {",
+  "      row.style.transition = 'transform 0.2s ease';",
+  "      row.style.transform = 'translateX(0)';",
+  "      var old = bg; bg = null;",
+  "      setTimeout(function() { if (old) old.remove(); row.style.zIndex = ''; }, 200);",
+  "    }",
+  "    row.addEventListener('touchcancel', function() { if (tracking) { tracking = false; reset(); } });",
+  "    row.addEventListener('touchend', async function() {",
+  "      if (!tracking) return;",
+  "      tracking = false;",
+  "      if (!horizontal || !bg) return;",
+  "      if (Math.abs(dx) < SWIPE_AT) { reset(); return; }",
+  "      var act = dx > 0 ? 'archive' : 'delete';",
+  "      row.setAttribute('data-busy', '1');",
+  "      paintSwipeBg(bg, dx, act === 'archive' ? 'Archiving...' : 'Deleting...');",
+  "      row.style.transition = 'transform 0.2s ease';",
+  "      row.style.transform = 'translateX(' + (dx > 0 ? '100%' : '-100%') + ')';",
+  "      var ok = false;",
   "      try {",
-  "        const res = await fetch('/pwa-action?id=' + encodeURIComponent(emailId) + '&action=' + act, { method: 'POST', credentials: 'same-origin' });",
+  "        var res = await fetch('/pwa-action?id=' + encodeURIComponent(emailId) + '&action=' + act, { method: 'POST', credentials: 'same-origin' });",
   "        ok = res.ok;",
   "      } catch (err) { ok = false; }",
-  "      if (ok) { setTimeout(function() { row.remove(); }, 180); }",
-  "      else { row.style.transform = 'translateX(0)'; row.style.opacity = '1'; botPill.textContent = 'Could not ' + act + ' - try again'; botPill.style.bottom = '24px'; setTimeout(function() { botPill.style.bottom = '-56px'; }, 2000); }",
+  "      if (ok) {",
+  "        paintSwipeBg(bg, dx, act === 'archive' ? 'Archived' : 'Deleted');",
+  "        collapse(row, bg);",
+  "        if (loadedOffset !== null && loadedOffset > 0) loadedOffset -= 1;",
+  "      } else {",
+  "        row.removeAttribute('data-busy');",
+  "        reset();",
+  "        botPill.textContent = 'Could not ' + act + ' - try again';",
+  "        botPill.style.bottom = '24px';",
+  "        setTimeout(function() { botPill.style.bottom = '-56px'; }, 2000);",
+  "      }",
   "    });",
   "  }",
   "  async function fetchNextFifteen() {",

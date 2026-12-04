@@ -86,6 +86,11 @@ npx wrangler deploy
 
 Serve `site/` at the root of williamsfyi.com with Caddy (`vps/Caddyfile.example`) or Cloudflare Pages.
 
+## App appearance
+
+- The Worker serves Mailflare's manifest with the dark surface colour (`#202124`), so Android draws a dark system bar instead of a white strip. An installed app picks this up at Chrome's next manifest check (usually within a day), or straight away if you remove and reinstall it.
+- Swiping a row shows a coloured action behind it: green Archive to the right, red Delete to the left, with "Release to …" once the swipe is far enough.
+
 ## Remaining limits
 
 - The cron job re-clears already-read notifications each minute (about 40 harmless extra ntfy calls a minute).
