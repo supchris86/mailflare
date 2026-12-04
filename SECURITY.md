@@ -42,7 +42,7 @@ The new Worker refuses requests until these are done, so set them up before you 
    Login method: **One-time PIN** (Zero Trust → Settings → Authentication → add One-time PIN, then tick it on the app).
    The "Cloudflare" login method alone only works for people with a Cloudflare account, so the rest of the family would be locked out.
    Copy the app's **AUD tag** into `ACCESS_AUD`, and your team domain into `ACCESS_TEAM_DOMAIN`.
-   The team domain is the address of your Access sign-in page (yours: `delicate-butterfly-9b52.cloudflareaccess.com`).
+   The team domain is the address of your Access sign-in page (yours: `williamsfyi.cloudflareaccess.com`; if you rename it, update `ACCESS_TEAM_DOMAIN` too).
    Then add a **second** Access application with one public hostname row per file, all on `mail.williamsfyi.com`:
    `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `api/branding/icon` (exact paths).
    Policy action **Bypass**, include **Everyone**. These files hold no mail; Android needs them without a login to update

@@ -30,7 +30,7 @@ MAILFLARE_URL = "https://williamsfyi.com"
 NTFY_URL = "https://ntfy.example.com"            # your ntfy server on the VPS (https only)
 NTFY_TOPIC = "mail-chris"
 WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
-ACCESS_TEAM_DOMAIN = "delicate-butterfly-9b52.cloudflareaccess.com"
+ACCESS_TEAM_DOMAIN = "williamsfyi.cloudflareaccess.com"
 ACCESS_AUD = "YOUR-ACCESS-APPLICATION-AUD-TAG"   # Access app > Mailflare > Overview > Application Audience (AUD) Tag
 
 # Secrets (set each with `npx wrangler secret put NAME`; generate values with `node tools/new-secrets.mjs`):
