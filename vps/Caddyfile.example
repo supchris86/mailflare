@@ -1,0 +1,39 @@
+# Copy to Caddyfile (git-ignored) and replace the hostnames. Caddy gets TLS certificates automatically.
+
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "no-referrer"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		-Server
+		-X-Powered-By
+	}
+}
+
+# Landing page (site/index.html). Skip this block if Cloudflare Pages serves it instead.
+williamsfyi.com {
+	import security_headers
+	header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https://mail.williamsfyi.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; upgrade-insecure-requests"
+	header /fonts/* Cache-Control "public, max-age=31536000, immutable"
+	root * /srv/mailflare/site
+	# Serve only the page and its font; everything else is 404.
+	@allowed path / /index.html /fonts/geist-latin.woff2
+	handle @allowed {
+		file_server
+	}
+	handle {
+		respond 404
+	}
+}
+
+# ntfy server. ntfy's own auth (server.yml) denies everything by default; this adds headers and limits.
+ntfy.example.com {
+	import security_headers
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy 127.0.0.1:2586
+}

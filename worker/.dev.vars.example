@@ -1,0 +1,10 @@
+# Local development only. Copy to .dev.vars (git-ignored) and use throwaway values, never production secrets.
+INBOUND_WEBHOOK_SECRET=dev-only-change-me
+ACTION_SECRET=dev-only-change-me
+SYNC_SECRET=dev-only-change-me
+PINS_SECRET=dev-only-change-me
+NTFY_TOKEN=dev-only-change-me
+MAILFLARE_JMAP_TOKEN=dev-only-change-me
+JMAP_TOKEN_SARAH=dev-only-change-me
+JMAP_TOKEN_OLIVIA=dev-only-change-me
+JMAP_TOKEN_DOM=dev-only-change-me

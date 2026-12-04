@@ -1,0 +1,30 @@
+# Deny by default: nothing that can hold a secret is ever committed.
+
+# Local config and secrets
+wrangler.toml
+.dev.vars
+.env
+.env.*
+*.env
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+*secret*
+!*secret*.example
+!tools/new-secrets.mjs
+!tools/check-secrets.sh
+
+# VPS config with real values (commit only the .example versions)
+vps/Caddyfile
+vps/ntfy/server.yml
+vps/ntfy/*.db
+
+# Build and tooling
+.wrangler/
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+desktop.ini

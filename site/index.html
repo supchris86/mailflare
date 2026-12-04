@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Williams family mail</title>
+  <meta name="description" content="Private family mail on williamsfyi.com, powered by Mailflare.">
+  <meta name="theme-color" content="#202124" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fc" media="(prefers-color-scheme: light)">
+  <!-- Deny by default: this page runs no scripts, loads nothing from other sites except the mail app's icon. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; img-src 'self' https://mail.williamsfyi.com; base-uri 'none'; form-action 'none'; upgrade-insecure-requests">
+  <meta name="referrer" content="no-referrer">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="icon" href="https://mail.williamsfyi.com/api/branding/icon">
+  <link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    /* Geist (SIL Open Font License), self-hosted: the same file Mailflare serves. */
+    @font-face {
+      font-family: "Geist";
+      src: url("fonts/geist-latin.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+
+    /*
+     * Design tokens copied from Mailflare's own stylesheet (mail.williamsfyi.com),
+     * so this page and the mail app share one look. Dark is the default, as in Mailflare.
+     */
+    :root {
+      --background: #202124;
+      --card: #292a2d;
+      --muted: #303134;
+      --accent-surface: #383a3e;
+      --canvas-hover: #35363a;
+      --border: #3c4043;
+      --foreground: #e8eaed;
+      --text-strong: #ffffff;
+      --text-body: #bdc1c6;
+      --text-quiet: #9aa0a6;
+      --primary: #155dfc;
+      --primary-hover: #1447e6;
+      --link: #8ab4f8;
+      --badge-bg: #2c3d57;
+      --badge-text: #90c5ff;
+      --eyebrow: #bedbff;
+      --nav-active: #33486a;
+      --radius-control: 12px;
+      --radius-card: 24px;
+      --font: "Geist", "Geist Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+      color-scheme: dark;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f6f8fc;
+        --card: #ffffff;
+        --muted: #eef3fb;
+        --accent-surface: #eaf1fb;
+        --canvas-hover: #f2f6fc;
+        --border: #dadce0;
+        --foreground: #202124;
+        --text-strong: #0a0a0a;
+        --text-body: #5f6368;
+        --text-quiet: #6b6b6b;
+        --primary: #155dfc;
+        --primary-hover: #1447e6;
+        --link: #0b57d0;
+        --badge-bg: #dbeafe;
+        --badge-text: #1447e6;
+        --eyebrow: #1447e6;
+        --nav-active: #d3e3fd;
+        color-scheme: light;
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; }
+    body {
+      background: var(--background);
+      color: var(--foreground);
+      font-family: var(--font);
+      font-size: 16px;
+      line-height: 24px;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    a { color: inherit; text-decoration: none; }
+    svg { flex-shrink: 0; }
+
+    .wrap { width: 100%; max-width: 80rem; margin: 0 auto; padding: 0 16px; }
+    @media (min-width: 640px) { .wrap { padding: 0 24px; } }
+    @media (min-width: 1024px) { .wrap { padding: 0 32px; } }
+
+    /* Header — same height, logo and buttons as Mailflare */
+    header .wrap { height: 64px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .brand span { display: none; font-weight: 600; letter-spacing: -0.01em; }
+    @media (min-width: 640px) { .brand span { display: inline; } }
+    .nav { display: flex; align-items: center; gap: 8px; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      white-space: nowrap; cursor: pointer;
+      font: 500 14px/20px var(--font);
+      padding: 8px 24px; min-height: 40px;
+      border-radius: var(--radius-control);
+      border: 1px solid transparent;
+      transition: background-color .15s, border-color .15s, color .15s;
+    }
+    .btn:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--card); color: var(--foreground); border-color: var(--border); }
+    .btn-secondary:hover { background: var(--canvas-hover); }
+    .btn-pill { border-radius: 999px; min-height: 48px; }
+
+    /* Hero */
+    main { flex: 1; }
+    .hero { display: grid; gap: 56px; align-items: center; padding-top: 40px; padding-bottom: 72px; }
+    @media (min-width: 1024px) { .hero { grid-template-columns: 1fr 1.05fr; padding-top: 56px; padding-bottom: 96px; } }
+    .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 24px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--eyebrow); }
+    h1 {
+      margin: 0; max-width: 12ch; color: var(--text-strong);
+      font-size: 48px; line-height: .96; font-weight: 600; letter-spacing: -0.025em;
+    }
+    @media (min-width: 640px) { h1 { font-size: 60px; } }
+    @media (min-width: 1024px) { h1 { font-size: 72px; } }
+    .lede { margin: 24px 0 0; max-width: 36rem; font-size: 18px; line-height: 32px; color: var(--text-body); }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+
+    /* App preview — mirrors Mailflare's own hero mock */
+    .preview {
+      background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card);
+      overflow: hidden; display: grid; grid-template-columns: 1fr; min-height: 360px;
+      box-shadow: 0 30px 80px -30px rgba(21, 93, 252, .35);
+    }
+    .pv-side { display: none !important; }
+    @media (min-width: 640px) { .preview { grid-template-columns: 172px 1fr; min-height: 400px; } .pv-side { display: flex !important; } }
+    .pv-side { padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; }
+    .pv-title { display: flex; align-items: center; gap: 10px; padding: 6px 8px 14px; font-weight: 600; font-size: 15px; }
+    .pv-compose {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 14px;
+      padding: 14px 16px; border-radius: 16px; background: var(--nav-active);
+      font-size: 14px; font-weight: 500;
+    }
+    .pv-nav { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 999px; font-size: 14px; color: var(--text-body); }
+    .pv-nav b { margin-left: auto; font-weight: 600; font-size: 12px; color: var(--badge-text); }
+    .pv-nav.active { background: var(--nav-active); color: var(--foreground); font-weight: 500; }
+    .pv-main { background: var(--background); border-left: 1px solid var(--border); margin-left: -1px; display: flex; flex-direction: column; min-width: 0; }
+    .pv-search { display: flex; align-items: center; gap: 10px; padding: 14px 16px; }
+    .pv-search div {
+      flex: 1; display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 999px; background: var(--muted); color: var(--text-quiet); font-size: 14px;
+    }
+    .pv-search span.dot { width: 34px; height: 34px; border-radius: 999px; background: var(--primary); display: grid; place-items: center; color: #fff; }
+    .pv-head { display: flex; align-items: center; gap: 10px; padding: 8px 18px 14px; border-bottom: 1px solid var(--border); }
+    .pv-head strong { font-size: 17px; font-weight: 500; }
+    .pv-count { font-size: 12px; padding: 0 8px; border-radius: 999px; background: var(--muted); color: var(--text-body); }
+    .pv-head small { color: var(--text-quiet); font-size: 13px; margin-left: auto; }
+    .pv-row { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--border); font-size: 14px; min-width: 0; }
+    .pv-row .from { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 0 1 auto; }
+    .pv-row .subj { color: var(--text-quiet); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; min-width: 0; }
+    .pv-row.read .from { font-weight: 400; color: var(--text-body); }
+    .badge { flex-shrink: 0; font-size: 12px; font-weight: 600; line-height: 18px; padding: 1px 8px; border-radius: 8px; background: var(--badge-bg); color: var(--badge-text); }
+    .pv-row svg { color: var(--text-quiet); }
+
+    /* Feature cards */
+    .section-title { margin: 0 0 8px; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-strong); }
+    .section-lede { margin: 0 0 32px; color: var(--text-body); max-width: 40rem; }
+    .grid { display: grid; gap: 16px; padding-bottom: 96px; }
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .grid { grid-template-columns: repeat(4, 1fr); } }
+    .card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      padding: 24px; display: flex; flex-direction: column; gap: 10px;
+      transition: background-color .15s, border-color .15s;
+    }
+    a.card:hover { background: var(--canvas-hover); }
+    .card .icon { width: 40px; height: 40px; border-radius: 12px; background: var(--accent-surface); color: var(--link); display: grid; place-items: center; }
+    .card h3 { margin: 6px 0 0; font-size: 16px; font-weight: 600; color: var(--text-strong); }
+    .card p { margin: 0; font-size: 14px; line-height: 22px; color: var(--text-body); }
+    .card .more { margin-top: auto; padding-top: 8px; font-size: 14px; font-weight: 500; color: var(--link); display: inline-flex; align-items: center; gap: 6px; }
+
+    footer { border-top: 1px solid var(--border); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; padding-top: 24px; padding-bottom: 32px; font-size: 14px; color: var(--text-quiet); }
+    footer a:hover { color: var(--foreground); }
+
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Williams family mail home">
+        <img src="https://mail.williamsfyi.com/api/branding/icon" width="32" height="32" alt="">
+        <span>Williams Mail</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <a class="btn btn-secondary" href="https://mail.williamsfyi.com" rel="noopener noreferrer">Log in</a>
+        <a class="btn btn-primary" href="https://mail.williamsfyi.com" rel="noopener noreferrer">Open mail</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap hero">
+      <div>
+        <p class="eyebrow">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg>
+          Private family mail on williamsfyi.com
+        </p>
+        <h1>One inbox for the whole family.</h1>
+        <p class="lede">Read mail on any device, get a push the moment something lands, and clear it from your phone, desktop or watch. Archive it once and it's gone everywhere.</p>
+        <div class="cta">
+          <a class="btn btn-primary btn-pill" href="https://mail.williamsfyi.com" rel="noopener noreferrer">
+            Open mail
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+          </a>
+          <a class="btn btn-secondary btn-pill" href="#features">How it works</a>
+        </div>
+      </div>
+
+      <div class="preview" aria-hidden="true">
+        <div class="pv-side">
+          <div class="pv-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+            Mail
+          </div>
+          <div class="pv-compose">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+            Compose
+          </div>
+          <div class="pv-nav active">Inbox <b>6</b></div>
+          <div class="pv-nav">Sent</div>
+          <div class="pv-nav">Drafts</div>
+          <div class="pv-nav">Archive</div>
+          <div class="pv-nav">Trash</div>
+        </div>
+        <div class="pv-main">
+          <div class="pv-search">
+            <div>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+              Search mail
+            </div>
+            <span class="dot"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+          </div>
+          <div class="pv-head"><strong>Inbox</strong><span class="pv-count">6</span><small>Synced just now</small></div>
+          <div class="pv-row"><span class="from">School office</span><span class="subj">Field trip forms due Friday</span><span class="badge">Push</span></div>
+          <div class="pv-row"><span class="from">Pharmacy</span><span class="subj">Your order is ready</span><span class="badge">Watch</span></div>
+          <div class="pv-row"><span class="from">Utility co.</span><span class="subj">December statement</span><span class="badge">Inbox</span></div>
+          <div class="pv-row read"><span class="from">Grandma</span><span class="subj">Holiday plans</span><span class="badge">Read</span></div>
+          <div class="pv-row read"><span class="from">Soccer club</span><span class="subj">Schedule update</span><span class="badge">Archived</span></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap" id="features">
+      <h2 class="section-title">How it works</h2>
+      <p class="section-lede">Mailflare runs the mailboxes. A Cloudflare Worker connects it to push notifications, your watch and the mobile app.</p>
+      <div class="grid">
+        <a class="card" href="https://mail.williamsfyi.com" rel="noopener noreferrer">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg></span>
+          <h3>Mail</h3>
+          <p>Your mailbox at williamsfyi.com, in the browser or installed as an app.</p>
+          <span class="more">Open mail <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>
+        </a>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></svg></span>
+          <h3>Push notifications</h3>
+          <p>A push the moment mail arrives, with Archive, Delete and Mark Read buttons.</p>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"/></svg></span>
+          <h3>On your watch</h3>
+          <p>Notifications and timeline pins on Pebble, with the same action buttons.</p>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
+          <h3>Synced everywhere</h3>
+          <p>Pull down to refresh, pull up for older mail, swipe to archive. Done on one device, cleared on all.</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>williamsfyi.com · Powered by Mailflare and Cloudflare</span>
+      <a href="https://mail.williamsfyi.com" rel="noopener noreferrer">Open mail</a>
+    </div>
+  </footer>
+</body>
+</html>
