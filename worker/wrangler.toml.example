@@ -19,25 +19,32 @@ routes = [
   { pattern = "actions.williamsfyi.com", custom_domain = true }
 ]
 
+# Workers AI for Mailflare's assistant (served at https://actions.williamsfyi.com/ai/v1).
+[ai]
+binding = "AI"
+
 [triggers]
 crons = ["* * * * *"]
 
 [observability]
 enabled = true
 
+# Plain variables already live in the dashboard (Settings > Variables and Secrets) and keep_vars keeps them.
+# Anything you uncomment here REPLACES the dashboard value on every deploy, so only uncomment a line
+# after filling in the real value. A placeholder left here would break that feature.
 [vars]
-MAILFLARE_URL = "https://williamsfyi.com"
-NTFY_URL = "https://ntfy.example.com"            # your ntfy server on the VPS (https only)
-NTFY_TOPIC = "mail-chris"
-WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
-ACCESS_TEAM_DOMAIN = "williamsfyi.cloudflareaccess.com"
-ACCESS_AUD = "YOUR-ACCESS-APPLICATION-AUD-TAG"   # Access app > Mailflare > Overview > Application Audience (AUD) Tag
+# MAILFLARE_URL = "https://williamsfyi.com"
+# NTFY_URL = "https://ntfy.YOUR-DOMAIN"          # your ntfy server on the VPS (https only)
+# NTFY_TOPIC = "mail-chris"
+# WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
+# ACCESS_TEAM_DOMAIN and ACCESS_AUD are optional (only if Cloudflare Access is ever put back).
 
 # Secrets (set each with `npx wrangler secret put NAME`; generate values with `node tools/new-secrets.mjs`):
 #   INBOUND_WEBHOOK_SECRET   signs inbound mail to Mailflare (must match Mailflare's setting)
 #   ACTION_SECRET            signs notification buttons (never leaves the Worker)
 #   SYNC_SECRET              Mailflare outbound webhook only
 #   PINS_SECRET              derives one Pebble pins token per mailbox
+#   AI_PROXY_SECRET          Mailflare's AI settings use it as the API key for /ai/v1 (Workers AI)
 #   NTFY_TOKEN               ntfy publish/clear/delete
 #   MAILFLARE_JMAP_TOKEN     JMAP token, chris@
 #   JMAP_TOKEN_SARAH         JMAP token, sarah@
