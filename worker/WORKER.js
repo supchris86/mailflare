@@ -542,6 +542,7 @@ async function handleAppHost(request, env, url) {
   }
 
   if (url.pathname === "/manifest.webmanifest" && request.method === "GET") return proxyManifest(request);
+  if (url.pathname === "/sw.js" && request.method === "GET") return proxyServiceWorker(request);
 
   return proxyApp(request);
 }
@@ -578,6 +579,81 @@ async function proxyManifest(request) {
   });
   return hardenProxied(res);
 }
+
+/**
+ * Mailflare's service worker shows its Web Push notifications. Put a small patch in front of it so new-mail
+ * notifications carry "Mark read" and "Archive" buttons. Android shows those buttons on the phone and on a
+ * paired Pebble. A button calls /pwa-action from the service worker, so it needs the same Mailflare login
+ * and same-origin checks as a swipe; nothing new is exposed. Mailflare's own code runs unchanged after it.
+ */
+async function proxyServiceWorker(request) {
+  let response;
+  try {
+    response = await fetch(request);
+  } catch (err) {
+    console.error("Service worker proxy error:", err && err.message);
+    return text("Mail is temporarily unavailable.", 502);
+  }
+  const type = response.headers.get("Content-Type") || "";
+  if (!response.ok || !/javascript/i.test(type)) return hardenProxied(response);
+
+  const original = await response.text();
+  const res = new Response(SW_PATCH + "\n" + original, { status: 200, headers: response.headers });
+  res.headers.delete("Content-Length");
+  res.headers.delete("ETag");
+  res.headers.set("Cache-Control", "no-cache");
+  return hardenProxied(res);
+}
+
+const SW_PATCH = [
+  "/* Mailflare Worker: Mark read / Archive buttons on new-mail push notifications (phone and Pebble). */",
+  "(function () {",
+  "  var ID_RE = /^\\/inbox\\/([A-Za-z0-9_-]{1,128})$/;",
+  "  var LABELS = { read: 'Mark read', archive: 'Archive' };",
+  "  function emailIdFrom(data) {",
+  "    try {",
+  "      var m = ID_RE.exec(new URL((data && data.url) || '', self.location.origin).pathname);",
+  "      return m ? m[1] : null;",
+  "    } catch (e) { return null; }",
+  "  }",
+  "  var reg = self.registration;",
+  "  var show = reg.showNotification.bind(reg);",
+  "  reg.showNotification = function (title, options) {",
+  "    options = options || {};",
+  "    if (!options.actions && emailIdFrom(options.data)) {",
+  "      var max = (typeof Notification !== 'undefined' && Notification.maxActions) || 2;",
+  "      var actions = [{ action: 'mf-read', title: LABELS.read }, { action: 'mf-archive', title: LABELS.archive }].slice(0, max);",
+  "      options = Object.assign({}, options, { actions: actions });",
+  "    }",
+  "    return show(title, options);",
+  "  };",
+  "  function isOurs(event) { return !!(event && event.action && event.action.indexOf('mf-') === 0); }",
+  "  var add = self.addEventListener.bind(self);",
+  "  // Mailflare's own click handler opens the app; skip it when one of our buttons was pressed.",
+  "  self.addEventListener = function (type, listener, options) {",
+  "    if (type !== 'notificationclick' || typeof listener !== 'function') return add(type, listener, options);",
+  "    return add(type, function (event) { if (isOurs(event)) return; return listener.call(this, event); }, options);",
+  "  };",
+  "  add('notificationclick', function (event) {",
+  "    if (!isOurs(event)) return;",
+  "    var act = event.action.slice(3);",
+  "    var emailId = emailIdFrom(event.notification.data);",
+  "    event.notification.close();",
+  "    if (!emailId || !LABELS[act]) return;",
+  "    event.waitUntil(fetch('/pwa-action?id=' + encodeURIComponent(emailId) + '&action=' + act, { method: 'POST', credentials: 'same-origin' })",
+  "      .then(function (res) {",
+  "        if (!res.ok) throw new Error('status ' + res.status);",
+  "        if (typeof syncAppBadge === 'function') return syncAppBadge();",
+  "      })",
+  "      .catch(function () {",
+  "        return show(act === 'read' ? 'Could not mark as read' : 'Could not archive', {",
+  "          body: 'Open Mailflare and try again.', icon: '/icon-192.png', badge: '/icon-96.png',",
+  "          tag: 'mf-action-failed', data: { url: '/inbox/' + emailId }",
+  "        });",
+  "      }));",
+  "  });",
+  "})();"
+].join("\n");
 
 async function loadMore(env, url, user) {
   const offset = Number.parseInt(url.searchParams.get("offset") || String(PAGE_SIZE), 10);

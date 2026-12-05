@@ -52,6 +52,7 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | --- | --- | --- | --- |
 | `/load-more` | mail.williamsfyi.com | GET | Mailflare login (`ep_session`, checked with Mailflare); mailbox from the login |
 | `/pwa-action` | mail.williamsfyi.com | POST | Mailflare login + same-origin check |
+| `/sw.js` | mail.williamsfyi.com | GET | Mailflare's service worker with a patch in front: Mark read / Archive buttons on push notifications |
 | anything else | mail.williamsfyi.com | any | Mailflare's login; Worker injects the gesture script |
 | `/mail-action` | actions.williamsfyi.com | POST | Per-message signature |
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
@@ -113,3 +114,8 @@ Mailflare's own Web Push does the alerting (Settings → Inbox → Notifications
 Mailflare's server). The Worker still sends every new email to ntfy, at low priority (2): it shows in ntfy with no
 sound or vibration, and Pebble pins and the Mark read / Archive / Delete buttons keep working. Set `NTFY_PRIORITY`
 to 3 or 4 to make ntfy ring again.
+
+Mailflare's push notifications get **Mark read** and **Archive** buttons from the Worker (it puts a small patch in
+front of Mailflare's `/sw.js`). Android shows the buttons on the phone and on a paired Pebble. A button calls
+`/pwa-action` with the person's Mailflare login, exactly like a swipe; if that fails, a "Could not…" notice appears.
+Browsers allow two buttons per notification, so Delete stays on the ntfy notification.
