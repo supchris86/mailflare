@@ -38,11 +38,16 @@ The new Worker refuses requests until these are done, so set them up before you 
 1. **Rotate the old action secret.** The old `ACTION_SECRET` was sent inside every notification, so treat it as exposed.
    Run `node tools/new-secrets.mjs` and use the new values below. Old notification buttons stop working; new mail gets new buttons.
 2. **Cloudflare Access for the web app.** In Cloudflare Zero Trust → Access → Applications, add a self-hosted app for
-   `mail.williamsfyi.com`. Policy: Allow, Emails = the four family addresses. Login method: One-time PIN.
-   Copy the app's **AUD tag** and your team domain (`<team>.cloudflareaccess.com`) into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`.
-   Then add a second Access application on the same hostname with paths `manifest.webmanifest`, `icon-192.png`,
-   `icon-512.png` and `icon-maskable-512.png`, policy action **Bypass**, Everyone. These files hold no mail; Android
-   needs to read them without a login to update the installed app's colours and icon.
+   `mail.williamsfyi.com` (no path). Policy: Allow, Emails = the four family addresses.
+   Login method: **One-time PIN** (Zero Trust → Settings → Authentication → add One-time PIN, then tick it on the app).
+   The "Cloudflare" login method alone only works for people with a Cloudflare account, so the rest of the family would be locked out.
+   Copy the app's **AUD tag** into `ACCESS_AUD`, and your team domain into `ACCESS_TEAM_DOMAIN`.
+   The team domain is the address of your Access sign-in page (yours: `williamsfyi.cloudflareaccess.com`; if you rename it, update `ACCESS_TEAM_DOMAIN` too).
+   Then add a **second** Access application with one public hostname row per file, all on `mail.williamsfyi.com`:
+   `manifest.webmanifest`, `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `api/branding/icon` (exact paths).
+   Policy action **Bypass**, include **Everyone**. These files hold no mail; Android needs them without a login to update
+   the installed app, and the landing page shows the Mailflare logo from `api/branding/icon`.
+   See `docs/cloudflare-setup.md` for the current state and quick tests.
 3. **Actions hostname.** Add `actions.williamsfyi.com` as a custom domain for the Worker (see `wrangler.toml.example`).
    Do **not** put it behind Access: ntfy and Mailflare call it. Set `WORKER_ORIGIN = https://actions.williamsfyi.com`.
 4. **Secrets.** `npx wrangler secret put` each of: `ACTION_SECRET`, `SYNC_SECRET`, `PINS_SECRET`, `INBOUND_WEBHOOK_SECRET`,
