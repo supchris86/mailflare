@@ -60,7 +60,7 @@ but any value written under `[vars]` in `wrangler.toml` replaces the dashboard v
 | Private window → `https://mail.williamsfyi.com` | Mailflare's own page with its Log in button |
 | Private window → `https://mail.williamsfyi.com/manifest.webmanifest` | JSON with `"background_color":"#202124"` |
 | `https://actions.williamsfyi.com/timeline-pins?user=you@example.com` | `401 Unauthorized` (no token) |
-| Signed in on the phone → pull up at the bottom of the inbox | 15 more messages load |
+| Signed in on the phone → pull up at the bottom of the inbox | 20 more messages load |
 | Send yourself a test email | Notification has Archive / Delete / Mark Read buttons that work on the Pebble |
 | Any route answers `503 Service not configured` | A variable or secret for that route is missing |
 
