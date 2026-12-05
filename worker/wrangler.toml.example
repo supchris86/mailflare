@@ -9,33 +9,15 @@ compatibility_date = "2026-12-01"
 workers_dev = false
 preview_urls = false
 
-# Keep variables set in the dashboard. Anything under [vars] below still replaces the dashboard value.
-keep_vars = true
-
-routes = [
-  # Web app proxy, /load-more, /pwa-action. Put this hostname behind Cloudflare Access.
-  { pattern = "mail.williamsfyi.com/*", zone_name = "williamsfyi.com" },
-  # Notification buttons, Mailflare webhook, Pebble pins. NOT behind Access (ntfy and Mailflare call it).
-  { pattern = "actions.williamsfyi.com", custom_domain = true }
-]
-
-# Workers AI for Mailflare's assistant (served at https://actions.williamsfyi.com/ai/v1).
-[ai]
-binding = "AI"
-
-[triggers]
-crons = ["* * * * *"]
-
-[observability]
-enabled = true
-
+# Keep variables set in the dashboard. Anything under # Plain variables already live in the dashboard (Settings > Variables and Secrets) and keep_vars keeps them.
+# Anything you uncomment here REPLACES the dashboard value on every deploy, so only uncomment a line
+# after filling in the real value. A placeholder left here would break that feature.
 [vars]
-MAILFLARE_URL = "https://williamsfyi.com"
-NTFY_URL = "https://ntfy.example.com"            # your ntfy server on the VPS (https only)
-NTFY_TOPIC = "mail-chris"
-WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
-ACCESS_TEAM_DOMAIN = "williamsfyi.cloudflareaccess.com"
-ACCESS_AUD = "YOUR-ACCESS-APPLICATION-AUD-TAG"   # Access app > Mailflare > Overview > Application Audience (AUD) Tag
+# MAILFLARE_URL = "https://williamsfyi.com"
+# NTFY_URL = "https://ntfy.YOUR-DOMAIN"          # your ntfy server on the VPS (https only)
+# NTFY_TOPIC = "mail-chris"
+# WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
+# ACCESS_TEAM_DOMAIN and ACCESS_AUD are optional (only if Cloudflare Access is ever put back).
 
 # Secrets (set each with `npx wrangler secret put NAME`; generate values with `node tools/new-secrets.mjs`):
 #   INBOUND_WEBHOOK_SECRET   signs inbound mail to Mailflare (must match Mailflare's setting)
