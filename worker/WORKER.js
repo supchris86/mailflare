@@ -26,7 +26,7 @@ const DEFAULT_MAILFLARE_URL = "https://williamsfyi.com";
 const STORAGE_THRESHOLD_BYTES = 4_000_000;
 const MAX_RAW_BYTES = 25 * 1024 * 1024;
 const MAX_WEBHOOK_BYTES = 64 * 1024;
-const PAGE_SIZE = 15;
+const PAGE_SIZE = 20; // emails loaded per pull-up (labels in the page script follow this)
 const MAX_OFFSET = 10_000;
 const BUTTON_TTL_SECONDS = 30 * 24 * 60 * 60; // notification buttons work for 30 days
 const ACCESS_CERT_TTL_MS = 60 * 60 * 1000; // re-fetch Access signing keys hourly
@@ -997,7 +997,7 @@ const PWA_SCRIPT = [
   "#ptr-indicator { position: fixed; bottom: -56px; left: 50%; transform: translateX(-50%); background: #2563eb; color: #fff; padding: 8px 18px; border-radius: 999px; font: 600 13px system-ui, sans-serif; z-index: 99999; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: bottom 0.15s ease; pointer-events: none; max-width: 90vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }",
   "</style>",
   '<div id="ptr-top" role="status" aria-live="polite">Pull down to refresh</div>',
-  '<div id="ptr-indicator" role="status" aria-live="polite">Pull up to load 15 more</div>',
+  '<div id="ptr-indicator" role="status" aria-live="polite">Pull up to load ' + PAGE_SIZE + ' more</div>',
   "<script>",
   "(function() {",
   "  'use strict';",
@@ -1171,7 +1171,7 @@ const PWA_SCRIPT = [
   "      }",
   "    });",
   "  }",
-  "  async function fetchNextFifteen() {",
+  "  async function fetchNextPage() {",
   "    if (isLoading) return 'Already loading...';",
   "    isLoading = true;",
   "    try {",
@@ -1212,7 +1212,7 @@ const PWA_SCRIPT = [
   "      topPill.textContent = dy > threshold ? 'Release to refresh' : 'Pull down to refresh';",
   "    } else if (mode === 'up' && -dy > 20 && isAtBottom()) {",
   "      botPill.style.bottom = Math.min(-dy - 56, 24) + 'px';",
-  "      botPill.textContent = -dy > threshold ? 'Release to load 15 more' : 'Pull up to load 15 more';",
+  "      botPill.textContent = -dy > threshold ? 'Release to load " + PAGE_SIZE + " more' : 'Pull up to load " + PAGE_SIZE + " more';",
   "    } else {",
   "      topPill.style.top = '-56px';",
   "      botPill.style.bottom = '-56px';",
@@ -1226,8 +1226,8 @@ const PWA_SCRIPT = [
   "      topPill.textContent = 'Refreshing...'; topPill.style.top = '24px';",
   "      window.location.reload();",
   "    } else if (activeMode === 'up' && -dy > threshold && isAtBottom()) {",
-  "      botPill.textContent = 'Loading 15 more...'; botPill.style.bottom = '24px';",
-  "      const resultMsg = await fetchNextFifteen();",
+  "      botPill.textContent = 'Loading " + PAGE_SIZE + " more...'; botPill.style.bottom = '24px';",
+  "      const resultMsg = await fetchNextPage();",
   "      botPill.textContent = resultMsg;",
   "      setTimeout(function() { botPill.style.bottom = '-56px'; }, 2000);",
   "    } else {",

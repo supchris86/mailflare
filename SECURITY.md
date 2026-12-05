@@ -50,7 +50,7 @@ The new Worker refuses requests until these are done, so set them up before you 
 7. **ntfy.** Apply `vps/ntfy/server.yml.example` (`auth-default-access: deny-all`) and give each person read-only access to their own topic.
    Rotate `NTFY_TOKEN` while you are there.
 8. **Deploy:** `cd worker && npx wrangler deploy`.
-9. **Check it:** open `https://mail.williamsfyi.com/load-more` in a private window. It should answer `401 Unauthorized`; signed in to Mailflare on your phone, pull-up should load 15 more.
+9. **Check it:** open `https://mail.williamsfyi.com/load-more` in a private window. It should answer `401 Unauthorized`; signed in to Mailflare on your phone, pull-up should load 20 more.
    Pull up in the app to load more; swipe to archive; tap a notification button.
 
 ## Keeping it that way
