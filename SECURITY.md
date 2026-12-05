@@ -16,7 +16,7 @@ No setup is unbreakable, but every path into the mail now needs a valid identity
 | `/open` | Notification links | Same per-message signature. Always redirects to the app's fixed address | Redirect only |
 | `/mailflare-sync` | Mailflare's outbound webhook | `SYNC_SECRET` (its own secret), constant-time compare, 64 KB body limit | `503` |
 | `/timeline-pins` | Pebble | Per-mailbox token = HMAC(`PINS_SECRET`, mailbox). One token reads one mailbox | `503` |
-| `/ai/v1/*` (assistant) | Mailflare's server | `Authorization: Bearer <AI_PROXY_SECRET>` (its own secret, 32+ characters), constant-time compare. Only `@cf/moonshotai/kimi-k2.5` runs; only known Chat Completions fields are passed on; 2 MB body limit; nothing about the request is logged | `503` |
+| `/ai/v1/*` (assistant) | Mailflare's server | `Authorization: Bearer <AI_PROXY_SECRET>` (its own secret, 32+ characters), constant-time compare. Only the allowlisted models run (`@cf/google/gemma-4-26b-a4b-it`, `@cf/qwen/qwen3.8-27b`); only known Chat Completions fields are passed on; 2 MB body limit; nothing about the request is logged | `503` |
 | Anything else | Nobody | `404` | |
 
 Other protections:
@@ -69,15 +69,16 @@ This is a private family project. If you find a security problem, tell Chris dir
 
 ## Mailflare assistant on Workers AI
 
-Mailflare's assistant runs on Cloudflare Workers AI through this Worker's `AI` binding, using `@cf/moonshotai/kimi-k2.5`.
+Mailflare's assistant runs on Cloudflare Workers AI through this Worker's `AI` binding, using `@cf/google/gemma-4-26b-a4b-it` by default (`@cf/qwen/qwen3.8-27b` is also allowed).
+Both work on the Workers Free plan. Kimi K2.5/K2.6 were retired by Cloudflare on 20 November 2026.
 
 1. `node tools/new-secrets.mjs`, then `npx wrangler secret put AI_PROXY_SECRET` with the `AI_PROXY_SECRET` value.
 2. Make sure `wrangler.toml` has `[ai]` / `binding = "AI"`, then `npx wrangler deploy`.
 3. In Mailflare → AI provider: Provider **OpenAI-compatible provider**, template **Custom endpoint**,
-   API base URL `https://actions.williamsfyi.com/ai/v1`, API key = the same `AI_PROXY_SECRET`, model `@cf/moonshotai/kimi-k2.5`.
+   API base URL `https://actions.williamsfyi.com/ai/v1`, API key = the same `AI_PROXY_SECRET`, model `@cf/google/gemma-4-26b-a4b-it` (first in the list = default).
 
 `AI` must be a **Workers AI binding** (Settings → Bindings → Add binding → Workers AI, variable name `AI`), not a secret or
 variable called `AI`; the endpoint answers `503 Workers AI binding missing` otherwise.
 
-The model allowlist means a leaked key can only run Kimi K2.5, never a more expensive model. Rotate `AI_PROXY_SECRET`
+The model allowlist means a leaked key can only run the allowlisted models, never a more expensive one. Rotate `AI_PROXY_SECRET`
 in both places at once if it might have leaked. Usage is billed to the Cloudflare account (10,000 free Neurons a day).
