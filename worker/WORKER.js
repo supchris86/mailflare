@@ -1,5 +1,6 @@
 /**
- * Mailflare Worker — inbound relay, ntfy push, PWA gestures, cross-device sync, Pebble pins.
+ * Mailflare Worker — inbound relay, ntfy push, PWA gestures, cross-device sync, Pebble pins,
+ * and Workers AI for Mailflare's assistant.
  *
  * SECURITY MODEL: deny by default.
  *  - Every route that reads or changes mail must prove who is asking. Anything that cannot is refused.
@@ -11,6 +12,8 @@
  *    leaves the Worker.
  *  - Pebble timeline pins use a per-mailbox token, so one leaked token exposes one mailbox's pins only.
  *  - The Mailflare webhook uses its own secret, separate from every other secret.
+ *  - The AI endpoint (/ai/v1/*) uses its own secret, known only to Mailflare's AI settings, and runs
+ *    only allowlisted models, so nobody else can spend the account's Workers AI.
  *  - Missing configuration fails closed: the route answers 503 instead of running unprotected.
  *  - Secrets are compared in constant time and never logged or returned to the client.
  */
@@ -28,6 +31,15 @@ const MAX_RAW_BYTES = 25 * 1024 * 1024;
 const MAX_WEBHOOK_BYTES = 64 * 1024;
 const PAGE_SIZE = 20; // emails loaded per pull-up (labels in the page script follow this)
 const MAX_OFFSET = 10_000;
+
+// Mailflare's assistant, served by Workers AI through the AI binding (see handleAi).
+const AI_MODELS = ["@cf/moonshotai/kimi-k2.5"]; // allowlist: nothing else can be billed to the account
+const AI_MAX_BODY_BYTES = 2 * 1024 * 1024;
+const AI_FIELDS = [
+  "messages", "tools", "tool_choice", "parallel_tool_calls", "stream", "stream_options",
+  "max_tokens", "max_completion_tokens", "temperature", "top_p", "stop", "seed",
+  "frequency_penalty", "presence_penalty", "response_format"
+];
 const BUTTON_TTL_SECONDS = 30 * 24 * 60 * 60; // notification buttons work for 30 days
 const ACCESS_CERT_TTL_MS = 60 * 60 * 1000; // re-fetch Access signing keys hourly
 const CLOCK_SKEW_SECONDS = 60;
@@ -473,6 +485,9 @@ export default {
           return await handleMailflareSync(request, env, url);
         case "/timeline-pins":
           return await handleTimelinePins(request, env, url);
+        case "/ai/v1/models":
+        case "/ai/v1/chat/completions":
+          return await handleAi(request, env, url);
         default:
           return notFound();
       }
@@ -678,6 +693,93 @@ async function handleMailAction(request, env, url) {
 // ---------------------------------------------------------------------------------------------
 // /mailflare-sync: outbound Mailflare webhook (own secret)
 // ---------------------------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------------------------
+// actions host: /ai/v1/*  — Workers AI for Mailflare's assistant
+// ---------------------------------------------------------------------------------------------
+
+/**
+ * An OpenAI-compatible endpoint that Mailflare's own AI settings point at ("Custom endpoint"), backed by
+ * the Worker's AI binding. Deny by default: only Mailflare's server holds AI_PROXY_SECRET, only the models
+ * in AI_MODELS run, only known Chat Completions fields are passed on, and bodies are capped. Never on the
+ * app host, never with CORS, and nothing about the request or the mail inside it is logged.
+ */
+async function handleAi(request, env, url) {
+  if (url.hostname === APP_HOST) return notFound();
+  if (!env.AI || !env.AI_PROXY_SECRET || env.AI_PROXY_SECRET.length < 32) return notConfigured();
+
+  const auth = request.headers.get("Authorization") || "";
+  const presented = auth.startsWith("Bearer ") ? auth.slice(7) : "";
+  if (!safeEqual(presented, env.AI_PROXY_SECRET)) return deny();
+
+  if (url.pathname === "/ai/v1/models") {
+    if (request.method !== "GET") return methodNotAllowed("GET");
+    return json({ object: "list", data: AI_MODELS.map((id) => ({ id, object: "model", owned_by: "cloudflare" })) });
+  }
+
+  if (request.method !== "POST") return methodNotAllowed("POST");
+  if (!(request.headers.get("Content-Type") || "").toLowerCase().startsWith("application/json")) return badRequest();
+  const length = Number(request.headers.get("Content-Length") || "0");
+  if (length > AI_MAX_BODY_BYTES) return json({ error: "Payload too large" }, 413);
+  const raw = await request.text();
+  if (enc.encode(raw).length > AI_MAX_BODY_BYTES) return json({ error: "Payload too large" }, 413);
+
+  let body;
+  try {
+    body = JSON.parse(raw);
+  } catch {
+    return badRequest();
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return badRequest();
+  if (!AI_MODELS.includes(body.model)) return json({ error: { message: "Model not allowed", type: "invalid_request_error" } }, 400);
+  if (!Array.isArray(body.messages) || body.messages.length === 0) return badRequest();
+
+  const input = {};
+  for (const key of AI_FIELDS) if (body[key] !== undefined) input[key] = body[key];
+
+  let result;
+  try {
+    result = await env.AI.run(body.model, input);
+  } catch (err) {
+    console.error("Workers AI error:", err && err.name);
+    return json({ error: { message: "The model is unavailable right now", type: "server_error" } }, 502);
+  }
+
+  if (result instanceof ReadableStream) {
+    return new Response(result, {
+      status: 200,
+      headers: { ...SECURITY_HEADERS, "Content-Type": "text/event-stream; charset=utf-8", "X-Accel-Buffering": "no" }
+    });
+  }
+  return json(toChatCompletion(result, body.model));
+}
+
+/** Kimi on the binding answers in Chat Completions shape; older shapes ({ response, tool_calls }) are converted. */
+function toChatCompletion(result, model) {
+  if (result && typeof result === "object" && Array.isArray(result.choices)) {
+    if (!result.model) result.model = model;
+    return result;
+  }
+  const toolCalls = Array.isArray(result && result.tool_calls)
+    ? result.tool_calls.map((c, i) => ({
+        id: c.id || "call_" + i,
+        type: "function",
+        function: { name: c.name || (c.function && c.function.name), arguments: typeof c.arguments === "string" ? c.arguments : JSON.stringify(c.arguments || (c.function && c.function.arguments) || {}) }
+      }))
+    : [];
+  return {
+    id: "chatcmpl-" + crypto.randomUUID(),
+    object: "chat.completion",
+    created: Math.floor(Date.now() / 1000),
+    model,
+    choices: [{
+      index: 0,
+      message: { role: "assistant", content: result && typeof result.response === "string" ? result.response : null, ...(toolCalls.length ? { tool_calls: toolCalls } : {}) },
+      finish_reason: toolCalls.length ? "tool_calls" : "stop"
+    }],
+    ...(result && result.usage ? { usage: result.usage } : {})
+  };
+}
 
 async function handleMailflareSync(request, env, url) {
   if (request.method !== "POST") return methodNotAllowed("POST");

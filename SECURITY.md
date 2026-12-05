@@ -16,6 +16,7 @@ No setup is unbreakable, but every path into the mail now needs a valid identity
 | `/open` | Notification links | Same per-message signature. Always redirects to the app's fixed address | Redirect only |
 | `/mailflare-sync` | Mailflare's outbound webhook | `SYNC_SECRET` (its own secret), constant-time compare, 64 KB body limit | `503` |
 | `/timeline-pins` | Pebble | Per-mailbox token = HMAC(`PINS_SECRET`, mailbox). One token reads one mailbox | `503` |
+| `/ai/v1/*` (assistant) | Mailflare's server | `Authorization: Bearer <AI_PROXY_SECRET>` (its own secret, 32+ characters), constant-time compare. Only `@cf/moonshotai/kimi-k2.5` runs; only known Chat Completions fields are passed on; 2 MB body limit; nothing about the request is logged | `503` |
 | Anything else | Nobody | `404` | |
 
 Other protections:
@@ -43,7 +44,7 @@ The new Worker refuses requests until these are done, so set them up before you 
 3. **Actions hostname.** Add `actions.williamsfyi.com` as a custom domain for the Worker (see `wrangler.toml.example`).
    Do **not** put it behind Access: ntfy and Mailflare call it. Set `WORKER_ORIGIN = https://actions.williamsfyi.com`.
 4. **Secrets.** `npx wrangler secret put` each of: `ACTION_SECRET`, `SYNC_SECRET`, `PINS_SECRET`, `INBOUND_WEBHOOK_SECRET`,
-   `NTFY_TOKEN`, `MAILFLARE_JMAP_TOKEN`, `JMAP_TOKEN_SARAH`, `JMAP_TOKEN_OLIVIA`, `JMAP_TOKEN_DOM`.
+   `NTFY_TOKEN`, `MAILFLARE_JMAP_TOKEN`, `JMAP_TOKEN_SARAH`, `JMAP_TOKEN_OLIVIA`, `JMAP_TOKEN_DOM`, `AI_PROXY_SECRET`.
 5. **Mailflare webhook.** Point Mailflare's outbound webhook at `https://actions.williamsfyi.com/mailflare-sync`
    with header `Authorization: Bearer <SYNC_SECRET>` (or `?token=<SYNC_SECRET>` if headers are not supported).
 6. **Pebble.** For each person, run `PINS_SECRET=... node tools/make-pins-token.mjs <address>` and put that token in their Pebble app.
@@ -58,10 +59,22 @@ The new Worker refuses requests until these are done, so set them up before you 
 - **GitHub:** keep the repo private, turn on two-factor authentication, secret scanning and push protection.
   Run `git config core.hooksPath .githooks` once per clone to enable the secret check.
 - **Your computer:** turn on BitLocker (Settings → Privacy & security → Device encryption) so the Documents\Mailflare folder is encrypted at rest.
-- **Rotate** `ACTION_SECRET`, `SYNC_SECRET`, `PINS_SECRET` and `NTFY_TOKEN` at least yearly, and right away if one might have leaked.
+- **Rotate** `ACTION_SECRET`, `SYNC_SECRET`, `PINS_SECRET`, `AI_PROXY_SECRET` and `NTFY_TOKEN` at least yearly, and right away if one might have leaked.
   Rotating `ACTION_SECRET` voids every notification button; rotating `PINS_SECRET` voids every Pebble token.
 - **Removing someone's access:** remove their Mailflare account, remove their address from `FAMILY` in `WORKER.js`, delete their JMAP token secret, and revoke their ntfy user.
 
 ## Reporting a problem
 
 This is a private family project. If you find a security problem, tell Chris directly; do not open a public issue.
+
+## Mailflare assistant on Workers AI
+
+Mailflare's assistant runs on Cloudflare Workers AI through this Worker's `AI` binding, using `@cf/moonshotai/kimi-k2.5`.
+
+1. `node tools/new-secrets.mjs`, then `npx wrangler secret put AI_PROXY_SECRET` with the `AI_PROXY_SECRET` value.
+2. Make sure `wrangler.toml` has `[ai]` / `binding = "AI"`, then `npx wrangler deploy`.
+3. In Mailflare → AI provider: Provider **OpenAI-compatible provider**, template **Custom endpoint**,
+   API base URL `https://actions.williamsfyi.com/ai/v1`, API key = the same `AI_PROXY_SECRET`, model `@cf/moonshotai/kimi-k2.5`.
+
+The model allowlist means a leaked key can only run Kimi K2.5, never a more expensive model. Rotate `AI_PROXY_SECRET`
+in both places at once if it might have leaked. Usage is billed to the Cloudflare account (10,000 free Neurons a day).

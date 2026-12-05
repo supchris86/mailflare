@@ -3,6 +3,7 @@ INBOUND_WEBHOOK_SECRET=dev-only-change-me
 ACTION_SECRET=dev-only-change-me
 SYNC_SECRET=dev-only-change-me
 PINS_SECRET=dev-only-change-me
+AI_PROXY_SECRET=dev-only-change-me-at-least-32-characters
 NTFY_TOKEN=dev-only-change-me
 MAILFLARE_JMAP_TOKEN=dev-only-change-me
 JMAP_TOKEN_SARAH=dev-only-change-me
