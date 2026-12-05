@@ -36,7 +36,7 @@ Incoming mail ──► Cloudflare Email Routing ──► Worker (email) ──
 Web app (PWA) ──► Worker on mail.williamsfyi.com (checks the Mailflare login) ──► Mailflare        ◄─────┘ actions.williamsfyi.com
 Cron (every minute) ──► Worker (scheduled) ──► clears stale ntfy notifications
 Mailflare webhook ──► actions.williamsfyi.com/mailflare-sync (SYNC_SECRET) ──► clears or deletes notifications
-Mailflare assistant ──► actions.williamsfyi.com/ai/v1 (AI_PROXY_SECRET) ──► Workers AI binding (Kimi K2.5)
+Mailflare assistant ──► actions.williamsfyi.com/ai/v1 (AI_PROXY_SECRET) ──► Workers AI binding (Gemma 4 26B, or Qwen 3.8 27B)
 ```
 
 ## Worker entry points
@@ -57,7 +57,7 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
 | `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
-| `/ai/v1/models`, `/ai/v1/chat/completions` | actions.williamsfyi.com | GET, POST | `AI_PROXY_SECRET` (Mailflare's AI settings); Kimi K2.5 only |
+| `/ai/v1/models`, `/ai/v1/chat/completions` | actions.williamsfyi.com | GET, POST | `AI_PROXY_SECRET` (Mailflare's AI settings); Gemma 4 26B and Qwen 3.8 27B only |
 
 **`scheduled`** runs every minute and clears or deletes notifications for the 10 newest messages per mailbox
 that were read, moved or trashed.
@@ -71,6 +71,7 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `MAILFLARE_URL` | plain | Mailflare base URL (https only) |
 | `NTFY_URL` | plain | ntfy server (https only) |
 | `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
+| `NTFY_PRIORITY` | plain | Optional, 1–5. Default 2 (low: no sound or vibration), since Mailflare's Web Push does the alerting |
 | `WORKER_ORIGIN` | plain | Where notification buttons point, e.g. `https://actions.williamsfyi.com` |
 | `ACCESS_TEAM_DOMAIN` | plain | Optional fallback: `<team>.cloudflareaccess.com` |
 | `ACCESS_AUD` | plain | Optional fallback: AUD tag of an Access app, if one is ever used |
@@ -105,3 +106,10 @@ Serve `site/` at the root of williamsfyi.com with Caddy (`vps/Caddyfile.example`
 
 - The cron job re-clears already-read notifications each minute (about 40 harmless extra ntfy calls a minute).
 - The gesture script depends on Mailflare's page structure; a Mailflare update can break pull-up until the selectors are adjusted.
+
+## Notifications: Web Push first, ntfy in the background
+
+Mailflare's own Web Push does the alerting (Settings → Inbox → Notifications, after `VAPID_*` keys are set on
+Mailflare's server). The Worker still sends every new email to ntfy, at low priority (2): it shows in ntfy with no
+sound or vibration, and Pebble pins and the Mark read / Archive / Delete buttons keep working. Set `NTFY_PRIORITY`
+to 3 or 4 to make ntfy ring again.

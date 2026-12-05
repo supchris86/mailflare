@@ -33,12 +33,17 @@ const PAGE_SIZE = 20; // emails loaded per pull-up (labels in the page script fo
 const MAX_OFFSET = 10_000;
 
 // Mailflare's assistant, served by Workers AI through the AI binding (see handleAi).
-const AI_MODELS = ["@cf/moonshotai/kimi-k2.5"]; // allowlist: nothing else can be billed to the account
+// Allowlist: nothing else can be billed to the account. Both run on the Workers Free plan and support tool calling.
+// (Kimi K2.5/K2.6 were retired by Cloudflare on 2026-11-20.) The first one is the default.
+const AI_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3.8-27b"];
+// Per-model settings applied when Mailflare does not set them. Qwen reasons at "xhigh" by default, which is slow
+// and spends far more tokens than an email assistant needs.
+const AI_MODEL_DEFAULTS = { "@cf/qwen/qwen3.8-27b": { reasoning_effort: "low" } };
 const AI_MAX_BODY_BYTES = 2 * 1024 * 1024;
 const AI_FIELDS = [
   "messages", "tools", "tool_choice", "parallel_tool_calls", "stream", "stream_options",
   "max_tokens", "max_completion_tokens", "temperature", "top_p", "stop", "seed",
-  "frequency_penalty", "presence_penalty", "response_format"
+  "frequency_penalty", "presence_penalty", "response_format", "reasoning_effort"
 ];
 const BUTTON_TTL_SECONDS = 30 * 24 * 60 * 60; // notification buttons work for 30 days
 const ACCESS_CERT_TTL_MS = 60 * 60 * 1000; // re-fetch Access signing keys hourly
@@ -111,6 +116,18 @@ function mailflareBase(env) {
   const url = new URL(raw.startsWith("http") ? raw : "https://" + raw);
   if (url.protocol !== "https:") throw new Error("MAILFLARE_URL must use https");
   return trimSlash(url.origin + url.pathname);
+}
+
+/**
+ * ntfy runs in the background now that Mailflare's own Web Push does the alerting: low priority (2) shows the
+ * notification in ntfy with no sound or vibration, and Pebble pins and action buttons keep working.
+ * NTFY_PRIORITY (1 = min, 3 = default, 4 = high, 5 = urgent) overrides it.
+ */
+const DEFAULT_NTFY_PRIORITY = 2;
+
+function ntfyPriority(env) {
+  const n = Number.parseInt(env.NTFY_PRIORITY || "", 10);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : DEFAULT_NTFY_PRIORITY;
 }
 
 function ntfyBase(env) {
@@ -706,7 +723,12 @@ async function handleMailAction(request, env, url) {
  */
 async function handleAi(request, env, url) {
   if (url.hostname === APP_HOST) return notFound();
-  if (!env.AI || !env.AI_PROXY_SECRET || env.AI_PROXY_SECRET.length < 32) return notConfigured();
+  // env.AI must be the Workers AI binding (Settings > Bindings), not a variable or secret that happens to be named AI.
+  if (!env.AI || typeof env.AI.run !== "function") {
+    console.error("Workers AI binding missing: add a Workers AI binding named AI (a secret or variable called AI does not work)");
+    return json({ error: { message: "Workers AI binding missing on the Worker", type: "server_error" } }, 503);
+  }
+  if (!env.AI_PROXY_SECRET || env.AI_PROXY_SECRET.length < 32) return notConfigured();
 
   const auth = request.headers.get("Authorization") || "";
   const presented = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -731,18 +753,21 @@ async function handleAi(request, env, url) {
     return badRequest();
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return badRequest();
-  if (!AI_MODELS.includes(body.model)) return json({ error: { message: "Model not allowed", type: "invalid_request_error" } }, 400);
+  if (!AI_MODELS.includes(body.model)) {
+    return json({ error: { message: "Model not allowed here. In Mailflare's AI settings choose one of: " + AI_MODELS.join(", "), type: "invalid_request_error" } }, 400);
+  }
   if (!Array.isArray(body.messages) || body.messages.length === 0) return badRequest();
 
-  const input = {};
+  const input = { ...(AI_MODEL_DEFAULTS[body.model] || {}) };
   for (const key of AI_FIELDS) if (body[key] !== undefined) input[key] = body[key];
 
   let result;
   try {
     result = await env.AI.run(body.model, input);
   } catch (err) {
-    console.error("Workers AI error:", err && err.name);
-    return json({ error: { message: "The model is unavailable right now", type: "server_error" } }, 502);
+    const failure = describeAiError(err);
+    console.error("Workers AI error:", failure.code || "-", failure.detail);
+    return json({ error: { message: failure.message, type: failure.type, code: failure.code || null } }, failure.status);
   }
 
   if (result instanceof ReadableStream) {
@@ -754,7 +779,34 @@ async function handleAi(request, env, url) {
   return json(toChatCompletion(result, body.model));
 }
 
-/** Kimi on the binding answers in Chat Completions shape; older shapes ({ response, tool_calls }) are converted. */
+/**
+ * Turn a Workers AI failure into an answer Mailflare can show and act on. Workers AI messages start with a
+ * numeric code (for example "3040: Capacity temporarily exceeded"). Only the code and a short, single-line
+ * message go back to Mailflare's server and the log; never the request or the mail in it.
+ */
+function describeAiError(err) {
+  const raw = String((err && err.message) || "").replace(/\s+/g, " ").trim();
+  const match = /^(?:[A-Za-z]+Error:\s*)?(\d{4})\s*:?\s*(.*)$/.exec(raw);
+  const code = match ? match[1] : "";
+  const detail = (match ? match[2] : raw).slice(0, 200);
+  const out = (status, type, message) => ({ status, type, message, code, detail });
+
+  if (code === "4006" || /free allocation|neurons/i.test(raw))
+    return out(429, "insufficient_quota", "Workers AI daily free allowance (10,000 Neurons) is used up. It resets at 00:00 UTC, or move the Cloudflare account to Workers Paid.");
+  if (code === "3040" || /capacity/i.test(raw))
+    return out(503, "server_error", "Workers AI is busy right now (capacity). Try again in a minute.");
+  if (code === "3036" || code === "3007" || /rate limit|too many requests/i.test(raw))
+    return out(429, "rate_limit_exceeded", "Workers AI rate limit reached. Try again in a minute.");
+  if (/timed? ?out|timeout/i.test(raw))
+    return out(504, "server_error", "Workers AI took too long to answer. Try again.");
+  if (code === "5028" || /deprecated/i.test(raw))
+    return out(410, "invalid_request_error", "Cloudflare retired this model (" + code + "). Update AI_MODELS in the Worker and the model in Mailflare's AI settings.");
+  if (code && code.startsWith("5"))
+    return out(400, "invalid_request_error", "Workers AI refused the request (" + code + "): " + detail);
+  return out(502, "server_error", "The model is unavailable right now" + (code ? " (" + code + ")" : "") + (detail ? ": " + detail : ""));
+}
+
+/** Chat models on the binding answer in Chat Completions shape; older shapes ({ response, tool_calls }) are converted. */
 function toChatCompletion(result, model) {
   if (result && typeof result === "object" && Array.isArray(result.choices)) {
     if (!result.model) result.model = model;
@@ -898,7 +950,7 @@ async function sendNtfyNotification(message, env, base) {
         ...(seqId ? { sequence_id: seqId } : {}),
         title: from,
         message: subject,
-        priority: 4,
+        priority: ntfyPriority(env),
         actions
       })
     });
@@ -913,6 +965,11 @@ function workerOriginFor(env) {
   try {
     const url = new URL(env.WORKER_ORIGIN);
     if (url.protocol !== "https:" || url.hostname === APP_HOST) return null; // buttons must not sit behind Access
+    // A typo such as "https://actions//williamsfyi.com" parses as host "actions"; refuse it rather than send broken buttons.
+    if (!url.hostname.includes(".") || (url.pathname !== "/" && url.pathname !== "")) {
+      console.error("WORKER_ORIGIN is not a plain https://host address; notification buttons are off until it is fixed");
+      return null;
+    }
     return url.origin;
   } catch {
     return null;
