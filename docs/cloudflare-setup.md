@@ -41,6 +41,7 @@ Workers → `mailflare-email-relay` → Settings → Variables and Secrets.
 | `MAILFLARE_URL` | Text | Mailflare's address, starting `https://` | |
 | `NTFY_URL` | Text | ntfy server, starting `https://` | |
 | `NTFY_TOPIC` | Text | `mail-chris` | |
+| `NTFY_PRIORITY` | Text | Optional. Leave unset for low (2, silent); set 3 or 4 to make ntfy ring again | |
 | `ACTION_SECRET` | Secret | new value from `tools/new-secrets.mjs` | Check with a test email |
 | `SYNC_SECRET` | Secret | new value from `tools/new-secrets.mjs` | |
 | `PINS_SECRET` | Secret | new value from `tools/new-secrets.mjs` | ✅ Set (`/timeline-pins` answers 401, not 503) |
