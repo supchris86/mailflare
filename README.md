@@ -4,6 +4,11 @@ Self-hosted family mail for williamsfyi.com, built on Mailflare and Cloudflare.
 One Cloudflare Worker (`worker/WORKER.js`) relays inbound mail into Mailflare, sends ntfy push notifications
 with action buttons, and wraps the mail.williamsfyi.com web app with mobile gestures.
 
+**Guiding rule: stay Mailflare App centric.** Every change should look, feel and sign in like Mailflare itself:
+Mailflare's design tokens and native behaviour (for example its swipe colours and labels), Mailflare's own login with its
+2-factor, and no third-party login pages (such as the Cloudflare Access sign-in) in front of the app. Add features around
+Mailflare, not instead of it.
+
 **Security is deny by default.** Every route needs a verified identity or signature, and an unconfigured
 route refuses requests. See [SECURITY.md](SECURITY.md) for the model and the one-time setup steps;
 the Worker will not serve mail until they are done.
