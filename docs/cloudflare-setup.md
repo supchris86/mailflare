@@ -3,7 +3,7 @@
 What is configured in Cloudflare for Mailflare, so it can be rebuilt or checked later.
 No secret values are written here: those live only in Cloudflare.
 
-Last checked: 4 December 2026, 5:55 PM Central, by testing the live addresses from outside.
+Last checked: 4 December 2026, 6:10 PM Central, by testing the live addresses from outside.
 
 ## Worker
 
@@ -23,10 +23,10 @@ it is not a secret. If you rename it again, update `ACCESS_TEAM_DOMAIN` at the s
 
 | Access application | Destination | Policy | Login methods | Status |
 | --- | --- | --- | --- | --- |
-| Mailflare | `mail.williamsfyi.com` (no path) | Allow: the four family addresses | **One-time PIN** (plus Cloudflare, optional) | ⚠️ Only "Cloudflare" login is offered. Family members without a Cloudflare account cannot sign in. Add One-time PIN |
-| Mailflare app files | `mail.williamsfyi.com/manifest.webmanifest`, `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, `/api/branding/icon` | **Bypass**: Everyone | none | ⚠️ Not working: manifest and `icon-192.png` still show the sign-in page |
+| Mailflare | `mail.williamsfyi.com` (no path) | Allow: the four family addresses | **One-time PIN** (plus Cloudflare, optional) | ⚠️ Not in front of the app any more: `https://mail.williamsfyi.com/` opens without a sign-in. The bypass below is matching the whole hostname |
+| Mailflare app files | `mail.williamsfyi.com/manifest.webmanifest`, `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, `/api/branding/icon` | **Bypass**: Everyone | none | ✅ All five files load without a login; manifest is dark (`#202124`) |
 
-How to fix the two ⚠️ rows:
+How to fix the ⚠️ row (and set up One-time PIN if not done):
 
 1. **One-time PIN:** Zero Trust → Settings → Authentication → Login methods → Add new → **One-time PIN**.
    Then open the Mailflare Access application → Login methods → tick **One-time PIN**. Save.
@@ -36,6 +36,10 @@ How to fix the two ⚠️ rows:
    Policy: action **Bypass**, include **Everyone**. Save. A more specific path wins over the main app,
    so these five files become public and everything else stays behind the login.
    Check: open `https://mail.williamsfyi.com/manifest.webmanifest` in a private window; it should show JSON, not a sign-in page.
+3. **If the whole app opens without a sign-in:** the bypass is matching the whole hostname. In the bypass application,
+   remove any destination row whose path is empty (every row must have one of the five paths), and in the main Mailflare
+   application make sure its only policy is the **Allow** for the family addresses (no Bypass or Everyone policy there).
+   Check: `https://mail.williamsfyi.com/` in a private window must show the Access sign-in page again.
 
 ## Worker variables and secrets
 
@@ -43,8 +47,8 @@ Workers → `mailflare-email-relay` → Settings → Variables and Secrets.
 
 | Name | Type | Expected value | Status from outside |
 | --- | --- | --- | --- |
-| `ACCESS_TEAM_DOMAIN` | Text | `williamsfyi.cloudflareaccess.com` | Cannot check until you sign in through Access |
-| `ACCESS_AUD` | Text | Access app → Mailflare → Overview → **Application Audience (AUD) Tag** | Cannot check until you sign in through Access |
+| `ACCESS_TEAM_DOMAIN` | Text | `williamsfyi.cloudflareaccess.com` | ✅ Set (`/load-more` answers 401, not 503) |
+| `ACCESS_AUD` | Text | Access app → Mailflare → Overview → **Application Audience (AUD) Tag** | ✅ Set (`/load-more` answers 401, not 503); value confirmed once pull-up works after signing in |
 | `WORKER_ORIGIN` | Text | `https://actions.williamsfyi.com` | Check with a test email (buttons appear and work) |
 | `MAILFLARE_URL` | Text | Mailflare's address, starting `https://` | |
 | `NTFY_URL` | Text | ntfy server, starting `https://` | |
