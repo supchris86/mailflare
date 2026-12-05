@@ -19,6 +19,7 @@ the Worker will not serve mail until they are done.
 | `vps/` | Caddy and ntfy config templates for the VPS |
 | `tools/` | Secret generator, Pebble token maker, pre-commit secret scanner |
 | `SECURITY.md` | Security model, setup checklist, rotation |
+| `docs/cloudflare-setup.md` | Record of the live Cloudflare setup, what is verified, quick tests, backups |
 
 ## How the stack fits together
 
@@ -27,7 +28,7 @@ Incoming mail ──► Cloudflare Email Routing ──► Worker (email) ──
                                                    │
                                                    └──► ntfy on VPS (deny-all, behind Caddy) ──► phone, desktop, Pebble
                                                                                                    │ signed button taps
-Web app (PWA) ──► Cloudflare Access ──► Worker on mail.williamsfyi.com ──► Mailflare        ◄─────┘ actions.williamsfyi.com
+Web app (PWA) ──► Worker on mail.williamsfyi.com (checks the Mailflare login) ──► Mailflare        ◄─────┘ actions.williamsfyi.com
 Cron (every minute) ──► Worker (scheduled) ──► clears stale ntfy notifications
 Mailflare webhook ──► actions.williamsfyi.com/mailflare-sync (SYNC_SECRET) ──► clears or deletes notifications
 ```
@@ -43,9 +44,9 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 
 | Route | Host | Method | Auth |
 | --- | --- | --- | --- |
-| `/load-more` | mail.williamsfyi.com | GET | Cloudflare Access JWT; mailbox from the JWT |
-| `/pwa-action` | mail.williamsfyi.com | POST | Access JWT + same-origin check |
-| anything else | mail.williamsfyi.com | any | Access, then Mailflare's login; Worker injects the gesture script |
+| `/load-more` | mail.williamsfyi.com | GET | Mailflare login (`ep_session`, checked with Mailflare); mailbox from the login |
+| `/pwa-action` | mail.williamsfyi.com | POST | Mailflare login + same-origin check |
+| anything else | mail.williamsfyi.com | any | Mailflare's login; Worker injects the gesture script |
 | `/mail-action` | actions.williamsfyi.com | POST | Per-message signature |
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
@@ -64,8 +65,8 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `NTFY_URL` | plain | ntfy server (https only) |
 | `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
 | `WORKER_ORIGIN` | plain | Where notification buttons point, e.g. `https://actions.williamsfyi.com` |
-| `ACCESS_TEAM_DOMAIN` | plain | `<team>.cloudflareaccess.com` |
-| `ACCESS_AUD` | plain | AUD tag of the Access app for mail.williamsfyi.com |
+| `ACCESS_TEAM_DOMAIN` | plain | Optional fallback: `<team>.cloudflareaccess.com` |
+| `ACCESS_AUD` | plain | Optional fallback: AUD tag of an Access app, if one is ever used |
 | `INBOUND_WEBHOOK_SECRET` | secret | Signs inbound mail to Mailflare |
 | `ACTION_SECRET` | secret | Signs notification buttons |
 | `SYNC_SECRET` | secret | Mailflare outbound webhook |

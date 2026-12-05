@@ -9,9 +9,9 @@ No setup is unbreakable, but every path into the mail now needs a valid identity
 | Route | Who may call it | How it is checked | If not configured |
 | --- | --- | --- | --- |
 | Inbound email | Cloudflare Email Routing | Signed to Mailflare with `INBOUND_WEBHOOK_SECRET` (HMAC-SHA256) | Mail is not relayed (Cloudflare retries) |
-| `mail.williamsfyi.com/*` (web app) | Family members | Cloudflare Access login, then Mailflare's own login | Access blocks the hostname |
-| `/load-more` | Signed-in family member | Access JWT verified in the Worker (RS256, issuer, audience, expiry). Mailbox comes from the JWT email, never from the URL | `503` |
-| `/pwa-action` | Signed-in family member, from the app's own pages | Access JWT + `Origin` must be `https://mail.williamsfyi.com` + POST only | `503` |
+| `mail.williamsfyi.com/*` (web app) | Family members | Mailflare's own login, with its 2-factor | Mailflare shows its sign-in page |
+| `/load-more` | Signed-in family member | The Worker asks Mailflare (`/api/auth/me`) who owns the `ep_session` login cookie; refused unless Mailflare confirms a family mailbox. Mailbox comes from that login, never from the URL | `401` |
+| `/pwa-action` | Signed-in family member, from the app's own pages | Same Mailflare login check + `Origin` must be `https://mail.williamsfyi.com` + POST only | `401` |
 | `/mail-action` | ntfy / Pebble buttons | Per-message HMAC signature over action, mailbox, message id and expiry (30 days). Changing any part breaks it | `503` |
 | `/open` | Notification links | Same per-message signature. Always redirects to the app's fixed address | Redirect only |
 | `/mailflare-sync` | Mailflare's outbound webhook | `SYNC_SECRET` (its own secret), constant-time compare, 64 KB body limit | `503` |
@@ -37,12 +37,9 @@ The new Worker refuses requests until these are done, so set them up before you 
 
 1. **Rotate the old action secret.** The old `ACTION_SECRET` was sent inside every notification, so treat it as exposed.
    Run `node tools/new-secrets.mjs` and use the new values below. Old notification buttons stop working; new mail gets new buttons.
-2. **Cloudflare Access for the web app.** In Cloudflare Zero Trust → Access → Applications, add a self-hosted app for
-   `mail.williamsfyi.com`. Policy: Allow, Emails = the four family addresses. Login method: One-time PIN.
-   Copy the app's **AUD tag** and your team domain (`<team>.cloudflareaccess.com`) into `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`.
-   Then add a second Access application on the same hostname with paths `manifest.webmanifest`, `icon-192.png`,
-   `icon-512.png` and `icon-maskable-512.png`, policy action **Bypass**, Everyone. These files hold no mail; Android
-   needs to read them without a login to update the installed app's colours and icon.
+2. **Sign-in is Mailflare's own.** Turn on 2-factor for every family account in Mailflare. No Cloudflare Access app is needed
+   in front of `mail.williamsfyi.com`; if one exists, remove it (see `docs/cloudflare-setup.md`). The Worker still accepts an
+   Access login as a fallback if `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set, but nothing depends on it.
 3. **Actions hostname.** Add `actions.williamsfyi.com` as a custom domain for the Worker (see `wrangler.toml.example`).
    Do **not** put it behind Access: ntfy and Mailflare call it. Set `WORKER_ORIGIN = https://actions.williamsfyi.com`.
 4. **Secrets.** `npx wrangler secret put` each of: `ACTION_SECRET`, `SYNC_SECRET`, `PINS_SECRET`, `INBOUND_WEBHOOK_SECRET`,
@@ -53,7 +50,7 @@ The new Worker refuses requests until these are done, so set them up before you 
 7. **ntfy.** Apply `vps/ntfy/server.yml.example` (`auth-default-access: deny-all`) and give each person read-only access to their own topic.
    Rotate `NTFY_TOKEN` while you are there.
 8. **Deploy:** `cd worker && npx wrangler deploy`.
-9. **Check it:** open `https://mail.williamsfyi.com/load-more` in a private window. It should ask you to sign in through Access.
+9. **Check it:** open `https://mail.williamsfyi.com/load-more` in a private window. It should answer `401 Unauthorized`; signed in to Mailflare on your phone, pull-up should load 15 more.
    Pull up in the app to load more; swipe to archive; tap a notification button.
 
 ## Keeping it that way
@@ -63,7 +60,7 @@ The new Worker refuses requests until these are done, so set them up before you 
 - **Your computer:** turn on BitLocker (Settings → Privacy & security → Device encryption) so the Documents\Mailflare folder is encrypted at rest.
 - **Rotate** `ACTION_SECRET`, `SYNC_SECRET`, `PINS_SECRET` and `NTFY_TOKEN` at least yearly, and right away if one might have leaked.
   Rotating `ACTION_SECRET` voids every notification button; rotating `PINS_SECRET` voids every Pebble token.
-- **Removing someone's access:** remove their address from the Access policy and from `FAMILY` in `WORKER.js`, delete their JMAP token secret, and revoke their ntfy user.
+- **Removing someone's access:** remove their Mailflare account, remove their address from `FAMILY` in `WORKER.js`, delete their JMAP token secret, and revoke their ntfy user.
 
 ## Reporting a problem
 
