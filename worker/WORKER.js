@@ -3,8 +3,10 @@
  *
  * SECURITY MODEL: deny by default.
  *  - Every route that reads or changes mail must prove who is asking. Anything that cannot is refused.
- *  - Web app routes (/load-more, /pwa-action) require a valid Cloudflare Access JWT. The mailbox comes
- *    from the verified Access identity, never from a URL parameter.
+ *  - Web app routes (/load-more, /pwa-action) require a valid Mailflare login: the Worker asks Mailflare
+ *    (/api/auth/me) who owns the request's ep_session cookie, so Mailflare's own sign-in and 2-factor are
+ *    the gate. The mailbox comes from that verified login, never from a URL parameter.
+ *    (A Cloudflare Access JWT is also accepted if Access is ever put back in front of the app.)
  *  - Notification buttons carry a per-message HMAC signature that expires. The shared secret never
  *    leaves the Worker.
  *  - Pebble timeline pins use a per-mailbox token, so one leaked token exposes one mailbox's pins only.
@@ -29,6 +31,10 @@ const MAX_OFFSET = 10_000;
 const BUTTON_TTL_SECONDS = 30 * 24 * 60 * 60; // notification buttons work for 30 days
 const ACCESS_CERT_TTL_MS = 60 * 60 * 1000; // re-fetch Access signing keys hourly
 const CLOCK_SKEW_SECONDS = 60;
+const SESSION_COOKIE = "ep_session"; // Mailflare's login cookie
+const SESSION_RE = /^[A-Za-z0-9._~+\/=-]{16,512}$/;
+const SESSION_CACHE_MS = 60 * 1000; // re-ask Mailflare at most once a minute per session
+const SESSION_CHECK_TIMEOUT_MS = 5000;
 
 const EMAIL_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const HEX64_RE = /^[0-9a-f]{64}$/;
@@ -172,6 +178,70 @@ function getFamilyRoute(env, recipient) {
     topic: (entry.topicEnv && env[entry.topicEnv]) || entry.topicDefault,
     jmapToken: env[entry.jmapEnv] || null
   };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Mailflare session verification (the app's own login, including its 2-factor)
+// ---------------------------------------------------------------------------------------------
+
+const sessionCache = new Map(); // sha256(token) -> { user, expires }
+
+function readCookie(request, name) {
+  const header = request.headers.get("Cookie") || "";
+  for (const part of header.split(";")) {
+    const i = part.indexOf("=");
+    if (i === -1) continue;
+    if (part.slice(0, i).trim() === name) return part.slice(i + 1).trim();
+  }
+  return null;
+}
+
+/**
+ * Returns the family mailbox address that owns this request's Mailflare session, or null.
+ * Asks Mailflare's own /api/auth/me with only the session cookie, so a session that is not fully signed in
+ * (wrong password, unfinished 2-factor, expired, signed out) is refused by Mailflare itself.
+ */
+async function verifyMailflareSession(request) {
+  const token = readCookie(request, SESSION_COOKIE);
+  if (!token || !SESSION_RE.test(token)) return null;
+
+  const key = toHex(await crypto.subtle.digest("SHA-256", enc.encode(token)));
+  const cached = sessionCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.user;
+
+  let user = null;
+  try {
+    const res = await fetch(APP_ORIGIN + "/api/auth/me", {
+      method: "GET",
+      headers: { Cookie: SESSION_COOKIE + "=" + token, Accept: "application/json" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS)
+    });
+    if (res.status === 200) {
+      const body = await res.json();
+      const route = getFamilyRoute({}, body && body.user && body.user.email);
+      user = route ? route.address : null;
+      if (!route && body && body.user) console.error("Signed-in Mailflare user is not a family mailbox");
+    }
+  } catch (err) {
+    console.error("Mailflare session check failed:", err && err.message);
+    return null; // do not cache failures
+  }
+
+  if (sessionCache.size > 500) sessionCache.clear();
+  sessionCache.set(key, { user, expires: Date.now() + SESSION_CACHE_MS });
+  return user;
+}
+
+/** Who is signed in to the web app: Mailflare's session first, Cloudflare Access as a fallback. */
+async function verifyAppUser(request, env) {
+  const fromSession = await verifyMailflareSession(request);
+  if (fromSession) return fromSession;
+  if (request.headers.get("Cf-Access-Jwt-Assertion")) {
+    const access = await verifyAccess(request, env);
+    if (access.configured && access.user) return access.user;
+  }
+  return null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -424,20 +494,19 @@ export default {
 
 async function handleAppHost(request, env, url) {
   if (url.pathname === "/load-more" || url.pathname === "/pwa-action") {
-    const access = await verifyAccess(request, env);
-    if (!access.configured) return notConfigured();
-    if (!access.user) return deny();
+    const user = await verifyAppUser(request, env);
+    if (!user) return deny();
 
     if (url.pathname === "/load-more") {
       if (request.method !== "GET") return methodNotAllowed("GET");
-      return loadMore(env, url, access.user);
+      return loadMore(env, url, user);
     }
 
     if (request.method !== "POST") return methodNotAllowed("POST");
     // CSRF: only the app's own pages may call this.
     if (request.headers.get("Origin") !== APP_ORIGIN) return forbidden();
     if ((request.headers.get("Sec-Fetch-Site") || "same-origin") !== "same-origin") return forbidden();
-    return pwaAction(env, url, access.user);
+    return pwaAction(env, url, user);
   }
 
   if (url.pathname === "/manifest.webmanifest" && request.method === "GET") return proxyManifest(request);
@@ -912,7 +981,7 @@ async function reconcileFamilyInbox(env, limit = 10) {
 
 // ---------------------------------------------------------------------------------------------
 // Script injected into the Mailflare web app (pull down, pull up, swipe)
-// The mailbox is never sent from the page: the Worker takes it from the verified Access identity.
+// The mailbox is never sent from the page: the Worker takes it from the verified Mailflare login.
 // ---------------------------------------------------------------------------------------------
 
 const PWA_SCRIPT = [
