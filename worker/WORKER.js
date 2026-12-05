@@ -718,7 +718,12 @@ async function handleMailAction(request, env, url) {
  */
 async function handleAi(request, env, url) {
   if (url.hostname === APP_HOST) return notFound();
-  if (!env.AI || !env.AI_PROXY_SECRET || env.AI_PROXY_SECRET.length < 32) return notConfigured();
+  // env.AI must be the Workers AI binding (Settings > Bindings), not a variable or secret that happens to be named AI.
+  if (!env.AI || typeof env.AI.run !== "function") {
+    console.error("Workers AI binding missing: add a Workers AI binding named AI (a secret or variable called AI does not work)");
+    return json({ error: { message: "Workers AI binding missing on the Worker", type: "server_error" } }, 503);
+  }
+  if (!env.AI_PROXY_SECRET || env.AI_PROXY_SECRET.length < 32) return notConfigured();
 
   const auth = request.headers.get("Authorization") || "";
   const presented = auth.startsWith("Bearer ") ? auth.slice(7) : "";
@@ -753,8 +758,9 @@ async function handleAi(request, env, url) {
   try {
     result = await env.AI.run(body.model, input);
   } catch (err) {
-    console.error("Workers AI error:", err && err.name);
-    return json({ error: { message: "The model is unavailable right now", type: "server_error" } }, 502);
+    const failure = describeAiError(err);
+    console.error("Workers AI error:", failure.code || "-", failure.detail);
+    return json({ error: { message: failure.message, type: failure.type, code: failure.code || null } }, failure.status);
   }
 
   if (result instanceof ReadableStream) {
@@ -764,6 +770,31 @@ async function handleAi(request, env, url) {
     });
   }
   return json(toChatCompletion(result, body.model));
+}
+
+/**
+ * Turn a Workers AI failure into an answer Mailflare can show and act on. Workers AI messages start with a
+ * numeric code (for example "3040: Capacity temporarily exceeded"). Only the code and a short, single-line
+ * message go back to Mailflare's server and the log; never the request or the mail in it.
+ */
+function describeAiError(err) {
+  const raw = String((err && err.message) || "").replace(/\s+/g, " ").trim();
+  const match = /^(?:[A-Za-z]+Error:\s*)?(\d{4})\s*:?\s*(.*)$/.exec(raw);
+  const code = match ? match[1] : "";
+  const detail = (match ? match[2] : raw).slice(0, 200);
+  const out = (status, type, message) => ({ status, type, message, code, detail });
+
+  if (code === "4006" || /free allocation|neurons/i.test(raw))
+    return out(429, "insufficient_quota", "Workers AI daily free allowance (10,000 Neurons) is used up. It resets at 00:00 UTC, or move the Cloudflare account to Workers Paid.");
+  if (code === "3040" || /capacity/i.test(raw))
+    return out(503, "server_error", "Workers AI is busy right now (capacity). Try again in a minute.");
+  if (code === "3036" || code === "3007" || /rate limit|too many requests/i.test(raw))
+    return out(429, "rate_limit_exceeded", "Workers AI rate limit reached. Try again in a minute.");
+  if (/timed? ?out|timeout/i.test(raw))
+    return out(504, "server_error", "Workers AI took too long to answer. Try again.");
+  if (code && code.startsWith("5"))
+    return out(400, "invalid_request_error", "Workers AI refused the request (" + code + "): " + detail);
+  return out(502, "server_error", "The model is unavailable right now" + (code ? " (" + code + ")" : "") + (detail ? ": " + detail : ""));
 }
 
 /** Kimi on the binding answers in Chat Completions shape; older shapes ({ response, tool_calls }) are converted. */
@@ -925,6 +956,11 @@ function workerOriginFor(env) {
   try {
     const url = new URL(env.WORKER_ORIGIN);
     if (url.protocol !== "https:" || url.hostname === APP_HOST) return null; // buttons must not sit behind Access
+    // A typo such as "https://actions//williamsfyi.com" parses as host "actions"; refuse it rather than send broken buttons.
+    if (!url.hostname.includes(".") || (url.pathname !== "/" && url.pathname !== "")) {
+      console.error("WORKER_ORIGIN is not a plain https://host address; notification buttons are off until it is fixed");
+      return null;
+    }
     return url.origin;
   } catch {
     return null;

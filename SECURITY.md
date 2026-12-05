@@ -76,5 +76,8 @@ Mailflare's assistant runs on Cloudflare Workers AI through this Worker's `AI` b
 3. In Mailflare → AI provider: Provider **OpenAI-compatible provider**, template **Custom endpoint**,
    API base URL `https://actions.williamsfyi.com/ai/v1`, API key = the same `AI_PROXY_SECRET`, model `@cf/moonshotai/kimi-k2.5`.
 
+`AI` must be a **Workers AI binding** (Settings → Bindings → Add binding → Workers AI, variable name `AI`), not a secret or
+variable called `AI`; the endpoint answers `503 Workers AI binding missing` otherwise.
+
 The model allowlist means a leaked key can only run Kimi K2.5, never a more expensive model. Rotate `AI_PROXY_SECRET`
 in both places at once if it might have leaked. Usage is billed to the Cloudflare account (10,000 free Neurons a day).
