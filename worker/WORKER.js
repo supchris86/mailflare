@@ -113,6 +113,18 @@ function mailflareBase(env) {
   return trimSlash(url.origin + url.pathname);
 }
 
+/**
+ * ntfy runs in the background now that Mailflare's own Web Push does the alerting: low priority (2) shows the
+ * notification in ntfy with no sound or vibration, and Pebble pins and action buttons keep working.
+ * NTFY_PRIORITY (1 = min, 3 = default, 4 = high, 5 = urgent) overrides it.
+ */
+const DEFAULT_NTFY_PRIORITY = 2;
+
+function ntfyPriority(env) {
+  const n = Number.parseInt(env.NTFY_PRIORITY || "", 10);
+  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : DEFAULT_NTFY_PRIORITY;
+}
+
 function ntfyBase(env) {
   if (!env.NTFY_URL || !env.NTFY_TOKEN) return null;
   const url = new URL(env.NTFY_URL);
@@ -898,7 +910,7 @@ async function sendNtfyNotification(message, env, base) {
         ...(seqId ? { sequence_id: seqId } : {}),
         title: from,
         message: subject,
-        priority: 4,
+        priority: ntfyPriority(env),
         actions
       })
     });
