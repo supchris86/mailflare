@@ -71,6 +71,7 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `MAILFLARE_URL` | plain | Mailflare base URL (https only) |
 | `NTFY_URL` | plain | ntfy server (https only) |
 | `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
+| `NTFY_PRIORITY` | plain | Optional, 1–5. Default 2 (low: no sound or vibration), since Mailflare's Web Push does the alerting |
 | `WORKER_ORIGIN` | plain | Where notification buttons point, e.g. `https://actions.williamsfyi.com` |
 | `ACCESS_TEAM_DOMAIN` | plain | Optional fallback: `<team>.cloudflareaccess.com` |
 | `ACCESS_AUD` | plain | Optional fallback: AUD tag of an Access app, if one is ever used |
@@ -105,3 +106,10 @@ Serve `site/` at the root of williamsfyi.com with Caddy (`vps/Caddyfile.example`
 
 - The cron job re-clears already-read notifications each minute (about 40 harmless extra ntfy calls a minute).
 - The gesture script depends on Mailflare's page structure; a Mailflare update can break pull-up until the selectors are adjusted.
+
+## Notifications: Web Push first, ntfy in the background
+
+Mailflare's own Web Push does the alerting (Settings → Inbox → Notifications, after `VAPID_*` keys are set on
+Mailflare's server). The Worker still sends every new email to ntfy, at low priority (2): it shows in ntfy with no
+sound or vibration, and Pebble pins and the Mark read / Archive / Delete buttons keep working. Set `NTFY_PRIORITY`
+to 3 or 4 to make ntfy ring again.
