@@ -19,6 +19,10 @@ routes = [
   { pattern = "actions.williamsfyi.com", custom_domain = true }
 ]
 
+# Workers AI for Mailflare's assistant (served at https://actions.williamsfyi.com/ai/v1).
+[ai]
+binding = "AI"
+
 [triggers]
 crons = ["* * * * *"]
 
@@ -38,6 +42,7 @@ ACCESS_AUD = "YOUR-ACCESS-APPLICATION-AUD-TAG"   # Access app > Mailflare > Over
 #   ACTION_SECRET            signs notification buttons (never leaves the Worker)
 #   SYNC_SECRET              Mailflare outbound webhook only
 #   PINS_SECRET              derives one Pebble pins token per mailbox
+#   AI_PROXY_SECRET          Mailflare's AI settings use it as the API key for /ai/v1 (Workers AI)
 #   NTFY_TOKEN               ntfy publish/clear/delete
 #   MAILFLARE_JMAP_TOKEN     JMAP token, chris@
 #   JMAP_TOKEN_SARAH         JMAP token, sarah@

@@ -36,6 +36,7 @@ Incoming mail ──► Cloudflare Email Routing ──► Worker (email) ──
 Web app (PWA) ──► Worker on mail.williamsfyi.com (checks the Mailflare login) ──► Mailflare        ◄─────┘ actions.williamsfyi.com
 Cron (every minute) ──► Worker (scheduled) ──► clears stale ntfy notifications
 Mailflare webhook ──► actions.williamsfyi.com/mailflare-sync (SYNC_SECRET) ──► clears or deletes notifications
+Mailflare assistant ──► actions.williamsfyi.com/ai/v1 (AI_PROXY_SECRET) ──► Workers AI binding (Kimi K2.5)
 ```
 
 ## Worker entry points
@@ -56,6 +57,7 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
 | `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
+| `/ai/v1/models`, `/ai/v1/chat/completions` | actions.williamsfyi.com | GET, POST | `AI_PROXY_SECRET` (Mailflare's AI settings); Kimi K2.5 only |
 
 **`scheduled`** runs every minute and clears or deletes notifications for the 10 newest messages per mailbox
 that were read, moved or trashed.
@@ -76,6 +78,8 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `ACTION_SECRET` | secret | Signs notification buttons |
 | `SYNC_SECRET` | secret | Mailflare outbound webhook |
 | `PINS_SECRET` | secret | Derives per-mailbox Pebble tokens |
+| `AI_PROXY_SECRET` | secret | API key Mailflare's AI settings use for `/ai/v1` |
+| `AI` | binding | Workers AI (`[ai] binding = "AI"` in `wrangler.toml`) |
 | `NTFY_TOKEN` | secret | ntfy publish, clear and delete |
 | `MAILFLARE_JMAP_TOKEN`, `JMAP_TOKEN_SARAH`, `JMAP_TOKEN_OLIVIA`, `JMAP_TOKEN_DOM` | secret | JMAP tokens per mailbox |
 
@@ -83,7 +87,7 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 
 ```sh
 git config core.hooksPath .githooks       # once per clone: blocks commits that contain secrets
-node tools/new-secrets.mjs                # fresh ACTION_SECRET, SYNC_SECRET, PINS_SECRET
+node tools/new-secrets.mjs                # fresh ACTION_SECRET, SYNC_SECRET, PINS_SECRET, AI_PROXY_SECRET
 cd worker
 cp wrangler.toml.example wrangler.toml    # fill in Access and hostnames
 npx wrangler secret put ACTION_SECRET     # repeat for every secret above

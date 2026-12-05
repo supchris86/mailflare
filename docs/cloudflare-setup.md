@@ -46,6 +46,8 @@ Workers → `mailflare-email-relay` → Settings → Variables and Secrets.
 | `PINS_SECRET` | Secret | new value from `tools/new-secrets.mjs` | ✅ Set (`/timeline-pins` answers 401, not 503) |
 | `INBOUND_WEBHOOK_SECRET` | Secret | same value as in Mailflare | |
 | `NTFY_TOKEN` | Secret | ntfy token | |
+| `AI_PROXY_SECRET` | Secret | new value from `tools/new-secrets.mjs`; the same value goes in Mailflare's AI settings as the API key | `/ai/v1/models` answers 401 without it, not 503 |
+| `AI` | Binding (Workers AI) | from `[ai] binding = "AI"` in `wrangler.toml`, or Settings → Bindings → Workers AI | |
 | `MAILFLARE_JMAP_TOKEN`, `JMAP_TOKEN_SARAH`, `JMAP_TOKEN_OLIVIA`, `JMAP_TOKEN_DOM` | Secret | JMAP tokens | |
 
 Text values are applied as soon as you save; no redeploy is needed.
