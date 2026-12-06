@@ -784,6 +784,72 @@
     for (var n in byName) if (byName[n].length > 1) out.push(byName[n].sort(function (a, b) { return (b.lastSeenAt || 0) - (a.lastSeenAt || 0); }));
     return out.sort(function (a, b) { return displayName(a[0]).localeCompare(displayName(b[0])); });
   }
+  function hiddenEmails() {
+    var out = [];
+    for (var e in S.doc.people) {
+      var p = S.doc.people[e];
+      if (!p || !p.hidden || p.mergedInto || p.favorite) continue;
+      if (p.deletedAt && !S.byEmail[e]) continue; // already deleted, and Mailflare hasn't added them back
+      out.push(e);
+    }
+    return out;
+  }
+  /** A centred "are you sure" popup. Resolves true only on the red button. */
+  function confirmBox(title, body, okText) {
+    return new Promise(function (resolve) {
+      var scrim = h("div", { class: "mfc-scrim mfc-center", role: "presentation" });
+      function done(v) { scrim.remove(); document.removeEventListener("keydown", onKey, true); resolve(v); }
+      function onKey(e) { if (e.key === "Escape") { e.stopPropagation(); done(false); } }
+      var cancel = h("button", { type: "button", class: "mfc-btn2", "data-mfc": "confirm-cancel", text: "Cancel", onclick: function () { done(false); } });
+      var ok = h("button", { type: "button", class: "mfc-btn2 red", "data-mfc": "confirm-ok", text: okText, onclick: function () { done(true); } });
+      scrim.appendChild(h("div", { class: "mfc-confirm", role: "alertdialog", "aria-modal": "true", "aria-label": title },
+        h("h3", { text: title }), (Array.isArray(body) ? body : [body]).map(function (t) { return h("p", { text: t }); }),
+        h("div", { class: "btns" }, cancel, ok)));
+      scrim.addEventListener("mousedown", function (e) { if (e.target === scrim) done(false); });
+      document.addEventListener("keydown", onKey, true);
+      document.body.appendChild(scrim);
+      cancel.focus();
+    });
+  }
+  /**
+   * Remove contacts from Mailflare for good, after a confirm. Blocked senders are kept (deleting would unblock them).
+   * Each one stays marked hidden here, so if they write again and Mailflare adds them back, they stay out of the list.
+   */
+  function deleteForGood(emails, noun, after) {
+    emails = emails.map(lc).filter(function (e, i, a) { return e && a.indexOf(e) === i && FAMILY.indexOf(e) < 0; });
+    if (!emails.length) return;
+    var n = emails.length, word = noun + (n === 1 ? "" : "s");
+    confirmBox("Delete " + n + " " + word + "?", [
+      "They'll be removed from Mailflare for good: their names, photos and imported details go, and Mail stops suggesting them. This can't be undone.",
+      "Your email isn't touched. Blocked senders are skipped so they stay blocked, and anyone who writes to you again comes back as a new contact, still hidden."
+    ], "Delete " + n).then(function (yes) {
+      if (!yes) return;
+      if (after) after();
+      var i = 0, deleted = 0, skipped = 0, failed = 0;
+      toast("Deleting " + n + "…");
+      function worker() {
+        if (i >= emails.length) return Promise.resolve();
+        var e = emails[i++];
+        var known = S.byEmail[e];
+        var check = known ? Promise.resolve(known) : api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: e }).toString()).then(function (r) { return r.contact || {}; }).catch(function () { return {}; });
+        return check.then(function (c) {
+          if (c.blocked) { skipped++; return; }
+          return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: e }).toString(), { method: "DELETE" }).then(function () {
+            deleted++;
+            var p = S.doc.people[e] || {};
+            p.hidden = true; p.favorite = false; p.groups = []; delete p.card; p.deletedAt = now(); p.updated = now();
+            S.doc.people[e] = p;
+            if (deleted % 25 === 0) toast("Deleted " + deleted + " of " + n + "…");
+          }).catch(function () { failed++; });
+        }).then(worker);
+      }
+      return Promise.all([worker(), worker(), worker(), worker()]).then(function () {
+        saveSoon();
+        refreshMailflareList();
+        toast("Deleted " + deleted + " " + noun + (deleted === 1 ? "" : "s") + (skipped ? ", kept " + skipped + " blocked" : "") + (failed ? ", " + failed + " couldn't be deleted" : ""));
+      });
+    });
+  }
   function openCleanup() {
     var auto = everyone().filter(function (c) { return !isHidden(c.email) && !mergedInto(c.email) && !isFavorite(c.email) && looksAutomated(c); });
     var dupes = duplicates();
@@ -792,7 +858,7 @@
     var s = sheet("Clean up", { action: "Apply", wide: true, onAction: apply });
     function draw() {
       s.body.innerHTML = "";
-      s.body.appendChild(h("p", { class: "mfc-note", text: "Nothing is deleted from Mailflare. Hidden contacts stay available (⋯ → Show hidden contacts), Mail still suggests them, and merges can be undone from the contact card." }));
+      s.body.appendChild(h("p", { class: "mfc-note", text: "Apply only hides and merges: hidden contacts stay available (⋯ → Show hidden contacts), Mail still suggests them, and merges can be undone from the contact card. Delete removes contacts from Mailflare for good, after you confirm." }));
       var a = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Automated senders (" + auto.length + ")" }));
       if (!auto.length) a.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", style: "color:var(--mfc-sub)", text: "None found." })));
       else {
@@ -803,8 +869,21 @@
             h("input", { type: "checkbox", class: "mfc-check", checked: !!pickAuto[c.email], onchange: function (e) { pickAuto[c.email] = e.target.checked; } }),
             h("span", null, displayName(c) !== c.email ? displayName(c) + " · " : "", h("small", { text: c.email }))));
         });
+        a.appendChild(h("button", { type: "button", class: "mfc-add mfc-danger", "data-mfc": "delete-auto", onclick: function () {
+          var picked = auto.filter(function (c) { return pickAuto[c.email]; }).map(function (c) { return c.email; });
+          if (!picked.length) { toast("Select some senders first"); return; }
+          deleteForGood(picked, "selected automated sender", function () { s.close(); });
+        } }, icon("minus"), "Delete selected from Mailflare…"));
       }
       s.body.appendChild(a);
+      // Contacts already hidden: delete them from Mailflare altogether.
+      var hiddenNow = hiddenEmails();
+      var hg = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Hidden contacts (" + hiddenNow.length + ")" }));
+      if (!hiddenNow.length) hg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", style: "color:var(--mfc-sub)", text: "None hidden." })));
+      else hg.appendChild(h("button", { type: "button", class: "mfc-add mfc-danger", "data-mfc": "delete-hidden", onclick: function () {
+        deleteForGood(hiddenEmails(), "hidden contact", function () { s.close(); });
+      } }, icon("minus"), "Delete all " + hiddenNow.length + " hidden contacts from Mailflare…"));
+      s.body.appendChild(hg);
       var d = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Duplicates (" + dupes.length + ")" }));
       if (!dupes.length) d.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", style: "color:var(--mfc-sub)", text: "None found." })));
       dupePick.forEach(function (dp, gi) {
