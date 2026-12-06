@@ -59,7 +59,8 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
 | `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
 | `/__app-login` | mail.williamsfyi.com | GET | Mailflare login; hands a sealed, 60-second sign-in to notes / clock |
-| `/tasks-notes`, `/clock` | mail.williamsfyi.com | GET | 301 to the app's own host |
+| `/tasks-notes`, `/clock`, `/calendar`, `/drive`, `/contacts` | mail.williamsfyi.com | GET | 301 to the app's own host |
+| everything | calendar. / drive. / contacts.williamsfyi.com | any | That app's Mailflare pages with the app's own login cookie; `/api/*` passed to Mailflare |
 | everything | notes.williamsfyi.com | any | Tasks & Notes; `/api/*` passed to Mailflare with the app's own login cookie |
 | everything | clock.williamsfyi.com | any | Clock (`/clock/api/*`); `/api/*` passed to Mailflare like notes |
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
@@ -140,15 +141,25 @@ If an action fails (for example the login expired), a "Could not…" notice link
 
 ## Separate apps on their own hosts
 
-Mail, Tasks & Notes and Clock each live on their own hostname, the way Gmail, Calendar and Keep do:
+Each app lives on its own hostname, the way Gmail, Calendar and Keep do:
 
-- `mail.williamsfyi.com`: Mailflare (inbox, Calendar, Drive, Contacts)
+- `mail.williamsfyi.com`: Mailflare's inbox
+- `calendar.williamsfyi.com`: Mailflare's Calendar (and booking pages)
+- `drive.williamsfyi.com`: Mailflare's Drive
+- `contacts.williamsfyi.com`: Mailflare's Contacts
 - `notes.williamsfyi.com`: Tasks & Notes
 - `clock.williamsfyi.com`: Clock
 
-A browser lets one site install only one app at its root, so separate hosts are what let all three install as
-independent apps with their own icon, window, service worker and notifications. The apps menu in each one opens
-the others in their own installed app (or a new tab). The old `/tasks-notes` and `/clock` addresses redirect.
+A browser lets one site install only one app at its root, so separate hosts are what let each one install as an
+independent app with its own icon, window, service worker and notifications. The apps menu in each one opens the
+others in their own installed app (or a new tab). The old `/calendar`, `/drive`, `/contacts`, `/tasks-notes` and
+`/clock` addresses on Mail redirect. Public share and booking links (`/d/…`, `/c/…`, `/book/…`) stay on Mail.
+
+**Calendar, Drive and Contacts** are Mailflare's own pages, served on their host by the Worker: only that app's
+pages (any other Mailflare page goes to the app it belongs to), plus Mailflare's API, live updates (WebSocket),
+scripts and styles. Each has its own manifest and icon (`worker/calendar-icons`, `worker/drive-icons`,
+`worker/contacts-icons`; `icon.svg` is the source, the PNGs are rendered from it and embedded by
+`tools/build-tasks-notes.mjs`). Inside Mailflare's pages, a link to another app's page opens that app.
 
 **Sign-in.** There is still only Mailflare's login. When you open notes or clock without a session, it sends you
 to `mail.williamsfyi.com/__app-login`, which checks your Mailflare login and returns a sealed, single-use hand-off
@@ -156,10 +167,10 @@ to `mail.williamsfyi.com/__app-login`, which checks your Mailflare login and ret
 then keeps its own copy of the Mailflare session cookie, only on its own host. Calls to `/api/*` on notes and clock
 are passed to Mailflare unchanged after a same-origin check, so Drive, the Assistant and sign-out work as before.
 
-**Setup.** The `notes.williamsfyi.com` and `clock.williamsfyi.com` custom domains are in `wrangler.deploy.toml`;
-deploying creates their DNS records and certificates. If `mail.williamsfyi.com` is behind Cloudflare Access, add
-the two new hosts to the same Access application. Apps installed from the old addresses should be removed and
-installed again from the new ones.
+**Setup.** The custom domains for all five app hosts are in `wrangler.deploy.toml`; deploying creates their DNS
+records and certificates. If `mail.williamsfyi.com` is ever put behind Cloudflare Access, add the other hosts to
+the same Access application. Apps installed from the old addresses should be removed and installed again from the
+new ones.
 
 ## Tasks & Notes
 

@@ -1,5 +1,6 @@
 // Embeds the app pages and their icons into worker/WORKER.js, so the Worker stays a single file to deploy:
-// worker/tasks-notes.html (+ worker/tasks-notes-icons) and worker/clock.html (+ worker/clock-icons).
+// worker/tasks-notes.html (+ worker/tasks-notes-icons), worker/clock.html (+ worker/clock-icons), and the
+// Calendar, Drive and Contacts app icons (worker/calendar-icons, worker/drive-icons, worker/contacts-icons).
 // Run after editing a page or its icons:  node tools/build-tasks-notes.mjs
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -27,7 +28,29 @@ function embed(worker, page, iconFolder, tag, htmlConst, iconsConst) {
   return worker.slice(0, a) + block + worker.slice(b);
 }
 
+function readIcons(iconFolder) {
+  const iconDir = join(root, "worker", iconFolder);
+  const icons = {};
+  for (const f of readdirSync(iconDir).sort()) {
+    if (f.endsWith(".png")) icons[f] = readFileSync(join(iconDir, f)).toString("base64");
+  }
+  icons["icon.svg"] = readFileSync(join(iconDir, "icon.svg"), "utf8");
+  return icons;
+}
+
+function embedAppIcons(worker) {
+  const all = {};
+  for (const app of ["calendar", "drive", "contacts"]) all[app] = readIcons(app + "-icons");
+  const start = "// <app-icons>", end = "// </app-icons>";
+  const a = worker.indexOf(start), b = worker.indexOf(end);
+  if (a < 0 || b < a) throw new Error("app-icons markers not found in WORKER.js");
+  const lineEnd = worker.indexOf("\n", a);
+  console.log("Embedded Calendar, Drive and Contacts icons into WORKER.js");
+  return worker.slice(0, lineEnd + 1) + "const APP_ICONS = " + JSON.stringify(all) + ";\n" + worker.slice(b);
+}
+
 let worker = readFileSync(workerPath, "utf8");
+worker = embedAppIcons(worker);
 worker = embed(worker, "tasks-notes.html", "tasks-notes-icons", "tasks-notes-html", "TASKS_NOTES_HTML", "TASKS_NOTES_ICONS");
 worker = embed(worker, "clock.html", "clock-icons", "clock-html", "CLOCK_HTML", "CLOCK_ICONS");
 writeFileSync(workerPath, worker);

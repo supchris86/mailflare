@@ -1078,9 +1078,9 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
       h("button", { type: "button", class: "mf-round", "aria-label": "Open apps menu", "aria-expanded": appsOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); appsOpen = !appsOpen; acctOpen = false; render(); } }, mfIcon("more", 20)),
       appsOpen ? h("div", { class: "mf-apps", role: "menu" },
         h("a", { href: MAIL + "/inbox", target: XT, rel: "noopener" }, mfIcon("inbox", 18), "Inbox"),
-        h("a", { href: MAIL + "/calendar", target: XT, rel: "noopener" }, mfIcon("calendar", 18), "Calendar"),
-        h("a", { href: MAIL + "/drive", target: XT, rel: "noopener" }, mfIcon("drive", 18), "Drive"),
-        h("a", { href: MAIL + "/contacts", target: XT, rel: "noopener" }, mfIcon("users", 18), "Contacts"),
+        h("a", { href: APPS.calendar || MAIL + "/calendar", target: XT, rel: "noopener" }, mfIcon("calendar", 18), "Calendar"),
+        h("a", { href: APPS.drive || MAIL + "/drive", target: XT, rel: "noopener" }, mfIcon("drive", 18), "Drive"),
+        h("a", { href: APPS.contacts || MAIL + "/contacts", target: XT, rel: "noopener" }, mfIcon("users", 18), "Contacts"),
         h("a", { href: APPS.notes, class: "on" }, icon("tasks", 18), "Tasks & Notes"),
         h("a", { href: APPS.clock, target: XT, rel: "noopener" }, miniClock(18), "Clock")) : null);
     var acct = h("div", { class: "mf-rel" },
