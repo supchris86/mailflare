@@ -185,10 +185,17 @@ fastest and slowest marked, digital and analog faces) and **Timer** (hours, minu
 Keys: **1**–**5** switch tabs, **/** searches, **Space** starts and stops the stopwatch.
 
 **Where it lives.** Each family member's clock is a Cloudflare Durable Object (`ClockStore`, binding `CLOCK` in
-`wrangler.toml`). It wakes itself at the exact time something is due, so alarms and timers ring with the app closed:
-the Worker sends an ntfy notification (priority 5) with **Snooze** and **Stop** buttons, which reach the phone and
-the Pebble. An open Clock page rings too, with its own tones. iOS behaviours kept: snooze is 9 minutes, a one-time
-alarm turns off after it rings, and a ring nobody answers stops after 15 minutes.
+`wrangler.toml`). It wakes itself at the exact time something is due, so alarms and timers ring with the app closed.
+iOS behaviours kept: snooze is 9 minutes, a one-time alarm turns off after it rings, and a ring nobody answers stops
+after 15 minutes. An open Clock page rings too, with its own tones.
+
+**Notifications: Chrome first, ntfy as the fallback.** Clock sends native Web Push (RFC 8291 encryption, VAPID) to
+every browser where you pressed **Turn On** (Clock also asks when you save an alarm, start a timer or set up Bedtime).
+They show as normal Chrome notifications with **Snooze** and **Stop**, stay up until answered, and on Android also
+show on the Pebble. Stop on one device closes the notification on the others. ntfy is used only when no browser
+accepts the push. Clock has its own service worker (`/clock/sw.js`, scope `/clock`) and its own VAPID keys, kept in
+each person's ClockStore, so it never touches the push subscription Mailflare's inbox uses. Account menu → **Pebble**
+shows how many devices are on and sends a test notification.
 
 **Pebble.** Account menu → **Pebble** shows two private links for your own watch setup (they use `PINS_SECRET`
 and `WORKER_ORIGIN`):

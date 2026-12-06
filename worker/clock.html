@@ -482,6 +482,8 @@ button.cell:hover { background: var(--hover); }
 .ring-stop { height: 44px; border-radius: 999px; color: var(--primary); font-size: 16px; font-weight: 600; }
 .ring-stop:hover { background: var(--hover); }
 /* Pebble sheet */
+.push-banner { display: flex; align-items: center; gap: 12px; justify-content: space-between; padding: 10px 18px; background: var(--mf-b50); color: var(--fg); font-size: 13px; border-bottom: 1px solid var(--border); }
+.push-banner .link { flex: none; }
 .peb { padding: 6px 16px; display: flex; flex-direction: column; gap: 12px; }
 .peb p { margin: 0; line-height: 1.5; }
 .peb-row .group-cap { margin: 0 0 6px; }
@@ -1416,7 +1418,6 @@ button.cell:hover { background: var(--hover); }
         r.snooze ? h("button", { class: "ring-snooze", text: "Snooze", onclick: function () { stopRing(); act("snooze", { id: r.key }); box.remove(); shownRing = null; } }) : null,
         h("button", { class: "ring-stop", text: "Stop", onclick: function () { stopRing(); act("stop", { id: r.key }); box.remove(); shownRing = null; } })));
     document.body.appendChild(box);
-    try { if (document.hidden && "Notification" in window && Notification.permission === "granted") new Notification(r.title, { body: r.body, tag: "clock-" + r.key, icon: "/clock/icon-192.png" }); } catch (e) {}
   }
 
   // When something is due, ask the Worker right then rather than at the next poll.
@@ -1584,7 +1585,7 @@ button.cell:hover { background: var(--hover); }
           h("div", { class: "al-time" }, h("span", { class: "t", text: x.t }), h("span", { class: "ap", text: x.ap })),
           h("div", { class: "sub", text: (a.label || "Alarm") + (rep ? ", " + rep : "") + (a.snoozeUntil && a.enabled ? " · snoozed" : "") })),
         editing ? h("button", { class: "chev", "aria-label": "Edit alarm", onclick: function () { openAlarmSheet(a); }, html: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m9 6 6 6-6 6"/></svg>' })
-          : toggle(a.enabled, function (v) { a.enabled = v; a.snoozeUntil = null; saveSoon(); render(); }, "Alarm " + fmtTime(a.h, a.m)),
+          : toggle(a.enabled, function (v) { a.enabled = v; a.snoozeUntil = null; saveSoon(); render(); if (v) ensurePush(true); }, "Alarm " + fmtTime(a.h, a.m)),
         editing ? h("button", { class: "del-btn", text: "Delete", onclick: function () { C.alarms = C.alarms.filter(function (y) { return y.id !== a.id; }); saveSoon(); render(); } }) : null);
       list.appendChild(row);
     });
@@ -1601,7 +1602,7 @@ button.cell:hover { background: var(--hover); }
         body.appendChild(sheetBar("Cancel", closeSheet, existing ? "Edit Alarm" : "Add Alarm", "Save", function () {
           a.enabled = true; a.snoozeUntil = null;
           if (existing) C.alarms = C.alarms.map(function (y) { return y.id === a.id ? a : y; }); else C.alarms.push(a);
-          U.edit.alarm = false; closeSheet(); saveNow(); render();
+          U.edit.alarm = false; closeSheet(); saveNow(); render(); ensurePush(true);
         }));
         body.appendChild(timeWheels(a.h, a.m, function (hh, mm) { a.h = hh; a.m = mm; }));
         var grp = h("div", { class: "group" },
@@ -1810,7 +1811,7 @@ button.cell:hover { background: var(--hover); }
       } else {
         var wm = b.wake.h * 60 + b.wake.m, bm = ((wm - Math.round(hours * 60)) % 1440 + 1440) % 1440;
         b.bed = { h: Math.floor(bm / 60), m: bm % 60 };
-        body.appendChild(sheetBar("Back", back, "Bedtime", "Save", function () { b.setup = true; b.enabled = true; C.bedtime = b; closeSheet(); saveNow(); render(); }));
+        body.appendChild(sheetBar("Back", back, "Bedtime", "Save", function () { b.setup = true; b.enabled = true; C.bedtime = b; closeSheet(); saveNow(); render(); ensurePush(true); }));
         body.appendChild(h("h3", { class: "q", text: "Your bedtime is " + fmtTime(b.bed.h, b.bed.m) + "." }));
         body.appendChild(h("p", { class: "muted center", text: "You'll get a reminder " + (b.reminder ? b.reminder + " minutes before bedtime" : "at bedtime") + ", and wake up at " + fmtTime(b.wake.h, b.wake.m) + " " + repeatText(b.days) + "." }));
       }
@@ -1931,7 +1932,7 @@ button.cell:hover { background: var(--hover); }
       : t.state === "paused" ? h("button", { class: "round green", text: "Resume", onclick: function () { C.timer = Object.assign({}, t, { state: "running", endsAt: Date.now() + t.remaining, remaining: null }); saveNow(); render(); } })
       : h("button", { class: "round green", text: "Start", onclick: function () {
           var d = pick.h * 3600 + pick.m * 60 + pick.s; if (!d) return;
-          C.timer = Object.assign({}, t, { duration: d, state: "running", endsAt: Date.now() + d * 1000, remaining: null }); saveNow(); render();
+          C.timer = Object.assign({}, t, { duration: d, state: "running", endsAt: Date.now() + d * 1000, remaining: null }); saveNow(); render(); ensurePush(true);
         } });
     sc.appendChild(h("div", { class: "round-row" }, cancel, main));
     sc.appendChild(h("div", { class: "group narrow" }, cell("When Timer Ends", t.sound, function () {
@@ -1987,12 +1988,62 @@ button.cell:hover { background: var(--hover); }
         var inp = h("input", { type: "text", readonly: "", value: url, "aria-label": label });
         return h("div", { class: "peb-row" }, h("div", { class: "group-cap", text: label }), h("div", { class: "peb-line" }, inp, h("button", { class: "link bold", text: "Copy", onclick: function () { inp.select(); try { navigator.clipboard.writeText(url).then(function () { toast("Copied"); }); } catch (e) { document.execCommand && document.execCommand("copy"); } } })));
       };
-      info.appendChild(h("p", { text: "Ringing alarms and timers already reach your Pebble through ntfy, with Snooze and Stop buttons. For your own watch setup, these private links work with your clock:" }));
+      var st = pushState(), n = C.pushDevices || 0;
+      info.appendChild(h("p", { text: "Alarms and timers ring as Chrome notifications with Snooze and Stop, on every device where you turned them on (" + n + " now). On your phone they also show on your Pebble. ntfy is used only when no device takes the notification." }));
+      info.appendChild(h("div", { class: "peb-line" },
+        st === "granted" && PUSH.on ? h("button", { class: "link bold", text: "Send a test notification", onclick: function () { api("/clock/api/push-test", { method: "POST", json: {} }).then(function (r) { toast(r.devices ? "Sent to " + r.devices + (r.devices === 1 ? " device" : " devices") : "No device took it"); }).catch(function (e) { toast(e.message); }); } })
+          : st === "denied" ? h("span", { class: "muted", text: "Notifications are blocked for this site in the browser's settings." })
+          : st === "unsupported" ? h("span", { class: "muted", text: "This browser can't show notifications." })
+          : h("button", { class: "link bold", text: "Turn on notifications on this device", onclick: function () { ensurePush(true).then(function (ok) { if (ok) { closeSheet(); openPebble(); } }); } })));
+      info.appendChild(h("p", { text: "For your own watch setup, these private links work with your clock:" }));
       info.appendChild(copyRow("Alarms (GET to read, POST to change)", b.api));
       info.appendChild(copyRow("Timeline pins (next 48 hours)", b.pins));
       info.appendChild(h("pre", { class: "peb-help", text: "POST …&do=snooze            snooze what's ringing\nPOST …&do=stop              stop what's ringing\nPOST …&do=toggle&id=ID      turn an alarm on or off\nPOST …&do=add&time=06:30&label=Gym&repeat=1,3,5\nPOST …&do=delete&id=ID\nPOST …&do=timer&seconds=600\nPOST …&do=timer-cancel" }));
       info.appendChild(h("p", { class: "muted", text: "Keep these links private: anyone with one can change your alarms." }));
     }).catch(function (e) { info.innerHTML = ""; info.appendChild(h("p", { class: "muted", text: e.message })); });
+  }
+
+  // ----- native notifications (Chrome's Web Push); ntfy is only the fallback -----
+  var PUSH = { on: false, busy: false, error: null };
+  function pushSupported() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
+  function pushState() { return !pushSupported() ? "unsupported" : Notification.permission; }
+  function keyBytes(b64) { var t = b64.replace(/-/g, "+").replace(/_/g, "/"); t += "===".slice((t.length + 3) % 4); var raw = atob(t), out = new Uint8Array(raw.length); for (var i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i); return out; }
+  function deviceName() { var ua = navigator.userAgent; return (/Android/.test(ua) ? "Android" : /iPhone|iPad/.test(ua) ? "iPhone" : /Windows/.test(ua) ? "Windows" : /Mac/.test(ua) ? "Mac" : "Browser") + " · " + (/Edg\//.test(ua) ? "Edge" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "browser"); }
+  /** Turns Clock's notifications on for this browser. Asks for permission only from a tap or click. */
+  function ensurePush(fromTap) {
+    if (!pushSupported() || PUSH.busy) return Promise.resolve(false);
+    var perm = Notification.permission;
+    if (perm === "denied" || (perm === "default" && !fromTap)) return Promise.resolve(false);
+    PUSH.busy = true;
+    var ask = perm === "granted" ? Promise.resolve("granted") : Notification.requestPermission();
+    return ask.then(function (p) {
+      if (p !== "granted") return false;
+      return Promise.all([swReady, api("/clock/api/push-key")]).then(function (r) {
+        var reg = r[0], key = r[1].publicKey;
+        if (!reg || !key) throw new Error("Notifications aren't available in this browser.");
+        return reg.pushManager.getSubscription().then(function (sub) {
+          // A subscription made with another key (before a key change) is replaced.
+          if (sub && sub.options && sub.options.applicationServerKey) {
+            var have = new Uint8Array(sub.options.applicationServerKey), want = keyBytes(key);
+            if (have.length !== want.length || have.some(function (x, i) { return x !== want[i]; })) return sub.unsubscribe().then(function () { return null; });
+          }
+          return sub;
+        }).then(function (sub) {
+          return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(key) });
+        }).then(function (sub) {
+          return api("/clock/api/push", { method: "POST", json: { subscription: sub.toJSON(), device: deviceName() } });
+        }).then(function () { PUSH.on = true; PUSH.error = null; return true; });
+      });
+    }).catch(function (e) { PUSH.error = e.message || "Couldn't turn on notifications"; return false; })
+      .then(function (ok) { PUSH.busy = false; if (S.ready) render(); return ok; });
+  }
+  function pushBanner() {
+    var st = pushState();
+    if (st === "unsupported" || (st === "granted" && !PUSH.error)) return null;
+    if (st === "denied") return h("div", { class: "push-banner" }, h("span", { text: "Notifications are blocked for this site. Allow them in the browser's site settings so alarms and timers ring with Clock closed." }));
+    return h("div", { class: "push-banner" },
+      h("span", { text: PUSH.error || "Turn on notifications so alarms and timers ring on this device, even with Clock closed." }),
+      h("button", { class: "link bold", text: PUSH.busy ? "Turning on…" : "Turn On", disabled: PUSH.busy, onclick: function () { ensurePush(true); } }));
   }
 
   // ----- layout -----
@@ -2038,6 +2089,7 @@ button.cell:hover { background: var(--hover); }
     main.appendChild(renderSide());
     var pane = h("section", { class: "pane cpane tab-" + U.tab });
     ({ world: renderWorld, alarm: renderAlarm, bedtime: renderBedtime, stopwatch: renderStopwatch, timer: renderTimer })[U.tab](pane);
+    var banner = pushBanner(); if (banner && pane.firstChild) pane.insertBefore(banner, pane.firstChild.nextSibling);
     var sc = $(".scroll", pane); if (sc) { sc.setAttribute("data-k", U.tab); if (keep[U.tab]) sc.scrollTop = keep[U.tab]; }
     main.appendChild(pane);
     var body = h("div", { class: "mf-body" }, main);
@@ -2057,7 +2109,10 @@ button.cell:hover { background: var(--hover); }
 
   // ----- start -----
   var installPrompt = null;
-  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function () {});
+  // Clock's own service worker (scope /clock) carries its native notifications; Mailflare's inbox keeps its own.
+  var swReady = "serviceWorker" in navigator ? navigator.serviceWorker.register("/clock/sw.js", { scope: "/clock", updateViaCache: "none" }).then(function () { return navigator.serviceWorker.ready; }).catch(function () { return null; }) : Promise.resolve(null);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "clock-changed" && S.ready) poll(); });
+  swReady.then(function () { if (pushState() === "granted") ensurePush(false); });
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installPrompt = e; if (S.ready) render(); });
   window.addEventListener("appinstalled", function () { installPrompt = null; if (S.ready) render(); toast("Clock installed"); });
   function installApp() { if (!installPrompt) return; installPrompt.prompt(); installPrompt.userChoice.then(function () { installPrompt = null; render(); }).catch(function () {}); }
