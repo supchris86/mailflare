@@ -831,6 +831,9 @@ async function handleSectionApp(request, env, url, key) {
   const get = request.method === "GET" || request.method === "HEAD";
   const path = url.pathname;
   if (path === "/__app-login") return appLoginFinish(request, env, url);
+  // Mailflare's logo (top left, loading screen, tab icon) is this app's icon here, the way Gmail's apps each show their own.
+  if (get && (path === "/api/branding/icon" || /^\/icon-(48|96|192|512)\.png$/.test(path))) return sectionAsset(key, path === "/icon-512.png" ? "icon-512.png" : "icon-192.png");
+  if (get && path === "/icon-maskable-512.png") return sectionAsset(key, "icon-maskable-512.png");
   if (path.startsWith("/api/")) return proxyMailflareApi(request, url);
   if (get) {
     if (path === "/manifest.webmanifest") return sectionAsset(key, "manifest.webmanifest");
@@ -839,7 +842,7 @@ async function handleSectionApp(request, env, url, key) {
     if (path === "/favicon.ico") return sectionAsset(key, "icon-192.png");
     if (path === "/sw.js") return new Response(TN_SW, { status: 200, headers: { ...SECURITY_HEADERS, "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" } });
     // Mailflare's scripts, styles, fonts and public files: the same for everyone, no session sent.
-    if (path.startsWith("/_next/static/") || path.startsWith("/locales/") || /^\/(icon-(48|96|192|512)\.png|icon-maskable-512\.png|offline\.html|robots\.txt)$/.test(path)) {
+    if (path.startsWith("/_next/static/") || path.startsWith("/locales/") || /^\/(offline\.html|robots\.txt)$/.test(path)) {
       try { return hardenProxied(await fetch(APP_ORIGIN + path + url.search, { method: request.method })); } catch { return notFound(); }
     }
     if (path === "/") return new Response(null, { status: 302, headers: { ...SECURITY_HEADERS, Location: app.start + url.search } });
@@ -2668,6 +2671,12 @@ const PWA_SCRIPT = [
   "    e.preventDefault(); e.stopPropagation();",
   "    window.open('https://' + host + u.pathname + u.search + u.hash, '_blank', 'noopener');",
   "  }, true);",
+  "  // In Calendar, Drive and Contacts the window is that app: 'Calendar', not 'Calendar - Mailflare'.",
+  "  if (location.host !== " + JSON.stringify(APP_HOST) + ") {",
+  "    var fixTitle = function() { var t = document.title, s = t.replace(/\\s+-\\s+Mailflare$/, ''); if (s && s !== t) document.title = s; };",
+  "    new MutationObserver(fixTitle).observe(document.head, { childList: true, subtree: true, characterData: true });",
+  "    fixTitle();",
+  "  }",
   "  // Tasks & Notes in Mailflare's apps menu (Inbox, Calendar, Drive, Contacts), styled like its own items.",
   "  function addTasksNotesLink() {",
   "    document.querySelectorAll('a[href=\"/contacts\"]').forEach(function(a) {",
