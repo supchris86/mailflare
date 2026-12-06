@@ -149,3 +149,10 @@ html.dark .mfc-add { color: #8ab4f8; }
 .mfc-btn2.red { background: var(--mfc-red); color: #fff; }
 .mfc-btn2:focus-visible { outline: 2px solid var(--mfc-blue); outline-offset: 2px; }
 .mfc-add.mfc-danger { color: var(--mfc-red) !important; }
+.mfc-btn2.blue { background: var(--mfc-blue); color: #fff; }
+.mfc-btn2:disabled { opacity: 0.4; cursor: default; }
+.mfc-typed-label { display: block; font-size: 13.5px; color: var(--mfc-sub); margin-top: 4px; }
+.mfc-typed { display: block; width: 100%; box-sizing: border-box; margin-top: 8px; height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--mfc-line);
+  background: var(--mfc-page); color: var(--mfc-text); font-size: 15px; font-family: inherit; letter-spacing: 0.08em; outline: none; }
+.mfc-typed:focus { border-color: var(--mfc-red); }
+.mfc-menu button.mfc-danger { color: var(--mfc-red); }
