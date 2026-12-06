@@ -186,6 +186,9 @@ new ones.
 - **Clean up:** hides automated senders (no-reply, notifications, newsletters…) and merges duplicates (one name,
   several addresses) into one card. Nothing is deleted: **⋯ → Show hidden contacts** brings hidden ones back, and a
   merge can be undone from the card.
+  To remove them for good, Clean up also has **Delete all hidden contacts** (and **Delete selected** for automated
+  senders), each behind a confirm popup. Blocked senders are skipped so they stay blocked, and a deleted contact
+  stays hidden if Mailflare adds it back when they write again.
 - **vCard:** **⋯ → Import contacts** sends a .vcf through Mailflare's own importer (photos left out);
   **⋯ → Export contacts** downloads everyone (not hidden) as a .vcf, with full cards and groups.
 
