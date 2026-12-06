@@ -177,6 +177,10 @@ new ones.
 `contacts.williamsfyi.com` is Mailflare's own Contacts page with additions on top (`worker/contacts-addon.js` and
 `.css`, embedded by `tools/build-tasks-notes.mjs` and added to the page only on that host):
 
+- **Home screen:** your **My Card** at the top, then everyone A–Z in clean rows (photo, name with the last name in
+  bold, company or group underneath) with letter headings and an A–Z index down the side. The whole address book is
+  shown, not just the 500 Mailflare's list holds. **Swipe left** for Group, Hide and Delete (a full swipe deletes,
+  after a confirm); **swipe right** to make a favorite. On a computer the same actions appear when you hover a row.
 - **Search in the top bar:** Mailflare's top search bar becomes **Search contacts (press / to focus)**, like Tasks &
   Notes, and the separate search box on the page is removed.
 - **Favorites and groups:** a star on every contact, and chips above the list: All, Favorites, Family (built in:
