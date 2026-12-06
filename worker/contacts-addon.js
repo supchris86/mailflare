@@ -287,7 +287,7 @@
   // ---------------------------------------------------------------------------------------------
   function page() {
     if (!/^\/contacts\/?$/.test(location.pathname)) return null;
-    var input = document.querySelector('main input[type="search"], input[type="search"]');
+    var input = document.querySelector('main input[type="search"]:not([data-mail-search-input]), input[type="search"]:not([data-mail-search-input])');
     if (!input) return null;
     var box = input.closest(".relative");
     var wrap = box && box.parentElement;
@@ -321,9 +321,38 @@
   }
   function setFilter(f) { S.filter = f; decorate(true); }
   var lastBarKey = "";
+  /**
+   * Mailflare's search bar at the top searches mail, which means nothing here. On Contacts it becomes the contact
+   * search (like Tasks & Notes): what's typed there drives the list, and the search box on the page goes away.
+   */
+  var HEADER_HINT = "Search contacts (press / to focus)";
+  function adoptHeaderSearch(P) {
+    var top = document.querySelector("input[data-mail-search-input]");
+    if (!top) { P.box.classList.remove("mfc-hide"); return; }
+    P.box.classList.add("mfc-hide");
+    var ph = /press|\//i.test(top.getAttribute("placeholder") || "") ? HEADER_HINT : "Search contacts";
+    if (top.getAttribute("placeholder") !== ph) top.setAttribute("placeholder", ph);
+    if (top.getAttribute("aria-label") !== "Search contacts") top.setAttribute("aria-label", "Search contacts");
+    var btn = document.querySelector('header button[aria-label="Search mail"]');
+    if (btn) { btn.setAttribute("aria-label", "Search contacts"); btn.setAttribute("title", "Search contacts"); }
+    if (!top.__mfc) {
+      top.__mfc = true;
+      top.addEventListener("input", function () { mirrorSearch(); });
+      top.addEventListener("keydown", function (e) { if (e.key === "Escape" && top.value) { e.stopPropagation(); setNativeValue(top, ""); mirrorSearch(); } });
+    }
+    // Mailflare's own clear button empties the bar without an input event: keep the list in step.
+    if ((top.value || "") !== (P.input.value || "")) mirrorSearch();
+  }
+  function mirrorSearch() {
+    var P = page(), top = document.querySelector("input[data-mail-search-input]");
+    if (!P || !top) return;
+    if ((top.value || "") === (P.input.value || "")) return;
+    setNativeValue(P.input, top.value || "");
+  }
   function decorate(force) {
     var P = page();
     if (!P) return;
+    adoptHeaderSearch(P);
     if (!S.loaded) return;
     // toolbar
     var barKey = [S.filter, S.showHidden, JSON.stringify(groups()), everyone().length, Object.keys(S.doc.people).length, S.doc.saved || 0, favCount()].join("|");
