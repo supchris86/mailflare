@@ -124,6 +124,9 @@
   /** Two copies of the doc merged: each person and group keeps its newest edit. */
   function mergeDoc(into, from) {
     if (!from || typeof from !== "object") return into;
+    // "Delete all contacts" starts the address book over: anything about a person from before then is dropped,
+    // on every device, so a fresh import isn't hidden or merged by old choices.
+    into.resetAt = Math.max(into.resetAt || 0, from.resetAt || 0);
     ["people", "groups"].forEach(function (k) {
       var src = from[k] || {};
       into[k] = into[k] || {};
@@ -132,6 +135,7 @@
         if (!into[k][id] || (src[id].updated || 0) > (into[k][id].updated || 0)) into[k][id] = src[id];
       }
     });
+    if (into.resetAt) for (var e in into.people) if ((into.people[e].updated || 0) < into.resetAt) delete into.people[e];
     return into;
   }
   function loadDoc() {
@@ -445,7 +449,7 @@
     var r = anchor.getBoundingClientRect();
     var m = h("div", { class: "mfc-menu", role: "menu" }, items.map(function (it) {
       if (it === "-") return h("hr");
-      return h("button", { type: "button", role: "menuitem", onclick: function () { closeMenus(); it.run(); } }, icon(it.icon), it.label);
+      return h("button", { type: "button", role: "menuitem", class: it.danger ? "mfc-danger" : null, "data-mfc-menu": it.label, onclick: function () { closeMenus(); it.run(); } }, icon(it.icon), it.label);
     }));
     document.body.appendChild(m);
     var w = m.offsetWidth;
@@ -458,6 +462,7 @@
     menu(e.currentTarget, [
       { icon: "up", label: "Import contacts (.vcf)…", run: importVcf },
       { icon: "down", label: "Export contacts (.vcf)", run: exportVcf },
+      { icon: "minus", label: "Delete all contacts…", danger: true, run: deleteEverything },
       "-",
       { icon: "eye", label: S.showHidden ? "Don't show hidden contacts" : "Show hidden contacts", run: function () { S.showHidden = !S.showHidden; if (!S.showHidden && S.filter === "hidden") S.filter = "all"; decorate(true); } },
       { icon: "tag", label: "Manage groups…", run: manageGroups }
@@ -795,20 +800,101 @@
     return out;
   }
   /** A centred "are you sure" popup. Resolves true only on the red button. */
-  function confirmBox(title, body, okText) {
+  function confirmBox(title, body, okText, opts) {
+    opts = opts || {};
     return new Promise(function (resolve) {
       var scrim = h("div", { class: "mfc-scrim mfc-center", role: "presentation" });
       function done(v) { scrim.remove(); document.removeEventListener("keydown", onKey, true); resolve(v); }
       function onKey(e) { if (e.key === "Escape") { e.stopPropagation(); done(false); } }
-      var cancel = h("button", { type: "button", class: "mfc-btn2", "data-mfc": "confirm-cancel", text: "Cancel", onclick: function () { done(false); } });
-      var ok = h("button", { type: "button", class: "mfc-btn2 red", "data-mfc": "confirm-ok", text: okText, onclick: function () { done(true); } });
+      var cancel = h("button", { type: "button", class: "mfc-btn2", "data-mfc": "confirm-cancel", text: opts.cancelText || "Cancel", onclick: function () { done(false); } });
+      var ok = h("button", { type: "button", class: "mfc-btn2 " + (opts.blue ? "blue" : "red"), "data-mfc": "confirm-ok", text: okText, onclick: function () { done(true); } });
+      // For the biggest deletes: the red button only works once the word is typed.
+      var typed = null;
+      if (opts.typeToConfirm) {
+        ok.disabled = true;
+        typed = h("input", { class: "mfc-typed", "data-mfc": "confirm-type", autocomplete: "off", autocapitalize: "characters", spellcheck: "false", placeholder: opts.typeToConfirm, "aria-label": "Type " + opts.typeToConfirm + " to confirm" });
+        typed.addEventListener("input", function () { ok.disabled = typed.value.trim().toUpperCase() !== opts.typeToConfirm; });
+        typed.addEventListener("keydown", function (e) { if (e.key === "Enter" && !ok.disabled) done(true); });
+      }
       scrim.appendChild(h("div", { class: "mfc-confirm", role: "alertdialog", "aria-modal": "true", "aria-label": title },
         h("h3", { text: title }), (Array.isArray(body) ? body : [body]).map(function (t) { return h("p", { text: t }); }),
+        opts.extra || null,
+        typed ? h("label", { class: "mfc-typed-label" }, "Type ", h("b", { text: opts.typeToConfirm }), " to confirm", typed) : null,
         h("div", { class: "btns" }, cancel, ok)));
       scrim.addEventListener("mousedown", function (e) { if (e.target === scrim) done(false); });
       document.addEventListener("keydown", onKey, true);
       document.body.appendChild(scrim);
-      cancel.focus();
+      (typed || cancel).focus();
+    });
+  }
+  /**
+   * Every contact in Mailflare. Its list stops at 500 with no paging, so search by the start of the domain ("@a",
+   * "@b"…), narrowing any search that hits the cap ("@ga", "@gm"…), and put the results together.
+   */
+  var DOMAIN_CHARS = "abcdefghijklmnopqrstuvwxyz0123456789-".split("");
+  function allContacts() {
+    var found = {}, capped = false;
+    function search(q) {
+      return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, limit: "500", q: q }).toString()).then(function (r) {
+        var rows = r.contacts || [];
+        rows.forEach(function (c) { found[lc(c.email)] = { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked }; });
+        if (rows.length < 500) return;
+        if (q.length >= 12) { capped = true; return; }
+        return DOMAIN_CHARS.concat(q.length > 2 ? ["."] : []).reduce(function (p, ch) { return p.then(function () { return search(q + ch); }); }, Promise.resolve());
+      });
+    }
+    return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, limit: "500" }).toString()).then(function (r) {
+      (r.contacts || []).forEach(function (c) { found[lc(c.email)] = { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked }; });
+      if ((r.contacts || []).length < 500) return;
+      return DOMAIN_CHARS.reduce(function (p, ch) { return p.then(function () { return search("@" + ch); }); }, Promise.resolve());
+    }).then(function () {
+      return { list: Object.keys(found).map(function (k) { return found[k]; }), capped: capped };
+    });
+  }
+  /** Every contact in Mailflare, a page at a time (Mailflare lists at most 500 per request). */
+  function deleteEverything() {
+    var n = S.list.length;
+    var backup = h("button", { type: "button", class: "mfc-btn2", "data-mfc": "confirm-backup", style: "margin:2px 0 14px", onclick: function () { exportVcf(true); } }, "Download a backup (.vcf) first");
+    confirmBox("Delete all your contacts?", [
+      "Every contact in your Mailflare address book" + (ME ? " (" + ME + ")" : "") + " is removed for good" + (n >= 500 ? ", 500+ of them" : n ? ", " + n + " of them" : "") + ": names, photos and imported details. Your favorites, groups and contact cards here are cleared too. This can't be undone.",
+      "Only your own address book is affected; each family member's is their own. Your email isn't touched, and blocked senders are kept so they stay blocked. Afterwards you can import a fresh set."
+    ], "Delete all", { typeToConfirm: "DELETE", extra: backup }).then(function (yes) {
+      if (!yes) return;
+      var deleted = 0, skipped = 0, failed = 0, tried = {};
+      toast("Deleting all contacts…");
+      function round() {
+        return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, limit: "500" }).toString()).then(function (r) {
+          var batch = (r.contacts || []).filter(function (c) { var e = lc(c.email); if (tried[e]) return false; tried[e] = 1; if (c.blocked) { skipped++; return false; } return true; }).map(function (c) { return lc(c.email); });
+          if (!batch.length) return;
+          var i = 0;
+          function worker() {
+            if (i >= batch.length) return Promise.resolve();
+            var e = batch[i++];
+            return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: e }).toString(), { method: "DELETE" })
+              .then(function () { deleted++; if (deleted % 25 === 0) toast("Deleted " + deleted + "…"); })
+              .catch(function () { failed++; })
+              .then(worker);
+          }
+          return Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(round);
+        });
+      }
+      return round().then(function () {
+        // Start the extras over too, on every device.
+        S.doc.resetAt = now();
+        S.doc.people = {};
+        S.detailCache = {}; S.extra = {};
+        saveSoon();
+        return loadList();
+      }).then(function () {
+        refreshMailflareList();
+        decorate(true);
+        return confirmBox("Deleted " + deleted + " contact" + (deleted === 1 ? "" : "s"), [
+          (skipped ? "Kept " + skipped + " blocked sender" + (skipped === 1 ? "" : "s") + " so they stay blocked. " : "") + (failed ? failed + " couldn't be deleted (they may belong to a family member's account). " : "") + "Import a fresh set of contacts now?"
+        ], "Import contacts (.vcf)…", { blue: true, cancelText: "Later" });
+      }).then(function (imp) { if (imp) importVcf(); }).catch(function (err) {
+        toast("Stopped after " + deleted + ": " + ((err && err.message) || "try again"));
+        loadList().then(function () { decorate(true); });
+      });
     });
   }
   /**
@@ -992,8 +1078,20 @@
     lines.push("END:VCARD");
     return lines.map(vLine).join("\r\n");
   }
-  function exportVcf() {
-    var people = everyone().filter(function (c) { return !mergedInto(c.email) && !c.missing && (S.showHidden || !isHidden(c.email)); });
+  /** Export the whole address book (not just the 500 on screen). A backup also takes hidden contacts. */
+  function exportVcf(backup) {
+    toast(backup ? "Collecting all contacts for the backup…" : "Collecting contacts…");
+    return allContacts().then(function (all) {
+      var seen = {};
+      var people = all.list.concat(everyone()).filter(function (c) {
+        if (seen[c.email] || c.missing) return false;
+        seen[c.email] = 1;
+        return !mergedInto(c.email) && (backup === true || S.showHidden || !isHidden(c.email));
+      });
+      return exportPeople(people, backup === true, all.capped);
+    }).catch(function (err) { toast("Export stopped: " + ((err && err.message) || "try again")); });
+  }
+  function exportPeople(people, backup, capped) {
     toast("Preparing " + people.length + " contacts…");
     var i = 0, out = [];
     function worker() {
@@ -1010,13 +1108,13 @@
           birthday: stored.birthday != null ? stored.birthday : d.birthday, note: stored.note != null ? stored.note : d.note }) });
       }).then(worker);
     }
-    Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function () {
+    return Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function () {
       out.sort(function (a, b) { return a.name.localeCompare(b.name); });
       var blob = new Blob([out.map(function (x) { return x.text; }).join("\r\n") + "\r\n"], { type: "text/vcard;charset=utf-8" });
-      var a = h("a", { href: URL.createObjectURL(blob), download: "Contacts " + new Date().toISOString().slice(0, 10) + ".vcf", style: "display:none" });
+      var a = h("a", { href: URL.createObjectURL(blob), download: (backup ? "Contacts backup " : "Contacts ") + new Date().toISOString().slice(0, 10) + ".vcf", style: "display:none" });
       document.body.appendChild(a); a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
-      toast("Exported " + out.length + " contacts");
+      toast((backup ? "Backed up " : "Exported ") + out.length + " contacts" + (capped ? " (a few very large groups may be incomplete)" : ""));
     });
   }
 
