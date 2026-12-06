@@ -220,8 +220,10 @@ header.mf-header { display: flex; height: 64px; width: 100%; flex-shrink: 0; ali
 .ag-md pre { margin: 0; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1em; }
 .ag-md table { border-collapse: collapse; text-indent: 0; border-color: inherit; }
 .ag-md th { text-align: inherit; font-weight: bold; }
-.ag-md pre.note code { font-family: inherit; }
-.ag-md pre.note { font-family: inherit; white-space: pre-wrap; border-radius: 16px; border: 1px solid var(--mf-n200); background: var(--mf-white); padding: 12px 16px; margin: 0 0 12px; }
+.ag-draft { margin: 0 0 12px; border-radius: 16px; border: 1px solid var(--mf-n200); background: var(--mf-white); padding: 12px 16px 14px; }
+.ag-draft .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; color: var(--mf-n500); font-size: 12px; line-height: 16px; }
+.ag-draft .chip { border-radius: 9999px; background: var(--mf-b50); color: var(--mf-b700); padding: 2px 8px; font-weight: 500; }
+.ag-draft .tx { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--mf-n900); }
 .ag-note-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; font-size: 12px; line-height: 16px; }
 .ag-note-acts .lnk { color: var(--mf-b700) !important; }
 .ag-note-acts .lnk:hover { text-decoration: underline; }
@@ -1243,28 +1245,30 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     var parts = allLists().map(function (l) { return "Reminders list: " + l.l.name + (l.sp === "fam" ? " [Family]" : "") + "\n" + (allItems().filter(function (y) { return y.i.listId === l.l.id; }).map(function (y) { return remLine(y.i); }).join("\n") || "(empty)"); });
     return { name: "All reminders.txt", kind: "text", content: ("Today is " + new Date().toLocaleString() + ".\n\n" + parts.join("\n\n")).slice(0, 500000) };
   }
-  var NOTE_FMT = " Put the note itself in a ```note block.";
-  var REM_FMT = " Put them as a checklist in a ```note block.";
+  // Every message asks for drafts in a ```note block so they can be saved; the request is hidden in the chat.
+  var DRAFT_ASK = "\n\n(Tasks & Notes: when you write a note or a checklist for me, put just that text inside a ```note block.)";
+  var DRAFT_ASK_RE = /\s*\(Tasks & Notes: when you write a note or a checklist for me, put just that text inside a ```note block\.\)\s*$/;
+  function shownText(t) { return String(t || "").replace(DRAFT_ASK_RE, ""); }
   function agWelcomePrompts() {
     var c = agContext();
     if (c.kind === "note") return [
       { label: "Summarize this note", detail: "Get the key points", icon: "listchecks", prompt: 'Read the attached note "' + c.title + '" and summarize its key points.' },
-      { label: "Improve this note", detail: "Rewrite it for review", icon: "penline", prompt: 'Read the attached note "' + c.title + '" and rewrite it so it reads clearly.' + NOTE_FMT },
-      { label: "List action items", detail: "Find next steps in this note", icon: "listchecks", prompt: 'Read the attached note "' + c.title + '" and list the action items.' + REM_FMT },
+      { label: "Improve this note", detail: "Rewrite it for review", icon: "penline", prompt: 'Read the attached note "' + c.title + '" and rewrite it so it reads clearly.' },
+      { label: "List action items", detail: "Find next steps in this note", icon: "listchecks", prompt: 'Read the attached note "' + c.title + '" and list the action items.' },
       { label: "Ask about my notes", detail: "Search everything you've written", icon: "help", prompt: "Read my attached notes and tell me what I've been writing about lately.", files: [allNotesFile()] }];
     if (c.kind === "list") return [
       { label: "Plan this list", detail: "Decide what to do first", icon: "listchecks", prompt: 'Read my attached reminders list "' + c.title + '" and suggest what to do first.' },
-      { label: "Add reminders", detail: "Draft a checklist for review", icon: "penline", prompt: 'Help me add reminders to "' + c.title + '". Ask me what they are for.' + REM_FMT },
+      { label: "Add reminders", detail: "Draft a checklist for review", icon: "penline", prompt: 'Help me add reminders to "' + c.title + '". Ask me what they are for.' },
       { label: "Summarize this list", detail: "See what's left", icon: "listchecks", prompt: 'Read my attached reminders list "' + c.title + '" and summarize what is left to do.' },
       { label: "What's due soon?", detail: "Across all your lists", icon: "help", prompt: "Read my attached reminders and list what is overdue or due in the next week.", files: [allRemindersFile()] }];
     if (c.kind === "reminders") return [
       { label: "What's due soon?", detail: "See what needs attention", icon: "listchecks", prompt: "Read my attached reminders and list what is overdue or due in the next week.", files: [allRemindersFile()] },
-      { label: "Add reminders", detail: "Draft a checklist for review", icon: "penline", prompt: "Help me make a list of reminders. Ask me what they are for." + REM_FMT },
+      { label: "Add reminders", detail: "Draft a checklist for review", icon: "penline", prompt: "Help me make a list of reminders. Ask me what they are for." },
       { label: "Plan my week", detail: "Prioritize your reminders", icon: "listchecks", prompt: "Read my attached reminders and suggest a plan for this week.", files: [allRemindersFile()] },
       { label: "Summarize my notes", detail: "See what's in your notes", icon: "help", prompt: "Read my attached notes and summarize the key points.", files: [allNotesFile()] }];
     return [
-      { label: "Write a note", detail: "Draft a note for review", icon: "penline", prompt: "Help me write a new note. Ask me what it should be about." + NOTE_FMT },
-      { label: "Find action items", detail: "See what needs attention", icon: "listchecks", prompt: "Read my attached notes and list the action items." + REM_FMT, files: [allNotesFile()] },
+      { label: "Write a note", detail: "Draft a note for review", icon: "penline", prompt: "Help me write a new note. Ask me what it should be about." },
+      { label: "Find action items", detail: "See what needs attention", icon: "listchecks", prompt: "Read my attached notes and list the action items.", files: [allNotesFile()] },
       { label: "Summarize my notes", detail: "See what's in your notes", icon: "listchecks", prompt: "Read my attached notes and summarize the key points.", files: [allNotesFile()] },
       { label: "What's due soon?", detail: "Check your reminders", icon: "help", prompt: "Read my attached reminders and list what is overdue or due in the next week.", files: [allRemindersFile()] }];
   }
@@ -1295,7 +1299,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     (item.files || []).concat(ctx.file ? [ctx.file] : []).forEach(function (f) { if (!files.some(function (g) { return g.name === f.name; })) files.push(f); });
     AG.files.forEach(function (f) { if (files.length < MAX_CHAT_FILES && !files.some(function (g) { return g.name === f.name; })) files.push(f); });
     var total = 0; files = files.filter(function (f) { total += f.content.length; return total <= MAX_CHAT_FILES_CHARS; });
-    var body = { mailboxId: AG.mailboxId, text: item.text, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" };
+    var body = { mailboxId: AG.mailboxId, text: item.text + DRAFT_ASK, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" };
     if (AG.conversationId) body.conversationId = AG.conversationId;
     if (files.length) body.files = files;
     function asst(fn) { AG.messages = AG.messages.map(function (m) { return m.id === asstId ? fn(m) : m; }); }
@@ -1447,7 +1451,8 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
         var body = []; i++;
         while (i < lines.length && lines[i].trim().indexOf(fence[1]) !== 0) { body.push(lines[i]); i++; }
         i++;
-        var pre = h("pre", { class: fence[2] === "note" ? "note" : "" }); pre.appendChild(h("code", { text: body.join("\n") })); root.appendChild(pre); continue;
+        if (fence[2] === "note") { root.appendChild(h("div", { class: "ag-draft", role: "group", "aria-label": "Note draft" }, h("div", { class: "hd" }, agIcon("penline", 14), h("span", { class: "chip", text: "Draft" }), h("span", { class: "k", text: "Note" })), h("div", { class: "tx", text: body.join("\n").replace(/\s+$/, "") }))); continue; }
+        var pre = h("pre"); pre.appendChild(h("code", { text: body.join("\n") })); root.appendChild(pre); continue;
       }
       var hd = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
       if (hd) { root.appendChild(mdInline(hd[2], document.createElement("h" + hd[1].length))); i++; continue; }
@@ -1534,7 +1539,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   }
   function renderTurn(t) {
     var wrap = h("div", { class: "ag-turn" });
-    if (t.user) wrap.appendChild(h("div", { class: "ag-user", text: t.user.content }));
+    if (t.user) wrap.appendChild(h("div", { class: "ag-user", text: shownText(t.user.content) }));
     if (!t.assistant && !t.activity.length) return wrap;
     var reply = h("div", { class: "ag-reply" });
     function work() {
