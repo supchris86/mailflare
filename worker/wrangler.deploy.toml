@@ -3,6 +3,7 @@
 # Secrets are NEVER written here: set them with `npx wrangler secret put <NAME>`.
 name = "mailflare-email-relay"   # must match the live Worker, or wrangler creates a second one
 main = "WORKER.js"
+account_id = "04c85389168c7f345a906db3cc98fbc9"   # the Cloudflare account the Worker lives in (not a secret)
 compatibility_date = "2026-12-01"
 
 # Deny by default: no *.workers.dev address and no preview URLs, so the Worker is reachable only
