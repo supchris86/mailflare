@@ -72,7 +72,7 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `MAILFLARE_URL` | plain | Mailflare base URL (https only) |
 | `NTFY_URL` | plain | ntfy server (https only) |
 | `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
-| `NTFY_PRIORITY` | plain | Optional, 1–5. Default 3 (normal: buzzes, and the Pebble shows it). 2 or lower is silent and watches skip it |
+| `NTFY_PRIORITY` | plain | Optional: 4 (high) or 5 (urgent). Never below 3 (normal, buzzes, the Pebble shows it); lower values are ignored |
 | `WORKER_ORIGIN` | plain | Where notification buttons point, e.g. `https://actions.williamsfyi.com` |
 | `ACCESS_TEAM_DOMAIN` | plain | Optional fallback: `<team>.cloudflareaccess.com` |
 | `ACCESS_AUD` | plain | Optional fallback: AUD tag of an Access app, if one is ever used |
@@ -110,10 +110,13 @@ Serve `site/` at the root of williamsfyi.com with Caddy (`vps/Caddyfile.example`
 
 ## Notifications: Mailflare push and ntfy, kept in sync
 
+New notification features go into Mailflare's built-in browser push (Chrome / WebKit Web Push from the PWA)
+first. ntfy stays as the always-buzzing backup that carries the Pebble's three buttons.
+
 Every new email produces two notifications:
 
 - **ntfy** at normal priority (3), so it buzzes and the Pebble shows it with **Archive**, **Delete** and **Mark Read**.
-  Set `NTFY_PRIORITY` higher for more urgency; 2 or lower is silent and watches skip silent notifications.
+  It never goes below 3; set `NTFY_PRIORITY` to 4 or 5 for more urgency.
 - **Mailflare's own push** (Settings → Inbox → Notifications, after `VAPID_*` keys are set on Mailflare's server), with
   **Archive** and **Delete** buttons added by the Worker through a small patch in front of Mailflare's `/sw.js`.
   Chrome allows two buttons; tapping the notification opens the email, which marks it read.

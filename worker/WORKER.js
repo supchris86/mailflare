@@ -119,14 +119,15 @@ function mailflareBase(env) {
 }
 
 /**
- * ntfy carries the Pebble's three buttons (Archive, Delete, Mark Read). Watches skip silent notifications, so it
- * stays at normal priority (3). NTFY_PRIORITY (1 = min, 2 = silent, 3 = default, 4 = high, 5 = urgent) overrides it.
+ * ntfy carries the Pebble's three buttons (Archive, Delete, Mark Read). Emails must always buzz, and watches skip
+ * silent notifications, so ntfy never goes below normal priority (3). NTFY_PRIORITY can raise it to 4 (high) or
+ * 5 (urgent); lower or invalid values are ignored.
  */
 const DEFAULT_NTFY_PRIORITY = 3;
 
 function ntfyPriority(env) {
   const n = Number.parseInt(env.NTFY_PRIORITY || "", 10);
-  return Number.isInteger(n) && n >= 1 && n <= 5 ? n : DEFAULT_NTFY_PRIORITY;
+  return Number.isInteger(n) && n >= DEFAULT_NTFY_PRIORITY && n <= 5 ? n : DEFAULT_NTFY_PRIORITY;
 }
 
 function ntfyBase(env) {
