@@ -172,6 +172,27 @@ records and certificates. If `mail.williamsfyi.com` is ever put behind Cloudflar
 the same Access application. Apps installed from the old addresses should be removed and installed again from the
 new ones.
 
+## Contacts
+
+`contacts.williamsfyi.com` is Mailflare's own Contacts page with additions on top (`worker/contacts-addon.js` and
+`.css`, embedded by `tools/build-tasks-notes.mjs` and added to the page only on that host):
+
+- **Favorites and groups:** a star on every contact, and chips above the list: All, Favorites, Family (built in:
+  the family mailboxes) and your own groups (**+ Group**, or from a contact's card). Press **F** to switch to
+  Favorites.
+- **Contact card:** tap a contact (or its card button) for several emails, phones (with Call and Message),
+  addresses (opens Maps), company, job title, birthday and notes. It starts from anything Mailflare imported;
+  the name is saved in Mailflare too, so Mail shows it.
+- **Clean up:** hides automated senders (no-reply, notifications, newsletters…) and merges duplicates (one name,
+  several addresses) into one card. Nothing is deleted: **⋯ → Show hidden contacts** brings hidden ones back, and a
+  merge can be undone from the card.
+- **vCard:** **⋯ → Import contacts** sends a .vcf through Mailflare's own importer (photos left out);
+  **⋯ → Export contacts** downloads everyone (not hidden) as a .vcf, with full cards and groups.
+
+Mailflare stores a name, address, photo and blocked flag per contact. Everything else is kept in your own
+Mailflare Drive (**Contacts** folder, `Contacts.json`), merged per contact so two devices never overwrite each
+other.
+
 ## Tasks & Notes
 
 `notes.williamsfyi.com`, opened from Mailflare's apps menu (Inbox, Calendar, Drive, Contacts,
