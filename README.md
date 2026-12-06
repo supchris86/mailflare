@@ -90,6 +90,13 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 
 ## Deploying
 
+**From GitHub (no tools on your computer).** `.github/workflows/deploy-worker.yml` runs `wrangler deploy` with
+`worker/wrangler.deploy.toml` (plain settings only; secrets stay in Cloudflare). Add one repository secret,
+`CLOUDFLARE_API_TOKEN`, made in Cloudflare from the **Edit Cloudflare Workers** token template, then run **Actions →
+Deploy Worker → Run workflow** (or `gh workflow run deploy-worker.yml`). It deploys `main` unless you pick another ref.
+This is the way to apply Durable Object migrations (Clock), which the dashboard can't do.
+
+
 ```sh
 git config core.hooksPath .githooks       # once per clone: blocks commits that contain secrets
 node tools/new-secrets.mjs                # fresh ACTION_SECRET, SYNC_SECRET, PINS_SECRET, AI_PROXY_SECRET
