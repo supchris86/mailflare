@@ -21,7 +21,7 @@
 
   var S = {
     mailbox: null, list: [], byEmail: {}, doc: { v: 1, people: {}, groups: {} }, fileIds: [], folder: null,
-    loaded: false, filter: "all", showHidden: false, query: "", extra: {}, detailCache: {}
+    loaded: false, filter: "all", showHidden: false, query: "", extra: {}, detailCache: {}, all: null, allVersion: 0, meName: ""
   };
 
   // ---------------------------------------------------------------------------------------------
@@ -66,6 +66,11 @@
     text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-5 4z"/></svg>',
     map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
     merge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v4a4 4 0 0 0 4 4h4a4 4 0 0 1 4 4v4M18 4v4a4 4 0 0 1-4 4"/></svg>',
+    folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M12 11.5v5M9.5 14h5"/></svg>',
+    eyeoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5c1.8 0 3.3.6 4.6 1.4M21.5 12s-3.5 6.5-9.5 6.5c-1.8 0-3.3-.6-4.6-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M4 20 20 4"/></svg>',
+    trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7M10 11v6M14 11v6"/></svg>',
+    check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>',
+    blank: '<svg viewBox="0 0 24 24"></svg>',
     cake: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM4 15.5c2 1.3 4 1.3 5.3 0 1.4 1.3 4 1.3 5.4 0 1.3 1.3 3.3 1.3 5.3 0M12 11V7"/><path d="M12 3.5c.9 1 .9 2 0 2.8-.9-.8-.9-1.8 0-2.8z"/></svg>'
   };
   function icon(name) { return h("span", { style: "display:inline-flex", html: ICON[name] }); }
@@ -239,7 +244,7 @@
   function everyone() {
     var seen = {}, out = [];
     function add(e) { e = lc(e); if (!e || seen[e]) return; seen[e] = 1; out.push(contactOf(e)); }
-    S.list.forEach(function (c) { add(c.email); });
+    (S.all || S.list).forEach(function (c) { add(c.email); });
     for (var e in S.doc.people) { var p = S.doc.people[e]; if (p && (p.favorite || (p.groups && p.groups.length) || p.card)) add(e); }
     FAMILY.forEach(add);
     return out;
@@ -351,7 +356,7 @@
   }
   function decorate(force) {
     var P = page();
-    if (!P) return;
+    if (!P) { var ix = document.querySelector(".mfc-index"); if (ix) ix.remove(); return; }
     adoptHeaderSearch(P);
     if (!S.loaded) return;
     // toolbar
@@ -365,23 +370,29 @@
       P.box.insertAdjacentElement("afterend", bar);
       lastBarKey = barKey;
     }
-    // Mailflare's list (All) or ours (a filter)
+    // The home screen is ours, for every view: Mailflare's list stays underneath (hidden), so its own Email button
+    // and dialogs keep working.
+    P.section.classList.add("mfc-hide");
+    decorateRows(P);
     var ours = P.wrap.querySelector("[data-mfc-list]");
-    if (S.filter === "all") {
-      P.section.classList.remove("mfc-hide");
+    var q = P.input.value.trim();
+    var key = S.filter + "|" + q + "|" + barKey + "|" + S.allVersion + "|" + (S.meName || "");
+    if (!ours || ours.getAttribute("data-key") !== key || force) {
+      var keepScroll = ours ? scrollerOf(ours).scrollTop : null;
       if (ours) ours.remove();
-      decorateRows(P);
-    } else {
-      P.section.classList.add("mfc-hide");
-      var q = P.input.value.trim();
-      var key = S.filter + "|" + q + "|" + barKey;
-      if (!ours || ours.getAttribute("data-key") !== key || force) {
-        if (ours) ours.remove();
-        ours = renderFiltered(q);
-        ours.setAttribute("data-key", key);
-        P.section.insertAdjacentElement("afterend", ours);
-      }
+      ours = renderHome(q);
+      ours.setAttribute("data-key", key);
+      P.section.insertAdjacentElement("afterend", ours);
+      if (keepScroll != null) scrollerOf(ours).scrollTop = keepScroll;
     }
+    showIndex(ours);
+  }
+  function scrollerOf(el) {
+    for (var n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      var o = getComputedStyle(n).overflowY;
+      if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n;
+    }
+    return document.scrollingElement || document.documentElement;
   }
   function favCount() { var n = 0; for (var e in S.doc.people) if (S.doc.people[e] && S.doc.people[e].favorite) n++; return n; }
   function starButton(email, cls) {
@@ -447,26 +458,229 @@
       row.classList.toggle("mfc-dim", S.showHidden && (isHidden(email) || !!mergedInto(email)));
     });
   }
-  function renderFiltered(q) {
+  // ---------------------------------------------------------------------------------------------
+  // The home screen: Your Card, then everyone A–Z with swipe actions and an index down the side
+  // ---------------------------------------------------------------------------------------------
+  var ACT_W = 78; // width of one swipe action
+  function letterOf(name) {
+    var ch = String(name || "").trim().charAt(0).toUpperCase();
+    try { ch = ch.normalize("NFD").charAt(0); } catch (e) {}
+    return /[A-Z]/.test(ch) ? ch : "#";
+  }
+  /** "Jodi Alexandra" → "Jodi " + bold "Alexandra"; a one-word or company name is bold all through. */
+  function nameNode(name) {
+    var words = String(name).trim().split(/\s+/);
+    var person = words.length > 1 && words.length <= 4 && name.indexOf("@") < 0 && words.every(function (w) { return /^[\p{L}'’.-]+$/u.test(w); });
+    if (!person) return h("span", { class: "nm" }, h("b", { text: name }));
+    return h("span", { class: "nm" }, words.slice(0, -1).join(" ") + " ", h("b", { text: words[words.length - 1] }));
+  }
+  function subtitle(c) {
+    var p = person(c.email), card = (p && p.card) || {};
+    if (card.organization) return card.organization;
+    var g = groups().filter(function (gr) { return inGroup(c.email, gr.id); })[0];
+    if (g) return g.name;
+    if (FAMILY.indexOf(c.email) >= 0) return "Family";
+    var name = displayName(c);
+    return name !== c.email ? c.email : "";
+  }
+  function inView(c, f) {
+    if (f === "all") return !mergedInto(c.email) && (S.showHidden || !isHidden(c.email));
+    return inFilter(c, f);
+  }
+  function renderHome(q) {
     var f = S.filter;
-    var people = everyone().filter(function (c) { return inFilter(c, f) && matches(c, q); })
-      .sort(function (a, b) { return displayName(a).localeCompare(displayName(b), undefined, { sensitivity: "base" }); });
-    var label = f === "favorites" ? "Favorites" : f === "family" ? "Family" : f === "hidden" ? "Hidden" : ((S.doc.groups[f] || {}).name || "Group");
-    if (!people.length) {
-      return h("div", { class: "mfc-list", "data-mfc-list": "" }, h("div", { class: "mfc-empty" },
-        h("b", { text: q ? "No matches in " + label : f === "favorites" ? "No favorites yet" : "No one in " + label + " yet" }),
-        q ? null : f === "favorites" ? "Tap the star on a contact to add them here." : f === "hidden" ? "Contacts you hide in Clean up show here." : "Open a contact's card and tick " + label + " under Groups."));
+    var people = everyone().filter(function (c) { return inView(c, f) && matches(c, q); })
+      .sort(function (a, b) {
+        var la = letterOf(displayName(a)), lb = letterOf(displayName(b));
+        if (la !== lb) return la === "#" ? 1 : lb === "#" ? -1 : la < lb ? -1 : 1;
+        return displayName(a).localeCompare(displayName(b), undefined, { sensitivity: "base" });
+      });
+    var label = f === "all" ? "Contacts" : f === "favorites" ? "Favorites" : f === "family" ? "Family" : f === "hidden" ? "Hidden" : ((S.doc.groups[f] || {}).name || "Group");
+    var root = h("div", { class: "mfc-home", "data-mfc-list": "" });
+    if (f === "all" && !q && ME) {
+      var me = contactOf(ME);
+      root.appendChild(h("button", { type: "button", class: "mfc-me", "data-mfc": "my-card", onclick: function () { openCard(ME); } },
+        avatar({ email: ME, displayName: S.meName || me.displayName, hasAvatar: me.hasAvatar }),
+        h("span", { class: "who", text: S.meName || me.displayName || ME }),
+        h("span", { class: "sub", text: "My Card" })));
     }
-    return h("div", { class: "mfc-list", "data-mfc-list": "", role: "list", "aria-label": label },
-      people.map(function (c) {
-        var name = displayName(c);
-        return h("div", { class: "row", role: "listitem", "data-mfc-email": c.email, onclick: function (e) { if (!e.target.closest("button")) openCard(c.email); } },
-          avatar(c),
-          h("div", { style: "min-width:0" },
-            h("div", { class: "nm" }, h("span", { style: "overflow:hidden;text-overflow:ellipsis", text: name }), badges(c.email)),
-            name !== c.email ? h("div", { class: "em", text: c.email }) : null),
-          h("div", { class: "acts" }, starButton(c.email), cardButton(c.email)));
-      }));
+    if (!people.length) {
+      root.appendChild(h("div", { class: "mfc-empty" },
+        h("b", { text: q ? "No matches" + (f === "all" ? "" : " in " + label) : f === "all" ? "No contacts yet" : f === "favorites" ? "No favorites yet" : "No one in " + label + " yet" }),
+        q ? null : f === "all" ? "Use Add contact, or ⋯ → Import contacts." : f === "favorites" ? "Swipe right on a contact to make them a favorite." : f === "hidden" ? "Contacts you hide show here." : "Swipe left on a contact and tap the folder to add them to " + label + "."));
+      return root;
+    }
+    var list = h("div", { class: "mfc-rows", role: "list", "aria-label": label });
+    var last = null;
+    people.forEach(function (c) {
+      var L = letterOf(displayName(c));
+      if (L !== last) { list.appendChild(h("div", { class: "mfc-sec", "data-letter": L, role: "presentation", text: L })); last = L; }
+      list.appendChild(rowFor(c));
+    });
+    root.appendChild(list);
+    root.appendChild(h("div", { class: "mfc-count", text: people.length + (people.length === 1 ? " contact" : " contacts") }));
+    return root;
+  }
+  function rowFor(c) {
+    var email = c.email, name = displayName(c), fav = isFavorite(email), hid = isHidden(email);
+    function act(cls, label, iconName, fn) {
+      return h("button", { type: "button", class: "mfc-act " + cls, "aria-label": label, title: label, "data-act": cls, onclick: function (e) { e.stopPropagation(); closeSwipe(); fn(e); } }, icon(iconName), h("span", { text: label }));
+    }
+    var sub = subtitle(c);
+    var front = h("div", { class: "mfc-front" },
+      avatar(c),
+      h("div", { class: "txt" }, nameNode(name), sub ? h("span", { class: "sub", text: sub }) : null),
+      h("span", { class: "marks" }, fav ? h("span", { class: "mfc-rowstar", html: ICON.star.replace('fill="none"', 'fill="currentColor"') }) : null,
+        mergedFrom(email).length ? h("span", { class: "mfc-tag", text: "+" + mergedFrom(email).length }) : null,
+        hid ? h("span", { class: "mfc-tag hidden-tag", text: "Hidden" }) : null),
+      h("span", { class: "mfc-hov" },
+        h("button", { type: "button", class: "mfc-rowbtn mfc-star" + (fav ? " on" : ""), "data-mfc": "star", "aria-label": fav ? "Remove from favorites" : "Add to favorites", title: fav ? "Remove from favorites" : "Add to favorites", html: ICON.star, onclick: function (e) { e.stopPropagation(); toggleFavorite(email); } }),
+        h("button", { type: "button", class: "mfc-rowbtn", "data-mfc": "group", "aria-label": "Groups", title: "Groups", html: ICON.folder, onclick: function (e) { e.stopPropagation(); groupMenu(e.currentTarget, email); } }),
+        h("button", { type: "button", class: "mfc-rowbtn", "data-mfc": "hide", "aria-label": hid ? "Show in the list" : "Hide", title: hid ? "Show in the list" : "Hide", html: hid ? ICON.eye : ICON.eyeoff, onclick: function (e) { e.stopPropagation(); toggleHidden(email); } }),
+        h("button", { type: "button", class: "mfc-rowbtn mfc-del", "data-mfc": "delete", "aria-label": "Delete", title: "Delete", html: ICON.trash, onclick: function (e) { e.stopPropagation(); deleteOne(email); } })));
+    return h("div", { class: "mfc-item", role: "listitem", "data-mfc-email": email },
+      h("div", { class: "mfc-under left" }, act("fav", fav ? "Unfavorite" : "Favorite", "star", function () { toggleFavorite(email); })),
+      h("div", { class: "mfc-under right" },
+        act("group", "Group", "folder", function (e) { groupMenu(e.currentTarget, email); }),
+        act("hide", hid ? "Show" : "Hide", hid ? "eye" : "eyeoff", function () { toggleHidden(email); }),
+        act("del", "Delete", "trash", function () { deleteOne(email); })),
+      front);
+  }
+  function toggleHidden(email) {
+    var on = !isHidden(email);
+    editPerson(email, function (p) { p.hidden = on; });
+    toast(on ? "Hidden. ⋯ → Show hidden contacts brings them back." : "Back in the list");
+  }
+  function groupMenu(anchor, email) {
+    var items = groups().map(function (g) {
+      var on = inGroup(email, g.id);
+      return { icon: on ? "check" : "blank", label: g.name, run: function () {
+        editPerson(email, function (p) { p.groups = (p.groups || []).filter(function (x) { return x !== g.id; }); if (!on) p.groups.push(g.id); });
+        toast(on ? "Removed from " + g.name : "Added to " + g.name);
+      } };
+    });
+    if (items.length) items.push("-");
+    items.push({ icon: "plus", label: "New group…", run: function () {
+      var n = (window.prompt("New group name") || "").trim().slice(0, 40); if (!n) return;
+      var id = uid(); S.doc.groups[id] = { name: n, updated: now() };
+      editPerson(email, function (p) { p.groups = (p.groups || []).concat([id]); });
+      toast("Added to " + n);
+    } });
+    menu(anchor, items);
+  }
+  function deleteOne(email) {
+    var c = contactOf(email), name = displayName(c);
+    if (FAMILY.indexOf(email) >= 0) { toast("Family mailboxes can't be deleted from here"); return; }
+    confirmBox("Delete " + name + "?", [
+      name !== email ? name + " (" + email + ") is removed from Mailflare for good, with their card and photo." : email + " is removed from Mailflare for good, with their card and photo.",
+      "Your email with them isn't touched."
+    ], "Delete").then(function (yes) {
+      if (!yes) return;
+      if (c.blocked) { toast("This sender is blocked; deleting would unblock them, so it's kept (hidden)."); editPerson(email, function (p) { p.hidden = true; }); return; }
+      api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: email }).toString(), { method: "DELETE" }).then(function () {
+        if (S.all) S.all = S.all.filter(function (x) { return x.email !== email; });
+        S.list = S.list.filter(function (x) { return x.email !== email; });
+        delete S.byEmail[email]; delete S.extra[email];
+        var p = S.doc.people[email];
+        if (p) { p.hidden = true; p.favorite = false; p.groups = []; delete p.card; p.deletedAt = now(); p.updated = now(); saveSoon(); }
+        S.allVersion++;
+        decorate(true);
+        refreshMailflareList(true);
+        toast("Deleted " + name);
+      }).catch(function (err) { toast(err && err.status === 403 ? "Only the mailbox owner can delete this contact" : "Couldn't delete. Try again."); });
+    });
+  }
+
+  // swiping a row: left for Group / Hide / Delete, right for Favorite
+  var swipe = null, openRow = null;
+  function closeSwipe(except) {
+    if (openRow && openRow !== except) { var f = openRow.querySelector(".mfc-front"); f.style.transition = "transform .2s ease"; f.style.transform = ""; openRow.classList.remove("open-left", "open-right"); openRow = null; }
+  }
+  document.addEventListener("pointerdown", function (e) {
+    var front = e.target.closest && e.target.closest(".mfc-front");
+    if (!front) { if (openRow && !(e.target.closest && e.target.closest(".mfc-under"))) closeSwipe(); return; }
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    var row = front.parentElement;
+    closeSwipe(row);
+    swipe = { row: row, front: front, x: e.clientX, y: e.clientY, dx: 0, lock: null, base: row === openRow ? (row.classList.contains("open-left") ? -3 * ACT_W : ACT_W) : 0, id: e.pointerId };
+  }, true);
+  document.addEventListener("pointermove", function (e) {
+    if (!swipe || e.pointerId !== swipe.id) return;
+    var dx = e.clientX - swipe.x, dy = e.clientY - swipe.y;
+    if (!swipe.lock) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+      swipe.lock = Math.abs(dx) > Math.abs(dy) * 1.2 ? "x" : "y";
+      if (swipe.lock === "x") { swipe.front.style.transition = "none"; try { swipe.front.setPointerCapture(e.pointerId); } catch (err) {} }
+    }
+    if (swipe.lock !== "x") return;
+    e.preventDefault();
+    var w = swipe.row.offsetWidth;
+    var x = Math.max(-w, Math.min(ACT_W * 2, swipe.base + dx));
+    swipe.dx = x;
+    swipe.front.style.transform = "translateX(" + x + "px)";
+    swipe.row.classList.toggle("going-left", x < 0);
+    swipe.row.classList.toggle("going-right", x > 0);
+    swipe.row.classList.toggle("full", x < -Math.max(3 * ACT_W + 70, w * 0.62));
+  }, { passive: false });
+  function endSwipe(e) {
+    if (!swipe || (e && e.pointerId !== swipe.id)) return;
+    var s = swipe; swipe = null;
+    if (s.lock !== "x") return;
+    s.row.__swiped = Date.now();
+    var w = s.row.offsetWidth, x = s.dx, f = s.front;
+    f.style.transition = "transform .22s cubic-bezier(.2,.8,.2,1)";
+    var email = s.row.getAttribute("data-mfc-email");
+    s.row.classList.remove("full", "going-left", "going-right");
+    if (x < -Math.max(3 * ACT_W + 70, w * 0.62)) { f.style.transform = ""; openRow = null; deleteOne(email); return; }
+    if (x > ACT_W * 1.4) { f.style.transform = ""; openRow = null; toggleFavorite(email); return; }
+    if (x < -ACT_W * 0.8) { f.style.transform = "translateX(" + (-3 * ACT_W) + "px)"; s.row.classList.add("open-left"); openRow = s.row; return; }
+    if (x > ACT_W * 0.6) { f.style.transform = "translateX(" + ACT_W + "px)"; s.row.classList.add("open-right"); openRow = s.row; return; }
+    f.style.transform = ""; s.row.classList.remove("open-left", "open-right"); if (openRow === s.row) openRow = null;
+  }
+  document.addEventListener("pointerup", endSwipe, true);
+  window.addEventListener("resize", function () { var home = document.querySelector("[data-mfc-list]"); if (home) showIndex(home); });
+  document.addEventListener("pointercancel", endSwipe, true);
+  document.addEventListener("click", function (e) {
+    var front = e.target.closest && e.target.closest(".mfc-front");
+    if (!front || e.target.closest("button")) return;
+    var row = front.parentElement;
+    if (row.__swiped && Date.now() - row.__swiped < 400) return;
+    if (openRow) { closeSwipe(); return; }
+    openCard(row.getAttribute("data-mfc-email"));
+  });
+
+  // the A–Z index down the right side
+  var LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ#".split("");
+  function showIndex(home) {
+    var idx = document.querySelector(".mfc-index");
+    var secs = home ? home.querySelectorAll(".mfc-sec") : [];
+    if (!home || secs.length < 3) { if (idx) idx.remove(); return; }
+    if (!idx) {
+      idx = h("nav", { class: "mfc-index", "aria-label": "Jump to letter" }, LETTERS.map(function (L) { return h("button", { type: "button", "data-letter": L, text: L, tabindex: "-1" }); }));
+      var jump = function (e) {
+        var t = document.elementFromPoint(e.clientX, e.clientY);
+        var L = t && t.getAttribute && t.getAttribute("data-letter");
+        if (!L) return;
+        var list = document.querySelector("[data-mfc-list]");
+        var have = Array.prototype.map.call(list.querySelectorAll(".mfc-sec"), function (s) { return s.getAttribute("data-letter"); });
+        var i = LETTERS.indexOf(L), target = null;
+        for (var k = i; k < LETTERS.length && !target; k++) if (have.indexOf(LETTERS[k]) >= 0) target = LETTERS[k];
+        for (var k2 = i; k2 >= 0 && !target; k2--) if (have.indexOf(LETTERS[k2]) >= 0) target = LETTERS[k2];
+        var sec = target && list.querySelector('.mfc-sec[data-letter="' + target + '"]');
+        if (sec) { var sc = scrollerOf(list); sc.scrollTop += sec.getBoundingClientRect().top - (sc.getBoundingClientRect ? Math.max(0, sc === document.scrollingElement ? 0 : sc.getBoundingClientRect().top) : 0); }
+        if (navigator.vibrate && idx.__last !== L) try { navigator.vibrate(4); } catch (err) {}
+        idx.__last = L;
+      };
+      idx.addEventListener("pointerdown", function (e) { e.preventDefault(); idx.setPointerCapture(e.pointerId); idx.__drag = true; jump(e); });
+      idx.addEventListener("pointermove", function (e) { if (idx.__drag) jump(e); });
+      idx.addEventListener("pointerup", function () { idx.__drag = false; });
+      document.body.appendChild(idx);
+    }
+    var r = home.getBoundingClientRect();
+    idx.style.right = Math.max(2, window.innerWidth - r.right) + "px";
+    var have = {};
+    Array.prototype.forEach.call(secs, function (s) { have[s.getAttribute("data-letter")] = 1; });
+    Array.prototype.forEach.call(idx.children, function (b) { b.classList.toggle("dim", !have[b.getAttribute("data-letter")]); });
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -786,7 +1000,15 @@
     var v = P.input.value;
     setNativeValue(P.input, v + " ");
     setTimeout(function () { setNativeValue(P.input, v); }, 300);
-    loadList().then(function () { decorate(true); });
+    Promise.all([loadList(), loadAll()]).then(function () { decorate(true); });
+  }
+  /** The whole address book (Mailflare's list stops at 500), for the home screen. */
+  function loadAll() {
+    return allContacts().then(function (r) {
+      S.all = r.list;
+      r.list.forEach(function (c) { S.byEmail[c.email] = c; });
+      S.allVersion++;
+    }).catch(function () {});
   }
 
   // ---------------------------------------------------------------------------------------------
@@ -1179,6 +1401,8 @@
       S.loaded = true;
       decorate(true);
       setStatus("");
+      api("/api/auth/me").then(function (r) { S.meName = (r.user && r.user.name) || ""; decorate(true); }).catch(function () {});
+      return loadAll().then(function () { decorate(true); });
     }).catch(function (err) {
       console.warn("[contacts] couldn't load the extras:", err && err.message);
       S.loaded = true;
