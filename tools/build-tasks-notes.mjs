@@ -1,6 +1,7 @@
 // Embeds the app pages and their icons into worker/WORKER.js, so the Worker stays a single file to deploy:
 // worker/tasks-notes.html (+ worker/tasks-notes-icons), worker/clock.html (+ worker/clock-icons), and the
-// Calendar, Drive and Contacts app icons (worker/calendar-icons, worker/drive-icons, worker/contacts-icons).
+// Calendar, Drive and Contacts app icons (worker/calendar-icons, worker/drive-icons, worker/contacts-icons), and the
+// Contacts additions (worker/contacts-addon.js and .css).
 // Run after editing a page or its icons:  node tools/build-tasks-notes.mjs
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -49,8 +50,20 @@ function embedAppIcons(worker) {
   return worker.slice(0, lineEnd + 1) + "const APP_ICONS = " + JSON.stringify(all) + ";\n" + worker.slice(b);
 }
 
+function embedContactsAddon(worker) {
+  const js = readFileSync(join(root, "worker", "contacts-addon.js"), "utf8");
+  const css = readFileSync(join(root, "worker", "contacts-addon.css"), "utf8");
+  const start = "// <contacts-addon>", end = "// </contacts-addon>";
+  const a = worker.indexOf(start), b = worker.indexOf(end);
+  if (a < 0 || b < a) throw new Error("contacts-addon markers not found in WORKER.js");
+  const lineEnd = worker.indexOf("\n", a);
+  console.log("Embedded contacts-addon.js (" + js.length + " chars) and contacts-addon.css into WORKER.js");
+  return worker.slice(0, lineEnd + 1) + "const CONTACTS_ADDON_JS = " + JSON.stringify(js) + ";\nconst CONTACTS_ADDON_CSS = " + JSON.stringify(css) + ";\n" + worker.slice(b);
+}
+
 let worker = readFileSync(workerPath, "utf8");
 worker = embedAppIcons(worker);
+worker = embedContactsAddon(worker);
 worker = embed(worker, "tasks-notes.html", "tasks-notes-icons", "tasks-notes-html", "TASKS_NOTES_HTML", "TASKS_NOTES_ICONS");
 worker = embed(worker, "clock.html", "clock-icons", "clock-html", "CLOCK_HTML", "CLOCK_ICONS");
 writeFileSync(workerPath, worker);
