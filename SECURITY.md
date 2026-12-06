@@ -18,6 +18,7 @@ No setup is unbreakable, but every path into the mail now needs a valid identity
 | `/timeline-pins` | Pebble | Per-mailbox token = HMAC(`PINS_SECRET`, mailbox). One token reads one mailbox | `503` |
 | `/ai/v1/*` (assistant) | Mailflare's server | `Authorization: Bearer <AI_PROXY_SECRET>` (its own secret, 32+ characters), constant-time compare. Only the allowlisted models run (`@cf/google/gemma-4-26b-a4b-it`, `@cf/qwen/qwen3.8-27b`); only known Chat Completions fields are passed on; 2 MB body limit; nothing about the request is logged | `503` |
 | `/sw.js` buttons (push) | Signed-in family member's phone or Pebble | The buttons call `/pwa-action` from Mailflare's service worker, so the same Mailflare login + same-origin checks apply; only `archive` and `delete` (Delete moves to Trash); ids must match `[A-Za-z0-9_-]{1,128}` | Retry notice |
+| `/tasks-notes` (page) | Signed-in family member | Mailflare session checked by the Worker (signed-out → Mailflare's login). Strict CSP with a per-request nonce, `connect-src 'self'`, no framing. Data goes only to Mailflare's own Drive API with the person's session; the Worker stores nothing | Redirect to `/login` |
 | Anything else | Nobody | `404` | |
 
 Other protections:
