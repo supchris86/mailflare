@@ -27,14 +27,12 @@
 <style nonce="__NONCE__">
 __FONT__
 :root {
-  --icon: #444746; --search: #e9eef6; --search-ring: rgba(11,87,208,.35); --avatar: #e1bee7; --avatar-fg: #1f1f1f;
   --bg: #f6f8fc; --fg: #202124; --card: #ffffff; --muted: #eef3fb; --border: #dadce0; --primary: #0b57d0;
   --on-primary: #ffffff; --sub: #5f6368; --hover: #f2f6fc; --sel: #d3e3fd; --danger: #d93025; --check: #0b57d0;
   --compose: #c2e7ff; --compose-fg: #001d35; --shadow: 0 8px 28px rgba(32,33,36,.18);
   color-scheme: light;
 }
 .dark {
-  --icon: #c0c1c5; --search: #393a3e; --search-ring: rgba(66,133,244,.32); --avatar: #e1bee7; --avatar-fg: #1f1f1f;
   --bg: #202124; --fg: #e8eaed; --card: #292a2d; --muted: #303134; --border: #3c4043; --primary: #8ab4f8;
   --on-primary: #202124; --sub: #9aa0a6; --hover: #35363a; --sel: #2c4a73; --danger: #f28b82; --check: #8ab4f8;
   --compose: #2c4a73; --compose-fg: #e8eaed; --shadow: 0 8px 28px rgba(0,0,0,.5);
@@ -50,36 +48,74 @@ svg { flex: none; }
 .install { display: flex; align-items: center; gap: 10px; margin: 12px 4px 0 12px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); font-weight: 600; color: var(--fg); align-self: flex-start; }
 .install:hover { background: var(--hover); }
 .install img { width: 20px; height: 20px; border-radius: 5px; }
-header.top { display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; min-width: 0; }
 .app { width: 100%; overflow: hidden; }
 .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--sub); }
 .icon-btn:hover { background: var(--hover); color: var(--fg); }
 .icon-btn:disabled { opacity: .35; cursor: default; background: none; }
-.brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; min-width: 210px; text-decoration: none; color: var(--fg); }
-.search { flex: 1; min-width: 0; max-width: 720px; height: 48px; border-radius: 999px; background: var(--search); border: 1.5px solid transparent; display: flex; align-items: center; gap: 20px; padding: 0 14px 0 20px; color: var(--icon); }
-.search:focus-within { border-color: var(--search-ring); }
-.search input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--fg); -webkit-appearance: none; appearance: none; }
-.search input::-webkit-search-cancel-button { display: none; }
-.search .clear { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--sub); }
-.search .clear:hover { background: var(--hover); }
-header.top .icon-btn { width: 44px; height: 44px; color: var(--icon); }
-.brand img { width: 36px; height: 36px; display: block; }
-.avatar-btn { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
-.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--avatar); color: var(--avatar-fg); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; flex: none; }
-.avatar.big { width: 64px; height: 64px; font-size: 22px; }
-.acct { position: absolute; right: 0; top: 52px; z-index: 50; width: min(360px, calc(100vw - 24px)); background: var(--muted); border-radius: 28px; padding: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
-.acct .who, .acct .grp, .acct .add { background: var(--card); border-radius: 20px; }
-.acct .who { display: flex; align-items: center; gap: 16px; padding: 18px 20px; text-decoration: none; color: var(--fg); }
-.acct .who .nm { font-size: 17px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.acct .who .em { color: var(--sub); font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.acct .who > div { flex: 1; min-width: 0; }
-.acct .who svg { color: var(--primary); }
-.acct a.it, .acct button.it { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 20px; color: var(--fg); text-decoration: none; font-weight: 500; font-size: 15px; text-align: left; }
-.acct .grp .it + .it { border-top: 1px solid var(--border); }
-.acct .it svg { color: var(--icon); }
-.acct .it:hover { background: var(--hover); }
-.acct .add .it, .acct .grp .it:first-child { border-radius: 20px 20px 0 0; } .acct .add .it { border-radius: 20px; } .acct .grp .it:last-child { border-radius: 0 0 20px 20px; }
-.search input::placeholder { color: var(--sub); }
+/* Header: Mailflare's inbox header (src/app/(dashboard)/layout.tsx, header-search.tsx, mailbox-selector.tsx,
+   apps-menu.tsx) with its Tailwind classes written out, and the dark theme's palette remap from globals.css. */
+:root { --mf-n100: #f5f5f5; --mf-n200: #e5e5e5; --mf-n500: #6b6b6b; --mf-n600: #525252; --mf-n700: #404040; --mf-n800: #262626; --mf-n900: #171717;
+  --mf-white: #ffffff; --mf-b50: #eff6ff; --mf-b100: #dbeafe; --mf-b500: #2b7fff; --mf-b600: #155dfc; --mf-b700: #1447e6;
+  --mf-search: #eaf1fb; --mf-menu: #eef3fb; --mf-rowhover: #f2f6fc; --mf-shadow2xl: rgb(23 23 23 / .2); }
+.dark { --mf-n100: #35363a; --mf-n200: #3c4043; --mf-n500: #a8aeb4; --mf-n600: #bdc1c6; --mf-n700: #dadce0; --mf-n800: #e8eaed; --mf-n900: #f1f3f4;
+  --mf-white: #292a2d; --mf-b50: #2c3d57; --mf-b100: #33486a; --mf-b500: #2b7fff; --mf-b600: #51a2ff; --mf-b700: #8ec5ff;
+  --mf-search: #383a3e; --mf-menu: #383a3e; --mf-rowhover: #35363a; --mf-shadow2xl: rgb(0 0 0 / .6); }
+header.mf-header { display: flex; height: 64px; width: 100%; flex-shrink: 0; align-items: center; gap: 12px; padding-right: 16px; font-size: 14px; line-height: 20px; min-width: 0; }
+.mf-round { display: flex; height: 40px; width: 40px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; color: var(--mf-n600); transition: background-color .15s; }
+.mf-round:hover { background: var(--mf-n200); }
+.mf-menu-btn { margin-left: 8px; }
+.mf-logo { margin-left: -8px; }
+.mf-logo img { width: 28px; height: 28px; display: block; }
+.mf-brand { display: flex; align-items: center; gap: 12px; width: 240px; flex-shrink: 0; padding-left: 20px; font-size: 18px; font-weight: 600; color: var(--fg); text-decoration: none; }
+.mf-brand img { width: 32px; height: 32px; }
+.mf-search-wrap { display: flex; min-width: 0; flex: 1; align-items: center; }
+.mf-search-btn.has-value { background: var(--mf-b100); color: var(--mf-b700); }
+.mf-search { display: flex; height: 48px; min-width: 0; flex: 1; align-items: center; gap: 10px; border-radius: 9999px; background: var(--mf-search); padding: 0 16px; color: var(--mf-n600); transition: all .15s; }
+.mf-search:focus-within { box-shadow: 0 0 0 2px rgb(43 127 255 / .3); }
+.mf-search > svg { width: 20px; height: 20px; flex-shrink: 0; }
+.mf-search input { height: 100%; min-width: 0; flex: 1; background: transparent; font-size: 15px; color: var(--mf-n800); outline: none; border: none; box-shadow: none; -webkit-appearance: none; appearance: none; padding: 0; font-family: inherit; }
+.mf-search input::placeholder { color: var(--mf-n500); }
+.mf-search input::-webkit-search-cancel-button { display: none; }
+.mf-clear { border-radius: 9999px; padding: 4px; color: var(--mf-n500); display: inline-flex; }
+.mf-clear:hover { background: var(--mf-b100); color: var(--mf-n800); }
+.mf-clear svg { width: 16px; height: 16px; }
+.mf-assist { display: inline-flex; height: 32px; align-items: center; justify-content: center; border-radius: 8px; padding: 0 12px; color: var(--mf-n600); transition: background-color .15s; }
+.mf-assist:hover { background: var(--mf-n100); }
+.mf-acct-wrap { display: flex; align-items: center; gap: 4px; }
+.mf-rel { position: relative; }
+.mf-avatar-btn { border-radius: 9999px; padding: 4px; transition: background-color .15s; display: inline-flex; }
+.mf-avatar-btn:hover { background: var(--mf-n200); }
+.mf-avatar { display: flex; height: 40px; width: 40px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 9999px; font-size: 14px; line-height: 20px; font-weight: 600; }
+.mf-avatar.lg { height: 64px; width: 64px; font-size: 20px; line-height: 28px; }
+.mf-apps { position: absolute; right: 0; top: 48px; z-index: 90; width: 224px; border-radius: 16px; border: 1px solid var(--mf-n200); background: var(--mf-white); padding: 8px; box-shadow: 0 25px 50px -12px var(--mf-shadow2xl); }
+.mf-apps a { display: flex; align-items: center; gap: 12px; border-radius: 12px; padding: 8px 12px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--mf-n700); text-decoration: none; }
+.mf-apps a:hover, .mf-apps a.on { background: var(--mf-rowhover); }
+.mf-apps svg { color: var(--mf-n600); }
+.mf-acct { position: absolute; right: 0; top: 56px; z-index: 90; width: 360px; max-width: calc(100vw - 16px); max-height: 82vh; overflow-x: hidden; overflow-y: auto; border-radius: 28px; border: 1px solid var(--mf-n200); background: var(--mf-menu); padding: 12px; box-shadow: 0 25px 50px -12px var(--mf-shadow2xl); }
+.mf-card { border-radius: 22px; background: var(--mf-white); padding: 8px; }
+.mf-who { display: flex; align-items: center; gap: 16px; border-radius: 16px; padding: 12px; text-decoration: none; transition: background-color .15s; }
+.mf-who:hover { background: var(--mf-b50); }
+.mf-who .nm { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 18px; line-height: 28px; font-weight: 600; color: var(--mf-n900); }
+.mf-who .em { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; line-height: 20px; color: var(--mf-n500); }
+.mf-who > div:not(.mf-avatar) { min-width: 0; flex: 1; }
+.mf-who > svg { width: 20px; height: 20px; flex-shrink: 0; color: var(--mf-b600); }
+.mf-sec { margin-top: 8px; overflow: hidden; border-radius: 22px; }
+.mf-list { overflow: hidden; border-radius: 18px; background: var(--mf-white); }
+.mf-sec.white { background: var(--mf-white); }
+.mf-item { display: flex; width: 100%; align-items: center; gap: 12px; padding: 12px 16px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--mf-n800); text-decoration: none; text-align: left; transition: background-color .15s; }
+.mf-item:hover { background: var(--mf-b50); }
+.mf-item.big { padding: 16px 20px; }
+.mf-item.big:hover { background: var(--mf-rowhover); }
+.mf-item.big + .mf-item.big { border-top: 1px solid var(--mf-n100); }
+.mf-item svg { color: var(--mf-n600); }
+@media (min-width: 768px) { .mf-mobile { display: none !important; } }
+@media (max-width: 767px) {
+  .mf-desktop { display: none !important; }
+  .mf-search-wrap.end { justify-content: flex-end; }
+  .mf-search:not(.open) { display: none; }
+  .mf-search.open { position: fixed; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 60; box-shadow: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1); }
+  .mf-search.open:focus-within { box-shadow: 0 0 0 2px rgb(43 127 255 / .3), 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1); }
+}
 .spacer { flex: 1; }
 .apps { position: relative; }
 .menu { position: absolute; right: 0; top: 48px; z-index: 50; min-width: 224px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 8px; box-shadow: var(--shadow); }
@@ -191,15 +227,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
 @media (max-width: 1100px) { .main { grid-template-columns: 220px 320px 1fr; } .brand { min-width: 0; } }
 @media (max-width: 760px) {
   .app { grid-template-rows: 64px 1fr; }
-  header.top { gap: 8px; padding: 0 16px 0 8px; }
-  .brand span { display: none; }
-  .brand { min-width: 0; margin-left: 4px; }
-  .search { display: none; }
-  header.top.searching { padding: 0 6px; }
-  header.top.searching > * { display: none !important; }
-  header.top.searching > .search { display: flex !important; max-width: none; }
   .main { grid-template-columns: minmax(0, 1fr); padding: 0; }
-  .search input { min-width: 0; }
   .main > * { display: none !important; }
   .main.v-side > aside.side, .main.v-list > .pane.list, .main.v-detail > .pane.detail { display: flex !important; }
   .pane.list, .pane.detail { border-radius: 0; border-right: 0; }
@@ -750,18 +778,65 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   // -------------------------------------------------------------------------------------------
   // Rendering
   // -------------------------------------------------------------------------------------------
-  var appsOpen = false, shareOpen = false, acctOpen = false, searchOpen = false;
+  var appsOpen = false, shareOpen = false, acctOpen = false;
+  // Mailflare's own header icons (Hugeicons, drawn by Mailflare with stroke width 2; the menu icon is its own SVG).
+  var MF_ICONS = {
+    search: '<path d="M17 17L21 21"/><path d="M19 11C19 6.58172 15.4183 3 11 3C6.58172 3 3 6.58172 3 11C3 15.4183 6.58172 19 11 19C15.4183 19 19 15.4183 19 11Z"/>',
+    sparkles: '<path d="M15 2L15.5387 4.39157C15.9957 6.42015 17.5798 8.00431 19.6084 8.46127L22 9L19.6084 9.53873C17.5798 9.99569 15.9957 11.5798 15.5387 13.6084L15 16L14.4613 13.6084C14.0043 11.5798 12.4202 9.99569 10.3916 9.53873L8 9L10.3916 8.46127C12.4201 8.00431 14.0043 6.42015 14.4613 4.39158L15 2Z"/><path d="M7 12L7.38481 13.7083C7.71121 15.1572 8.84275 16.2888 10.2917 16.6152L12 17L10.2917 17.3848C8.84275 17.7112 7.71121 18.8427 7.38481 20.2917L7 22L6.61519 20.2917C6.28879 18.8427 5.15725 17.7112 3.70827 17.3848L2 17L3.70827 16.6152C5.15725 16.2888 6.28879 15.1573 6.61519 13.7083L7 12Z"/>',
+    more: '<path d="M6.00449 6.5V6M7.00449 6.5C7.00449 5.94772 6.55677 5.5 6.00449 5.5C5.4522 5.5 5.00449 5.94772 5.00449 6.5C5.00449 7.05228 5.4522 7.5 6.00449 7.5C6.55677 7.5 7.00449 7.05228 7.00449 6.5Z"/><path d="M6.00449 12.5V12M7.00449 12.5C7.00449 11.9477 6.55677 11.5 6.00449 11.5C5.4522 11.5 5.00449 11.9477 5.00449 12.5C5.00449 13.0523 5.4522 13.5 6.00449 13.5C6.55677 13.5 7.00449 13.0523 7.00449 12.5Z"/><path d="M6.00449 18.5V18M7.00449 18.5C7.00449 17.9477 6.55677 17.5 6.00449 17.5C5.4522 17.5 5.00449 17.9477 5.00449 18.5C5.00449 19.0523 5.4522 19.5 6.00449 19.5C6.55677 19.5 7.00449 19.0523 7.00449 18.5Z"/><path d="M18.0045 6.5V6M19.0045 6.5C19.0045 5.94772 18.5568 5.5 18.0045 5.5C17.4522 5.5 17.0045 5.94772 17.0045 6.5C17.0045 7.05228 17.4522 7.5 18.0045 7.5C18.5568 7.5 19.0045 7.05228 19.0045 6.5Z"/><path d="M18.0045 12.5V12M19.0045 12.5C19.0045 11.9477 18.5568 11.5 18.0045 11.5C17.4522 11.5 17.0045 11.9477 17.0045 12.5C17.0045 13.0523 17.4522 13.5 18.0045 13.5C18.5568 13.5 19.0045 13.0523 19.0045 12.5Z"/><path d="M12.0045 12.5V12M13.0045 12.5C13.0045 11.9477 12.5568 11.5 12.0045 11.5C11.4522 11.5 11.0045 11.9477 11.0045 12.5C11.0045 13.0523 11.4522 13.5 12.0045 13.5C12.5568 13.5 13.0045 13.0523 13.0045 12.5Z"/><path d="M12.0045 6.5V6M13.0045 6.5C13.0045 5.94772 12.5568 5.5 12.0045 5.5C11.4522 5.5 11.0045 5.94772 11.0045 6.5C11.0045 7.05228 11.4522 7.5 12.0045 7.5C12.5568 7.5 13.0045 7.05228 13.0045 6.5Z"/><path d="M18.0045 18.5V18M19.0045 18.5C19.0045 17.9477 18.5568 17.5 18.0045 17.5C17.4522 17.5 17.0045 17.9477 17.0045 18.5C17.0045 19.0523 17.4522 19.5 18.0045 19.5C18.5568 19.5 19.0045 19.0523 19.0045 18.5Z"/><path d="M12.0045 18.5V18M13.0045 18.5C13.0045 17.9477 12.5568 17.5 12.0045 17.5C11.4522 17.5 11.0045 17.9477 11.0045 18.5C11.0045 19.0523 11.4522 19.5 12.0045 19.5C12.5568 19.5 13.0045 19.0523 13.0045 18.5Z"/>',
+    x: '<path d="M18 6L12 12M12 12L6 18M12 12L18 18M12 12L6 6"/>',
+    check: '<path d="M5 13.2592L7.58583 15.9568C8.2525 16.6523 8.58583 17 9.00004 17C9.41425 17 9.74759 16.6523 10.4143 15.9568L19 7"/>',
+    userplus: '<path d="M13 13.5028C11.9287 13.1795 10.7448 13 9.5 13C7.72212 13 6.0685 13.3661 4.68968 13.9946C3.55927 14.5099 3 15.7281 3 16.9704V19"/><circle cx="9.5" cy="6.5" r="3.5"/><path d="M17.5 21L17.5 14M14 17.5H21"/>',
+    settings: '<path d="M3.95631 10.5829L3.03254 9.07084C2.74505 8.60024 2.7389 8.00978 3.01652 7.5333L3.63533 6.47124C3.90953 6.00064 4.41721 5.71571 4.96162 5.7269L6.69131 5.76245C6.92616 5.76728 7.15379 5.68727 7.34333 5.54846C7.79531 5.21745 8.28334 4.93276 8.80042 4.70139C9.01191 4.60675 9.19222 4.45165 9.30469 4.24903L10.1203 2.77965C10.3847 2.30328 10.8865 2.00781 11.4312 2.00781H12.6937C13.2384 2.00781 13.7403 2.30329 14.0047 2.77966L14.8202 4.24902C14.9327 4.45165 15.113 4.60675 15.3245 4.70139C15.8416 4.93274 16.3296 5.2174 16.7815 5.54838C16.9711 5.68718 17.1987 5.76718 17.4336 5.76235L19.1634 5.72676C19.7078 5.71557 20.2155 6.00049 20.4897 6.47111L21.1085 7.53314C21.3862 8.00963 21.38 8.60009 21.0925 9.07068L20.1687 10.5828C20.0481 10.7803 20.002 11.0134 20.0235 11.2439C20.0707 11.7486 20.0707 12.267 20.0235 12.7717C20.002 13.0022 20.0481 13.2353 20.1687 13.4329L21.0924 14.9448C21.3799 15.4154 21.3861 16.0058 21.1084 16.4823L20.4896 17.5444C20.2154 18.015 19.7077 18.2999 19.1633 18.2887L17.4338 18.2531C17.1989 18.2483 16.9713 18.3283 16.7817 18.4671C16.3297 18.7982 15.8416 19.0829 15.3245 19.3142C15.113 19.4089 14.9327 19.564 14.8202 19.7666L14.0047 21.236C13.7403 21.7123 13.2384 22.0078 12.6937 22.0078H11.4312C10.8866 22.0078 10.3847 21.7123 10.1203 21.236L9.30468 19.7665C9.19222 19.5639 9.01191 19.4088 8.80042 19.3142C8.28329 19.0828 7.79519 18.798 7.34316 18.467C7.15362 18.3282 6.92597 18.2482 6.69111 18.253L4.96175 18.2886C4.41733 18.2998 3.90963 18.0148 3.63543 17.5442L3.01663 16.4822C2.739 16.0057 2.74515 15.4152 3.03264 14.9446L3.95631 13.4327C4.07699 13.2351 4.12309 13.002 4.10154 12.7715C4.05437 12.267 4.05438 11.7486 4.10154 11.244C4.12308 11.0135 4.07699 10.7805 3.95631 10.5829Z"/><circle cx="12.0625" cy="12.0078" r="3.5"/>',
+    shield: '<path d="M20.9922 11.1833V8.28029C20.9922 6.64029 20.9922 5.82028 20.5881 5.28529C20.184 4.75029 19.2703 4.49056 17.4429 3.9711C16.1944 3.6162 15.0938 3.18863 14.2145 2.79829C13.0156 2.2661 12.4161 2 11.9922 2C11.5682 2 10.9688 2.2661 9.7699 2.79829C8.89057 3.18863 7.79002 3.61619 6.54152 3.9711C4.71411 4.49056 3.80041 4.75029 3.3963 5.28529C2.99219 5.82028 2.99219 6.64029 2.99219 8.28029V11.1833C2.99219 16.8085 8.05496 20.1835 10.5861 21.5194C11.1932 21.8398 11.4968 22 11.9922 22C12.4876 22 12.7911 21.8398 13.3982 21.5194C15.9294 20.1835 20.9922 16.8085 20.9922 11.1833Z"/><path d="M8.49219 11.8333C8.49219 11.8333 9.36719 11.8333 10.2422 13.5C10.2422 13.5 13.0216 9.33333 15.4922 8.5"/>',
+    logout: '<path d="M19.996 12H9.99603"/><path d="M13.9724 6C13.9259 4.90656 13.7875 4.20981 13.3761 3.67372C13.2165 3.46572 13.0303 3.27954 12.8223 3.11994C12.0144 2.5 10.8416 2.5 8.49603 2.5C6.15046 2.5 4.97767 2.5 4.16975 3.11994C3.96175 3.27954 3.77557 3.46572 3.61597 3.67372C2.99603 4.48164 2.99603 5.65442 2.99603 8L2.99603 16C2.99603 18.3456 2.99603 19.5184 3.61597 20.3263C3.77557 20.5343 3.96175 20.7205 4.16975 20.8801C4.97767 21.5 6.15046 21.5 8.49603 21.5C10.8416 21.5 12.0144 21.5 12.8223 20.8801C13.0303 20.7205 13.2165 20.5343 13.3761 20.3263C13.7875 19.7902 13.9259 19.0934 13.9724 18"/><path d="M17.4961 15.5C17.4961 15.5 20.996 12.9223 20.996 12C20.996 11.0777 17.496 8.5 17.496 8.5"/>',
+    inbox: '<path d="M2.5 12C2.5 7.52166 2.5 5.28249 3.89124 3.89124C5.28249 2.5 7.52166 2.5 12 2.5C16.4783 2.5 18.7175 2.5 20.1088 3.89124C21.5 5.28249 21.5 7.52166 21.5 12C21.5 16.4783 21.5 18.7175 20.1088 20.1088C18.7175 21.5 16.4783 21.5 12 21.5C7.52166 21.5 5.28249 21.5 3.89124 20.1088C2.5 18.7175 2.5 16.4783 2.5 12Z"/><path d="M21.5 13.5H16.5743C15.7322 13.5 15.0706 14.2036 14.6995 14.9472C14.2963 15.7551 13.4889 16.5 12 16.5C10.5111 16.5 9.70373 15.7551 9.30054 14.9472C8.92942 14.2036 8.26777 13.5 7.42566 13.5H2.5"/>',
+    calendar: '<path d="M16 2V6M8 2V6"/><path d="M3 10H21"/><path d="M13 4H11C7.22876 4 5.34315 4 4.17157 5.17157C3 6.34315 3 8.22876 3 12V14C3 17.7712 3 19.6569 4.17157 20.8284C5.34315 22 7.22876 22 11 22H13C16.7712 22 18.6569 22 19.8284 20.8284C21 19.6569 21 17.7712 21 14V12C21 8.22876 21 6.34315 19.8284 5.17157C18.6569 4 16.7712 4 13 4Z"/><path d="M12 14h.01M12 18h.01M7.25 14h.01M7.25 18h.01M16.75 14h.01"/>',
+    drive: '<path d="M20.7104 8.70122L21.9186 12.7288C21.9578 12.8592 21.9773 12.9244 21.9879 12.9914L21.9908 13.0118C22 13.079 22 13.147 22 13.2831C22 16.7797 22 18.528 20.9812 19.6669C20.8824 19.7774 20.7774 19.8824 20.6669 19.9812C19.528 21 17.7797 21 14.2831 21H9.71685C6.22026 21 4.47197 21 3.33311 19.9812C3.22259 19.8824 3.11765 19.7774 3.01877 19.6669C2 18.528 2 16.7797 2 13.2831C2 13.147 2 13.079 2.00915 13.0118L2.01215 12.9914C2.02269 12.9244 2.04225 12.8592 2.08136 12.7288L3.28963 8.70122C4.11355 5.95484 4.5255 4.58166 5.5884 3.79083C6.6513 3 8.08495 3 10.9522 3H13.0478C15.9151 3 17.3487 3 18.4116 3.79083C19.4745 4.58166 19.8865 5.95484 20.7104 8.70122Z"/><path d="M2 13H22"/><path d="M18 17h.01M14 17h.01"/>',
+    users: '<path d="M13 11C13 8.79086 11.2091 7 9 7C6.79086 7 5 8.79086 5 11C5 13.2091 6.79086 15 9 15C11.2091 15 13 13.2091 13 11Z"/><path d="M11.0386 7.55773C11.0131 7.37547 11 7.18927 11 7C11 4.79086 12.7909 3 15 3C17.2091 3 19 4.79086 19 7C19 9.20914 17.2091 11 15 11C14.2554 11 13.5584 10.7966 12.9614 10.4423"/><path d="M15 21C15 17.6863 12.3137 15 9 15C5.68629 15 3 17.6863 3 21"/><path d="M21 17C21 13.6863 18.3137 11 15 11"/>'
+  };
+  function mfIcon(name, size) {
+    var span = document.createElement("span");
+    span.style.display = "inline-flex";
+    span.innerHTML = name === "menu"
+      ? '<svg width="' + size + '" height="' + size + '" viewBox="0 0 12 12" fill="currentColor" aria-hidden="true"><rect height="1" width="11" x="0.5" y="2.5"/><rect height="1" width="11" x="0.5" y="5.5"/><rect height="1" width="11" x="0.5" y="8.5"/></svg>'
+      : '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (MF_ICONS[name] || "") + "</svg>";
+    return span;
+  }
+  // Mailflare's avatar colours (src/lib/avatar-colors.ts), picked the same way from the email address.
+  var AVATAR_COLORS = ["#FFCDD2", "#F8BBD0", "#E1BEE7", "#C5CAE9", "#BBDEFB", "#B2DFDB", "#C8E6C9", "#FFE0B2", "#D7CCC8", "#CFD8DC"];
+  function avatarColor(identity) {
+    var hash = 0, id = String(identity || "").trim().toLowerCase();
+    for (var i = 0; i < id.length; i++) hash = (Math.imul(hash, 31) + id.charCodeAt(i)) | 0;
+    return AVATAR_COLORS[(hash >>> 0) % AVATAR_COLORS.length];
+  }
   var MEINFO = { name: "", email: ME, role: "" };
   fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } })
     .then(function (r) { return r.ok ? r.json() : null; })
-    .then(function (b) { if (b && b.user) { MEINFO = { name: b.user.name || "", email: b.user.email || ME, role: b.user.role || "" }; if (S.ready) renderLight(); } })
+    .then(function (b) { if (b && b.user) { MEINFO = { name: b.user.name || "", email: b.user.email || ME, role: b.user.role || "" }; if (S.ready) { var t = $("header.mf-header"); if (t) t.replaceWith(renderTop()); } } })
     .catch(function () {});
-  function initial() { return ((MEINFO.name || MEINFO.email || "?").trim().charAt(0) || "?").toUpperCase(); }
+  function initial() { return ((MEINFO.name || MEINFO.email || "").trim().slice(0, 1) || "M").toUpperCase(); }
+  function avatar(large) {
+    return h("div", { class: "mf-avatar" + (large ? " lg" : ""), style: "background-color:" + avatarColor(MEINFO.email || MEINFO.name) + ";color:#202124", "aria-hidden": "true", text: initial() });
+  }
+  // Mailflare's own sign-out: POST /api/auth/logout; if another signed-in account takes over, go to its inbox.
   function signOut() {
     fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
-      .then(function (r) { location.href = r.ok ? "/login" : "/inbox"; })
-      .catch(function () { location.href = "/inbox"; });
+      .then(function (r) { return r.json().catch(function () { return null; }); })
+      .then(function (b) { location.href = b && b.token ? "/inbox" : "/login"; })
+      .catch(function () { location.href = "/login"; });
   }
+  // Search: Mailflare's header search. On a phone it is an icon until tapped, then covers the header;
+  // it folds back when the field loses focus. The query keeps filtering notes and reminders as before.
+  var searchOpen = false;
+  function openSearch() {
+    searchOpen = true;
+    var f = $(".mf-search"); if (f) f.classList.add("open");
+    var b = $(".mf-search-btn"); if (b) b.hidden = true;
+    var w = $(".mf-search-wrap"); if (w) w.classList.remove("end");
+    var i = $('[data-focus="search"]'); if (i) i.focus();
+  }
+
   function render() {
     if (!S.ready) return;
     var app = $("#app");
@@ -800,43 +875,49 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
 
   function renderTop() {
     var label = S.section === "notes" ? "Search notes" : "Search reminders";
-    var input = h("input", { type: "search", placeholder: label + " (press / to focus)", value: S.q, "data-focus": "search", "aria-label": label, enterkeyhint: "search" });
+    var input = h("input", { type: "search", placeholder: label + " (press / to focus)", value: S.q, "data-focus": "search", "aria-label": label, enterkeyhint: "search", autocomplete: "off" });
     input.addEventListener("input", function () { S.q = input.value; render(); });
-    input.addEventListener("keydown", function (e) { if (e.key === "Escape") { S.q = ""; searchOpen = false; input.blur(); render(); } });
-    input.addEventListener("blur", function () { if (searchOpen && !S.q) setTimeout(function () { if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.focus === "search") return; searchOpen = false; render(); }, 120); });
-    var clear = S.q ? h("button", { class: "clear", type: "button", "aria-label": "Clear search", onmousedown: function (e) { e.preventDefault(); }, onclick: function () { S.q = ""; render(); var i = $('[data-focus="search"]'); if (i) i.focus(); } }, icon("x", 20)) : null;
-    var apps = h("div", { class: "apps" },
-      h("button", { class: "icon-btn", "aria-label": "Open apps menu", "aria-expanded": appsOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); appsOpen = !appsOpen; acctOpen = false; render(); } }, icon("grid", 22)),
-      appsOpen ? h("div", { class: "menu", role: "menu" },
-        h("a", { href: "/inbox" }, icon("inbox", 18), "Inbox"),
-        h("a", { href: "/calendar" }, icon("calendar", 18), "Calendar"),
-        h("a", { href: "/drive" }, icon("drive", 18), "Drive"),
-        h("a", { href: "/contacts" }, icon("contacts", 18), "Contacts"),
+    input.addEventListener("keydown", function (e) { if (e.key === "Escape") { S.q = ""; input.value = ""; input.blur(); render(); } });
+    input.addEventListener("blur", function () {
+      setTimeout(function () {
+        var ae = document.activeElement;
+        if (ae && ae.dataset && ae.dataset.focus === "search") return;
+        if (searchOpen) { searchOpen = false; var t = $("header.mf-header"); if (t) t.replaceWith(renderTop()); }
+      }, 0);
+    });
+    var trailing = S.q ? h("button", { type: "button", class: "mf-clear", "aria-label": "Clear search", onmousedown: function (e) { e.preventDefault(); },
+      onclick: function () { S.q = ""; render(); var i = $('[data-focus="search"]'); if (i) i.focus(); } }, mfIcon("x", 16)) : null;
+    var form = h("form", { role: "search", class: "mf-search" + (searchOpen ? " open" : ""), onsubmit: function (e) { e.preventDefault(); } }, mfIcon("search", 20), input, trailing);
+    var searchWrap = h("div", { class: "mf-search-wrap" + (searchOpen ? "" : " end") },
+      h("button", { type: "button", class: "mf-round mf-mobile mf-search-btn" + (S.q ? " has-value" : ""), "aria-label": label, hidden: searchOpen, onclick: openSearch }, mfIcon("search", 20)),
+      form);
+    var apps = h("div", { class: "mf-rel" },
+      h("button", { type: "button", class: "mf-round", "aria-label": "Open apps menu", "aria-expanded": appsOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); appsOpen = !appsOpen; acctOpen = false; render(); } }, mfIcon("more", 20)),
+      appsOpen ? h("div", { class: "mf-apps", role: "menu" },
+        h("a", { href: "/inbox" }, mfIcon("inbox", 18), "Inbox"),
+        h("a", { href: "/calendar" }, mfIcon("calendar", 18), "Calendar"),
+        h("a", { href: "/drive" }, mfIcon("drive", 18), "Drive"),
+        h("a", { href: "/contacts" }, mfIcon("users", 18), "Contacts"),
         h("a", { href: "/tasks-notes", class: "on" }, icon("tasks", 18), "Tasks & Notes")) : null);
-    var acct = h("div", { class: "apps" },
-      h("button", { class: "avatar-btn", "aria-label": "Open account menu", "aria-expanded": acctOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); acctOpen = !acctOpen; appsOpen = false; render(); } },
-        h("span", { class: "avatar", text: initial() })),
-      acctOpen ? h("div", { class: "acct", role: "menu", onclick: function (e) { e.stopPropagation(); } },
-        h("a", { class: "who", href: "/inbox" }, h("span", { class: "avatar big", text: initial() }),
-          h("div", null, h("div", { class: "nm", text: MEINFO.name || MEINFO.email }), h("div", { class: "em", text: MEINFO.email })), icon("check", 22)),
-        h("div", { class: "add" }, h("a", { class: "it", href: "/login?add=1" }, icon("adduser", 20), "Add another account")),
-        h("div", { class: "grp" },
-          h("a", { class: "it", href: "/settings/account" }, icon("gear", 20), "Settings"),
-          MEINFO.role === "admin" ? h("a", { class: "it", href: "/admin" }, icon("shield", 20), "Admin") : null,
-          h("button", { class: "it", type: "button", onclick: signOut }, icon("signout", 20), "Sign out"))) : null);
-    return h("header", { class: "top" + (searchOpen || S.q ? " searching" : "") },
-      h("button", { class: "icon-btn only-mobile", "aria-label": "Open menu", onclick: function () { S.view = "side"; render(); } }, icon("menu", 22)),
-      h("a", { class: "brand", href: "/inbox", "aria-label": "Inbox" }, h("img", { src: "/icon-192.png", alt: "" }), h("span", { text: "Mailflare" })),
-      h("label", { class: "search" }, icon("search", 22), input, clear),
-      h("div", { class: "spacer" }),
-      h("button", { class: "icon-btn only-mobile", "aria-label": label, onclick: openSearch }, icon("search", 22)),
-      h("button", { class: "icon-btn", "aria-label": "Open email assistant", title: "Email assistant (opens in Mail)", onclick: function () { location.href = "/inbox"; } }, icon("sparkle", 22)),
-      apps,
-      acct);
-  }
-  function openSearch() {
-    searchOpen = true; render();
-    var i = $('[data-focus="search"]'); if (i) i.focus();
+    var acct = h("div", { class: "mf-rel" },
+      h("button", { type: "button", class: "mf-avatar-btn", "aria-label": "Open account menu", "aria-expanded": acctOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); acctOpen = !acctOpen; appsOpen = false; render(); } }, avatar(false)),
+      acctOpen ? h("div", { class: "mf-acct", role: "menu", onclick: function (e) { e.stopPropagation(); } },
+        h("div", { class: "mf-card" },
+          h("a", { class: "mf-who", href: "/inbox" }, avatar(true),
+            h("div", null, h("p", { class: "nm", text: MEINFO.name || "My account", style: "margin:0" }), h("p", { class: "em", text: MEINFO.email, style: "margin:0" })),
+            mfIcon("check", 20))),
+        h("div", { class: "mf-sec" }, h("div", { class: "mf-list" }, h("a", { class: "mf-item", href: "/login?add=1" }, mfIcon("userplus", 18), "Add another account"))),
+        h("div", { class: "mf-sec white" },
+          h("a", { class: "mf-item big", href: "/settings/account" }, mfIcon("settings", 18), "Settings"),
+          MEINFO.role === "admin" ? h("a", { class: "mf-item big", href: "/admin" }, mfIcon("shield", 18), "Admin") : null,
+          h("button", { type: "button", class: "mf-item big", onclick: signOut }, mfIcon("logout", 18), "Sign out"))) : null);
+    return h("header", { class: "mf-header" },
+      h("button", { type: "button", class: "mf-round mf-mobile mf-menu-btn", "aria-label": "Open menu", onclick: function () { S.view = "side"; render(); } }, mfIcon("menu", 20)),
+      h("a", { class: "mf-round mf-mobile mf-logo", href: "/inbox", "aria-label": "Inbox" }, h("img", { src: "/icon-96.png", width: "28", height: "28", alt: "" })),
+      h("a", { class: "mf-brand mf-desktop", href: "/inbox", "aria-label": "Inbox" }, h("img", { src: "/icon-96.png", alt: "" }), h("span", { text: "Mailflare" })),
+      searchWrap,
+      h("button", { type: "button", class: "mf-assist", "aria-label": "Open email assistant", title: "Email assistant (opens in Mail)", onclick: function () { location.href = "/inbox"; } }, mfIcon("sparkles", 20)),
+      h("div", { class: "mf-acct-wrap" }, apps, acct));
   }
 
   function nav(opts) {
@@ -1197,7 +1278,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     render();
     openFromQuery();
     scheduleAlerts();
-  }).catch(function (err) {
+  }).catch(function (err) { try { console.error("Tasks & Notes failed to open:", err && (err.stack || err.message || err)); } catch (e) {}
     if (err && err.status === 401) return signedOut();
     app.innerHTML = "";
     app.appendChild(h("div", { class: "signin" }, h("p", { text: err && err.status === 403 ? "Drive is turned off for your Mailflare account, and Tasks & Notes saves there. Ask your Mailflare admin to turn Drive on." : "Couldn't open Tasks & Notes. Check your connection and try again." }), h("a", { href: "/tasks-notes", text: "Try again" })));
