@@ -52,7 +52,7 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | --- | --- | --- | --- |
 | `/load-more` | mail.williamsfyi.com | GET | Mailflare login (`ep_session`, checked with Mailflare); mailbox from the login |
 | `/pwa-action` | mail.williamsfyi.com | POST | Mailflare login + same-origin check |
-| `/sw.js` | mail.williamsfyi.com | GET | Mailflare's service worker with a patch in front: Mark read / Archive buttons on push notifications |
+| `/sw.js` | mail.williamsfyi.com | GET | Mailflare's service worker with a patch in front: Archive / Delete buttons on push notifications |
 | anything else | mail.williamsfyi.com | any | Mailflare's login; Worker injects the gesture script |
 | `/mail-action` | actions.williamsfyi.com | POST | Per-message signature |
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
@@ -72,7 +72,7 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `MAILFLARE_URL` | plain | Mailflare base URL (https only) |
 | `NTFY_URL` | plain | ntfy server (https only) |
 | `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
-| `NTFY_PRIORITY` | plain | Optional, 1–5. Default 2 (low: no sound or vibration), since Mailflare's Web Push does the alerting |
+| `NTFY_PRIORITY` | plain | Optional, 1–5. Default 3 (normal: buzzes, and the Pebble shows it). 2 or lower is silent and watches skip it |
 | `WORKER_ORIGIN` | plain | Where notification buttons point, e.g. `https://actions.williamsfyi.com` |
 | `ACCESS_TEAM_DOMAIN` | plain | Optional fallback: `<team>.cloudflareaccess.com` |
 | `ACCESS_AUD` | plain | Optional fallback: AUD tag of an Access app, if one is ever used |
@@ -108,14 +108,16 @@ Serve `site/` at the root of williamsfyi.com with Caddy (`vps/Caddyfile.example`
 - The cron job re-clears already-read notifications each minute (about 40 harmless extra ntfy calls a minute).
 - The gesture script depends on Mailflare's page structure; a Mailflare update can break pull-up until the selectors are adjusted.
 
-## Notifications: Web Push first, ntfy in the background
+## Notifications: Mailflare push and ntfy, kept in sync
 
-Mailflare's own Web Push does the alerting (Settings → Inbox → Notifications, after `VAPID_*` keys are set on
-Mailflare's server). The Worker still sends every new email to ntfy, at low priority (2): it shows in ntfy with no
-sound or vibration, and Pebble pins and the Mark read / Archive / Delete buttons keep working. Set `NTFY_PRIORITY`
-to 3 or 4 to make ntfy ring again.
+Every new email produces two notifications:
 
-Mailflare's push notifications get **Mark read** and **Archive** buttons from the Worker (it puts a small patch in
-front of Mailflare's `/sw.js`). Android shows the buttons on the phone and on a paired Pebble. A button calls
-`/pwa-action` with the person's Mailflare login, exactly like a swipe; if that fails, a "Could not…" notice appears.
-Browsers allow two buttons per notification, so Delete stays on the ntfy notification.
+- **ntfy** at normal priority (3), so it buzzes and the Pebble shows it with **Archive**, **Delete** and **Mark Read**.
+  Set `NTFY_PRIORITY` higher for more urgency; 2 or lower is silent and watches skip silent notifications.
+- **Mailflare's own push** (Settings → Inbox → Notifications, after `VAPID_*` keys are set on Mailflare's server), with
+  **Archive** and **Delete** buttons added by the Worker through a small patch in front of Mailflare's `/sw.js`.
+  Chrome allows two buttons; tapping the notification opens the email, which marks it read.
+
+All buttons go through the same JMAP actions as the swipes, and every action clears the ntfy notification. Mailflare
+push notifications disappear when the email is handled from them, or when it is opened or swiped in the app.
+If an action fails (for example the login expired), a "Could not…" notice links to the email.
