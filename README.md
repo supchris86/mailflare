@@ -177,6 +177,8 @@ new ones.
 `contacts.williamsfyi.com` is Mailflare's own Contacts page with additions on top (`worker/contacts-addon.js` and
 `.css`, embedded by `tools/build-tasks-notes.mjs` and added to the page only on that host):
 
+- **Search in the top bar:** Mailflare's top search bar becomes **Search contacts (press / to focus)**, like Tasks &
+  Notes, and the separate search box on the page is removed.
 - **Favorites and groups:** a star on every contact, and chips above the list: All, Favorites, Family (built in:
   the family mailboxes) and your own groups (**+ Group**, or from a contact's card). Press **F** to switch to
   Favorites.
