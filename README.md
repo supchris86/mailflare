@@ -191,6 +191,9 @@ new ones.
 - **Contact card:** tap a contact (or its card button) for several emails, phones (with Call and Message),
   addresses (opens Maps), company, job title, birthday and notes. It starts from anything Mailflare imported;
   the name is saved in Mailflare too, so Mail shows it.
+- **Photos:** on a contact's card (or My Card), tap the picture or **Add Photo / Edit** to choose a photo from your
+  Drive (every folder, plus photos shared with you, searchable by name) or from this device, or to remove it. It's
+  cropped to a square and saved in Mailflare, so Mail shows it too.
 - **Clean up:** hides automated senders (no-reply, notifications, newsletters…) and merges duplicates (one name,
   several addresses) into one card. Nothing is deleted: **⋯ → Show hidden contacts** brings hidden ones back, and a
   merge can be undone from the card.
