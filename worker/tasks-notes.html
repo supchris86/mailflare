@@ -27,12 +27,14 @@
 <style nonce="__NONCE__">
 __FONT__
 :root {
+  --icon: #444746; --search: #e9eef6; --search-ring: rgba(11,87,208,.35); --avatar: #e1bee7; --avatar-fg: #1f1f1f;
   --bg: #f6f8fc; --fg: #202124; --card: #ffffff; --muted: #eef3fb; --border: #dadce0; --primary: #0b57d0;
   --on-primary: #ffffff; --sub: #5f6368; --hover: #f2f6fc; --sel: #d3e3fd; --danger: #d93025; --check: #0b57d0;
   --compose: #c2e7ff; --compose-fg: #001d35; --shadow: 0 8px 28px rgba(32,33,36,.18);
   color-scheme: light;
 }
 .dark {
+  --icon: #c0c1c5; --search: #393a3e; --search-ring: rgba(66,133,244,.32); --avatar: #e1bee7; --avatar-fg: #1f1f1f;
   --bg: #202124; --fg: #e8eaed; --card: #292a2d; --muted: #303134; --border: #3c4043; --primary: #8ab4f8;
   --on-primary: #202124; --sub: #9aa0a6; --hover: #35363a; --sel: #2c4a73; --danger: #f28b82; --check: #8ab4f8;
   --compose: #2c4a73; --compose-fg: #e8eaed; --shadow: 0 8px 28px rgba(0,0,0,.5);
@@ -54,8 +56,29 @@ header.top { display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16
 .icon-btn:hover { background: var(--hover); color: var(--fg); }
 .icon-btn:disabled { opacity: .35; cursor: default; background: none; }
 .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 600; min-width: 210px; text-decoration: none; color: var(--fg); }
-.search { flex: 1; min-width: 0; max-width: 720px; height: 46px; border-radius: 999px; background: var(--muted); display: flex; align-items: center; gap: 10px; padding: 0 16px; color: var(--sub); }
-.search input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 15px; color: var(--fg); }
+.search { flex: 1; min-width: 0; max-width: 720px; height: 48px; border-radius: 999px; background: var(--search); border: 1.5px solid transparent; display: flex; align-items: center; gap: 20px; padding: 0 14px 0 20px; color: var(--icon); }
+.search:focus-within { border-color: var(--search-ring); }
+.search input { flex: 1; border: 0; outline: 0; background: transparent; font-size: 16px; color: var(--fg); -webkit-appearance: none; appearance: none; }
+.search input::-webkit-search-cancel-button { display: none; }
+.search .clear { width: 32px; height: 32px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--sub); }
+.search .clear:hover { background: var(--hover); }
+header.top .icon-btn { width: 44px; height: 44px; color: var(--icon); }
+.brand img { width: 36px; height: 36px; display: block; }
+.avatar-btn { width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; background: var(--avatar); color: var(--avatar-fg); display: inline-flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 500; flex: none; }
+.avatar.big { width: 64px; height: 64px; font-size: 22px; }
+.acct { position: absolute; right: 0; top: 52px; z-index: 50; width: min(360px, calc(100vw - 24px)); background: var(--muted); border-radius: 28px; padding: 12px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+.acct .who, .acct .grp, .acct .add { background: var(--card); border-radius: 20px; }
+.acct .who { display: flex; align-items: center; gap: 16px; padding: 18px 20px; text-decoration: none; color: var(--fg); }
+.acct .who .nm { font-size: 17px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.acct .who .em { color: var(--sub); font-size: 14px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.acct .who > div { flex: 1; min-width: 0; }
+.acct .who svg { color: var(--primary); }
+.acct a.it, .acct button.it { display: flex; align-items: center; gap: 16px; width: 100%; padding: 14px 20px; color: var(--fg); text-decoration: none; font-weight: 500; font-size: 15px; text-align: left; }
+.acct .grp .it + .it { border-top: 1px solid var(--border); }
+.acct .it svg { color: var(--icon); }
+.acct .it:hover { background: var(--hover); }
+.acct .add .it, .acct .grp .it:first-child { border-radius: 20px 20px 0 0; } .acct .add .it { border-radius: 20px; } .acct .grp .it:last-child { border-radius: 0 0 20px 20px; }
 .search input::placeholder { color: var(--sub); }
 .spacer { flex: 1; }
 .apps { position: relative; }
@@ -167,13 +190,15 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
 .print { display: none; }
 @media (max-width: 1100px) { .main { grid-template-columns: 220px 320px 1fr; } .brand { min-width: 0; } }
 @media (max-width: 760px) {
-  .app { grid-template-rows: 56px 1fr; }
-  header.top { gap: 6px; padding: 0 6px 0 10px; }
+  .app { grid-template-rows: 64px 1fr; }
+  header.top { gap: 8px; padding: 0 16px 0 8px; }
   .brand span { display: none; }
-  .brand { min-width: 0; }
-  .search { height: 40px; }
+  .brand { min-width: 0; margin-left: 4px; }
+  .search { display: none; }
+  header.top.searching { padding: 0 6px; }
+  header.top.searching > * { display: none !important; }
+  header.top.searching > .search { display: flex !important; max-width: none; }
   .main { grid-template-columns: minmax(0, 1fr); padding: 0; }
-  .spacer { display: none; }
   .search input { min-width: 0; }
   .main > * { display: none !important; }
   .main.v-side > aside.side, .main.v-list > .pane.list, .main.v-detail > .pane.detail { display: flex !important; }
@@ -264,6 +289,11 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     done: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     sched: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M8 14h3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    sparkle: '<path d="M10 3.5c.6 3.6 2.6 5.6 6.2 6.2-3.6.6-5.6 2.6-6.2 6.2-.6-3.6-2.6-5.6-6.2-6.2 3.6-.6 5.6-2.6 6.2-6.2z"/><path d="M17.5 14c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/>',
+    signout: '<path d="M9.5 20H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h3.5"/><path d="m15 16 4-4-4-4M19 12H9"/>',
+    adduser: '<circle cx="10" cy="8" r="3.5"/><path d="M3.5 20a6.5 6.5 0 0 1 11.6-4M19 14v6M16 17h6"/>',
     pencil: '<path d="m4 20 4-1 11-11-3-3L5 16z"/>',
     trash: '<path d="M4.5 7h15M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     share: '<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 12v7h14v-7"/>',
@@ -720,7 +750,18 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   // -------------------------------------------------------------------------------------------
   // Rendering
   // -------------------------------------------------------------------------------------------
-  var appsOpen = false, shareOpen = false;
+  var appsOpen = false, shareOpen = false, acctOpen = false, searchOpen = false;
+  var MEINFO = { name: "", email: ME, role: "" };
+  fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    .then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (b) { if (b && b.user) { MEINFO = { name: b.user.name || "", email: b.user.email || ME, role: b.user.role || "" }; if (S.ready) renderLight(); } })
+    .catch(function () {});
+  function initial() { return ((MEINFO.name || MEINFO.email || "?").trim().charAt(0) || "?").toUpperCase(); }
+  function signOut() {
+    fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
+      .then(function (r) { location.href = r.ok ? "/login" : "/inbox"; })
+      .catch(function () { location.href = "/inbox"; });
+  }
   function render() {
     if (!S.ready) return;
     var app = $("#app");
@@ -758,22 +799,44 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   }
 
   function renderTop() {
-    var input = h("input", { type: "search", placeholder: S.section === "notes" ? "Search notes" : "Search reminders", value: S.q, "data-focus": "search", "aria-label": "Search" });
+    var label = S.section === "notes" ? "Search notes" : "Search reminders";
+    var input = h("input", { type: "search", placeholder: label + " (press / to focus)", value: S.q, "data-focus": "search", "aria-label": label, enterkeyhint: "search" });
     input.addEventListener("input", function () { S.q = input.value; render(); });
+    input.addEventListener("keydown", function (e) { if (e.key === "Escape") { S.q = ""; searchOpen = false; input.blur(); render(); } });
+    input.addEventListener("blur", function () { if (searchOpen && !S.q) setTimeout(function () { if (document.activeElement && document.activeElement.dataset && document.activeElement.dataset.focus === "search") return; searchOpen = false; render(); }, 120); });
+    var clear = S.q ? h("button", { class: "clear", type: "button", "aria-label": "Clear search", onmousedown: function (e) { e.preventDefault(); }, onclick: function () { S.q = ""; render(); var i = $('[data-focus="search"]'); if (i) i.focus(); } }, icon("x", 20)) : null;
     var apps = h("div", { class: "apps" },
-      h("button", { class: "icon-btn", "aria-label": "Apps", "aria-expanded": appsOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); appsOpen = !appsOpen; render(); } }, icon("grid")),
+      h("button", { class: "icon-btn", "aria-label": "Open apps menu", "aria-expanded": appsOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); appsOpen = !appsOpen; acctOpen = false; render(); } }, icon("grid", 22)),
       appsOpen ? h("div", { class: "menu", role: "menu" },
         h("a", { href: "/inbox" }, icon("inbox", 18), "Inbox"),
         h("a", { href: "/calendar" }, icon("calendar", 18), "Calendar"),
         h("a", { href: "/drive" }, icon("drive", 18), "Drive"),
         h("a", { href: "/contacts" }, icon("contacts", 18), "Contacts"),
         h("a", { href: "/tasks-notes", class: "on" }, icon("tasks", 18), "Tasks & Notes")) : null);
-    return h("header", { class: "top" },
-      h("button", { class: "icon-btn only-mobile", "aria-label": "Lists", onclick: function () { S.view = "side"; render(); } }, icon("menu")),
-      h("a", { class: "brand", href: "/inbox" }, icon("logo", 30), h("span", { text: "Mailflare" })),
-      h("label", { class: "search" }, icon("search"), input),
+    var acct = h("div", { class: "apps" },
+      h("button", { class: "avatar-btn", "aria-label": "Open account menu", "aria-expanded": acctOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); acctOpen = !acctOpen; appsOpen = false; render(); } },
+        h("span", { class: "avatar", text: initial() })),
+      acctOpen ? h("div", { class: "acct", role: "menu", onclick: function (e) { e.stopPropagation(); } },
+        h("a", { class: "who", href: "/inbox" }, h("span", { class: "avatar big", text: initial() }),
+          h("div", null, h("div", { class: "nm", text: MEINFO.name || MEINFO.email }), h("div", { class: "em", text: MEINFO.email })), icon("check", 22)),
+        h("div", { class: "add" }, h("a", { class: "it", href: "/login?add=1" }, icon("adduser", 20), "Add another account")),
+        h("div", { class: "grp" },
+          h("a", { class: "it", href: "/settings/account" }, icon("gear", 20), "Settings"),
+          MEINFO.role === "admin" ? h("a", { class: "it", href: "/admin" }, icon("shield", 20), "Admin") : null,
+          h("button", { class: "it", type: "button", onclick: signOut }, icon("signout", 20), "Sign out"))) : null);
+    return h("header", { class: "top" + (searchOpen || S.q ? " searching" : "") },
+      h("button", { class: "icon-btn only-mobile", "aria-label": "Open menu", onclick: function () { S.view = "side"; render(); } }, icon("menu", 22)),
+      h("a", { class: "brand", href: "/inbox", "aria-label": "Inbox" }, h("img", { src: "/icon-192.png", alt: "" }), h("span", { text: "Mailflare" })),
+      h("label", { class: "search" }, icon("search", 22), input, clear),
       h("div", { class: "spacer" }),
-      apps);
+      h("button", { class: "icon-btn only-mobile", "aria-label": label, onclick: openSearch }, icon("search", 22)),
+      h("button", { class: "icon-btn", "aria-label": "Open email assistant", title: "Email assistant (opens in Mail)", onclick: function () { location.href = "/inbox"; } }, icon("sparkle", 22)),
+      apps,
+      acct);
+  }
+  function openSearch() {
+    searchOpen = true; render();
+    var i = $('[data-focus="search"]'); if (i) i.focus();
   }
 
   function nav(opts) {
@@ -1078,8 +1141,8 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   // -------------------------------------------------------------------------------------------
   // Start
   // -------------------------------------------------------------------------------------------
-  document.addEventListener("click", function () { if (appsOpen || shareOpen) { appsOpen = false; shareOpen = false; render(); } });
-  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeOverlay(); if (appsOpen || shareOpen) { appsOpen = shareOpen = false; render(); } } });
+  document.addEventListener("click", function () { if (appsOpen || shareOpen || acctOpen) { appsOpen = false; shareOpen = false; acctOpen = false; render(); } });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") { closeOverlay(); if (appsOpen || shareOpen || acctOpen) { appsOpen = shareOpen = acctOpen = false; render(); } } });
   document.addEventListener("visibilitychange", function () { if (document.hidden) flushAll(); else refresh(); });
   window.addEventListener("pagehide", flushAll);
   window.addEventListener("beforeunload", function (e) { if (anyDirty()) { flushAll(); e.preventDefault(); e.returnValue = ""; } });
@@ -1103,6 +1166,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   }
   document.addEventListener("keydown", function (e) {
     var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "/" && S.ready && !$(".overlay")) { e.preventDefault(); openSearch(); return; }
     if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "n" || e.key === "N") && S.ready && !$(".overlay")) { e.preventDefault(); if (S.section === "notes") newNote(); else newReminderHere(); }
   });
 
