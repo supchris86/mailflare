@@ -962,6 +962,22 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
       : '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (MF_ICONS[name] || "") + "</svg>";
     return span;
   }
+  // A small clock face that keeps the time: the Clock app's icon in the apps menu.
+  function miniClock(size) {
+    var span = document.createElement("span");
+    span.style.display = "inline-flex";
+    span.innerHTML = '<svg data-mf-clock width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.5"/><g stroke="currentColor" stroke-linecap="round"><path d="M12 4.6v1.3M19.4 12h-1.3M12 19.4v-1.3M4.6 12h1.3" stroke-width="1.2"/><line class="h" x1="12" y1="12" x2="12" y2="7.8" stroke-width="1.8"/><line class="m" x1="12" y1="12" x2="12" y2="5.6" stroke-width="1.5"/><line class="s" x1="12" y1="13.6" x2="12" y2="5.2" stroke="#e8453c" stroke-width="0.8"/></g><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>';
+    tickMini(span);
+    return span;
+  }
+  function tickMini(root) {
+    var d = new Date(), s = d.getSeconds(), m = d.getMinutes() + s / 60, hr = (d.getHours() % 12) + m / 60;
+    (root || document).querySelectorAll("svg[data-mf-clock]").forEach(function (svg) {
+      var set = function (c, deg) { var el = svg.querySelector("." + c); if (el) el.setAttribute("transform", "rotate(" + deg.toFixed(2) + " 12 12)"); };
+      set("h", hr * 30); set("m", m * 6); set("s", s * 6);
+    });
+  }
+  setInterval(function () { if (document.querySelector("svg[data-mf-clock]")) tickMini(); }, 1000);
   // Mailflare's avatar colours (src/lib/avatar-colors.ts), picked the same way from the email address.
   var AVATAR_COLORS = ["#FFCDD2", "#F8BBD0", "#E1BEE7", "#C5CAE9", "#BBDEFB", "#B2DFDB", "#C8E6C9", "#FFE0B2", "#D7CCC8", "#CFD8DC"];
   function avatarColor(identity) {
@@ -1061,7 +1077,8 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
         h("a", { href: "/calendar" }, mfIcon("calendar", 18), "Calendar"),
         h("a", { href: "/drive" }, mfIcon("drive", 18), "Drive"),
         h("a", { href: "/contacts" }, mfIcon("users", 18), "Contacts"),
-        h("a", { href: "/tasks-notes", class: "on" }, icon("tasks", 18), "Tasks & Notes")) : null);
+        h("a", { href: "/tasks-notes", class: "on" }, icon("tasks", 18), "Tasks & Notes"),
+        h("a", { href: "/clock" }, miniClock(18), "Clock")) : null);
     var acct = h("div", { class: "mf-rel" },
       h("button", { type: "button", class: "mf-avatar-btn", "aria-label": "Open account menu", "aria-expanded": acctOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); acctOpen = !acctOpen; appsOpen = false; render(); } }, avatar(false)),
       acctOpen ? h("div", { class: "mf-acct", role: "menu", onclick: function (e) { e.stopPropagation(); } },
