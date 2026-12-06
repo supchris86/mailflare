@@ -58,6 +58,9 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
 | `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
+| `/clock`, `/clock/api/*` | mail.williamsfyi.com | GET, PUT, POST | Mailflare login (+ same-origin check for changes) |
+| `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
+| `/clock-api`, `/clock-api/pins` | actions.williamsfyi.com | GET, POST | Per-person clock token (from `PINS_SECRET`) |
 | `/ai/v1/models`, `/ai/v1/chat/completions` | actions.williamsfyi.com | GET, POST | `AI_PROXY_SECRET` (Mailflare's AI settings); Gemma 4 26B and Qwen 3.8 27B only |
 
 **`scheduled`** runs every minute and clears or deletes notifications for the 10 newest messages per mailbox
@@ -86,6 +89,13 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `MAILFLARE_JMAP_TOKEN`, `JMAP_TOKEN_SARAH`, `JMAP_TOKEN_OLIVIA`, `JMAP_TOKEN_DOM` | secret | JMAP tokens per mailbox |
 
 ## Deploying
+
+**From GitHub (no tools on your computer).** `.github/workflows/deploy-worker.yml` runs `wrangler deploy` with
+`worker/wrangler.deploy.toml` (plain settings only; secrets stay in Cloudflare). Add one repository secret,
+`CLOUDFLARE_API_TOKEN`, made in Cloudflare from the **Edit Cloudflare Workers** token template, then run **Actions →
+Deploy Worker → Run workflow** (or `gh workflow run deploy-worker.yml`). It deploys `main` unless you pick another ref.
+This is the way to apply Durable Object migrations (Clock), which the dashboard can't do.
+
 
 ```sh
 git config core.hooksPath .githooks       # once per clone: blocks commits that contain secrets
@@ -163,3 +173,33 @@ phone, a **New Note** button sits bottom-right like Mailflare's Compose button.
 
 The icon is original artwork in `worker/tasks-notes-icons/` (`icon.svg` is the source; the PNGs are rendered from
 it). `tools/build-tasks-notes.mjs` embeds the page and the icons into `WORKER.js`.
+
+## Clock
+
+`/clock` is iOS 10's Clock app in Mailflare's look, with the same header and Assistant as the inbox. It's in
+Mailflare's apps menu below Tasks & Notes; its icon there, and the browser tab icon, is a small clock face that keeps
+the time. Five tabs, as on iOS: **World Clock** (cities with day and hour offset; Edit to delete and reorder; + to
+add any time zone), **Alarm** (time, repeat days, label, sound, snooze), **Bedtime** (wake time, days, hours of
+sleep, a reminder before bed, a dial to drag bedtime and wake time, and Sleep Analysis), **Stopwatch** (laps with
+fastest and slowest marked, digital and analog faces) and **Timer** (hours, minutes, seconds; pause and resume).
+Keys: **1**–**5** switch tabs, **/** searches, **Space** starts and stops the stopwatch.
+
+**Where it lives.** Each family member's clock is a Cloudflare Durable Object (`ClockStore`, binding `CLOCK` in
+`wrangler.toml`). It wakes itself at the exact time something is due, so alarms and timers ring with the app closed:
+the Worker sends an ntfy notification (priority 5) with **Snooze** and **Stop** buttons, which reach the phone and
+the Pebble. An open Clock page rings too, with its own tones. iOS behaviours kept: snooze is 9 minutes, a one-time
+alarm turns off after it rings, and a ring nobody answers stops after 15 minutes.
+
+**Pebble.** Account menu → **Pebble** shows two private links for your own watch setup (they use `PINS_SECRET`
+and `WORKER_ORIGIN`):
+
+- `GET /clock-api?user=…&token=…` lists alarms, the timer, Bedtime, what's ringing and the next alarm.
+- `POST` the same link with `&do=snooze`, `&do=stop`, `&do=toggle&id=…`, `&do=delete&id=…`,
+  `&do=add&time=06:30&label=Gym&repeat=1,3,5` (0 = Sunday), `&do=timer&seconds=600` or `&do=timer-cancel`.
+- `GET /clock-api/pins?…` gives Pebble timeline pins for what rings in the next 48 hours.
+
+**Icon and sounds.** The clock face is original artwork in `worker/clock-icons/` (a railway-style face; it does not
+copy the Swiss railway clock that iOS 6 used). The tones are generated in the browser, not Apple's sounds.
+
+**Setup.** Clock needs the Durable Object binding and migration from `wrangler.toml.example` in `wrangler.toml`.
+Without them the page says so and the rest of the Worker keeps working.

@@ -26,6 +26,15 @@ binding = "AI"
 [triggers]
 crons = ["* * * * *"]
 
+# Clock: one Durable Object per family member keeps their alarms and wakes at the exact minute they ring.
+[[durable_objects.bindings]]
+name = "CLOCK"
+class_name = "ClockStore"
+
+[[migrations]]
+tag = "clock-v1"
+new_sqlite_classes = ["ClockStore"]
+
 [observability]
 enabled = true
 
