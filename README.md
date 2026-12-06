@@ -124,3 +124,31 @@ Every new email produces two notifications:
 All buttons go through the same JMAP actions as the swipes, and every action clears the ntfy notification. Mailflare
 push notifications disappear when the email is handled from them, or when it is opened or swiped in the app.
 If an action fails (for example the login expired), a "Could not…" notice links to the email.
+
+## Tasks & Notes
+
+`mail.williamsfyi.com/tasks-notes`, opened from Mailflare's apps menu (Inbox, Calendar, Drive, Contacts,
+**Tasks & Notes**). It works like iOS 6 **Notes** and **Reminders**, in Mailflare's look (light and dark follow
+Mailflare's theme setting, and it uses Mailflare's own Geist font).
+
+- **Notes:** the first line is the title; notes are listed newest first with time / Yesterday / weekday / date;
+  search through note text; previous / next arrows; Email (opens a Mailflare draft), Print and Copy; delete with
+  confirmation (swipe left on a phone); a note left empty is discarded. All Notes, My Notes and Family Notes.
+- **Reminders:** lists with counts, create / rename / reorder / delete lists (pencil next to Reminders), type a
+  reminder and press Enter for the next one, tap the circle to complete, details with **Remind me on a day**,
+  Repeat, Priority (! !! !!!), List and Notes. Completing a repeating reminder creates the next one. **Scheduled**
+  shows a month calendar with the reminders due on each day; **Completed** lists finished reminders.
+- **Autosave:** about one second after you stop typing, and again when you leave the page. The status at the bottom
+  of the sidebar says Editing…, Saving… or Saved to Mailflare Drive.
+- **Storage: Mailflare Drive.** Nothing is kept by the Worker. Each person's notes and reminders are
+  `Notes.json` and `Reminders.json` in a **Tasks & Notes** folder in their own Drive; family notes and lists are
+  in **Tasks & Notes (Family)**, shared (edit) with every family mailbox. Saves merge item by item, so two devices
+  or two people editing at once never overwrite each other. Each save replaces the file; old copies go to Drive's
+  trash and are removed for good after 30 days.
+- **Sign-in:** only Mailflare's own login. The page is served to signed-in family members; signed-out visitors go
+  to Mailflare's login.
+- **Alerts:** reminders show a Chrome / WebKit notification through Mailflare's service worker at their time while
+  Tasks & Notes is open (in any tab or the installed app). Location reminders from iOS are not included.
+
+The page source is `worker/tasks-notes.html`. After editing it, run `node tools/build-tasks-notes.mjs` to embed it
+into `WORKER.js`, then deploy.
