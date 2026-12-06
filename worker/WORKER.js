@@ -603,6 +603,12 @@ async function proxyManifest(request) {
 async function handleTasksNotes(request, env) {
   const user = await verifyMailflareSession(request);
   if (!user) return new Response(null, { status: 302, headers: { ...SECURITY_HEADERS, Location: "/login" } });
+  // The page is embedded by tools/build-tasks-notes.mjs. A WORKER.js copied from somewhere that leaves it out
+  // (such as the shortened listing in the project write-up) says so instead of showing a blank page.
+  if (typeof TASKS_NOTES_HTML !== "string" || TASKS_NOTES_HTML.length < 1000) {
+    console.error("Tasks & Notes page missing from this deploy");
+    return text("Tasks & Notes isn't included in this deploy. Deploy worker/WORKER.js from the Mailflare folder with `npx wrangler deploy` (the listing in the project write-up leaves the page out).", 503);
+  }
 
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   const boot = JSON.stringify({ user, family: FAMILY.map((f) => f.address) }).replace(/</g, "\\u003c");
