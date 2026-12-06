@@ -58,7 +58,10 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
 | `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
-| `/clock`, `/clock/api/*` | mail.williamsfyi.com | GET, PUT, POST | Mailflare login (+ same-origin check for changes) |
+| `/__app-login` | mail.williamsfyi.com | GET | Mailflare login; hands a sealed, 60-second sign-in to notes / clock |
+| `/tasks-notes`, `/clock` | mail.williamsfyi.com | GET | 301 to the app's own host |
+| everything | notes.williamsfyi.com | any | Tasks & Notes; `/api/*` passed to Mailflare with the app's own login cookie |
+| everything | clock.williamsfyi.com | any | Clock (`/clock/api/*`); `/api/*` passed to Mailflare like notes |
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
 | `/clock-api`, `/clock-api/pins` | actions.williamsfyi.com | GET, POST | Per-person clock token (from `PINS_SECRET`) |
 | `/ai/v1/models`, `/ai/v1/chat/completions` | actions.williamsfyi.com | GET, POST | `AI_PROXY_SECRET` (Mailflare's AI settings); Gemma 4 26B and Qwen 3.8 27B only |
@@ -135,9 +138,32 @@ All buttons go through the same JMAP actions as the swipes, and every action cle
 push notifications disappear when the email is handled from them, or when it is opened or swiped in the app.
 If an action fails (for example the login expired), a "Could not…" notice links to the email.
 
+## Separate apps on their own hosts
+
+Mail, Tasks & Notes and Clock each live on their own hostname, the way Gmail, Calendar and Keep do:
+
+- `mail.williamsfyi.com`: Mailflare (inbox, Calendar, Drive, Contacts)
+- `notes.williamsfyi.com`: Tasks & Notes
+- `clock.williamsfyi.com`: Clock
+
+A browser lets one site install only one app at its root, so separate hosts are what let all three install as
+independent apps with their own icon, window, service worker and notifications. The apps menu in each one opens
+the others in their own installed app (or a new tab). The old `/tasks-notes` and `/clock` addresses redirect.
+
+**Sign-in.** There is still only Mailflare's login. When you open notes or clock without a session, it sends you
+to `mail.williamsfyi.com/__app-login`, which checks your Mailflare login and returns a sealed, single-use hand-off
+(AES-GCM, key derived from `ACTION_SECRET`, valid 60 seconds, tied to a cookie set by the app that asked). The app
+then keeps its own copy of the Mailflare session cookie, only on its own host. Calls to `/api/*` on notes and clock
+are passed to Mailflare unchanged after a same-origin check, so Drive, the Assistant and sign-out work as before.
+
+**Setup.** The `notes.williamsfyi.com` and `clock.williamsfyi.com` custom domains are in `wrangler.deploy.toml`;
+deploying creates their DNS records and certificates. If `mail.williamsfyi.com` is behind Cloudflare Access, add
+the two new hosts to the same Access application. Apps installed from the old addresses should be removed and
+installed again from the new ones.
+
 ## Tasks & Notes
 
-`mail.williamsfyi.com/tasks-notes`, opened from Mailflare's apps menu (Inbox, Calendar, Drive, Contacts,
+`notes.williamsfyi.com`, opened from Mailflare's apps menu (Inbox, Calendar, Drive, Contacts,
 **Tasks & Notes**). It works like iOS 6 **Notes** and **Reminders**, in Mailflare's look (light and dark follow
 Mailflare's theme setting, and it uses Mailflare's own Geist font).
 
@@ -157,7 +183,7 @@ Mailflare's theme setting, and it uses Mailflare's own Geist font).
   trash and are removed for good after 30 days.
 - **Sign-in:** only Mailflare's own login. The page is served to signed-in family members; signed-out visitors go
   to Mailflare's login.
-- **Alerts:** reminders show a Chrome / WebKit notification through Mailflare's service worker at their time while
+- **Alerts:** reminders show a Chrome / WebKit notification through its own service worker at their time while
   Tasks & Notes is open (in any tab or the installed app). Location reminders from iOS are not included.
 
 The page source is `worker/tasks-notes.html`. After editing it, run `node tools/build-tasks-notes.mjs` to embed it
@@ -165,7 +191,7 @@ into `WORKER.js`, then deploy.
 
 ### Install Tasks & Notes as its own app
 
-Tasks & Notes has its own app manifest (`/tasks-notes/manifest.webmanifest`) and icon, so it installs separately
+Tasks & Notes has its own app manifest (`notes.williamsfyi.com/manifest.webmanifest`) and icon, so it installs separately
 from the Mailflare inbox: open it, then use **Install Tasks & Notes** at the bottom of the sidebar, Chrome's install
 icon in the address bar, or on a phone the browser menu → **Install app** / **Add to Home Screen**. Long-press the
 installed icon for **New Note** and **New Reminder** shortcuts. Press **N** to start a new note (or reminder). On a
@@ -176,7 +202,7 @@ it). `tools/build-tasks-notes.mjs` embeds the page and the icons into `WORKER.js
 
 ## Clock
 
-`/clock` is iOS 10's Clock app in Mailflare's look, with the same header and Assistant as the inbox. It's in
+`clock.williamsfyi.com` is iOS 10's Clock app in Mailflare's look, with the same header and Assistant as the inbox. It's in
 Mailflare's apps menu below Tasks & Notes; its icon there, and the browser tab icon, is a small clock face that keeps
 the time. Five tabs, as on iOS: **World Clock** (cities with day and hour offset; Edit to delete and reorder; + to
 add any time zone), **Alarm** (time, repeat days, label, sound, snooze), **Bedtime** (wake time, days, hours of
@@ -193,7 +219,7 @@ after 15 minutes. An open Clock page rings too, with its own tones.
 every browser where you pressed **Turn On** (Clock also asks when you save an alarm, start a timer or set up Bedtime).
 They show as normal Chrome notifications with **Snooze** and **Stop**, stay up until answered, and on Android also
 show on the Pebble. Stop on one device closes the notification on the others. ntfy is used only when no browser
-accepts the push. Clock has its own service worker (`/clock/sw.js`, scope `/clock`) and its own VAPID keys, kept in
+accepts the push. Clock has its own service worker (`clock.williamsfyi.com/sw.js`, scoped to the whole host) and its own VAPID keys, kept in
 each person's ClockStore, so it never touches the push subscription Mailflare's inbox uses. Account menu → **Pebble**
 shows how many devices are on and sends a test notification.
 

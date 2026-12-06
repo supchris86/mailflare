@@ -18,7 +18,11 @@ routes = [
   # Web app proxy, /load-more, /pwa-action. Put this hostname behind Cloudflare Access.
   { pattern = "mail.williamsfyi.com/*", zone_name = "williamsfyi.com" },
   # Notification buttons, Mailflare webhook, Pebble pins. NOT behind Access (ntfy and Mailflare call it).
-  { pattern = "actions.williamsfyi.com", custom_domain = true }
+  { pattern = "actions.williamsfyi.com", custom_domain = true },
+  # Tasks & Notes and Clock, each on its own host so they install as separate apps.
+  # Put these behind Access the same way as mail.williamsfyi.com.
+  { pattern = "notes.williamsfyi.com", custom_domain = true },
+  { pattern = "clock.williamsfyi.com", custom_domain = true }
 ]
 
 # Workers AI for Mailflare's assistant (served at https://actions.williamsfyi.com/ai/v1).
