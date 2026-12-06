@@ -209,3 +209,10 @@ html.dark .mfc-index button { color: #8ab4f8; }
 .mfc-menu .mfc-danger { color: var(--mfc-red); }
 .mfc-item.open-left .mfc-hov, .mfc-item.open-right .mfc-hov, .mfc-item.going-left .mfc-hov, .mfc-item.going-right .mfc-hov { display: none !important; }
 .mfc-item.open-left .marks, .mfc-item.going-left .marks { visibility: hidden; }
+
+/* The title is at the top bar now: no big heading, and everything moves up. */
+.mfc-lifted { padding-top: 14px !important; }
+.mfc-headrow { justify-content: flex-end !important; }
+/* On a phone the row only holds the floating Add contact button, so it takes no space (and keeps the button). */
+@media (max-width: 767px) { .mfc-headrow { min-height: 0 !important; height: 0; } .mfc-headrow + * { margin-top: 0 !important; } }
+@media (max-width: 767px) { .mfc-headrow ~ [data-mfc-bar] { margin-top: 0 !important; } }
