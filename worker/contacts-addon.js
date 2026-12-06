@@ -21,7 +21,7 @@
 
   var S = {
     mailbox: null, list: [], byEmail: {}, doc: { v: 1, people: {}, groups: {} }, fileIds: [], folder: null,
-    loaded: false, filter: "all", showHidden: false, query: "", extra: {}, detailCache: {}, all: null, allVersion: 0, meName: ""
+    loaded: false, filter: "all", showHidden: false, query: "", extra: {}, detailCache: {}, all: null, allVersion: 0, meName: "", avatarVer: {}
   };
 
   // ---------------------------------------------------------------------------------------------
@@ -66,6 +66,9 @@
     text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-5 4z"/></svg>',
     map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
     merge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v4a4 4 0 0 0 4 4h4a4 4 0 0 1 4 4v4M18 4v4a4 4 0 0 1-4 4"/></svg>',
+    camera: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M4 8.5A1.5 1.5 0 0 1 5.5 7h2.3l1.4-2h5.6l1.4 2h2.3A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z"/><circle cx="12" cy="13" r="3.4"/></svg>',
+    image: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/></svg>',
+    drive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></svg>',
     folder: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2.2h8.8A1.5 1.5 0 0 1 21 9.7v8.8a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M12 11.5v5M9.5 14h5"/></svg>',
     eyeoff: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M2.5 12S6 5.5 12 5.5c1.8 0 3.3.6 4.6 1.4M21.5 12s-3.5 6.5-9.5 6.5c-1.8 0-3.3-.6-4.6-1.4"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M4 20 20 4"/></svg>',
     trash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.9 12.2a1.5 1.5 0 0 0 1.5 1.3h6.2a1.5 1.5 0 0 0 1.5-1.3L17.5 7M10 11v6M14 11v6"/></svg>',
@@ -83,7 +86,9 @@
   function avatar(c) {
     var name = displayName(c), el = h("span", { class: "mfc-av", style: "background:" + avatarColor(c.email) + ";color:#202124", "aria-hidden": "true", text: (name || "?").trim().charAt(0).toUpperCase() });
     if (c.hasAvatar && S.mailbox) {
-      var img = h("img", { alt: "", src: "/api/contacts/avatar?" + new URLSearchParams({ mailboxId: S.mailbox, address: c.email }).toString() });
+      var qs = { mailboxId: S.mailbox, address: c.email };
+      if (S.avatarVer[lc(c.email)]) qs.v = S.avatarVer[lc(c.email)]; // a new photo, past the browser's saved copy
+      var img = h("img", { alt: "", src: "/api/contacts/avatar?" + new URLSearchParams(qs).toString() });
       img.onload = function () { el.textContent = ""; el.appendChild(img); };
     }
     return el;
@@ -849,13 +854,20 @@
       s.body.innerHTML = "";
       s.card = card; s.state = state;
       var name = card.name || state.primary || "New contact";
-      var heroContact = { email: state.primary || "new", displayName: card.name, hasAvatar: !isNew && c.hasAvatar };
+      var heroContact = { email: state.primary || "new", displayName: card.name, hasAvatar: !isNew && !!contactOf(state.primary).hasAvatar };
       var quick = h("div", { class: "mfc-quick" },
         state.primary ? h("button", { type: "button", onclick: function () { composeTo(state.primary, card.name); } }, icon("mail"), "Email") : null,
         card.phones[0] ? h("a", { href: "tel:" + card.phones[0].value.replace(/[^\d+]/g, "") }, icon("phone"), "Call") : null,
         card.phones[0] ? h("a", { href: "sms:" + card.phones[0].value.replace(/[^\d+]/g, "") }, icon("text"), "Message") : null,
         state.primary ? h("button", { type: "button", class: state.favorite ? "on" : "", "aria-pressed": state.favorite ? "true" : "false", onclick: function () { state.favorite = !state.favorite; draw(card, state); } }, icon("star"), state.favorite ? "Favorite" : "Favorite") : null);
-      s.body.appendChild(h("div", { class: "mfc-hero" }, avatar(heroContact), quick));
+      // The photo: tap it (or Add Photo / Edit) to pick one from Drive or this device, or remove it.
+      var face = avatar(heroContact);
+      if (state.pendingPhoto) { face.textContent = ""; face.appendChild(h("img", { alt: "", src: state.pendingPhoto.url })); }
+      var hasPhoto = heroContact.hasAvatar || !!state.pendingPhoto;
+      var photoBtn = h("button", { type: "button", class: "mfc-photo", "data-mfc": "photo", "aria-label": hasPhoto ? "Change photo" : "Add photo", onclick: function (e) { photoMenu(e.currentTarget); } },
+        face, h("span", { class: "cam", html: ICON.camera }));
+      var photoLink = h("button", { type: "button", class: "mfc-photo-link", "data-mfc": "photo-link", text: hasPhoto ? "Edit" : "Add Photo", onclick: function (e) { photoMenu(e.currentTarget); } });
+      s.body.appendChild(h("div", { class: "mfc-hero" }, photoBtn, photoLink, quick));
 
       var nameIn = h("input", { value: card.name, placeholder: "Name", maxlength: "100", autocomplete: "off", "aria-label": "Name" });
       nameIn.addEventListener("input", function () { card.name = nameIn.value; s.title.textContent = nameIn.value || "New contact"; });
@@ -944,6 +956,32 @@
       }
       s.body.appendChild(h("div", { class: "mfc-status", style: "text-align:center" }));
     }
+    function photoMenu(anchor) {
+      var st = s.state, cd = s.card;
+      var has = !!st.pendingPhoto || (!isNew && !!contactOf(st.primary).hasAvatar);
+      function use(blob) {
+        return prepareAvatar(blob).then(function (files) {
+          if (isNew || !st.primary) {
+            // A new contact: show it now, upload once the contact is saved.
+            if (st.pendingPhoto) URL.revokeObjectURL(st.pendingPhoto.url);
+            st.pendingPhoto = { files: files, url: URL.createObjectURL(files.full) };
+            draw(cd, st);
+            return;
+          }
+          toast("Saving photo…");
+          return uploadAvatar(st.primary, files).then(function () { draw(cd, st); toast("Photo saved"); });
+        }).catch(function (err) { toast((err && err.message) || "Couldn't use that photo"); });
+      }
+      var items = [
+        { icon: "drive", label: "Choose from Drive…", run: function () { pickFromDrive(use); } },
+        { icon: "image", label: "Choose from this device…", run: function () { pickFromDevice(use); } }
+      ];
+      if (has) items.push("-", { icon: "trash", label: "Remove Photo", danger: true, run: function () {
+        if (st.pendingPhoto) { URL.revokeObjectURL(st.pendingPhoto.url); st.pendingPhoto = null; draw(cd, st); return; }
+        removeAvatar(st.primary).then(function () { draw(cd, st); toast("Photo removed"); }).catch(function () { toast("Couldn't remove the photo"); });
+      } });
+      menu(anchor, items);
+    }
     function info0() { return S.detailCache[email] || {}; }
     function imported(i) { var d = i && i.details; return d && Object.keys(d).some(function (k) { return k !== "emails" && d[k] && (!Array.isArray(d[k]) || d[k].length); }); }
     function input(card, key, ph) {
@@ -987,6 +1025,8 @@
           p.groups = state.groups.filter(function (g) { return S.doc.groups[g] && !S.doc.groups[g].deleted; });
         });
         delete S.detailCache[primary];
+        var pending = state.pendingPhoto;
+        if (pending) uploadAvatar(primary, pending.files).catch(function () { toast("The contact was saved, but its photo wasn't. Try again from the card."); });
         refreshMailflareList();
         s.close();
         toast(isNew ? "Contact added" : "Contact saved");
@@ -996,6 +1036,105 @@
       });
     }
   }
+  // ---------------------------------------------------------------------------------------------
+  // Contact photos: from Drive or this device, saved in Mailflare (so Mail shows them too)
+  // ---------------------------------------------------------------------------------------------
+  var PHOTO_TYPES = /^image\/(jpeg|png|webp|gif|avif|bmp)$/i;
+  var PHOTO_EXT = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
+  /** Mailflare stores a 512 px WebP and a tiny 16 px preview. Crop to a centred square first, like a contact photo. */
+  function prepareAvatar(blob) {
+    if (blob.size > 25 * 1024 * 1024) return Promise.reject(new Error("That image is too large (25 MB max)"));
+    return createImageBitmap(blob).catch(function () { throw new Error("That file isn't a photo this browser can open"); }).then(function (img) {
+      var side = Math.min(img.width, img.height), sx = (img.width - side) / 2, sy = (img.height - side) / 2;
+      function draw(edge, quality) {
+        var cv = document.createElement("canvas");
+        cv.width = cv.height = Math.max(1, Math.min(edge, side));
+        var cx = cv.getContext("2d");
+        cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = "high";
+        cx.drawImage(img, sx, sy, side, side, 0, 0, cv.width, cv.height);
+        return new Promise(function (resolve, reject) {
+          cv.toBlob(function (b) { if (!b || b.type !== "image/webp") reject(new Error("This browser can't prepare photos. Try Chrome.")); else resolve(b); }, "image/webp", quality);
+        });
+      }
+      return Promise.all([draw(512, 0.85), draw(16, 0.7)]).then(function (r) {
+        if (r[0].size <= 1024 * 1024) return r;
+        return draw(512, 0.6).then(function (f) { return [f, r[1]]; });
+      }).then(function (r) { img.close && img.close(); return { full: r[0], preview: r[1] }; });
+    });
+  }
+  function markPhoto(email, has) {
+    var k = lc(email);
+    [S.byEmail[k], S.extra[k]].concat((S.all || []).filter(function (c) { return c.email === k; }), S.list.filter(function (c) { return c.email === k; }))
+      .forEach(function (c) { if (c) c.hasAvatar = has; });
+    if (!S.byEmail[k] && !S.extra[k]) S.extra[k] = { email: k, displayName: null, hasAvatar: has };
+    S.avatarVer[k] = now();
+    S.allVersion++;
+    decorate(true);
+  }
+  function uploadAvatar(email, files) {
+    var form = new FormData();
+    form.set("mailboxId", S.mailbox);
+    form.set("address", lc(email));
+    form.set("file", files.full, "avatar.webp");
+    form.set("preview", files.preview, "avatar-preview.webp");
+    return fetch("/api/contacts/avatar", { method: "POST", body: form, credentials: "same-origin" }).then(function (res) {
+      if (!res.ok) return res.json().catch(function () { return {}; }).then(function (b) { throw new Error(b.error || "Couldn't save the photo"); });
+      markPhoto(email, true);
+    });
+  }
+  function removeAvatar(email) {
+    return api("/api/contacts/avatar?" + new URLSearchParams({ mailboxId: S.mailbox, address: lc(email) }).toString(), { method: "DELETE" })
+      .then(function () { markPhoto(email, false); });
+  }
+  function pickFromDevice(use) {
+    var inp = h("input", { type: "file", accept: "image/*", style: "display:none" });
+    inp.addEventListener("change", function () { var f = inp.files && inp.files[0]; inp.remove(); if (f) use(f); });
+    document.body.appendChild(inp);
+    inp.click();
+  }
+  /** Every photo in your Drive (all folders, newest first) and the ones shared with you, as a grid to tap. */
+  function pickFromDrive(use) {
+    var s = sheet("Choose from Drive", { wide: true });
+    var search = h("input", { type: "search", class: "mfc-typed", placeholder: "Search photos by name", "aria-label": "Search photos", style: "margin:0" });
+    var grid = h("div", { class: "mfc-pgrid", role: "list" });
+    s.body.appendChild(search);
+    s.body.appendChild(grid);
+    grid.appendChild(h("div", { class: "mfc-status", style: "grid-column:1/-1;text-align:center", text: "Loading your photos…" }));
+    var photos = [];
+    Promise.all([
+      api("/api/drive/items?types=photos").then(function (r) { return r.items || []; }).catch(function () { return []; }),
+      api("/api/drive/items?view=shared&types=photos").then(function (r) { return r.items || []; }).catch(function () { return []; })
+    ]).then(function (lists) {
+      var seen = {};
+      photos = lists[0].concat(lists[1]).filter(function (it) {
+        if (it.kind !== "file" || seen[it.id]) return false;
+        seen[it.id] = 1;
+        return PHOTO_TYPES.test(it.contentType || "") || PHOTO_EXT.test(it.name || "");
+      });
+      fill();
+    });
+    function fill() {
+      grid.innerHTML = "";
+      var q = search.value.trim().toLowerCase();
+      var shown = photos.filter(function (p) { return !q || String(p.name).toLowerCase().indexOf(q) >= 0; });
+      if (!shown.length) {
+        grid.appendChild(h("div", { class: "mfc-empty", style: "grid-column:1/-1" }, h("b", { text: q ? "No photos match" : "No photos in your Drive yet" }), q ? null : "Upload photos to Drive, or choose one from this device."));
+        return;
+      }
+      shown.slice(0, 300).forEach(function (p) {
+        grid.appendChild(h("button", { type: "button", class: "mfc-ptile", role: "listitem", title: p.name, "aria-label": p.name, onclick: function () {
+          s.close();
+          toast("Getting the photo…");
+          fetch("/api/drive/items/" + encodeURIComponent(p.id) + "/content", { credentials: "same-origin" })
+            .then(function (r) { if (!r.ok) throw new Error("Couldn't open that photo"); return r.blob(); })
+            .then(use)
+            .catch(function (err) { toast((err && err.message) || "Couldn't open that photo"); });
+        } }, h("img", { alt: "", loading: "lazy", decoding: "async", src: "/api/drive/items/" + encodeURIComponent(p.id) + "/content" })));
+      });
+    }
+    search.addEventListener("input", fill);
+  }
+
   /** Mailflare's own composer: press the row's Email button (searching for the contact if it isn't shown). */
   function composeTo(email, name) {
     var P = page();
