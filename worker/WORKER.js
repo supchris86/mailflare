@@ -119,11 +119,10 @@ function mailflareBase(env) {
 }
 
 /**
- * ntfy runs in the background now that Mailflare's own Web Push does the alerting: low priority (2) shows the
- * notification in ntfy with no sound or vibration, and Pebble pins and action buttons keep working.
- * NTFY_PRIORITY (1 = min, 3 = default, 4 = high, 5 = urgent) overrides it.
+ * ntfy carries the Pebble's three buttons (Archive, Delete, Mark Read). Watches skip silent notifications, so it
+ * stays at normal priority (3). NTFY_PRIORITY (1 = min, 2 = silent, 3 = default, 4 = high, 5 = urgent) overrides it.
  */
-const DEFAULT_NTFY_PRIORITY = 2;
+const DEFAULT_NTFY_PRIORITY = 3;
 
 function ntfyPriority(env) {
   const n = Number.parseInt(env.NTFY_PRIORITY || "", 10);
@@ -582,7 +581,7 @@ async function proxyManifest(request) {
 
 /**
  * Mailflare's service worker shows its Web Push notifications. Put a small patch in front of it so new-mail
- * notifications carry "Mark read" and "Archive" buttons. Android shows those buttons on the phone and on a
+ * notifications carry "Archive" and "Delete" buttons (Chrome allows two). Android shows those buttons on the phone and on a
  * paired Pebble. A button calls /pwa-action from the service worker, so it needs the same Mailflare login
  * and same-origin checks as a swipe; nothing new is exposed. Mailflare's own code runs unchanged after it.
  */
@@ -606,10 +605,11 @@ async function proxyServiceWorker(request) {
 }
 
 const SW_PATCH = [
-  "/* Mailflare Worker: Mark read / Archive buttons on new-mail push notifications (phone and Pebble). */",
+  "/* Mailflare Worker: Archive / Delete buttons on new-mail push notifications (phone and Pebble). */",
   "(function () {",
   "  var ID_RE = /^\\/inbox\\/([A-Za-z0-9_-]{1,128})$/;",
-  "  var LABELS = { read: 'Mark read', archive: 'Archive' };",
+  "  var LABELS = { archive: 'Archive', delete: 'Delete' };",
+  "  var FAILED = { archive: 'Could not archive', delete: 'Could not delete' };",
   "  function emailIdFrom(data) {",
   "    try {",
   "      var m = ID_RE.exec(new URL((data && data.url) || '', self.location.origin).pathname);",
@@ -622,7 +622,7 @@ const SW_PATCH = [
   "    options = options || {};",
   "    if (!options.actions && emailIdFrom(options.data)) {",
   "      var max = (typeof Notification !== 'undefined' && Notification.maxActions) || 2;",
-  "      var actions = [{ action: 'mf-read', title: LABELS.read }, { action: 'mf-archive', title: LABELS.archive }].slice(0, max);",
+  "      var actions = [{ action: 'mf-archive', title: LABELS.archive }, { action: 'mf-delete', title: LABELS.delete }].slice(0, max);",
   "      options = Object.assign({}, options, { actions: actions });",
   "    }",
   "    return show(title, options);",
@@ -646,7 +646,7 @@ const SW_PATCH = [
   "        if (typeof syncAppBadge === 'function') return syncAppBadge();",
   "      })",
   "      .catch(function () {",
-  "        return show(act === 'read' ? 'Could not mark as read' : 'Could not archive', {",
+  "        return show(FAILED[act], {",
   "          body: 'Open Mailflare and try again.', icon: '/icon-192.png', badge: '/icon-96.png',",
   "          tag: 'mf-action-failed', data: { url: '/inbox/' + emailId }",
   "        });",
@@ -1008,6 +1008,8 @@ async function sendNtfyNotification(message, env, base) {
 
     let actions = [];
     const workerOrigin = workerOriginFor(env);
+    if (!emailId) console.warn("ntfy buttons off for this email: Mailflare had not stored it yet");
+    else if (!workerOrigin || !env.ACTION_SECRET) console.warn("ntfy buttons off: WORKER_ORIGIN or ACTION_SECRET missing");
     if (emailId && EMAIL_ID_RE.test(emailId) && workerOrigin && env.ACTION_SECRET) {
       const button = async (label, action) => {
         const { exp, sig } = await signButton(env, action, route.address, emailId);
@@ -1098,8 +1100,9 @@ async function findStoredEmailId(apiUrl, jmapToken, accountId, messageIdHeader) 
   const inboxFilter = inbox ? { inMailbox: inbox.id } : {};
   const msgId = messageIdHeader ? String(messageIdHeader).trim().replace(/^<|>$/g, "") : "";
 
-  for (let attempt = 0; attempt < 3; attempt++) {
-    await new Promise((r) => setTimeout(r, attempt === 0 ? 1000 : 1200));
+  // Mailflare can take several seconds to store a new email; wait up to about 12 s before giving up on buttons.
+  for (let attempt = 0; attempt < 6; attempt++) {
+    await new Promise((r) => setTimeout(r, attempt === 0 ? 1000 : 2000));
     const filter = msgId
       ? { operator: "AND", conditions: [inboxFilter, { header: ["Message-ID", msgId] }] }
       : inboxFilter;
@@ -1401,6 +1404,7 @@ const PWA_SCRIPT = [
   "      try {",
   "        var res = await fetch('/pwa-action?id=' + encodeURIComponent(emailId) + '&action=' + act, { method: 'POST', credentials: 'same-origin' });",
   "        ok = res.ok;",
+  "        if (ok) clearPush(emailId);",
   "      } catch (err) { ok = false; }",
   "      row.removeAttribute('data-busy');",
   "      if (ok && act === 'archive') {",
@@ -1480,6 +1484,24 @@ const PWA_SCRIPT = [
   "      botPill.style.bottom = '-56px';",
   "    }",
   "  });",
+  "  // Keep Mailflare's push notifications in step with the inbox: once an email is opened or swiped here,",
+  "  // its notification (tagged with the email id) is removed from the phone, and so from the Pebble.",
+  "  function clearPush(emailId) {",
+  "    if (!emailId || !('serviceWorker' in navigator)) return;",
+  "    navigator.serviceWorker.getRegistration().then(function(reg) {",
+  "      if (!reg || !reg.getNotifications) return;",
+  "      return reg.getNotifications({ tag: emailId }).then(function(list) { list.forEach(function(n) { n.close(); }); });",
+  "    }).catch(function() {});",
+  "  }",
+  "  var lastPath = '';",
+  "  function watchOpened() {",
+  "    if (location.pathname === lastPath) return;",
+  "    lastPath = location.pathname;",
+  "    var m = /^\\/inbox\\/([A-Za-z0-9_-]{1,128})$/.exec(lastPath);",
+  "    if (m) clearPush(m[1]);",
+  "  }",
+  "  setInterval(watchOpened, 1000);",
+  "  document.addEventListener('visibilitychange', function() { if (!document.hidden) { lastPath = ''; watchOpened(); } });",
   "  function tagToasts() {",
   "    document.querySelectorAll('[data-undo-toast-id]').forEach(function(t) {",
   "      const p = t.querySelector('p');",
