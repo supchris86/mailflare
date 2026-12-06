@@ -116,6 +116,163 @@ header.mf-header { display: flex; height: 64px; width: 100%; flex-shrink: 0; ali
   .mf-search.open { position: fixed; left: 8px; right: 8px; top: calc(8px + env(safe-area-inset-top)); z-index: 60; box-shadow: 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1); }
   .mf-search.open:focus-within { box-shadow: 0 0 0 2px rgb(43 127 255 / .3), 0 4px 6px -1px rgb(0 0 0 / .1), 0 2px 4px -2px rgb(0 0 0 / .1); }
 }
+/* Assistant: Mailflare's email assistant panel (src/components/agent/*), with its Tailwind classes written out. */
+:root { --ag-n50: oklch(98.5% 0 0); --ag-n400: oklch(70.8% 0 0); --ag-b100-40: rgb(219 234 254 / .4); --ag-b100-65: rgb(219 234 254 / .65); --ag-b200: oklch(88.2% .059 254.128); --ag-b300: oklch(80.9% .105 251.813);
+  --ag-b400-20: oklch(70.7% .165 254.624 / .2); --ag-b600-70: oklch(54.6% .245 262.881 / .7); --ag-b600: oklch(54.6% .245 262.881); --ag-b700: oklch(48.8% .243 264.376);
+  --ag-red50: oklch(97.1% .013 17.38); --ag-red100: oklch(93.6% .032 17.717); --ag-red600: oklch(57.7% .245 27.325); --ag-red700: oklch(50.5% .213 27.518);
+  --ag-amber50: oklch(98.7% .022 95.277); --ag-amber100: oklch(96.2% .059 95.617); --ag-amber800: oklch(47.3% .137 46.201);
+  --ag-welcome: #f0f3f9; --ag-welcome-hover: #e6ecf6; --ag-shadow: oklch(87% 0 0 / .3); --ag-black: #000; --ag-muted: #f0f2f5; }
+.dark { --ag-n50: #303134; --ag-n400: #9aa0a6; --ag-b100-40: rgb(51 72 106 / .4); --ag-b100-65: rgb(51 72 106 / .65); --ag-b200: oklch(42.4% .199 265.638); --ag-b300: oklch(48.8% .243 264.376);
+  --ag-b400-20: oklch(54.6% .245 262.881 / .2); --ag-b600-70: oklch(70.7% .165 254.624 / .7); --ag-b600: oklch(70.7% .165 254.624); --ag-b700: oklch(80.9% .105 251.813);
+  --ag-red50: oklch(25.8% .092 26.042); --ag-red100: oklch(39.6% .141 25.723); --ag-red600: oklch(70.4% .191 22.216); --ag-red700: oklch(80.8% .114 19.571);
+  --ag-amber50: oklch(27.9% .077 45.635); --ag-amber100: oklch(41.4% .112 45.904); --ag-amber800: oklch(92.4% .12 95.746);
+  --ag-welcome: #303134; --ag-welcome-hover: #35363a; --ag-shadow: rgb(95 99 104 / .3); --ag-black: #000; --ag-muted: #35363a; }
+.mf-body { display: flex; min-height: 0; min-width: 0; overflow: hidden; }
+.mf-body > .main { flex: 1; min-width: 0; }
+.app.ag-open .mf-body > .main { padding-right: 0; }
+@media (max-width: 767px) { .app.ag-open .mf-body > .main { display: none; } }
+.mf-assist.on { background: var(--mf-b50); color: var(--mf-b700); }
+.ag-aside { box-sizing: border-box; min-height: 0; min-width: 0; flex-shrink: 0; overflow: hidden; transition: width .3s ease-in-out; padding: 0 8px 8px 16px; width: 0; opacity: 0; }
+.ag-aside:not(.open) { padding: 0; }
+.ag-aside.open { width: min(390px, 100%); opacity: 1; }
+.ag-aside.open.full { width: 100%; padding-left: 0; }
+@media (prefers-reduced-motion: reduce) { .ag-aside { transition: none; } }
+.ag { display: flex; height: 100%; width: 100%; min-width: 0; flex-direction: column; overflow: hidden; border-radius: 24px; border: 1px solid color-mix(in srgb, var(--mf-n200) 70%, transparent); background: var(--mf-white); color: var(--mf-n900); box-shadow: 0 20px 25px -5px var(--ag-shadow), 0 8px 10px -6px var(--ag-shadow); font-size: 14px; line-height: 20px; }
+.ag button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+.ag button:disabled { cursor: not-allowed; }
+.ag-head { display: flex; height: 56px; flex-shrink: 0; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--mf-n100); padding: 0 8px 0 16px; }
+.ag-title { display: flex; min-width: 0; align-items: center; gap: 10px; }
+.ag-title strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 14px; font-weight: 600; }
+.ag-spark { color: var(--ag-b600-70); flex-shrink: 0; }
+.ag-spark svg path { fill: var(--ag-b400-20); }
+.ag-tools { display: flex; flex-shrink: 0; align-items: center; gap: 2px; }
+.ag-ib { border-radius: 9999px !important; padding: 8px !important; color: var(--mf-n600) !important; display: inline-flex; }
+.ag-ib:hover { background: var(--mf-n100) !important; color: var(--mf-n900) !important; }
+.ag-ib.on { color: var(--mf-b700) !important; }
+.ag-ib.back { margin-left: -8px; }
+.ag-menu-wrap { position: relative; }
+.ag-menu { position: absolute; right: -64px; top: 100%; z-index: 30; margin-top: 8px; display: flex; width: 288px; flex-direction: column; overflow: hidden; border-radius: 16px; border: 1px solid var(--mf-n200); background: var(--mf-white); padding: 8px 0; font-size: 14px; box-shadow: 0 20px 25px -5px rgb(0 0 0 / .1), 0 8px 10px -6px rgb(0 0 0 / .1); }
+.ag-menu .it { display: flex !important; align-items: center; gap: 8px; padding: 8px 16px !important; text-align: left; color: var(--mf-n800) !important; }
+.ag-menu .it:hover { background: var(--ag-n50) !important; }
+.ag-menu .sep { margin: 8px 12px; border-top: 1px solid var(--mf-n100); }
+.ag-menu .cap { padding: 0 16px 4px; font-size: 12px; font-weight: 500; color: var(--mf-n500); margin: 0; }
+.ag-menu .none { padding: 12px 16px; color: var(--mf-n500); margin: 0; }
+.ag-menu .chats { max-height: 256px; overflow-y: auto; }
+.ag-chat { display: flex; align-items: center; color: var(--mf-n700); }
+.ag-chat:hover { background: var(--ag-n50); }
+.ag-chat.on { background: var(--mf-b50); color: var(--mf-b700); }
+.ag-chat .pick { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 8px 8px 8px 16px !important; text-align: left; }
+.ag-chat .del { margin-right: 8px; display: flex !important; height: 32px; width: 32px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 8px; color: var(--mf-n500) !important; opacity: 0; transition: opacity .15s; }
+.ag-chat:hover .del, .ag-chat:focus-within .del, .ag-chat .del:focus-visible { opacity: 1; }
+@media (hover: none) { .ag-chat .del { opacity: 1; } }
+.ag-chat .del:hover { background: var(--ag-red50) !important; color: var(--ag-red600) !important; }
+.ag-err { margin: 12px 16px 0; overflow-wrap: anywhere; border-radius: 12px; border: 1px solid var(--ag-red100); background: var(--ag-red50); padding: 12px; font-size: 14px; color: var(--ag-red700); }
+.ag-scroll { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 20px 16px; font-size: 14px; }
+@media (min-width: 640px) { .ag-scroll { padding: 20px; } }
+.ag-col { margin: 0 auto; max-width: 768px; display: flex; flex-direction: column; gap: 20px; }
+.ag-warn { border-radius: 16px; border: 1px solid var(--ag-amber100); background: var(--ag-amber50); padding: 12px; color: var(--ag-amber800); margin: 0; }
+.ag-welcome { padding-top: 12px; }
+.ag-welcome label { display: inline-block; margin-top: 4px; font-weight: 500; line-height: 1.25; color: var(--mf-n800); font-size: 14px; }
+.ag-prompts { margin-top: 28px; display: flex; flex-direction: column; gap: 8px; }
+.ag-prompt { display: flex !important; width: 100%; align-items: center; gap: 12px; border-radius: 16px; background: var(--ag-welcome) !important; padding: 12px !important; text-align: left; transition: background-color .15s; }
+.ag-prompt:hover { background: var(--ag-welcome-hover) !important; }
+.ag-prompt:disabled { opacity: .5; }
+.ag-prompt .ic { display: flex; height: 40px; width: 40px; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 12px; background: var(--mf-white); color: var(--mf-n800); }
+.ag-prompt .l { display: block; font-weight: 500; color: var(--mf-n800); }
+.ag-prompt .d { display: block; font-size: 12px; line-height: 16px; color: var(--mf-n500); }
+@keyframes ag-enter { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+.ag-welcome label, .ag-prompt { animation: ag-enter 360ms ease-out both; }
+.ag-prompt:nth-child(1) { animation-delay: 100ms; } .ag-prompt:nth-child(2) { animation-delay: 200ms; } .ag-prompt:nth-child(3) { animation-delay: 300ms; }
+@media (prefers-reduced-motion: reduce) { .ag-welcome label, .ag-prompt { animation: none; } }
+.ag-turn { display: flex; flex-direction: column; gap: 12px; padding: 8px 0; }
+.ag-user { margin-left: auto; width: fit-content; max-width: 90%; white-space: pre-wrap; overflow-wrap: anywhere; border-radius: 16px; background: var(--ag-b100-65); padding: 12px 16px; font-size: 14px; line-height: 1.625; color: var(--ag-black); }
+.ag-reply { display: flex; flex-direction: column; gap: 12px; }
+.ag-work { color: var(--mf-n500); }
+.ag-work > summary { display: flex; width: fit-content; cursor: pointer; list-style: none; align-items: center; gap: 6px; padding: 4px 0; }
+.ag-work > summary::-webkit-details-marker, .ag-tool > summary::-webkit-details-marker { display: none; }
+.ag-work > summary .clk { color: var(--ag-n400); }
+.ag-work > summary .chev { transition: transform .15s; }
+.ag-work[open] > summary .chev { transform: rotate(180deg); }
+.ag-act { margin-top: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; line-height: 16px; }
+.ag-act .reason { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; color: var(--mf-n600); padding-left: 20px; margin: 0; }
+.ag-act .none { color: var(--mf-n500); margin: 0; }
+.ag-tool { font-size: 12px; color: var(--mf-n600); }
+.ag-tool > summary { display: flex; width: 100%; max-width: 100%; cursor: pointer; list-style: none; align-items: center; gap: 6px; font-size: 14px; line-height: 20px; color: var(--mf-n500); }
+.ag-tool > summary .lbl { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; flex: 1; min-width: 0; }
+.ag-tool > summary .ic { flex-shrink: 0; color: var(--ag-n400); }
+.ag-tool > summary .chev { transition: transform .15s; }
+.ag-tool[open] > summary .chev { transform: rotate(-90deg); }
+.ag-tool .body { margin-top: 6px; display: flex; flex-direction: column; gap: 8px; padding-left: 18px; color: var(--mf-n600); }
+.ag-tool .body p { margin: 0; overflow-wrap: anywhere; }
+.ag-tool .body .pre { max-height: 144px; overflow-y: auto; white-space: pre-wrap; }
+.ag-tool .body .k { color: var(--mf-n500); }
+.ag-md { overflow-wrap: anywhere; font-size: 14px; line-height: 1.625; color: var(--mf-n900); }
+.ag-md > :last-child { margin-bottom: 0; }
+.ag-md p { margin: 0 0 12px; }
+.ag-md a { color: var(--mf-b700); text-decoration: none; }
+.ag-md a:hover { text-decoration: underline; }
+.ag-md ul, .ag-md ol { list-style: none; margin: 0; padding: 0; }
+.ag-md li { margin-left: 16px; list-style: disc; }
+.ag-md h1, .ag-md h2, .ag-md h3, .ag-md h4, .ag-md h5, .ag-md h6 { font-size: inherit; font-weight: inherit; margin: 0; }
+.ag-md blockquote { margin: 0; }
+.ag-md hr { margin: 1.6em 0; border: 0; border-top: 1px solid var(--mf-n100); }
+.ag-md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1em; }
+.ag-md pre { margin: 0; overflow-x: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 1em; }
+.ag-md table { border-collapse: collapse; text-indent: 0; border-color: inherit; }
+.ag-md th { text-align: inherit; font-weight: bold; }
+.ag-md pre.note code { font-family: inherit; }
+.ag-md pre.note { font-family: inherit; white-space: pre-wrap; border-radius: 16px; border: 1px solid var(--mf-n200); background: var(--mf-white); padding: 12px 16px; margin: 0 0 12px; }
+.ag-note-acts { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; font-size: 12px; line-height: 16px; }
+.ag-note-acts .lnk { color: var(--mf-b700) !important; }
+.ag-note-acts .lnk:hover { text-decoration: underline; }
+.ag-note-acts .pri { border-radius: 8px; background: var(--mf-b600) !important; padding: 8px 12px !important; font-weight: 500; color: #fff !important; }
+.ag-note-acts .pri:disabled { opacity: .5; }
+.ag-note-acts .done { color: var(--mf-n500); }
+.ag-status { margin: 0 auto; width: 100%; max-width: 768px; display: flex; flex-direction: column; gap: 4px; padding: 8px 20px; font-size: 14px; color: var(--mf-n500); }
+.ag-status > div { display: flex; align-items: center; gap: 8px; }
+.ag-spin { flex-shrink: 0; animation: ag-spin 1s linear infinite; display: inline-flex; }
+@keyframes ag-spin { to { transform: rotate(360deg); } }
+.ag-queue { margin: 0 auto; width: 100%; max-width: 768px; padding: 0 12px; }
+.ag-queue > div { max-height: 192px; overflow-y: auto; border-radius: 16px 16px 0 0; border: 1px solid var(--mf-b100); border-bottom: 0; background: color-mix(in srgb, var(--mf-b50) 70%, transparent); padding: 4px 8px; box-shadow: 0 1px 2px rgb(0 0 0 / .05); }
+.ag-q { display: flex; min-width: 0; align-items: center; gap: 8px; border-radius: 12px; padding: 8px; font-size: 14px; color: var(--mf-n700); }
+.ag-q:hover { background: color-mix(in srgb, var(--mf-white) 70%, transparent); }
+.ag-q .t { min-width: 0; flex: 1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ag-q .ic { flex-shrink: 0; color: var(--ag-n400); }
+.ag-q .b { flex-shrink: 0; border-radius: 8px; padding: 4px 8px !important; color: var(--mf-n500) !important; }
+.ag-q .b.i { padding: 6px !important; display: inline-flex; }
+.ag-q .b:hover { background: var(--mf-b100) !important; color: var(--mf-b700) !important; }
+.ag-q .b.rm:hover { background: var(--ag-red50) !important; color: var(--ag-red600) !important; }
+.ag-chips { margin: 0 auto; display: flex; width: 100%; max-width: 768px; flex-wrap: wrap; gap: 6px; padding: 0 16px 6px; }
+.ag-chip { display: inline-flex; max-width: 100%; align-items: center; gap: 6px; border-radius: 9999px; background: var(--ag-muted); padding: 4px 4px 4px 12px; font-size: 12px; line-height: 16px; color: var(--mf-n600); }
+.ag-chip span.n { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ag-chip button { padding: 2px !important; border-radius: 9999px; display: inline-flex; }
+.ag-chip button:hover { background: var(--mf-n200) !important; }
+.ag-form { position: relative; margin: 0 auto; width: 100%; max-width: 768px; padding: 0 12px 8px; }
+.ag-form textarea { display: block; width: 100%; resize: none; border-radius: 32px; background: var(--ag-b100-40); border: 0; padding: 12px 112px 12px 16px; font: inherit; font-size: 14px; line-height: 20px; color: var(--mf-n900); outline: none; box-sizing: border-box; }
+.ag-form textarea::placeholder { color: var(--mf-n500); }
+.ag-form textarea:disabled { opacity: .5; }
+.ag-form .btns { position: absolute; bottom: 14px; right: 16px; display: flex; justify-content: flex-end; gap: 8px; }
+.ag-form .clip { padding: 6px !important; border-radius: 8px; color: var(--mf-n600) !important; display: inline-flex; }
+.ag-form .clip:hover { background: var(--mf-n100) !important; }
+.ag-form .send { display: inline-flex !important; height: 32px; align-items: center; justify-content: center; border-radius: 8px; padding: 0 12px !important; color: var(--mf-n600) !important; }
+.ag-form .send:hover:not(:disabled) { background: var(--mf-n100) !important; }
+.ag-form .send:disabled, .ag-form .clip:disabled { opacity: .5; }
+.ag-form .stop { background: rgb(115 115 115 / .1) !important; color: var(--mf-n500) !important; border-radius: 9999px; }
+.ag-settings { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 16px; font-size: 14px; display: flex; flex-direction: column; gap: 16px; }
+.ag-settings p { margin: 0; }
+.ag-settings .small { font-size: 12px; color: var(--mf-n500); }
+.ag-settings a { color: var(--mf-b700); }
+.ag-skel { display: flex; flex-direction: column; gap: 24px; padding: 8px 0; }
+.ag-skel .r { display: flex; justify-content: flex-end; }
+.ag-skel .s { border-radius: 6px; background: var(--mf-n100); animation: ag-pulse 2s cubic-bezier(.4,0,.6,1) infinite; }
+.ag-skel .u { height: 48px; border-radius: 16px; background: var(--ag-b100-65); }
+@keyframes ag-pulse { 50% { opacity: .5; } }
+@media (max-width: 767px) {
+  .ag-aside, .ag-aside.open, .ag-aside.open.full { padding: 0; }
+  .ag-aside.open { width: 100%; }
+  .ag { border-radius: 24px 24px 0 0; border: 0; box-shadow: none; }
+  .app.ag-open .fab { display: none !important; }
+}
 .spacer { flex: 1; }
 .apps { position: relative; }
 .menu { position: absolute; right: 0; top: 48px; z-index: 50; min-width: 224px; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 8px; box-shadow: var(--shadow); }
@@ -237,7 +394,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   .note-text { padding: 12px 18px 24px; }
   .fab { display: inline-flex; }
   aside.side .compose { display: none; } /* the floating button replaces it on a phone, as in Mailflare */
-  .main.v-detail ~ .fab { display: none; }
+  .mf-body:has(> .main.v-detail) ~ .fab { display: none; }
   .pane.list .scroll, aside.side { padding-bottom: 88px; }
 }
 @media print {
@@ -850,10 +1007,14 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     main.appendChild(renderSide());
     main.appendChild(renderList());
     main.appendChild(renderDetail());
-    app.appendChild(main);
+    var body = h("div", { class: "mf-body" }, main);
+    if (agEls) body.appendChild(agEls.aside);
+    app.appendChild(body);
     var isNotes = S.section === "notes";
     app.appendChild(h("button", { class: "fab", "aria-label": isNotes ? "New note" : "New reminder", onclick: function () { if (isNotes) newNote(); else newReminderHere(); } },
       icon("pencil", 19), isNotes ? "New Note" : "New Reminder"));
+    agPlace();
+    if (AG.open) agRender();
     var sl = $(".pane.list .scroll"); if (sl) sl.scrollTop = keepScroll;
     if (focusSel) {
       var el = document.querySelector('[data-focus="' + focusSel + '"]');
@@ -916,7 +1077,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
       h("a", { class: "mf-round mf-mobile mf-logo", href: "/inbox", "aria-label": "Inbox" }, h("img", { src: "/icon-96.png", width: "28", height: "28", alt: "" })),
       h("a", { class: "mf-brand mf-desktop", href: "/inbox", "aria-label": "Inbox" }, h("img", { src: "/icon-96.png", alt: "" }), h("span", { text: "Mailflare" })),
       searchWrap,
-      h("button", { type: "button", class: "mf-assist", "aria-label": "Open email assistant", title: "Email assistant (opens in Mail)", onclick: function () { location.href = "/inbox"; } }, mfIcon("sparkles", 20)),
+      AG.available ? h("button", { type: "button", class: "mf-assist" + (AG.open ? " on" : ""), "aria-label": AG.open ? "Close email assistant" : "Open email assistant", "aria-expanded": AG.open ? "true" : "false", "aria-controls": "email-assistant-panel", onclick: agToggle }, mfIcon("sparkles", 20)) : null,
       h("div", { class: "mf-acct-wrap" }, apps, acct));
   }
 
@@ -925,6 +1086,678 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
       icon(opts.icon, 18), h("span", { class: "label", text: opts.label }), opts.extra || null,
       opts.count != null ? h("span", { class: "count", text: String(opts.count) }) : null);
   }
+
+  // -------------------------------------------------------------------------------------------
+  // Assistant: Mailflare's email assistant (src/components/agent/agent-panel.tsx) for notes and
+  // reminders. It talks to Mailflare's own /api/agent/chat, so it uses the AI provider set up in
+  // Mailflare and keeps its chats with the mail ones. The open note or list goes along as an
+  // attached file, the way the open email goes along in Mail.
+  // -------------------------------------------------------------------------------------------
+  var AG_ICONS = {"settings2": "<path d=\"M15.5 12C15.5 13.933 13.933 15.5 12 15.5C10.067 15.5 8.5 13.933 8.5 12C8.5 10.067 10.067 8.5 12 8.5C13.933 8.5 15.5 10.067 15.5 12Z\"/><path d=\"M21.011 14.0965C21.5329 13.9558 21.7939 13.8854 21.8969 13.7508C22 13.6163 22 13.3998 22 12.9669V11.0332C22 10.6003 22 10.3838 21.8969 10.2493C21.7938 10.1147 21.5329 10.0443 21.011 9.90358C19.0606 9.37759 17.8399 7.33851 18.3433 5.40087C18.4817 4.86799 18.5509 4.60156 18.4848 4.44529C18.4187 4.28902 18.2291 4.18134 17.8497 3.96596L16.125 2.98673C15.7528 2.77539 15.5667 2.66972 15.3997 2.69222C15.2326 2.71472 15.0442 2.90273 14.6672 3.27873C13.208 4.73448 10.7936 4.73442 9.33434 3.27864C8.95743 2.90263 8.76898 2.71463 8.60193 2.69212C8.43489 2.66962 8.24877 2.77529 7.87653 2.98663L6.15184 3.96587C5.77253 4.18123 5.58287 4.28891 5.51678 4.44515C5.45068 4.6014 5.51987 4.86787 5.65825 5.4008C6.16137 7.3385 4.93972 9.37763 2.98902 9.9036C2.46712 10.0443 2.20617 10.1147 2.10308 10.2492C2 10.3838 2 10.6003 2 11.0332V12.9669C2 13.3998 2 13.6163 2.10308 13.7508C2.20615 13.8854 2.46711 13.9558 2.98902 14.0965C4.9394 14.6225 6.16008 16.6616 5.65672 18.5992C5.51829 19.1321 5.44907 19.3985 5.51516 19.5548C5.58126 19.7111 5.77092 19.8188 6.15025 20.0341L7.87495 21.0134C8.24721 21.2247 8.43334 21.3304 8.6004 21.3079C8.76746 21.2854 8.95588 21.0973 9.33271 20.7213C10.7927 19.2644 13.2088 19.2643 14.6689 20.7212C15.0457 21.0973 15.2341 21.2853 15.4012 21.3078C15.5682 21.3303 15.7544 21.2246 16.1266 21.0133L17.8513 20.034C18.2307 19.8187 18.4204 19.711 18.4864 19.5547C18.5525 19.3984 18.4833 19.132 18.3448 18.5991C17.8412 16.6616 19.0609 14.6226 21.011 14.0965Z\" stroke-linecap=\"round\"/>", "maximize": "<path d=\"M19 12L19 8.99996C19 7.11435 18.9999 6.17155 18.4142 5.58577C17.8284 4.99999 16.8856 4.99999 15 5L12 5.00001\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M5 12L5.00003 15C5.00004 16.8856 5.00005 17.8284 5.58584 18.4142C6.17163 19 7.11443 19 9.00004 19L12 19\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "minimize": "<path d=\"M13 4L13 7.00002C13 8.88563 13.0001 9.82843 13.5858 10.4142C14.1716 11 15.1144 11 17 11L20 11\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M11.0001 20L11 17C11 15.1144 11 14.1715 10.4142 13.5858C9.82843 13 8.88563 13 7.00002 13L4.00006 13\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "plus": "<path d=\"M11.9922 4.00012V20.0001M19.9922 12.0001H3.99222\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "trash": "<path d=\"M18.8516 16.3743L19.5 6H4.5L5.14839 16.3743C5.315 19.0401 5.39831 20.373 6.26426 21.1865C7.13021 22 8.46571 22 11.1367 22H12.8633C15.5343 22 16.8698 22 17.7357 21.1865C18.6017 20.373 18.685 19.0401 18.8516 16.3743Z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M16 6H21M16 6L15.3778 4.34082C15.0007 3.33524 14.8122 2.83245 14.4402 2.50292C14.3213 2.39765 14.1904 2.3069 14.0501 2.2326C13.6109 2 13.074 2 12 2C10.926 2 10.3891 2 9.9499 2.2326C9.8096 2.3069 9.67865 2.39765 9.55982 2.50292C9.18783 2.83245 8.99928 3.33524 8.62219 4.34082L8 6M16 6H8M3 6H8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9.5 11V17M14.5 11V17\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "arrowleft": "<path d=\"M15 6C15 6 9.00001 10.4189 9 12C8.99999 13.5812 15 18 15 18\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "paperclip": "<path d=\"M18.1688 12L19.713 10.4558C21.4186 8.75022 21.4186 5.98485 19.713 4.27922C18.0073 2.57359 15.242 2.57359 13.5363 4.27922L4.27141 13.5442C2.56578 15.2498 2.56578 18.0152 4.27141 19.7208C5.97704 21.4264 8.7424 21.4264 10.448 19.7208L13.9224 16.2464C14.9884 15.1804 14.9884 13.4521 13.9224 12.386C12.8564 11.32 11.128 11.32 10.062 12.386L8.1318 14.3162\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "pause": "<path d=\"M4 7C4 5.58579 4 4.87868 4.43934 4.43934C4.87868 4 5.58579 4 7 4C8.41421 4 9.12132 4 9.56066 4.43934C10 4.87868 10 5.58579 10 7V17C10 18.4142 10 19.1213 9.56066 19.5607C9.12132 20 8.41421 20 7 20C5.58579 20 4.87868 20 4.43934 19.5607C4 19.1213 4 18.4142 4 17V7Z\"/><path d=\"M14 7C14 5.58579 14 4.87868 14.4393 4.43934C14.8787 4 15.5858 4 17 4C18.4142 4 19.1213 4 19.5607 4.43934C20 4.87868 20 5.58579 20 7V17C20 18.4142 20 19.1213 19.5607 19.5607C19.1213 20 18.4142 20 17 20C15.5858 20 14.8787 20 14.4393 19.5607C14 19.1213 14 18.4142 14 17V7Z\"/>", "send": "<path d=\"M8.87038 6.13264L14.7327 4.19538C18.033 3.10476 19.6831 2.55945 20.5579 3.43426C21.4327 4.30907 20.8874 5.95922 19.7968 9.25953L17.8595 15.1218C16.6236 18.8619 16.0056 20.7319 14.8796 20.9603C14.6411 21.0087 14.3955 21.0129 14.1549 20.9727C13.019 20.7832 12.3132 18.9359 10.9016 15.2413C10.6328 14.5376 10.4983 14.1858 10.2574 13.9127C10.2018 13.8497 10.1424 13.7903 10.0795 13.7348C9.80638 13.4938 9.45455 13.3594 8.75089 13.0906C5.05627 11.679 3.20896 10.9732 3.01945 9.83727C2.97931 9.59669 2.98353 9.35108 3.03189 9.11259C3.26025 7.98657 5.13029 7.36859 8.87038 6.13264Z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12.8008 11.1865L15.498 8.48926\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "clock": "<path d=\"M18.952 8.60639L21.4621 8.45358C19.6628 3.70459 14.497 0.999731 9.46036 2.34456C4.09594 3.77692 0.909585 9.26089 2.34343 14.5933C3.77727 19.9258 9.28834 23.0874 14.6528 21.6551C18.6358 20.5916 21.418 17.2945 22 13.4842\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 7.99982V11.9998L14 13.9998\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "chevdown": "<path d=\"M18 9.00005C18 9.00005 13.5811 15 12 15C10.4188 15 6 9 6 9\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "chevleft": "<path d=\"M15 18C15 18 9.00001 13.5811 9 12C8.99999 10.4188 15 6 15 6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "wrench": "<path d=\"M3.74416 16.1113L8.66248 12.5982C9.18807 12.2228 9.5 11.6167 9.5 10.9708V7.5C9.5 4.73858 11.7386 2.5 14.5 2.5H18L14.9811 6.81268C14.7029 7.2102 14.7501 7.75013 15.0932 8.09325L15.9068 8.90675C16.2499 9.24987 16.7898 9.29714 17.1873 9.01888L21.5 6V9.5C21.5 12.2614 19.2614 14.5 16.5 14.5H13.0292C12.3833 14.5 11.7772 14.8119 11.4018 15.3375L7.88869 20.2558C7.33099 21.0366 6.43055 21.5 5.47105 21.5C3.83018 21.5 2.5 20.1698 2.5 18.529C2.5 17.5695 2.96338 16.669 3.74416 16.1113Z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "filetext": "<path d=\"M8 18H16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8 14H16\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M8 10H10\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M13 2.5V3C13 5.82843 13 7.24264 13.8787 8.12132C14.7574 9 16.1716 9 19 9H19.5M20 10.6569V14C20 17.7712 20 19.6569 18.8284 20.8284C17.6569 22 15.7712 22 12 22C8.22876 22 6.34315 22 5.17157 20.8284C4 19.6569 4 17.7712 4 14V9.45584C4 6.21082 4 4.58831 4.88607 3.48933C5.06508 3.26731 5.26731 3.06508 5.48933 2.88607C6.58831 2 8.21082 2 11.4558 2C12.1614 2 12.5141 2 12.8372 2.11401C12.9044 2.13772 12.9702 2.165 13.0345 2.19575C13.3436 2.34355 13.593 2.593 14.0919 3.09188L18.8284 7.82843C19.4065 8.40649 19.6955 8.69552 19.8478 9.06306C20 9.4306 20 9.83935 20 10.6569Z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "corner": "<path d=\"M19 15H12C8.22876 15 6.34315 15 5.17157 13.8284C4 12.6569 4 10.7712 4 7V4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15 20C15 20 20 16.3176 20 15C20 13.6824 15 10 15 10\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "pencil": "<path d=\"M6 22V13.6944C6 12.1287 6 11.3459 6.21454 10.6077C6.42908 9.86948 6.84589 9.21812 7.6795 7.91542L10.3359 3.76419C11.0885 2.58806 11.4648 2 12 2C12.5352 2 12.9115 2.58806 13.6641 3.76419L16.3205 7.91542C17.1541 9.21812 17.5709 9.86948 17.7855 10.6077C18 11.3459 18 12.1287 18 13.6944V22\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 11C7.63152 11.3231 8.4887 11.9732 9.28009 11.9991C10.2988 12.0324 10.9868 11.1372 12 11.1372C13.0132 11.1372 13.7012 12.0324 14.7199 11.9991C15.5113 11.9732 16.3685 11.3231 17 11\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12 12L12 22\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M10 5H14\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "penline": "<path d=\"M12.4922 20.5H20.4922\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M3.49196 18.9853V20.5H5.00668C6.23293 20.5 6.84606 20.5 7.39737 20.2716C7.94868 20.0433 8.38223 19.6097 9.24932 18.7426L19.1133 8.87868C19.9958 7.99612 20.4371 7.55483 20.4859 7.01325C20.494 6.92372 20.494 6.83364 20.4859 6.74411C20.4371 6.20253 19.9958 5.76124 19.1133 4.87868C18.2307 3.99612 17.7894 3.55483 17.2479 3.50605C17.1583 3.49798 17.0682 3.49798 16.9787 3.50605C16.4371 3.55483 15.9958 3.99612 15.1133 4.87868L5.24932 14.7426C4.38223 15.6097 3.94868 16.0433 3.72032 16.5946C3.49196 17.1459 3.49196 17.759 3.49196 18.9853Z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "listchecks": "<path d=\"M10.9961 6L20.9961 6\" stroke-linecap=\"round\"/><path d=\"M10.9961 12L20.9961 12\" stroke-linecap=\"round\"/><path d=\"M10.9961 18L20.9961 18\" stroke-linecap=\"round\"/><path d=\"M2.99609 7.39286C2.99609 7.39286 3.99609 8.04466 4.49609 9C4.49609 9 5.99609 5.25 7.99609 4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M2.99609 18.3929C2.99609 18.3929 3.99609 19.0447 4.49609 20C4.49609 20 5.99609 16.25 7.99609 15\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "help": "<circle cx=\"12\" cy=\"12\" r=\"10\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M9.5 9.5C9.5 8.11929 10.6193 7 12 7C13.3807 7 14.5 8.11929 14.5 9.5C14.5 10.3569 14.0689 11.1131 13.4117 11.5636C12.7283 12.0319 12 12.6716 12 13.5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M12.125 16.75H12M12.25 16.75C12.25 16.8881 12.1381 17 12 17C11.8619 17 11.75 16.8881 11.75 16.75C11.75 16.6119 11.8619 16.5 12 16.5C12.1381 16.5 12.25 16.6119 12.25 16.75Z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>", "loader": "<path d=\"M12 3V6\" stroke-linecap=\"round\"/><path d=\"M12 18V21\" stroke-linecap=\"round\"/><path d=\"M21 12L18 12\" stroke-linecap=\"round\"/><path d=\"M6 12L3 12\" stroke-linecap=\"round\"/><path d=\"M18.3635 5.63672L16.2422 7.75804\" stroke-linecap=\"round\"/><path d=\"M7.75804 16.2422L5.63672 18.3635\" stroke-linecap=\"round\"/><path d=\"M18.3635 18.3635L16.2422 16.2422\" stroke-linecap=\"round\"/><path d=\"M7.75804 7.75804L5.63672 5.63672\" stroke-linecap=\"round\"/>", "note": "<path d=\"M15.5 2V5M6.5 2V5M11 2V5\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M19 12V10.5C19 7.20017 19 5.55025 17.9749 4.52512C16.9497 3.5 15.2998 3.5 12 3.5H10C6.70017 3.5 5.05025 3.5 4.02513 4.52513C3 5.55025 3 7.20017 3 10.5V15C3 18.2998 3 19.9497 4.02513 20.9749C5.05025 22 6.70017 22 10 22H11\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M7 15H11M7 11H15\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/><path d=\"M15.7367 21.6527L14 22L14.3473 20.2633C14.4179 19.9106 14.5913 19.5866 14.8456 19.3323L18.9111 15.2668C19.2668 14.9111 19.8437 14.9111 20.1995 15.2668L20.7332 15.8005C21.0889 16.1563 21.0889 16.7332 20.7332 17.0889L16.6677 21.1544C16.4134 21.4087 16.0894 21.5821 15.7367 21.6527Z\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"};
+  var AG_TEXT = {"agent.tool.list_emails.running": "Listing emails...", "agent.tool.list_emails.completed": "Listed emails", "agent.tool.list_emails.description": "Listed email in the selected mailbox folder.", "agent.tool.get_current_email.running": "Reading the open email...", "agent.tool.get_current_email.completed": "Read the open email", "agent.tool.get_current_email.description": "Read the email you have open.", "agent.tool.list_templates.running": "Listing templates...", "agent.tool.list_templates.completed": "Listed templates", "agent.tool.list_templates.description": "List your saved email templates.", "agent.tool.get_template.running": "Reading a template...", "agent.tool.get_template.completed": "Read a template", "agent.tool.get_template.description": "Read one of your saved email templates.", "agent.tool.read_file.running": "Reading a file...", "agent.tool.read_file.completed": "Read a file", "agent.tool.read_file.description": "Read a file you attached to this chat.", "agent.tool.propose_emails.running": "Preparing emails...", "agent.tool.propose_emails.completed": "Prepared emails for review", "agent.tool.propose_emails.description": "Prepare emails for you to review. Nothing is sent until you choose.", "agent.files.attach": "Attach files", "agent.files.remove": "Remove {name}", "agent.files.look": "Look at the attached files.", "agent.files.unsupported": "{name}: attach a CSV, text or Word (.docx) file. Save spreadsheets as CSV first.", "agent.files.unreadable": "{name} could not be read.", "agent.files.tooLarge": "{name} is too large to attach.", "agent.files.tooMany": "Attach at most {count} files.", "agent.tool.read_attachment.running": "Reading an attachment...", "agent.tool.read_attachment.completed": "Read an attachment", "agent.tool.read_attachment.description": "Read a file attached to an email.", "agent.tool.search_contacts.running": "Searching contacts...", "agent.tool.search_contacts.completed": "Searched contacts", "agent.tool.search_contacts.description": "Find people in your contacts.", "agent.tool.list_folders.running": "Listing folders...", "agent.tool.list_folders.completed": "Listed folders", "agent.tool.list_folders.description": "List the folders of this mailbox.", "agent.tool.list_follow_ups.running": "Checking follow-ups...", "agent.tool.list_follow_ups.completed": "Checked follow-ups", "agent.tool.list_follow_ups.description": "List reminders on emails nobody has answered.", "agent.tool.search_docs.running": "Searching the docs...", "agent.tool.search_docs.completed": "Searched the docs", "agent.tool.search_docs.description": "Searched the Mailflare documentation.", "agent.tool.star_emails.running": "Preparing star change...", "agent.tool.star_emails.completed": "Prepared star change", "agent.tool.star_emails.description": "Star or unstar emails.", "agent.tool.snooze_emails.running": "Preparing snooze...", "agent.tool.snooze_emails.completed": "Prepared snooze", "agent.tool.snooze_emails.description": "Snooze emails until later.", "agent.tool.move_to_folder.running": "Preparing move...", "agent.tool.move_to_folder.completed": "Prepared move", "agent.tool.move_to_folder.description": "Move emails into a folder.", "agent.tool.set_follow_up.running": "Preparing reminder...", "agent.tool.set_follow_up.completed": "Prepared reminder", "agent.tool.set_follow_up.description": "Remind you if nobody replies.", "agent.tool.create_inbox_rule.running": "Preparing rule...", "agent.tool.create_inbox_rule.completed": "Prepared inbox rule", "agent.tool.create_inbox_rule.description": "File future mail automatically.", "agent.tool.unsubscribe_sender.running": "Preparing unsubscribe...", "agent.tool.unsubscribe_sender.completed": "Prepared unsubscribe", "agent.tool.unsubscribe_sender.description": "Leave a mailing list.", "agent.tool.save_template.running": "Preparing template...", "agent.tool.save_template.completed": "Prepared template", "agent.tool.save_template.description": "Save a reusable email template.", "agent.tool.add_note.running": "Preparing note...", "agent.tool.add_note.completed": "Prepared note", "agent.tool.add_note.description": "Add a note to a conversation. It is never sent.", "agent.tool.mcp_list_servers.running": "Listing MCP servers...", "agent.tool.mcp_list_servers.completed": "Listed MCP servers", "agent.tool.mcp_list_servers.description": "Listed the MCP servers you connected.", "agent.tool.mcp_list_tools.running": "Listing MCP tools...", "agent.tool.mcp_list_tools.completed": "Listed MCP tools", "agent.tool.mcp_list_tools.description": "Listed what an MCP server offers.", "agent.tool.mcp_call_tool.running": "Running an MCP tool...", "agent.tool.mcp_call_tool.completed": "Used an MCP tool", "agent.tool.mcp_call_tool.description": "Called a tool on an outside MCP server.", "agent.mcp.waiting": "Waiting for you", "agent.mcp.declined": "Declined", "agent.mcp.failed": "{step} failed", "agent.tool.get_email.running": "Reading email...", "agent.tool.get_email.completed": "Read email", "agent.tool.get_email.description": "Read an email and its attachment details.", "agent.tool.get_thread.running": "Reading thread...", "agent.tool.get_thread.completed": "Read thread", "agent.tool.get_thread.description": "Read the conversation containing an email.", "agent.tool.search_emails.running": "Searching emails...", "agent.tool.search_emails.completed": "Searched email", "agent.tool.search_emails.description": "Searched email subjects and bodies in this mailbox.", "agent.tool.draft_email.running": "Drafting email...", "agent.tool.draft_email.completed": "Drafted email", "agent.tool.draft_email.description": "Saved a new email draft for review. No email was sent.", "agent.tool.draft_reply.running": "Drafting reply...", "agent.tool.draft_reply.completed": "Drafted reply", "agent.tool.draft_reply.description": "Saved a reply draft for review. No email was sent.", "agent.tool.mark_email_read.running": "Preparing read status...", "agent.tool.mark_email_read.completed": "Prepared read status", "agent.tool.mark_email_read.description": "Prepared an email read status change for approval.", "agent.tool.move_email.running": "Preparing email move...", "agent.tool.move_email.completed": "Prepared email move", "agent.tool.move_email.description": "Prepared an email move for approval.", "agent.tool.move_emails.running": "Preparing email moves...", "agent.tool.move_emails.completed": "Prepared email moves", "agent.tool.move_emails.description": "Prepared email moves for approval.", "agent.tool.discard_draft.running": "Preparing draft removal...", "agent.tool.discard_draft.completed": "Prepared draft removal", "agent.tool.discard_draft.description": "Prepared an assistant draft removal for approval.", "agent.tool.get_schedule.running": "Getting schedule...", "agent.tool.get_schedule.completed": "Got schedule", "agent.tool.get_schedule.description": "Read calendar events in the requested range.", "agent.tool.search_events.running": "Searching events...", "agent.tool.search_events.completed": "Searched events", "agent.tool.search_events.description": "Searched calendar events.", "agent.tool.get_event.running": "Reading event...", "agent.tool.get_event.completed": "Read event", "agent.tool.get_event.description": "Read a calendar event.", "agent.tool.create_event.running": "Creating event...", "agent.tool.create_event.completed": "Created event", "agent.tool.create_event.description": "Created a calendar event.", "agent.tool.update_events.running": "Updating events...", "agent.tool.update_events.completed": "Updated events", "agent.tool.update_events.description": "Updated calendar events.", "agent.tool.delete_events.running": "Deleting events...", "agent.tool.delete_events.completed": "Deleted events", "agent.tool.delete_events.description": "Deleted calendar events.", "agent.tool.find_free_time.running": "Finding free time...", "agent.tool.find_free_time.completed": "Found free time", "agent.tool.find_free_time.description": "Checked calendar availability.", "agent.tool.get_calendars.running": "Getting calendars...", "agent.tool.get_calendars.completed": "Got calendars", "agent.tool.get_calendars.description": "Listed available calendars.", "agent.tool.fallbackDescription": "Used an email tool.", "agent.tool.using": "Using tool...", "agent.tool.searchedCount.one": "Searched {count} email", "agent.tool.searchedCount.other": "Searched {count} emails", "agent.tool.listedCount.one": "Listed {count} email", "agent.tool.listedCount.other": "Listed {count} emails", "agent.tool.threadCount.one": "Read {count} email in thread", "agent.tool.threadCount.other": "Read {count} emails in thread", "agent.tool.movedCount.one": "Moved {count} email", "agent.tool.movedCount.other": "Moved {count} emails", "agent.tool.preparedCount.one": "Prepared {count} email for review", "agent.tool.preparedCount.other": "Prepared {count} emails for review", "agent.turn.waiting": "Waiting for the model...", "agent.turn.noDetails": "No tool details were provided.", "agent.turn.workedFor": "Worked for {duration}", "agent.turn.workDetails": "Work details", "agent.queue.label": "Queued assistant messages", "agent.queue.edit": "Edit queued message", "agent.queue.steerTitle": "Stop the current response and send this message next", "agent.queue.sendNowTitle": "Send this queued message now", "agent.queue.steer": "Steer", "agent.queue.sendNow": "Send now", "agent.queue.remove": "Remove queued message"};
+  function agT(key, vars) { var s = AG_TEXT[key] || key; if (vars) for (var k in vars) s = s.split("{" + k + "}").join(String(vars[k])); return s; }
+  function agIcon(name, size, cls) {
+    var span = document.createElement("span");
+    span.style.display = "inline-flex";
+    if (cls) span.className = cls;
+    var inner = AG_ICONS[name] || MF_ICONS[name] || "";
+    span.innerHTML = '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + inner + "</svg>";
+    return span;
+  }
+  var AG = { available: null, open: false, full: false, view: "chat", mailboxId: null, settings: null, providerConfigured: false,
+    conversations: [], conversationId: null, messages: [], loadingConversation: false, busy: false, error: null, queue: [], files: [],
+    menuOpen: false, gen: 0, abort: null, running: false, workOpen: {}, toolOpen: {}, saved: {}, stick: true, editingQ: null, deleting: null };
+  var agEls = null;
+  var MAX_CHAT_FILES = 5, MAX_CHAT_FILE_CHARS = 600000, MAX_CHAT_FILES_CHARS = 1000000;
+  var CHAT_FILE_ACCEPT = ".csv,.tsv,.txt,.md,.markdown,.json,.xml,.log,.yaml,.yml,.html,.htm,.eml,.ics,.vcf";
+
+  function agHeaders(extra) {
+    var hd = { "X-Time-Zone": Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" };
+    try { var tok = localStorage.getItem("mailflare-session-token"); if (tok) hd.Authorization = "Bearer " + tok; } catch (e) {}
+    for (var k in extra || {}) hd[k] = extra[k];
+    return hd;
+  }
+  function agFetch(url, opts) {
+    opts = opts || {};
+    opts.credentials = "same-origin";
+    opts.headers = agHeaders(opts.headers);
+    return fetch(url, opts);
+  }
+  function convKey() { return "tasks-notes-assistant-conversation:" + AG.mailboxId; }
+  function readConv() { try { return localStorage.getItem(convKey()); } catch (e) { return null; } }
+  function saveConv(id) { try { if (id) localStorage.setItem(convKey(), id); else localStorage.removeItem(convKey()); } catch (e) {} }
+
+  // Whether the assistant is turned on, as Mailflare's header checks it.
+  function agCheckAvailable() {
+    agFetch("/api/agent/availability").then(function (r) { return r.ok ? r.json() : null; }).then(function (b) {
+      if (!b) return;
+      var was = AG.available; AG.available = !!b.enabled;
+      if (!AG.available && AG.open) agClose();
+      if (was !== AG.available && S.ready) { var t = $("header.mf-header"); if (t) t.replaceWith(renderTop()); }
+    }).catch(function () {});
+  }
+  agCheckAvailable();
+  window.addEventListener("focus", function () { agCheckAvailable(); });
+
+  function agMailbox() {
+    if (AG.mailboxId) return Promise.resolve(AG.mailboxId);
+    return agFetch("/api/mailboxes?view=selection").then(function (r) { if (!r.ok) throw new Error("Unable to load mailboxes"); return r.json(); }).then(function (b) {
+      var list = (b && b.mailboxes) || [], stored = null;
+      try { stored = localStorage.getItem("selected-mailbox-id"); } catch (e) {}
+      var pick = list.filter(function (m) { return m.id === stored; })[0] || list.filter(function (m) { return m.isPrimary; })[0] || list[0];
+      if (!pick) throw new Error("No mailbox");
+      AG.mailboxId = pick.id;
+      return pick.id;
+    });
+  }
+  function agRefresh() {
+    if (!AG.mailboxId) return Promise.resolve();
+    var q = "?mailboxId=" + encodeURIComponent(AG.mailboxId);
+    return Promise.all([agFetch("/api/agent/settings" + q), agFetch("/api/agent/conversations" + q)]).then(function (rs) {
+      var sr = rs[0], cr = rs[1];
+      if (!sr.ok) return sr.json().catch(function () { return {}; }).then(function (d) { AG.error = d.error || "Could not load assistant settings"; agRender(); });
+      return Promise.all([sr.json(), cr.ok ? cr.json() : { conversations: AG.conversations }]).then(function (d) {
+        AG.settings = d[0].settings; AG.providerConfigured = !!d[0].providerConfigured;
+        AG.conversations = d[1].conversations || [];
+        agRender();
+      });
+    });
+  }
+  function agToggle() { if (AG.open) agClose(); else agOpen(); }
+  function agOpen() {
+    AG.open = true; AG.full = false; AG.view = "chat"; AG.menuOpen = false; AG.error = null;
+    agReset(); AG.settings = null;
+    agRender(); agPlace();
+    var gen = AG.gen;
+    agMailbox().then(function () {
+      if (gen !== AG.gen) return;
+      agRefresh().catch(function () { AG.error = "Could not load assistant settings"; agRender(); });
+      var saved = readConv();
+      if (saved) agLoadConversation(saved, true);
+    }).catch(function () { AG.error = "Could not load assistant settings"; agRender(); });
+    setTimeout(function () { if (agEls) agEls.input.focus(); }, 320);
+  }
+  function agClose() { AG.open = false; AG.full = false; if (AG.abort) AG.abort.abort(); agReset(); agPlace(); }
+  function agReset() {
+    if (AG.abort) AG.abort.abort();
+    AG.abort = null; AG.running = false; AG.gen++; AG.queue = []; AG.busy = false; AG.files = [];
+    AG.conversationId = null; AG.messages = []; AG.loadingConversation = false; AG.stick = true;
+  }
+  function agPlace() {
+    var app = $("#app"); if (app) app.classList.toggle("ag-open", AG.open);
+    if (agEls) { agEls.aside.classList.toggle("open", AG.open); agEls.aside.classList.toggle("full", AG.open && AG.full); agEls.aside.setAttribute("aria-hidden", AG.open ? "false" : "true"); agEls.aside.inert = !AG.open; }
+    var m = $(".mf-body > .main"); if (m) { m.inert = AG.open && AG.full; if (AG.open && AG.full) m.setAttribute("aria-hidden", "true"); else m.removeAttribute("aria-hidden"); }
+    var b = $(".mf-assist"); if (b) { b.classList.toggle("on", AG.open); b.setAttribute("aria-expanded", AG.open ? "true" : "false"); b.setAttribute("aria-label", AG.open ? "Close email assistant" : "Open email assistant"); }
+  }
+  function agLoadConversation(id, quiet) {
+    if (!AG.mailboxId) return;
+    agReset();
+    var gen = AG.gen;
+    AG.conversationId = id; AG.loadingConversation = true; AG.view = "chat"; AG.menuOpen = false;
+    saveConv(id); agRender();
+    agFetch("/api/agent/conversations/" + encodeURIComponent(id) + "?mailboxId=" + encodeURIComponent(AG.mailboxId)).then(function (r) {
+      if (!r.ok) throw new Error("Could not load conversation");
+      return r.json();
+    }).then(function (hist) {
+      if (gen !== AG.gen) return;
+      AG.messages = (hist.messages || []).map(function (m) { return m.role === "tool" && m.toolName === "__reasoning__" ? Object.assign({}, m, { role: "reasoning" }) : m.role === "tool" ? Object.assign({}, m, { recordId: m.id }) : m; });
+    }).catch(function (e) {
+      if (gen !== AG.gen) return;
+      if (quiet) { saveConv(null); AG.conversationId = null; } else AG.error = e.message || "Could not load conversation";
+    }).then(function () { if (gen === AG.gen) { AG.loadingConversation = false; agRender(); } });
+  }
+  function agNewChat() { agReset(); saveConv(null); AG.view = "chat"; AG.menuOpen = false; if (agEls) agEls.input.value = ""; agRender(); }
+  function agDelete(id) {
+    if (AG.deleting) return;
+    AG.deleting = id; agRender();
+    agFetch("/api/agent/conversations/" + encodeURIComponent(id), { method: "DELETE" }).then(function (r) {
+      if (!r.ok) throw new Error("Could not delete conversation");
+      AG.conversations = AG.conversations.filter(function (c) { return c.id !== id; });
+      if (AG.conversationId === id) { agReset(); saveConv(null); }
+    }).catch(function (e) { AG.error = e.message; }).then(function () { AG.deleting = null; agRender(); });
+  }
+
+  // What the assistant is looking at: the open note, or the open list of reminders.
+  function remLine(i) { return "- [" + (i.done ? "x" : " ") + "] " + (i.title || "") + (i.due ? " (due " + new Date(i.due).toLocaleString() + ")" : "") + (i.notes ? " — " + i.notes.replace(/\s+/g, " ") : ""); }
+  function safeName(s) { return (s || "Untitled").replace(/[\\/:*?"<>|\n\r]+/g, " ").trim().slice(0, 80) || "Untitled"; }
+  function agContext() {
+    if (S.section === "notes" && S.noteId) {
+      var x = findNote(S.noteId);
+      if (x && (x.n.text || "").trim()) return { kind: "note", title: noteTitle(x.n), file: { name: safeName(noteTitle(x.n)) + ".txt", kind: "text", content: x.n.text } };
+    }
+    if (S.section === "reminders" && S.listId && S.listId.charAt(0) !== "@") {
+      var l = allLists().filter(function (y) { return y.l.id === S.listId; })[0];
+      if (l) {
+        var items = allItems().filter(function (y) { return y.i.listId === l.l.id; }).map(function (y) { return remLine(y.i); });
+        return { kind: "list", title: l.l.name, file: { name: safeName(l.l.name) + " (reminders).txt", kind: "text", content: "Reminders list: " + l.l.name + "\n" + (items.join("\n") || "(empty)") } };
+      }
+    }
+    return { kind: S.section === "notes" ? "notes" : "reminders", title: null, file: null };
+  }
+  function allNotesFile() {
+    var notes = allNotes().slice().sort(function (a, b) { return (b.n.updated || 0) - (a.n.updated || 0); });
+    var text = notes.map(function (x) { return "=== " + noteTitle(x.n) + " (" + new Date(x.n.updated || x.n.created || now()).toLocaleDateString() + ")" + (x.sp === "fam" ? " [Family]" : "") + "\n" + (x.n.text || ""); }).join("\n\n");
+    return { name: "All notes.txt", kind: "text", content: text.slice(0, 500000) || "(no notes)" };
+  }
+  function allRemindersFile() {
+    var parts = allLists().map(function (l) { return "Reminders list: " + l.l.name + (l.sp === "fam" ? " [Family]" : "") + "\n" + (allItems().filter(function (y) { return y.i.listId === l.l.id; }).map(function (y) { return remLine(y.i); }).join("\n") || "(empty)"); });
+    return { name: "All reminders.txt", kind: "text", content: ("Today is " + new Date().toLocaleString() + ".\n\n" + parts.join("\n\n")).slice(0, 500000) };
+  }
+  var NOTE_FMT = " Put the note itself in a ```note block.";
+  var REM_FMT = " Put them as a checklist in a ```note block.";
+  function agWelcomePrompts() {
+    var c = agContext();
+    if (c.kind === "note") return [
+      { label: "Summarize this note", detail: "Get the key points", icon: "listchecks", prompt: 'Read the attached note "' + c.title + '" and summarize its key points.' },
+      { label: "Improve this note", detail: "Rewrite it for review", icon: "penline", prompt: 'Read the attached note "' + c.title + '" and rewrite it so it reads clearly.' + NOTE_FMT },
+      { label: "List action items", detail: "Find next steps in this note", icon: "listchecks", prompt: 'Read the attached note "' + c.title + '" and list the action items.' + REM_FMT },
+      { label: "Ask about my notes", detail: "Search everything you've written", icon: "help", prompt: "Read my attached notes and tell me what I've been writing about lately.", files: [allNotesFile()] }];
+    if (c.kind === "list") return [
+      { label: "Plan this list", detail: "Decide what to do first", icon: "listchecks", prompt: 'Read my attached reminders list "' + c.title + '" and suggest what to do first.' },
+      { label: "Add reminders", detail: "Draft a checklist for review", icon: "penline", prompt: 'Help me add reminders to "' + c.title + '". Ask me what they are for.' + REM_FMT },
+      { label: "Summarize this list", detail: "See what's left", icon: "listchecks", prompt: 'Read my attached reminders list "' + c.title + '" and summarize what is left to do.' },
+      { label: "What's due soon?", detail: "Across all your lists", icon: "help", prompt: "Read my attached reminders and list what is overdue or due in the next week.", files: [allRemindersFile()] }];
+    if (c.kind === "reminders") return [
+      { label: "What's due soon?", detail: "See what needs attention", icon: "listchecks", prompt: "Read my attached reminders and list what is overdue or due in the next week.", files: [allRemindersFile()] },
+      { label: "Add reminders", detail: "Draft a checklist for review", icon: "penline", prompt: "Help me make a list of reminders. Ask me what they are for." + REM_FMT },
+      { label: "Plan my week", detail: "Prioritize your reminders", icon: "listchecks", prompt: "Read my attached reminders and suggest a plan for this week.", files: [allRemindersFile()] },
+      { label: "Summarize my notes", detail: "See what's in your notes", icon: "help", prompt: "Read my attached notes and summarize the key points.", files: [allNotesFile()] }];
+    return [
+      { label: "Write a note", detail: "Draft a note for review", icon: "penline", prompt: "Help me write a new note. Ask me what it should be about." + NOTE_FMT },
+      { label: "Find action items", detail: "See what needs attention", icon: "listchecks", prompt: "Read my attached notes and list the action items." + REM_FMT, files: [allNotesFile()] },
+      { label: "Summarize my notes", detail: "See what's in your notes", icon: "listchecks", prompt: "Read my attached notes and summarize the key points.", files: [allNotesFile()] },
+      { label: "What's due soon?", detail: "Check your reminders", icon: "help", prompt: "Read my attached reminders and list what is overdue or due in the next week.", files: [allRemindersFile()] }];
+  }
+
+  function agSubmit(raw, extraFiles) {
+    if (!AG.mailboxId || !AG.settings || !AG.providerConfigured || AG.loadingConversation) return;
+    if (!raw.trim()) { if (!AG.files.length) return; raw = agT("agent.files.look"); }
+    if (agEls) { agEls.input.value = ""; agResize(); }
+    var item = { id: uid(), text: raw.trim(), files: extraFiles || null };
+    if (AG.running || AG.queue.length) {
+      AG.queue.push(item);
+      if (!AG.running) { var next = AG.queue.shift(); agSend(next); }
+      agRender();
+      return;
+    }
+    agSend(item);
+  }
+  function agSend(item) {
+    if (AG.running) return;
+    var controller = new AbortController(), gen = AG.gen;
+    var userId = uid(), asstId = uid(), startedAt = Date.now(), accepted = false, errored = false;
+    AG.abort = controller; AG.running = true; AG.busy = true; AG.error = null; AG.stick = true;
+    AG.messages.push({ id: userId, role: "user", content: item.text, createdAt: new Date(startedAt).toISOString() });
+    AG.messages.push({ id: asstId, role: "assistant", content: "", pending: true });
+    agRender();
+    // The open note or list goes along every time, like the open email in Mail; then any files the user attached.
+    var ctx = agContext(), files = [];
+    (item.files || []).concat(ctx.file ? [ctx.file] : []).forEach(function (f) { if (!files.some(function (g) { return g.name === f.name; })) files.push(f); });
+    AG.files.forEach(function (f) { if (files.length < MAX_CHAT_FILES && !files.some(function (g) { return g.name === f.name; })) files.push(f); });
+    var total = 0; files = files.filter(function (f) { total += f.content.length; return total <= MAX_CHAT_FILES_CHARS; });
+    var body = { mailboxId: AG.mailboxId, text: item.text, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC" };
+    if (AG.conversationId) body.conversationId = AG.conversationId;
+    if (files.length) body.files = files;
+    function asst(fn) { AG.messages = AG.messages.map(function (m) { return m.id === asstId ? fn(m) : m; }); }
+    agFetch("/api/agent/chat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: controller.signal }).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || "Assistant unavailable"); });
+      accepted = true;
+      var cid = r.headers.get("X-Conversation-Id");
+      if (cid && gen === AG.gen) { AG.conversationId = cid; saveConv(cid); }
+      if (!r.body) throw new Error("Assistant stream is unavailable");
+      var reader = r.body.getReader(), dec = new TextDecoder(), buf = "";
+      function onEvent(ev) {
+        if (gen !== AG.gen) return;
+        if (ev.type === "conversation") { AG.conversationId = ev.conversationId; saveConv(ev.conversationId); }
+        if (ev.type === "text") asst(function (m) { return Object.assign({}, m, { content: m.content + ev.text }); });
+        if (ev.type === "reasoning" || ev.type === "reclassify") {
+          var rid = asstId + ":reasoning", has = AG.messages.some(function (m) { return m.id === rid; });
+          AG.messages = AG.messages.map(function (m) {
+            if (m.id === rid) return Object.assign({}, m, { content: m.content + ev.text });
+            if (ev.type === "reclassify" && m.id === asstId && m.content.slice(-ev.text.length) === ev.text) return Object.assign({}, m, { content: m.content.slice(0, -ev.text.length) });
+            return m;
+          });
+          if (!has) AG.messages.push({ id: rid, role: "reasoning", content: ev.text });
+        }
+        if (ev.type === "tool") {
+          var tid = asstId + ":tool:" + ev.id;
+          var content = ev.state === "running" ? "" : typeof ev.result === "string" ? ev.result : (JSON.stringify(ev.result) || "");
+          var st = ev.state === "running" ? "running" : ev.state === "failed" ? "failed" : "used";
+          if (AG.messages.some(function (m) { return m.id === tid; })) AG.messages = AG.messages.map(function (m) { return m.id === tid ? Object.assign({}, m, { toolState: st, content: content, recordId: ev.recordId }) : m; });
+          else AG.messages.push({ id: tid, role: "tool", toolName: ev.name, toolState: st, content: content, recordId: ev.recordId, detail: ev.detail });
+        }
+        if (ev.type === "error") { errored = true; AG.error = ev.message; }
+        agRenderSoon();
+      }
+      function pump() {
+        return reader.read().then(function (res) {
+          if (res.done) { if (buf.trim()) onEvent(JSON.parse(buf)); return; }
+          buf += dec.decode(res.value, { stream: true });
+          var lines = buf.split("\n"); buf = lines.pop() || "";
+          lines.forEach(function (line) { if (line.trim()) onEvent(JSON.parse(line)); });
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function () {
+      if (gen !== AG.gen) return;
+      asst(function (m) { return Object.assign({}, m, { pending: false, durationMs: Date.now() - startedAt, createdAt: new Date().toISOString() }); });
+      agRefresh();
+    }).catch(function (e) {
+      if (gen !== AG.gen) return;
+      if (!accepted) {
+        AG.messages = AG.messages.filter(function (m) { return m.id !== userId && m.id !== asstId; });
+        if (!controller.signal.aborted && agEls && !agEls.input.value) agEls.input.value = item.text;
+      } else asst(function (m) { return Object.assign({}, m, { pending: false, durationMs: Date.now() - startedAt, createdAt: new Date().toISOString() }); });
+      if (!controller.signal.aborted) { AG.error = (e && e.message) || "Assistant failed"; errored = true; }
+    }).then(function () {
+      if (AG.abort !== controller) return;
+      AG.abort = null; AG.running = false; AG.busy = false;
+      if (gen === AG.gen && !errored && AG.queue.length) { var next = AG.queue.shift(); agRender(); agSend(next); return; }
+      agRender();
+    });
+  }
+
+  // A reply's note: the ```note block(s) it wrote, else the whole reply as plain text.
+  function noteFromReply(md) {
+    var blocks = [], re = /```note[^\n]*\n([\s\S]*?)```/g, m;
+    while ((m = re.exec(md))) blocks.push(m[1].replace(/\s+$/, ""));
+    if (blocks.length) return { text: blocks.join("\n\n"), drafted: true };
+    var plain = md.replace(/```[^\n]*\n?/g, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/__(.+?)__/g, "$1").replace(/^#{1,6}\s+/gm, "").replace(/\[([^\]]+)\]\(([^)]+)\)/g, "$1 ($2)").trim();
+    return { text: plain, drafted: false };
+  }
+  function checklistItems(text) {
+    return text.split("\n").map(function (l) { return l.replace(/^\s*(?:[-*+•]|\d+[.)])\s*(?:\[[ xX]\]\s*)?/, "").replace(/^\s*\[[ xX]\]\s*/, "").trim(); })
+      .filter(function (l, i, arr) { return l && !/:$/.test(l); });
+  }
+  function agSaveAsNote(turnId, text) {
+    var sp = S.scope === "fam" && S.spaces.fam ? "fam" : "my";
+    var n = { id: uid(), text: text, created: now(), updated: now() };
+    leaveNote();
+    docOf(sp, "notes").notes.push(n); touch(sp, "notes");
+    AG.saved[turnId] = { kind: "note", id: n.id };
+    S.section = "notes"; S.noteId = n.id; S.remId = null; if (!AG.full) S.view = "detail";
+    render(); toast("Saved as a new note");
+  }
+  function agAddToNote(turnId, text) {
+    var x = findNote(S.noteId); if (!x) return;
+    x.n.text = (x.n.text || "").replace(/\s+$/, "") + ((x.n.text || "").trim() ? "\n\n" : "") + text;
+    x.n.updated = now(); touch(x.sp, "notes");
+    AG.saved[turnId] = { kind: "note", id: x.n.id };
+    render(); toast("Added to the note");
+  }
+  function agAddReminders(turnId, text) {
+    var lists = allLists(), target = lists.filter(function (y) { return y.l.id === S.listId; })[0] || lists[0];
+    if (!target) return;
+    var titles = checklistItems(text); if (!titles.length) return;
+    var doc = docOf(target.sp, "reminders");
+    var pos = doc.items.filter(function (i) { return i.listId === target.l.id; }).length;
+    titles.forEach(function (t, k) { doc.items.push({ id: uid(), listId: target.l.id, title: t.slice(0, 500), done: false, pos: pos + k, created: now(), updated: now() }); });
+    touch(target.sp, "reminders");
+    AG.saved[turnId] = { kind: "rem", listId: target.l.id, count: titles.length, list: target.l.name };
+    S.section = "reminders"; S.listId = target.l.id; S.remId = null; if (!AG.full) S.view = "list";
+    render(); toast(titles.length === 1 ? "Added 1 reminder" : "Added " + titles.length + " reminders");
+  }
+
+  // ----- markdown, as react-markdown + GFM renders it in Mail (no raw HTML, no images) -----
+  function mdInline(text, parent) {
+    var re = /(`+)([\s\S]*?[^`])\1(?!`)|\*\*([\s\S]+?)\*\*|__([\s\S]+?)__|~~([\s\S]+?)~~|\*([^*\s][\s\S]*?)\*|(^|[^\w])_([^_\s][\s\S]*?)_(?!\w)|!\[[^\]]*\]\([^)]*\)|\[([^\]]+)\]\(([^)\s]+)(?:\s+"[^"]*")?\)|(https?:\/\/[^\s<]+[^\s<.,:;"')\]])|<(https?:\/\/[^>\s]+)>/g;
+    var last = 0, m;
+    while ((m = re.exec(text))) {
+      var pre = m[7] != null ? m[7] : "";
+      if (m.index + pre.length > last) parent.appendChild(document.createTextNode(text.slice(last, m.index) + pre));
+      else if (m.index > last) parent.appendChild(document.createTextNode(text.slice(last, m.index)));
+      if (m[1]) parent.appendChild(h("code", { text: m[2] }));
+      else if (m[3] != null || m[4] != null) mdInline(m[3] != null ? m[3] : m[4], parent.appendChild(document.createElement("strong")));
+      else if (m[5] != null) mdInline(m[5], parent.appendChild(document.createElement("del")));
+      else if (m[6] != null) mdInline(m[6], parent.appendChild(document.createElement("em")));
+      else if (m[8] != null) mdInline(m[8], parent.appendChild(document.createElement("em")));
+      else if (m[9] != null) { var a = document.createElement("a"); var href = m[10]; if (/^(https?:|mailto:|\/(?!\/)|#)/i.test(href)) a.href = href; mdInline(m[9], a); parent.appendChild(a); }
+      else if (m[11] || m[12]) { var u = m[11] || m[12], a2 = document.createElement("a"); a2.href = u; a2.textContent = u; parent.appendChild(a2); }
+      last = re.lastIndex;
+    }
+    if (last < text.length) parent.appendChild(document.createTextNode(text.slice(last)));
+    return parent;
+  }
+  function mdBlocks(src) {
+    var root = document.createDocumentFragment(), lines = src.replace(/\r\n?/g, "\n").split("\n"), i = 0;
+    function isTableSep(l) { return /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l); }
+    function cells(l) { return l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(function (c) { return c.trim(); }); }
+    function listAt(start, indent) {
+      var first = /^(\s*)([-*+]|\d+[.)])\s+/.exec(lines[start]);
+      var ordered = /\d/.test(first[2]), el = document.createElement(ordered ? "ol" : "ul"), k = start;
+      while (k < lines.length) {
+        var mm = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/.exec(lines[k]);
+        if (!mm || mm[1].length < indent) break;
+        if (mm[1].length > indent) { var sub = listAt(k, mm[1].length); (el.lastChild || el).appendChild(sub.el); k = sub.end; continue; }
+        var li = document.createElement("li"), text = mm[3], task = /^\[([ xX])\]\s+(.*)$/.exec(text);
+        if (task) { var cb = h("input", { type: "checkbox", disabled: "" }); cb.checked = task[1] !== " "; li.appendChild(cb); li.appendChild(document.createTextNode(" ")); text = task[2]; }
+        k++;
+        while (k < lines.length && lines[k].trim() && !/^\s*([-*+]|\d+[.)])\s+/.test(lines[k]) && /^\s{2,}/.test(lines[k])) { text += "\n" + lines[k].trim(); k++; }
+        mdInline(text, li); el.appendChild(li);
+        if (k < lines.length && !lines[k].trim() && k + 1 < lines.length && /^(\s*)([-*+]|\d+[.)])\s+/.test(lines[k + 1])) k++;
+      }
+      return { el: el, end: k };
+    }
+    while (i < lines.length) {
+      var l = lines[i];
+      if (!l.trim()) { i++; continue; }
+      var fence = /^\s*(```+|~~~+)\s*([\w-]*)/.exec(l);
+      if (fence) {
+        var body = []; i++;
+        while (i < lines.length && lines[i].trim().indexOf(fence[1]) !== 0) { body.push(lines[i]); i++; }
+        i++;
+        var pre = h("pre", { class: fence[2] === "note" ? "note" : "" }); pre.appendChild(h("code", { text: body.join("\n") })); root.appendChild(pre); continue;
+      }
+      var hd = /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(l);
+      if (hd) { root.appendChild(mdInline(hd[2], document.createElement("h" + hd[1].length))); i++; continue; }
+      if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(l)) { root.appendChild(document.createElement("hr")); i++; continue; }
+      if (/^\s*>/.test(l)) {
+        var q = []; while (i < lines.length && /^\s*>/.test(lines[i])) { q.push(lines[i].replace(/^\s*>\s?/, "")); i++; }
+        var bq = document.createElement("blockquote"); bq.appendChild(mdBlocks(q.join("\n"))); root.appendChild(bq); continue;
+      }
+      if (/^\s*([-*+]|\d+[.)])\s+/.test(l)) { var lst = listAt(i, /^(\s*)/.exec(l)[1].length); root.appendChild(lst.el); i = lst.end; continue; }
+      if (l.indexOf("|") >= 0 && i + 1 < lines.length && isTableSep(lines[i + 1])) {
+        var table = document.createElement("table"), thead = table.appendChild(document.createElement("thead")), tr = thead.appendChild(document.createElement("tr"));
+        cells(l).forEach(function (c) { mdInline(c, tr.appendChild(document.createElement("th"))); });
+        var tb = table.appendChild(document.createElement("tbody")); i += 2;
+        while (i < lines.length && lines[i].indexOf("|") >= 0 && lines[i].trim()) { var r = tb.appendChild(document.createElement("tr")); cells(lines[i]).forEach(function (c) { mdInline(c, r.appendChild(document.createElement("td"))); }); i++; }
+        root.appendChild(table); continue;
+      }
+      var para = [l]; i++;
+      while (i < lines.length && lines[i].trim() && !/^\s*(```|~~~|#{1,6}\s|>|([-*+]|\d+[.)])\s+)/.test(lines[i]) && !/^\s*([-*_])(\s*\1){2,}\s*$/.test(lines[i])) { para.push(lines[i]); i++; }
+      var p = document.createElement("p");
+      para.forEach(function (pl, k) { if (k) { if (/ {2,}$|\\$/.test(para[k - 1])) p.appendChild(document.createElement("br")); else p.appendChild(document.createTextNode("\n")); } mdInline(pl.replace(/ {2,}$|\\$/, ""), p); });
+      root.appendChild(p);
+    }
+    return root;
+  }
+
+  // ----- tool steps, as tool-activity.tsx shows them -----
+  var AG_TOOL_NAMES = ["list_emails", "get_current_email", "list_templates", "get_template", "read_file", "propose_emails", "read_attachment", "search_contacts", "list_folders", "list_follow_ups", "search_docs", "star_emails", "snooze_emails", "move_to_folder", "set_follow_up", "create_inbox_rule", "unsubscribe_sender", "save_template", "add_note", "mcp_list_servers", "mcp_list_tools", "mcp_call_tool", "get_email", "get_thread", "search_emails", "draft_email", "draft_reply", "mark_email_read", "move_email", "move_emails", "discard_draft", "get_schedule", "search_events", "get_event", "create_event", "update_events", "delete_events", "find_free_time", "get_calendars"];
+  function toolText(name, part) { return AG_TOOL_NAMES.indexOf(name || "") >= 0 && AG_TEXT["agent.tool." + name + "." + part] ? AG_TEXT["agent.tool." + name + "." + part] : null; }
+  function parseTool(content) { if (!content || content.charAt(0) !== "{") return null; try { var v = JSON.parse(content); return v && typeof v === "object" && !Array.isArray(v) ? v : null; } catch (e) { return null; } }
+  function toolLabel(item) {
+    var name = item.toolName, desc = toolText(name, "description"), res = parseTool(item.content);
+    var fallback = (name || "Tool").replace(/_/g, " "); fallback = fallback.charAt(0).toUpperCase() + fallback.slice(1);
+    var label;
+    if (desc === null) { label = fallback; desc = agT("agent.tool.fallbackDescription"); }
+    else if (item.toolState === "running") label = toolText(name, "running");
+    else {
+      var emails = res && Array.isArray(res.emails) ? res.emails.length : res && (typeof res.id === "string" || typeof res.emailId === "string") ? 1 : null;
+      if ((name === "search_emails" || name === "list_emails") && emails !== null) label = agT(name === "search_emails" ? "agent.tool.searchedCount" : "agent.tool.listedCount", { count: emails });
+      else if (name === "get_thread" && emails !== null) label = agT("agent.tool.threadCount", { count: emails });
+      else label = toolText(name, "completed");
+    }
+    if ((name === "read_file" || name === "get_template") && item.toolState !== "failed") {
+      var about = item.detail || (res && (name === "read_file" ? res.file : res.title));
+      if (typeof about === "string" && about) label += " — " + about;
+    }
+    return { label: label, description: desc, result: res };
+  }
+  function renderTool(item, forceOpen) {
+    var d = toolLabel(item), res = d.result;
+    var det = h("details", { class: "ag-tool" });
+    det.open = forceOpen || !!AG.toolOpen[item.id];
+    det.addEventListener("toggle", function () { if (!forceOpen) AG.toolOpen[item.id] = det.open; });
+    det.appendChild(h("summary", null, agIcon("wrench", 13, "ic"), h("span", { class: "lbl", text: d.label }), agIcon("chevleft", 13, "ic chev")));
+    var body = h("div", { class: "body" }, h("p", { text: d.description }));
+    if (res) {
+      Object.keys(res).forEach(function (k) {
+        var v = res[k];
+        if (["emails", "text", "attachments", "result", "id", "subject", "from", "snippet", "url", "reviewUrl", "action", "status", "serverId", "serverUrl", "saved", "note", "body", "threadTruncated", "contentTrust"].indexOf(k) >= 0 || v === null || typeof v === "object") return;
+        body.appendChild(h("p", null, h("span", { class: "k", text: k.replace(/([A-Z])/g, " $1") + ": " }), String(v)));
+      });
+      if (Array.isArray(res.emails)) res.emails.slice(0, 20).forEach(function (e) { if (e && e.subject) body.appendChild(h("p", null, h("a", { href: e.url && e.url.charAt(0) === "/" ? e.url : "/inbox/" + encodeURIComponent(e.id), text: e.subject })) ); });
+      if (typeof res.body === "string") body.appendChild(h("p", { class: "pre", text: res.body }));
+      if (typeof res.text === "string") body.appendChild(h("p", { class: "pre", text: res.text }));
+    } else if (item.content) body.appendChild(h("p", { class: "pre", text: item.content }));
+    det.appendChild(body);
+    return det;
+  }
+  function fmtDuration(ms) { if (ms < 1000) return "<1s"; var s = Math.round(ms / 1000); return s < 60 ? s + "s" : Math.floor(s / 60) + "m " + String(s % 60).padStart(2, "0") + "s"; }
+  function agTurns() {
+    var turns = [];
+    AG.messages.forEach(function (m) {
+      if (m.role === "user" || !turns.length) turns.push({ id: m.id, user: null, assistant: null, activity: [], durationMs: null, running: false });
+      var t = turns[turns.length - 1];
+      if (m.role === "user") t.user = m;
+      else if (m.role === "assistant" || m.role === "system") t.assistant = t.assistant ? Object.assign({}, m, { content: [t.assistant.content, m.content].filter(Boolean).join("\n\n") }) : m;
+      else t.activity.push(m);
+    });
+    turns.forEach(function (t) {
+      t.running = !!(t.assistant && t.assistant.pending);
+      if (t.assistant && typeof t.assistant.durationMs === "number") t.durationMs = t.assistant.durationMs;
+      else if (t.user && t.user.createdAt && t.assistant && t.assistant.createdAt) { var d = Date.parse(t.assistant.createdAt) - Date.parse(t.user.createdAt); if (isFinite(d) && d >= 0) t.durationMs = d; }
+    });
+    return turns;
+  }
+  function renderTurn(t) {
+    var wrap = h("div", { class: "ag-turn" });
+    if (t.user) wrap.appendChild(h("div", { class: "ag-user", text: t.user.content }));
+    if (!t.assistant && !t.activity.length) return wrap;
+    var reply = h("div", { class: "ag-reply" });
+    function work() {
+      var w = h("div", { class: "ag-act" });
+      if (t.activity.length) t.activity.forEach(function (it) { w.appendChild(it.role === "reasoning" ? h("p", { class: "reason", text: it.content }) : renderTool(it, t.running)); });
+      else w.appendChild(h("p", { class: "none", text: t.running ? agT("agent.turn.waiting") : agT("agent.turn.noDetails") }));
+      return w;
+    }
+    if (t.running) { if (t.activity.length) reply.appendChild(h("div", { class: "ag-work" }, work())); }
+    else {
+      var det = h("details", { class: "ag-work" });
+      det.open = !!AG.workOpen[t.id];
+      det.addEventListener("toggle", function () { AG.workOpen[t.id] = det.open; });
+      det.appendChild(h("summary", null, agIcon("clock", 13, "clk"), h("span", { text: t.durationMs !== null ? agT("agent.turn.workedFor", { duration: fmtDuration(t.durationMs) }) : agT("agent.turn.workDetails") }), agIcon("chevdown", 13, "chev")));
+      det.appendChild(work());
+      reply.appendChild(det);
+    }
+    if (t.assistant && t.assistant.content) { var md = h("div", { class: "ag-md" }); md.appendChild(mdBlocks(t.assistant.content)); reply.appendChild(md); }
+    if (!t.running && t.assistant && t.assistant.content) reply.appendChild(renderNoteActions(t));
+    wrap.appendChild(reply);
+    return wrap;
+  }
+  // Like the draft buttons under a reply in Mail: a drafted note is ready to save or add.
+  function renderNoteActions(t) {
+    var row = h("div", { class: "ag-note-acts" }), done = AG.saved[t.id];
+    if (done) {
+      row.appendChild(h("span", { class: "done", text: done.kind === "rem" ? (done.count === 1 ? "Added 1 reminder to " : "Added " + done.count + " reminders to ") + done.list : "Saved to Notes" }));
+      row.appendChild(h("button", { type: "button", class: "lnk", onclick: function () {
+        if (done.kind === "rem") { S.section = "reminders"; S.listId = done.listId; S.remId = null; S.view = "list"; }
+        else { S.section = "notes"; S.noteId = done.id; S.remId = null; S.view = "detail"; }
+        if (window.matchMedia("(max-width: 767px)").matches) agClose();
+        render();
+      } }, done.kind === "rem" ? "Open list" : "Open note"));
+      return row;
+    }
+    var note = noteFromReply(t.assistant.content), noteOpen = S.section === "notes" && S.noteId && findNote(S.noteId);
+    var looksLikeList = checklistItems(note.text).length >= 1 && /^\s*(?:[-*+•]|\d+[.)]|\[[ xX]\])/m.test(note.text);
+    if (!note.text) return row;
+    if (!note.drafted) { row.appendChild(h("button", { type: "button", class: "lnk", onclick: function () { agSaveAsNote(t.id, note.text); } }, "Save reply as note")); return row; }
+    if (noteOpen) row.appendChild(h("button", { type: "button", class: "lnk", onclick: function () { agAddToNote(t.id, note.text); } }, "Add to this note"));
+    if (S.section === "reminders" && looksLikeList) {
+      row.appendChild(h("button", { type: "button", class: "lnk", onclick: function () { agSaveAsNote(t.id, note.text); } }, "Save as note"));
+      row.appendChild(h("button", { type: "button", class: "pri", onclick: function () { agAddReminders(t.id, note.text); } }, "Add to Reminders"));
+    } else {
+      if (looksLikeList) row.appendChild(h("button", { type: "button", class: "lnk", onclick: function () { agAddReminders(t.id, note.text); } }, "Add to Reminders"));
+      row.appendChild(h("button", { type: "button", class: "pri", onclick: function () { agSaveAsNote(t.id, note.text); } }, "Save as note"));
+    }
+    return row;
+  }
+
+  // ----- the panel -----
+  function agResize() {
+    var input = agEls && agEls.input; if (!input) return;
+    var cs = getComputedStyle(input), lh = parseFloat(cs.lineHeight) || 20;
+    var sp = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+    var min = lh + sp, max = lh * 4 + sp;
+    if (!input.value) { input.style.height = min + "px"; return; }
+    input.style.height = "auto";
+    var want = input.scrollHeight + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+    input.style.height = Math.min(max, Math.max(min, want)) + "px";
+    input.style.overflowY = want > max ? "auto" : "hidden";
+  }
+  function agBuild() {
+    var aside = h("aside", { class: "ag-aside", "aria-hidden": "true" });
+    aside.inert = true;
+    var section = h("section", { id: "email-assistant-panel", class: "ag", "aria-label": "Email assistant" });
+    var head = h("header", { class: "ag-head" }), err = h("div"), scroll = h("div", { class: "ag-scroll" }), status = h("div"), queue = h("div"), chips = h("div"), settings = h("div");
+    scroll.addEventListener("scroll", function () { AG.stick = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight <= 2; });
+    var input = h("textarea", { rows: "1", name: "message", placeholder: "Enter a prompt here", "aria-label": "Enter a prompt here" });
+    input.addEventListener("input", function () { agResize(); agRenderButtons(); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" || e.shiftKey || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+      e.preventDefault();
+      if ((input.value.trim() || AG.files.length) && AG.settings && AG.providerConfigured && !AG.loadingConversation) agSubmit(input.value);
+    });
+    var picker = h("input", { type: "file", multiple: "", accept: CHAT_FILE_ACCEPT, hidden: "" });
+    picker.addEventListener("change", function () { var picked = Array.prototype.slice.call(picker.files || []); picker.value = ""; if (picked.length) agAttach(picked); });
+    var btns = h("div", { class: "btns" });
+    var form = h("form", { class: "ag-form", onsubmit: function (e) { e.preventDefault(); agSubmit(input.value); } }, input, picker, btns);
+    section.appendChild(head); section.appendChild(err); section.appendChild(scroll); section.appendChild(status); section.appendChild(queue); section.appendChild(chips); section.appendChild(form); section.appendChild(settings);
+    aside.appendChild(section);
+    agEls = { aside: aside, head: head, err: err, scroll: scroll, status: status, queue: queue, chips: chips, form: form, input: input, picker: picker, btns: btns, settings: settings };
+    agRender();
+  }
+  function agAttach(picked) {
+    var gen = AG.gen;
+    Promise.all(picked.map(function (f) { return f.size <= 5 * 1024 * 1024 ? f.text().then(function (t) { return [f, t]; }, function () { return [f, null]; }) : Promise.resolve([f, ""]); })).then(function (rs) {
+      if (gen !== AG.gen) return;
+      var files = AG.files.slice(), error = null;
+      rs.forEach(function (p) {
+        var f = p[0], content = p[1], name = f.name.slice(-200), ext = (name.split(".").pop() || "").toLowerCase();
+        if (CHAT_FILE_ACCEPT.split(",").indexOf("." + ext) < 0) { error = name + ": attach a CSV or text file."; return; }
+        if (content === null) { error = agT("agent.files.unreadable", { name: name }); return; }
+        var others = files.filter(function (x) { return x.name !== name; });
+        var total = others.reduce(function (s, x) { return s + x.content.length; }, content.length);
+        if (f.size > 5 * 1024 * 1024 || content.length > MAX_CHAT_FILE_CHARS || total > MAX_CHAT_FILES_CHARS) { error = agT("agent.files.tooLarge", { name: name }); return; }
+        if (others.length >= MAX_CHAT_FILES - 1) { error = agT("agent.files.tooMany", { count: MAX_CHAT_FILES - 1 }); return; }
+        files = others.concat([{ name: name, kind: ext === "csv" || ext === "tsv" ? "table" : "text", content: content }]);
+      });
+      AG.files = files; AG.error = error; agRender();
+    });
+  }
+  var agRenderTimer = null;
+  function agRenderSoon() { if (agRenderTimer) return; agRenderTimer = requestAnimationFrame(function () { agRenderTimer = null; agRender(); }); }
+  function agRenderButtons() {
+    var e = agEls; if (!e) return;
+    var ready = AG.settings && AG.providerConfigured && !AG.loadingConversation;
+    e.input.disabled = !ready;
+    e.btns.innerHTML = "";
+    e.btns.appendChild(h("button", { type: "button", class: "clip", "aria-label": agT("agent.files.attach"), title: agT("agent.files.attach"), disabled: !ready, onclick: function () { e.picker.click(); } }, agIcon("paperclip", 18)));
+    if (AG.busy) e.btns.appendChild(h("button", { type: "button", class: "send stop", "aria-label": "Stop response", title: "Stop response", onclick: function () { if (AG.abort) AG.abort.abort(); } }, agIcon("pause", 16)));
+    else e.btns.appendChild(h("button", { type: "submit", class: "send", "aria-label": "Send message", title: "Send message", disabled: (!e.input.value.trim() && !AG.files.length) || !ready }, agIcon("send", 18)));
+  }
+  function agRender() {
+    if (!agEls) return;
+    var e = agEls;
+    // Header
+    e.head.innerHTML = "";
+    var settingsView = AG.view === "settings";
+    e.head.appendChild(h("div", { class: "ag-title" },
+      settingsView ? h("button", { type: "button", class: "ag-ib back", "aria-label": "Back to assistant", title: "Back to assistant", onclick: function () { AG.view = "chat"; agRender(); } }, agIcon("arrowleft", 18)) : agIcon("sparkles", 20, "ag-spark"),
+      h("div", { style: "min-width:0" }, h("strong", { text: settingsView ? "Settings" : "Assistant" }))));
+    var menuWrap = h("div", { class: "ag-menu-wrap" },
+      h("button", { type: "button", class: "ag-ib" + (settingsView ? " on" : ""), "aria-label": "Assistant conversations and settings", "aria-expanded": AG.menuOpen ? "true" : "false", onclick: function (ev) { ev.stopPropagation(); AG.menuOpen = !AG.menuOpen; agRender(); } }, agIcon("settings2", 18)));
+    if (AG.menuOpen) {
+      var menu = h("div", { class: "ag-menu", onclick: function (ev) { ev.stopPropagation(); } });
+      menu.appendChild(h("button", { type: "button", class: "it", onclick: agNewChat }, agIcon("plus", 16), "New chat"));
+      menu.appendChild(h("div", { class: "sep" }));
+      if (AG.conversations.length) {
+        menu.appendChild(h("p", { class: "cap", text: "Previous chats" }));
+        var chats = h("div", { class: "chats" });
+        AG.conversations.forEach(function (c) {
+          chats.appendChild(h("div", { class: "ag-chat" + (AG.conversationId === c.id ? " on" : "") },
+            h("button", { type: "button", class: "pick", onclick: function () { agLoadConversation(c.id); } }, c.title),
+            h("button", { type: "button", class: "del", "aria-label": "Delete " + c.title, title: "Delete chat", disabled: AG.deleting !== null, onclick: function () { agDelete(c.id); } }, agIcon("trash", 15))));
+        });
+        menu.appendChild(chats);
+      } else menu.appendChild(h("p", { class: "none", text: "No previous chats" }));
+      menu.appendChild(h("div", { class: "sep" }));
+      menu.appendChild(h("button", { type: "button", class: "it", onclick: function () { AG.view = settingsView ? "chat" : "settings"; AG.menuOpen = false; agRender(); } }, agIcon("settings2", 16), settingsView ? "Back to chat" : "Settings"));
+      menuWrap.appendChild(menu);
+    }
+    e.head.appendChild(h("div", { class: "ag-tools" }, menuWrap,
+      h("button", { type: "button", class: "ag-ib", "aria-label": AG.full ? "Exit full size assistant" : "Expand assistant to full size", "aria-pressed": AG.full ? "true" : "false", title: AG.full ? "Exit full size" : "Full size", onclick: function () { AG.full = !AG.full; agRender(); agPlace(); } }, agIcon(AG.full ? "minimize" : "maximize", 18)),
+      h("button", { type: "button", class: "ag-ib", "aria-label": "Close assistant", onclick: agClose }, agIcon("x", 18))));
+    // Error
+    e.err.innerHTML = "";
+    if (AG.error) e.err.appendChild(h("p", { role: "alert", class: "ag-err", text: AG.error }));
+    var chat = AG.view === "chat";
+    [e.scroll, e.status, e.queue, e.chips, e.form].forEach(function (el) { el.hidden = !chat; });
+    e.settings.hidden = chat;
+    e.settings.className = chat ? "" : "ag-settings";
+    e.settings.innerHTML = "";
+    if (!chat) {
+      e.settings.appendChild(h("p", null, "The assistant uses the AI provider and settings from Mail. ", h("a", { href: "/inbox", text: "Open Mail" }), " and choose the assistant's Settings to change the model or writing instructions."));
+      e.settings.appendChild(h("p", { class: "small", text: "The note or list you have open, and any files you attach, are sent to the configured AI provider when you use the assistant. Nothing is saved to your notes or reminders until you choose to." }));
+    }
+    // Messages
+    var col = h("div", { class: "ag-col" });
+    if (AG.settings && !AG.providerConfigured) col.appendChild(h("p", { class: "ag-warn", text: "Configure an AI provider to use chat and auto-drafts." }));
+    if (AG.loadingConversation) col.appendChild(h("div", { class: "ag-skel", role: "status", "aria-label": "Loading conversation" },
+      h("div", { class: "r" }, h("div", { class: "s u", style: "width:60%;max-width:288px" })),
+      h("div", { style: "display:flex;flex-direction:column;gap:12px" }, h("div", { class: "s", style: "height:12px;width:96px" }), h("div", { class: "s", style: "height:16px;width:100%" }), h("div", { class: "s", style: "height:16px;width:92%" }), h("div", { class: "s", style: "height:16px;width:75%" })),
+      h("div", { class: "r" }, h("div", { class: "s u", style: "width:50%;max-width:240px" }))));
+    if (!AG.loadingConversation && !AG.messages.length && AG.settings) {
+      var wel = h("div", { class: "ag-welcome" }, h("label", { text: "How can I help you today?" }));
+      var ps = h("div", { class: "ag-prompts" });
+      agWelcomePrompts().forEach(function (p) {
+        ps.appendChild(h("button", { type: "button", class: "ag-prompt", disabled: !AG.providerConfigured || AG.busy, onclick: function () { agSubmit(p.prompt, p.files); } },
+          h("span", { class: "ic" }, agIcon(p.icon, 18)), h("span", { style: "min-width:0" }, h("span", { class: "l", text: p.label }), h("span", { class: "d", text: p.detail }))));
+      });
+      wel.appendChild(ps); col.appendChild(wel);
+    }
+    agTurns().forEach(function (t) { col.appendChild(renderTurn(t)); });
+    e.scroll.innerHTML = ""; e.scroll.appendChild(col);
+    // Status
+    e.status.innerHTML = ""; e.status.className = AG.busy ? "ag-status" : "";
+    if (AG.busy) {
+      e.status.setAttribute("role", "status"); e.status.setAttribute("aria-live", "polite");
+      var active = null;
+      for (var k = AG.messages.length - 1; k >= 0; k--) { var m = AG.messages[k]; if (m.role === "user") break; if (m.role === "tool" && m.toolState === "running") { active = m; break; } }
+      if (active) e.status.appendChild(h("div", null, agIcon("loader", 14, "ag-spin"), h("span", { text: (toolText(active.toolName, "running") || agT("agent.tool.using")) + (active.detail ? " — " + active.detail : "") })));
+      e.status.appendChild(h("div", null, agIcon("loader", 14, "ag-spin"), h("span", { text: "Working..." })));
+    }
+    // Queue
+    e.queue.innerHTML = ""; e.queue.className = AG.queue.length ? "ag-queue" : "";
+    if (AG.queue.length) {
+      var qb = h("div", { "aria-label": agT("agent.queue.label") });
+      AG.queue.forEach(function (q) {
+        if (AG.editingQ === q.id) {
+          var ta = h("textarea", { rows: "2", "aria-label": agT("agent.queue.edit"), style: "min-width:0;flex:1;resize:vertical;border-radius:8px;border:1px solid var(--ag-b200);background:var(--mf-white);color:var(--mf-n900);padding:4px 8px;font:inherit" });
+          ta.value = q.text;
+          qb.appendChild(h("form", { class: "ag-q", onsubmit: function (ev) { ev.preventDefault(); if (!ta.value.trim()) return; q.text = ta.value.trim(); AG.editingQ = null; agRender(); } },
+            agIcon("corner", 15, "ic"), ta, h("button", { type: "submit", class: "b", style: "color:var(--mf-b700)" }, "Save"), h("button", { type: "button", class: "b", onclick: function () { AG.editingQ = null; agRender(); } }, "Cancel")));
+          setTimeout(function () { ta.focus(); }, 0);
+          return;
+        }
+        qb.appendChild(h("div", { class: "ag-q" }, agIcon("corner", 15, "ic"), h("span", { class: "t", title: q.text, text: q.text }),
+          h("button", { type: "button", class: "b", title: AG.running ? agT("agent.queue.steerTitle") : agT("agent.queue.sendNowTitle"), onclick: function () {
+            AG.queue = [q].concat(AG.queue.filter(function (y) { return y.id !== q.id; }));
+            if (AG.running) { if (AG.abort) AG.abort.abort(); } else { var next = AG.queue.shift(); agSend(next); }
+            agRender();
+          } }, AG.running ? agT("agent.queue.steer") : agT("agent.queue.sendNow")),
+          h("button", { type: "button", class: "b i", "aria-label": agT("agent.queue.edit"), title: agT("agent.queue.edit"), onclick: function () { AG.editingQ = q.id; agRender(); } }, agIcon("pencil", 15)),
+          h("button", { type: "button", class: "b i rm", "aria-label": agT("agent.queue.remove"), title: agT("agent.queue.remove"), onclick: function () { AG.queue = AG.queue.filter(function (y) { return y.id !== q.id; }); agRender(); } }, agIcon("trash", 15))));
+      });
+      e.queue.appendChild(qb);
+    }
+    // Attached files
+    e.chips.innerHTML = ""; e.chips.className = AG.files.length ? "ag-chips" : "";
+    AG.files.forEach(function (f) {
+      e.chips.appendChild(h("span", { class: "ag-chip" }, agIcon("filetext", 12), h("span", { class: "n", text: f.name }),
+        h("button", { type: "button", "aria-label": agT("agent.files.remove", { name: f.name }), title: agT("agent.files.remove", { name: f.name }), onclick: function () { AG.files = AG.files.filter(function (x) { return x.name !== f.name; }); agRender(); } }, agIcon("x", 12))));
+    });
+    agRenderButtons();
+    agResize();
+    if (AG.stick) e.scroll.scrollTop = e.scroll.scrollHeight;
+  }
+  document.addEventListener("pointerdown", function (ev) {
+    if (AG.menuOpen && agEls && !ev.target.closest(".ag-menu-wrap")) { AG.menuOpen = false; agRender(); }
+  });
+  document.addEventListener("keydown", function (ev) { if (ev.key === "Escape" && AG.menuOpen) { AG.menuOpen = false; agRender(); } });
+  agBuild();
 
   function renderSide() {
     var isNotes = S.section === "notes";
