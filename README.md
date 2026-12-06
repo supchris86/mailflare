@@ -190,7 +190,11 @@ new ones.
   senders), each behind a confirm popup. Blocked senders are skipped so they stay blocked, and a deleted contact
   stays hidden if Mailflare adds it back when they write again.
 - **vCard:** **⋯ → Import contacts** sends a .vcf through Mailflare's own importer (photos left out);
-  **⋯ → Export contacts** downloads everyone (not hidden) as a .vcf, with full cards and groups.
+  **⋯ → Export contacts** downloads everyone (not hidden) as a .vcf, with full cards and groups. Export reads the
+  whole address book, past the 500 Mailflare's list shows, by searching domain by domain.
+- **Start over:** **⋯ → Delete all contacts…** removes every contact from your own Mailflare address book (each
+  family member has their own), after you download a backup if you like and type DELETE. Blocked senders are kept.
+  Favorites, cards and hidden marks start over on every device, and it then offers to import a fresh .vcf.
 
 Mailflare stores a name, address, photo and blocked flag per contact. Everything else is kept in your own
 Mailflare Drive (**Contacts** folder, `Contacts.json`), merged per contact so two devices never overwrite each
