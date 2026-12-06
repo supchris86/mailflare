@@ -386,6 +386,17 @@
       if (keepScroll != null) scrollerOf(ours).scrollTop = keepScroll;
     }
     showIndex(ours);
+    matchSurface(ours);
+  }
+  /** Rows sit on Mailflare's content panel: use its colour, so they don't look like a darker box. */
+  var lastSurface = "";
+  function matchSurface(el) {
+    var bg = "";
+    for (var n = el.parentElement; n && n !== document.documentElement; n = n.parentElement) {
+      var c = getComputedStyle(n).backgroundColor;
+      if (c && c !== "rgba(0, 0, 0, 0)" && c !== "transparent") { bg = c; break; }
+    }
+    if (bg && bg !== lastSurface) { lastSurface = bg; document.documentElement.style.setProperty("--mfc-row", bg); }
   }
   function scrollerOf(el) {
     for (var n = el.parentElement; n && n !== document.body; n = n.parentElement) {
@@ -592,13 +603,20 @@
   }
 
   // swiping a row: left for Group / Hide / Delete, right for Favorite
-  var swipe = null, openRow = null;
+  var swipe = null, openRow = null, eatClick = 0;
+  document.addEventListener("click", function (e) {
+    if (eatClick && Date.now() - eatClick < 600) { eatClick = 0; e.preventDefault(); e.stopPropagation(); }
+  }, true);
   function closeSwipe(except) {
     if (openRow && openRow !== except) { var f = openRow.querySelector(".mfc-front"); f.style.transition = "transform .2s ease"; f.style.transform = ""; openRow.classList.remove("open-left", "open-right"); openRow = null; }
   }
   document.addEventListener("pointerdown", function (e) {
     var front = e.target.closest && e.target.closest(".mfc-front");
-    if (!front) { if (openRow && !(e.target.closest && e.target.closest(".mfc-under"))) closeSwipe(); return; }
+    if (!front) {
+      if (openRow && !(e.target.closest && e.target.closest(".mfc-under"))) { closeSwipe(); eatClick = Date.now(); }
+      return;
+    }
+    if (openRow && openRow !== front.parentElement) { closeSwipe(); eatClick = Date.now(); swipe = null; return; }
     if (e.pointerType === "mouse" && e.button !== 0) return;
     var row = front.parentElement;
     closeSwipe(row);
