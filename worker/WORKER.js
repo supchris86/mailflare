@@ -52,6 +52,7 @@ const SESSION_COOKIE = "ep_session"; // Mailflare's login cookie
 const SESSION_RE = /^[A-Za-z0-9._~+\/=-]{16,512}$/;
 const SESSION_CACHE_MS = 60 * 1000; // re-ask Mailflare at most once a minute per session
 const SESSION_CHECK_TIMEOUT_MS = 5000;
+const SESSION_GRACE_MS = 30 * 60 * 1000; // a confirmed session survives a slow or failed check for this long
 
 const EMAIL_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const HEX64_RE = /^[0-9a-f]{64}$/;
@@ -253,12 +254,18 @@ async function verifyMailflareSession(request) {
       if (!route && body && body.user) console.error("Signed-in Mailflare user is not a family mailbox");
     }
   } catch (err) {
+    // Mailflare can be slow while its inbox is busy. A session Mailflare confirmed in the last 30 minutes keeps
+    // working through a slow or failed check, instead of bouncing the person to the login page.
+    if (cached && cached.user && cached.verifiedAt > Date.now() - SESSION_GRACE_MS) {
+      console.warn("Mailflare session check failed, using the recent confirmation:", err && err.message);
+      return cached.user;
+    }
     console.error("Mailflare session check failed:", err && err.message);
     return null; // do not cache failures
   }
 
   if (sessionCache.size > 500) sessionCache.clear();
-  sessionCache.set(key, { user, expires: Date.now() + SESSION_CACHE_MS });
+  sessionCache.set(key, { user, expires: Date.now() + SESSION_CACHE_MS, verifiedAt: Date.now() });
   return user;
 }
 
