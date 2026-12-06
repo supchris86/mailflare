@@ -20,9 +20,12 @@ routes = [
   # Notification buttons, Mailflare webhook, Pebble pins. NOT behind Access (ntfy and Mailflare call it).
   { pattern = "actions.williamsfyi.com", custom_domain = true },
   # Tasks & Notes and Clock, each on its own host so they install as separate apps.
-  # Put these behind Access the same way as mail.williamsfyi.com.
   { pattern = "notes.williamsfyi.com", custom_domain = true },
-  { pattern = "clock.williamsfyi.com", custom_domain = true }
+  { pattern = "clock.williamsfyi.com", custom_domain = true },
+  # Mailflare's Calendar, Drive and Contacts, each on its own host too.
+  { pattern = "calendar.williamsfyi.com", custom_domain = true },
+  { pattern = "drive.williamsfyi.com", custom_domain = true },
+  { pattern = "contacts.williamsfyi.com", custom_domain = true }
 ]
 
 # Workers AI for Mailflare's assistant (served at https://actions.williamsfyi.com/ai/v1).
