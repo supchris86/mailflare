@@ -1380,20 +1380,21 @@ button.cell:hover { background: var(--hover); }
   function soundPattern(name) {
     var seed = 0; for (var i = 0; i < name.length; i++) seed = (seed * 31 + name.charCodeAt(i)) >>> 0;
     var scales = [[0, 4, 7, 12], [0, 3, 7, 10], [0, 5, 7, 12], [0, 2, 4, 7, 9], [0, 7, 12, 16]];
-    var scale = scales[seed % scales.length], base = 440 * Math.pow(2, ((seed >> 3) % 12 - 5) / 12);
-    var notes = [], len = 4 + (seed >> 7) % 4;
-    for (var k = 0; k < len; k++) notes.push(base * Math.pow(2, scale[(seed >> (k * 2 + 9)) % scale.length] / 12));
-    return { notes: notes, step: 0.14 + ((seed >> 5) % 4) * 0.05, wave: ["sine", "triangle", "square", "sine"][(seed >> 11) % 4], gap: 0.5 + ((seed >> 13) % 3) * 0.25 };
+    // >>> (not >>): seed is unsigned, and a signed shift goes negative for half the names, which made NaN notes.
+    var scale = scales[seed % scales.length], base = 440 * Math.pow(2, ((seed >>> 3) % 12 - 5) / 12);
+    var notes = [], len = 4 + (seed >>> 7) % 4;
+    for (var k = 0; k < len; k++) notes.push(base * Math.pow(2, scale[(seed >>> (k * 2 + 9)) % scale.length] / 12));
+    return { notes: notes, step: 0.14 + ((seed >>> 5) % 4) * 0.05, wave: ["sine", "triangle", "square", "sine"][(seed >>> 11) % 4], gap: 0.5 + ((seed >>> 13) % 3) * 0.25 };
   }
   function playOnce(name, volume, when) {
     var ctx = audio(); if (!ctx || !name || name === "None" || name === "Stop Playing") return 0;
     var p = soundPattern(name), t = when || ctx.currentTime, v = (volume == null ? 0.7 : volume) * 0.25;
-    p.notes.forEach(function (f, i) {
+    try { p.notes.forEach(function (f, i) {
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = p.wave; o.frequency.value = f;
       g.gain.setValueAtTime(0, t + i * p.step); g.gain.linearRampToValueAtTime(v, t + i * p.step + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + i * p.step + p.step * 1.8);
       o.connect(g); g.connect(ctx.destination); o.start(t + i * p.step); o.stop(t + i * p.step + p.step * 2);
-    });
+    }); } catch (e) { return 1; }
     return p.notes.length * p.step + p.gap;
   }
   function startRing(name, volume) {
@@ -1642,7 +1643,7 @@ button.cell:hover { background: var(--hover); }
     var g = h("div", { class: "group scroll-in" });
     g.appendChild(h("div", { class: "group-cap", text: "Ringtones" }));
     names.forEach(function (s) {
-      g.appendChild(h("button", { class: "cell", onclick: function () { stopRing(); playOnce(s, volume); onPick(s); } },
+      g.appendChild(h("button", { class: "cell", onclick: function () { stopRing(); onPick(s); playOnce(s, volume); } },
         h("span", { text: s }), s === current ? h("span", { class: "check", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>' }) : null));
     });
     return g;
