@@ -517,6 +517,10 @@ button.cell:hover { background: var(--hover); }
   "use strict";
   var BOOT = JSON.parse(document.getElementById("boot").textContent || "{}");
   var ME = String(BOOT.user || "").toLowerCase();
+  // Where Mail and the other apps live. On its own subdomain, links to them open in their own app or a new tab.
+  var MAIL = BOOT.mail || "";
+  var APPS = BOOT.apps || { notes: "/tasks-notes", clock: "/clock" };
+  var XT = MAIL ? "_blank" : null;
   function $(sel, root) { return (root || document).querySelector(sel); }
   function uid() { var a = new Uint8Array(12); crypto.getRandomValues(a); return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join(""); }
   function now() { return Date.now(); }
@@ -550,7 +554,7 @@ button.cell:hover { background: var(--hover); }
   function signedOut() {
     S.ready = false;
     var app = $("#app"); app.innerHTML = "";
-    app.appendChild(h("div", { class: "signin" }, h("p", { text: "Sign in to Mailflare to use Clock." }), h("a", { href: "/login", text: "Sign in" })));
+    app.appendChild(h("div", { class: "signin" }, h("p", { text: "Sign in to Mailflare to use Clock." }), h("a", { href: MAIL ? "/" : "/login", text: "Sign in" })));
   }
   var appsOpen = false, acctOpen = false;
   // Mailflare's own header icons (Hugeicons, drawn by Mailflare with stroke width 2; the menu icon is its own SVG).
@@ -613,8 +617,8 @@ button.cell:hover { background: var(--hover); }
   function signOut() {
     fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" })
       .then(function (r) { return r.json().catch(function () { return null; }); })
-      .then(function (b) { location.href = b && b.token ? "/inbox" : "/login"; })
-      .catch(function () { location.href = "/login"; });
+      .then(function (b) { location.href = MAIL + (b && b.token ? "/inbox" : "/login"); })
+      .catch(function () { location.href = MAIL + "/login"; });
   }
   // Search: Mailflare's header search. On a phone it is an icon until tapped, then covers the header;
   // it folds back when the field loses focus. The query keeps filtering notes and reminders as before.
@@ -648,29 +652,29 @@ button.cell:hover { background: var(--hover); }
     var apps = h("div", { class: "mf-rel" },
       h("button", { type: "button", class: "mf-round", "aria-label": "Open apps menu", "aria-expanded": appsOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); appsOpen = !appsOpen; acctOpen = false; render(); } }, mfIcon("more", 20)),
       appsOpen ? h("div", { class: "mf-apps", role: "menu" },
-        h("a", { href: "/inbox" }, mfIcon("inbox", 18), "Inbox"),
-        h("a", { href: "/calendar" }, mfIcon("calendar", 18), "Calendar"),
-        h("a", { href: "/drive" }, mfIcon("drive", 18), "Drive"),
-        h("a", { href: "/contacts" }, mfIcon("users", 18), "Contacts"),
-        h("a", { href: "/tasks-notes" }, h("span", { style: "display:inline-flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12 3 3 5-6"/></svg>' }), "Tasks & Notes"),
-        h("a", { href: "/clock", class: "on" }, miniClock(18), "Clock")) : null);
+        h("a", { href: MAIL + "/inbox", target: XT, rel: "noopener" }, mfIcon("inbox", 18), "Inbox"),
+        h("a", { href: MAIL + "/calendar", target: XT, rel: "noopener" }, mfIcon("calendar", 18), "Calendar"),
+        h("a", { href: MAIL + "/drive", target: XT, rel: "noopener" }, mfIcon("drive", 18), "Drive"),
+        h("a", { href: MAIL + "/contacts", target: XT, rel: "noopener" }, mfIcon("users", 18), "Contacts"),
+        h("a", { href: APPS.notes, target: XT, rel: "noopener" }, h("span", { style: "display:inline-flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12 3 3 5-6"/></svg>' }), "Tasks & Notes"),
+        h("a", { href: APPS.clock, class: "on" }, miniClock(18), "Clock")) : null);
     var acct = h("div", { class: "mf-rel" },
       h("button", { type: "button", class: "mf-avatar-btn", "aria-label": "Open account menu", "aria-expanded": acctOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); acctOpen = !acctOpen; appsOpen = false; render(); } }, avatar(false)),
       acctOpen ? h("div", { class: "mf-acct", role: "menu", onclick: function (e) { e.stopPropagation(); } },
         h("div", { class: "mf-card" },
-          h("a", { class: "mf-who", href: "/inbox" }, avatar(true),
+          h("a", { class: "mf-who", href: MAIL + "/inbox", target: XT, rel: "noopener" }, avatar(true),
             h("div", null, h("p", { class: "nm", text: MEINFO.name || "My account", style: "margin:0" }), h("p", { class: "em", text: MEINFO.email, style: "margin:0" })),
             mfIcon("check", 20))),
-        h("div", { class: "mf-sec" }, h("div", { class: "mf-list" }, h("a", { class: "mf-item", href: "/login?add=1" }, mfIcon("userplus", 18), "Add another account"))),
+        h("div", { class: "mf-sec" }, h("div", { class: "mf-list" }, h("a", { class: "mf-item", href: MAIL + "/login?add=1", target: XT, rel: "noopener" }, mfIcon("userplus", 18), "Add another account"))),
         h("div", { class: "mf-sec white" },
           h("button", { type: "button", class: "mf-item big", onclick: function () { acctOpen = false; render(); openPebble(); } }, h("span", { style: "display:inline-flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="3"/><path d="M9 6V3h6v3M9 18v3h6v-3M12 9.5V12l1.5 1"/></svg>' }), "Pebble"),
-          h("a", { class: "mf-item big", href: "/settings/account" }, mfIcon("settings", 18), "Settings"),
-          MEINFO.role === "admin" ? h("a", { class: "mf-item big", href: "/admin" }, mfIcon("shield", 18), "Admin") : null,
+          h("a", { class: "mf-item big", href: MAIL + "/settings/account", target: XT, rel: "noopener" }, mfIcon("settings", 18), "Settings"),
+          MEINFO.role === "admin" ? h("a", { class: "mf-item big", href: MAIL + "/admin", target: XT, rel: "noopener" }, mfIcon("shield", 18), "Admin") : null,
           h("button", { type: "button", class: "mf-item big", onclick: signOut }, mfIcon("logout", 18), "Sign out"))) : null);
     return h("header", { class: "mf-header" },
       h("button", { type: "button", class: "mf-round mf-mobile mf-menu-btn", "aria-label": "Open menu", onclick: function () { S.view = "side"; render(); } }, mfIcon("menu", 20)),
-      h("a", { class: "mf-round mf-mobile mf-logo", href: "/inbox", "aria-label": "Inbox" }, h("img", { src: "/icon-96.png", width: "28", height: "28", alt: "" })),
-      h("a", { class: "mf-brand mf-desktop", href: "/inbox", "aria-label": "Inbox" }, h("img", { src: "/icon-96.png", alt: "" }), h("span", { text: "Mailflare" })),
+      h("a", { class: "mf-round mf-mobile mf-logo", href: MAIL + "/inbox", target: XT, rel: "noopener", "aria-label": "Inbox" }, h("img", { src: "/icon-96.png", width: "28", height: "28", alt: "" })),
+      h("a", { class: "mf-brand mf-desktop", href: MAIL + "/inbox", target: XT, rel: "noopener", "aria-label": "Inbox" }, h("img", { src: "/icon-96.png", alt: "" }), h("span", { text: "Mailflare" })),
       searchWrap,
       AG.available ? h("button", { type: "button", class: "mf-assist" + (AG.open ? " on" : ""), "aria-label": AG.open ? "Close email assistant" : "Open email assistant", "aria-expanded": AG.open ? "true" : "false", "aria-controls": "email-assistant-panel", onclick: agToggle }, mfIcon("sparkles", 20)) : null,
       h("div", { class: "mf-acct-wrap" }, apps, acct));
@@ -935,7 +939,7 @@ button.cell:hover { background: var(--hover); }
       else if (m[5] != null) mdInline(m[5], parent.appendChild(document.createElement("del")));
       else if (m[6] != null) mdInline(m[6], parent.appendChild(document.createElement("em")));
       else if (m[8] != null) mdInline(m[8], parent.appendChild(document.createElement("em")));
-      else if (m[9] != null) { var a = document.createElement("a"); var href = m[10]; if (/^(https?:|mailto:|\/(?!\/)|#)/i.test(href)) a.href = href; mdInline(m[9], a); parent.appendChild(a); }
+      else if (m[9] != null) { var a = document.createElement("a"); var href = m[10]; if (/^(https?:|mailto:|\/(?!\/)|#)/i.test(href)) a.href = href.charAt(0) === "/" ? MAIL + href : href; mdInline(m[9], a); parent.appendChild(a); }
       else if (m[11] || m[12]) { var u = m[11] || m[12], a2 = document.createElement("a"); a2.href = u; a2.textContent = u; parent.appendChild(a2); }
       last = re.lastIndex;
     }
@@ -1032,7 +1036,7 @@ button.cell:hover { background: var(--hover); }
         if (["emails", "text", "attachments", "result", "id", "subject", "from", "snippet", "url", "reviewUrl", "action", "status", "serverId", "serverUrl", "saved", "note", "body", "threadTruncated", "contentTrust"].indexOf(k) >= 0 || v === null || typeof v === "object") return;
         body.appendChild(h("p", null, h("span", { class: "k", text: k.replace(/([A-Z])/g, " $1") + ": " }), String(v)));
       });
-      if (Array.isArray(res.emails)) res.emails.slice(0, 20).forEach(function (e) { if (e && e.subject) body.appendChild(h("p", null, h("a", { href: e.url && e.url.charAt(0) === "/" ? e.url : "/inbox/" + encodeURIComponent(e.id), text: e.subject })) ); });
+      if (Array.isArray(res.emails)) res.emails.slice(0, 20).forEach(function (e) { if (e && e.subject) body.appendChild(h("p", null, h("a", { href: MAIL + (e.url && e.url.charAt(0) === "/" ? e.url : "/inbox/" + encodeURIComponent(e.id)), target: XT, text: e.subject })) ); });
       if (typeof res.body === "string") body.appendChild(h("p", { class: "pre", text: res.body }));
       if (typeof res.text === "string") body.appendChild(h("p", { class: "pre", text: res.text }));
     } else if (item.content) body.appendChild(h("p", { class: "pre", text: item.content }));
@@ -1187,7 +1191,7 @@ button.cell:hover { background: var(--hover); }
     e.settings.className = chat ? "" : "ag-settings";
     e.settings.innerHTML = "";
     if (!chat) {
-      e.settings.appendChild(h("p", null, "The assistant uses the AI provider and settings from Mail. ", h("a", { href: "/inbox", text: "Open Mail" }), " and choose the assistant's Settings to change the model or writing instructions."));
+      e.settings.appendChild(h("p", null, "The assistant uses the AI provider and settings from Mail. ", h("a", { href: MAIL + "/inbox", target: XT, rel: "noopener", text: "Open Mail" }), " and choose the assistant's Settings to change the model or writing instructions."));
       e.settings.appendChild(h("p", { class: "small", text: "Your alarms, timer, bedtime and world clocks, and any files you attach, are sent to the configured AI provider when you use the assistant. The assistant can't change your clock." }));
     }
     // Messages
@@ -2102,7 +2106,7 @@ button.cell:hover { background: var(--hover); }
     if (AG.open) agRender();
     if (focusSel) { var el = document.querySelector('[data-focus="' + focusSel + '"]'); if (el) { el.focus(); if (caret && el.setSelectionRange) try { el.setSelectionRange(caret[0], caret[1]); } catch (e) {} } }
     tick();
-    try { history.replaceState(null, "", "/clock" + (U.tab !== "world" ? "?tab=" + U.tab : "")); } catch (e) {}
+    try { history.replaceState(null, "", (BOOT.base || "/clock") + (U.tab !== "world" ? "?tab=" + U.tab : "")); } catch (e) {}
     checkRinging();
   }
   function renderLight() { render(); }
@@ -2110,7 +2114,7 @@ button.cell:hover { background: var(--hover); }
   // ----- start -----
   var installPrompt = null;
   // Clock's own service worker (scope /clock) carries its native notifications; Mailflare's inbox keeps its own.
-  var swReady = "serviceWorker" in navigator ? navigator.serviceWorker.register("/clock/sw.js", { scope: "/clock", updateViaCache: "none" }).then(function () { return navigator.serviceWorker.ready; }).catch(function () { return null; }) : Promise.resolve(null);
+  var swReady = "serviceWorker" in navigator ? navigator.serviceWorker.register(BOOT.sw || "/clock/sw.js", { scope: BOOT.swScope || "/clock", updateViaCache: "none" }).then(function () { return navigator.serviceWorker.ready; }).catch(function () { return null; }) : Promise.resolve(null);
   if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "clock-changed" && S.ready) poll(); });
   swReady.then(function () { if (pushState() === "granted") ensurePush(false); });
   window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installPrompt = e; if (S.ready) render(); });
@@ -2131,7 +2135,7 @@ button.cell:hover { background: var(--hover); }
     load().then(function () { S.ready = true; render(); }).catch(function (e) {
       if (e.message === "signed out") return;
       var app = $("#app"); app.innerHTML = "";
-      app.appendChild(h("div", { class: "signin" }, h("p", { text: "Couldn't open Clock. " + (e.message || "Check your connection and try again.") }), h("a", { href: "/clock", text: "Try again" })));
+      app.appendChild(h("div", { class: "signin" }, h("p", { text: "Couldn't open Clock. " + (e.message || "Check your connection and try again.") }), h("a", { href: BOOT.base || "/clock", text: "Try again" })));
     });
   }
 })();
