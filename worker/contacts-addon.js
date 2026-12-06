@@ -354,9 +354,21 @@
     if ((top.value || "") === (P.input.value || "")) return;
     setNativeValue(P.input, top.value || "");
   }
+  /** The title lives at the top now (next to the icon), so the page's own big "Contacts" heading goes. */
+  function liftTitle(P) {
+    var head = P.wrap.querySelector(":scope > div > h1");
+    if (head && !head.classList.contains("mfc-hide")) {
+      head.classList.add("mfc-hide");
+      var row = head.parentElement;
+      row.classList.add("mfc-headrow");
+      var pad = P.wrap.parentElement;
+      if (pad) pad.classList.add("mfc-lifted");
+    }
+  }
   function decorate(force) {
     var P = page();
     if (!P) { var ix = document.querySelector(".mfc-index"); if (ix) ix.remove(); return; }
+    liftTitle(P);
     adoptHeaderSearch(P);
     if (!S.loaded) return;
     // toolbar

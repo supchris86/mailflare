@@ -177,6 +177,8 @@ new ones.
 `contacts.williamsfyi.com` is Mailflare's own Contacts page with additions on top (`worker/contacts-addon.js` and
 `.css`, embedded by `tools/build-tasks-notes.mjs` and added to the page only on that host):
 
+- **Title at the top:** the app's icon and name sit in the top bar (like the other apps), and the page's big
+  "Contacts" heading is gone, so the list starts higher.
 - **Home screen:** your **My Card** at the top, then everyone A–Z in clean rows (photo, name with the last name in
   bold, company or group underneath) with letter headings and an A–Z index down the side. The whole address book is
   shown, not just the 500 Mailflare's list holds. **Swipe left** for Group, Hide and Delete (a full swipe deletes,
