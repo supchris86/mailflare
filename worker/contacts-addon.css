@@ -129,7 +129,7 @@ html.dark .mfc-add { color: #8ab4f8; }
 .mfc-auto span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
 .mfc-auto small { color: var(--mfc-sub); }
 .mfc-toast { position: fixed; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 2147483600; background: #2563eb; color: #fff;
-  padding: 9px 18px; border-radius: 999px; font: 600 13px/1.2 system-ui, sans-serif; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); max-width: 90vw; text-align: center; }
+  padding: 9px 18px; border-radius: 999px; font: 600 13px/1.2 system-ui, sans-serif; box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3); max-width: 90vw; text-align: center; pointer-events: none; }
 .mfc-status { font-size: 12.5px; color: var(--mfc-sub); padding: 2px 4px; min-height: 16px; }
 @media (max-width: 640px) {
   .mfc-sheet, .mfc-sheet.wide { width: 100vw; }
@@ -156,3 +156,56 @@ html.dark .mfc-add { color: #8ab4f8; }
   background: var(--mfc-page); color: var(--mfc-text); font-size: 15px; font-family: inherit; letter-spacing: 0.08em; outline: none; }
 .mfc-typed:focus { border-color: var(--mfc-red); }
 .mfc-menu button.mfc-danger { color: var(--mfc-red); }
+
+/* ---- home screen: Your Card, A–Z rows with swipe actions, index ---- */
+.mfc-home { position: relative; padding-right: 18px; }
+.mfc-me { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%; padding: 8px 0 22px; border: 0; background: transparent;
+  color: var(--mfc-text); font-family: inherit; cursor: pointer; }
+.mfc-me .mfc-av { width: 96px; height: 96px; font-size: 38px; margin-bottom: 8px; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); }
+.mfc-me .who { font-weight: 600; font-size: 22px; line-height: 1.2; }
+.mfc-me .sub { font-style: italic; font-size: 16px; color: var(--mfc-sub); }
+.mfc-rows { background: transparent; }
+.mfc-sec { position: sticky; top: 0; z-index: 2; padding: 6px 4px 4px 2px; font-weight: 600; font-size: 13px; line-height: 1; color: var(--mfc-sub);
+  background: var(--mfc-page); letter-spacing: 0.02em; }
+.mfc-item { position: relative; overflow: hidden; content-visibility: auto; contain-intrinsic-size: auto 72px; touch-action: pan-y; }
+.mfc-front { position: relative; z-index: 1; display: flex; align-items: center; gap: 14px; min-height: 72px; padding: 0 8px 0 2px;
+  background: var(--mfc-page); cursor: pointer; user-select: none; -webkit-user-select: none; will-change: transform; }
+.mfc-front::after { content: ""; position: absolute; left: 64px; right: 0; bottom: 0; border-bottom: 1px solid var(--mfc-line); }
+.mfc-item:last-child .mfc-front::after, .mfc-item:has(+ .mfc-sec) .mfc-front::after { display: none; }
+.mfc-front .mfc-av { width: 48px; height: 48px; font-size: 19px; }
+.mfc-front .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.mfc-front .nm { font-size: 17px; line-height: 1.25; color: var(--mfc-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 400; }
+.mfc-front .nm b { font-weight: 600; }
+.mfc-front .sub { font-size: 15px; line-height: 1.25; color: var(--mfc-sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mfc-front .marks { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.mfc-hov { display: none; gap: 2px; flex: none; }
+@media (hover: hover) and (pointer: fine) {
+  .mfc-front:hover { background: color-mix(in srgb, var(--mfc-page) 92%, var(--mfc-text)); }
+  .mfc-front:hover .mfc-hov { display: inline-flex; }
+  .mfc-front:hover .marks { display: none; }
+}
+.mfc-hov .mfc-del:hover { color: var(--mfc-red); }
+.mfc-under { position: absolute; top: 0; bottom: 0; display: flex; z-index: 0; }
+.mfc-under.right { right: 0; }
+.mfc-under.left { left: 0; }
+.mfc-act { width: 78px; height: 100%; border: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+  color: #fff; font-weight: 500; font-size: 12px; font-family: inherit; cursor: pointer; transition: width .15s ease; }
+.mfc-act svg { width: 24px; height: 24px; }
+.mfc-act.group { background: #4a8ef5; }
+.mfc-act.hide { background: #7b6cf6; }
+.mfc-act.del { background: #e5534b; }
+.mfc-act.fav { background: #f5b400; }
+.mfc-act.fav svg path { fill: currentColor; }
+.mfc-item:not(.going-left):not(.open-left) .mfc-under.right, .mfc-item:not(.going-right):not(.open-right) .mfc-under.left { visibility: hidden; }
+.mfc-item.full .mfc-under.right .mfc-act.group, .mfc-item.full .mfc-under.right .mfc-act.hide { width: 0; overflow: hidden; padding: 0; }
+.mfc-item.full .mfc-under.right .mfc-act.del { width: 100vw; align-items: flex-end; padding-right: 28px; }
+.mfc-count { text-align: center; color: var(--mfc-sub); font-size: 14px; padding: 18px 0 96px; }
+.mfc-index { position: fixed; right: 2px; top: 50%; transform: translateY(-50%); z-index: 30; display: flex; flex-direction: column; align-items: center;
+  padding: 6px 2px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.mfc-index button { border: 0; background: transparent; color: var(--mfc-blue); font-weight: 600; font-size: 11px; line-height: 1; padding: 1.5px 5px; cursor: pointer; font-family: inherit; }
+html.dark .mfc-index button { color: #8ab4f8; }
+.mfc-index button.dim { opacity: 0.35; }
+@media (max-height: 560px) { .mfc-index button { font-size: 9px; padding: 0.5px 4px; } }
+.mfc-menu .mfc-danger { color: var(--mfc-red); }
+.mfc-item.open-left .mfc-hov, .mfc-item.open-right .mfc-hov, .mfc-item.going-left .mfc-hov, .mfc-item.going-right .mfc-hov { display: none !important; }
+.mfc-item.open-left .marks, .mfc-item.going-left .marks { visibility: hidden; }
