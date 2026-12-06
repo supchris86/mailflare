@@ -1,0 +1,985 @@
+/*
+ * Contacts additions, on top of Mailflare's own Contacts page (contacts.williamsfyi.com):
+ *  - Favorites and groups (a built-in Family group of the family mailboxes, plus your own), as chips above the list.
+ *  - A full contact card: several emails, phones, addresses, company, job title, birthday and notes.
+ *  - Clean up: hide automated senders, merge duplicates (one person, several addresses).
+ *  - Import a .vcf through Mailflare's own importer; export the address book as a .vcf.
+ *
+ * Mailflare keeps name, address, photo and blocked. Everything this adds is saved in the person's own Mailflare Drive
+ * ("Contacts" folder, Contacts.json), merged per contact so two devices never overwrite each other. Mailflare's page
+ * stays as it is: this only adds to it, and reapplies itself when Mailflare redraws.
+ */
+(function () {
+  "use strict";
+  if (window.__mfcLoaded) return;
+  window.__mfcLoaded = true;
+  var BOOT = window.__MFC_BOOT || {};
+  var ME = String(BOOT.user || "").toLowerCase();
+  var FAMILY = (BOOT.family || []).map(function (x) { return String(x).toLowerCase(); });
+  var FOLDER = "Contacts", FILE = "Contacts.json";
+  var SAVE_AFTER_MS = 800;
+
+  var S = {
+    mailbox: null, list: [], byEmail: {}, doc: { v: 1, people: {}, groups: {} }, fileIds: [], folder: null,
+    loaded: false, filter: "all", showHidden: false, query: "", extra: {}, detailCache: {}
+  };
+
+  // ---------------------------------------------------------------------------------------------
+  // small helpers
+  // ---------------------------------------------------------------------------------------------
+  function h(tag, attrs) {
+    var el = document.createElement(tag);
+    attrs = attrs || {};
+    for (var k in attrs) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "text") el.textContent = v;
+      else if (k === "html") el.innerHTML = v;
+      else if (k.slice(0, 2) === "on") el.addEventListener(k.slice(2), v);
+      else if (k === "class") el.className = v;
+      else el.setAttribute(k, v === true ? "" : v);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null || c === false) continue;
+      (Array.isArray(c) ? c : [c]).forEach(function (x) { if (x != null && x !== false) el.appendChild(typeof x === "string" ? document.createTextNode(x) : x); });
+    }
+    return el;
+  }
+  function now() { return Date.now(); }
+  function lc(s) { return String(s || "").trim().toLowerCase(); }
+  function uid() { return "g" + now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  var ICON = {
+    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3.4 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.8l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>',
+    card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h3.5M14.5 13.5h3.5"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
+    broom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3 9.5 13.5M7 13h6l1.5 8h-9z"/><path d="M8.5 17.5v3.5M11 17v4"/></svg>',
+    up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4m-5 5 5-5 5 5M5 20h14"/></svg>',
+    down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m-5-5 5 5 5-5M5 20h14"/></svg>',
+    eye: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+    tag: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8" cy="8" r="1.4"/></svg>',
+    close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    minus: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/><path d="M7.5 12h9" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
+    plus: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v9M7.5 12h9" stroke="#fff" stroke-width="2" stroke-linecap="round"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h3.5l1.8 4.5-2.3 1.4a11 11 0 0 0 6.1 6.1l1.4-2.3L20 15.5V19a1.5 1.5 0 0 1-1.6 1.5A16.5 16.5 0 0 1 3.5 5.6 1.5 1.5 0 0 1 5 4z"/></svg>',
+    text: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 5.5h16v10H9l-5 4z"/></svg>',
+    map: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 21s-6.5-6-6.5-11a6.5 6.5 0 0 1 13 0c0 5-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>',
+    merge: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4v4a4 4 0 0 0 4 4h4a4 4 0 0 1 4 4v4M18 4v4a4 4 0 0 1-4 4"/></svg>',
+    cake: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 20h16v-7a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2zM4 15.5c2 1.3 4 1.3 5.3 0 1.4 1.3 4 1.3 5.4 0 1.3 1.3 3.3 1.3 5.3 0M12 11V7"/><path d="M12 3.5c.9 1 .9 2 0 2.8-.9-.8-.9-1.8 0-2.8z"/></svg>'
+  };
+  function icon(name) { return h("span", { style: "display:inline-flex", html: ICON[name] }); }
+  var AVATAR_COLORS = ["#FFCDD2", "#F8BBD0", "#E1BEE7", "#C5CAE9", "#BBDEFB", "#B2DFDB", "#C8E6C9", "#FFE0B2", "#D7CCC8", "#CFD8DC"];
+  function avatarColor(identity) {
+    var hash = 0, id = lc(identity);
+    for (var i = 0; i < id.length; i++) hash = (Math.imul(hash, 31) + id.charCodeAt(i)) | 0;
+    return AVATAR_COLORS[(hash >>> 0) % AVATAR_COLORS.length];
+  }
+  function avatar(c) {
+    var name = displayName(c), el = h("span", { class: "mfc-av", style: "background:" + avatarColor(c.email) + ";color:#202124", "aria-hidden": "true", text: (name || "?").trim().charAt(0).toUpperCase() });
+    if (c.hasAvatar && S.mailbox) {
+      var img = h("img", { alt: "", src: "/api/contacts/avatar?" + new URLSearchParams({ mailboxId: S.mailbox, address: c.email }).toString() });
+      img.onload = function () { el.textContent = ""; el.appendChild(img); };
+    }
+    return el;
+  }
+  var toastTimer = null;
+  function toast(msg) {
+    var old = document.querySelector(".mfc-toast"); if (old) old.remove();
+    var t = h("div", { class: "mfc-toast", role: "status", text: msg });
+    document.body.appendChild(t);
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.remove(); }, 2600);
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Mailflare API (this host's own session cookie) and Drive storage
+  // ---------------------------------------------------------------------------------------------
+  function api(path, opts) {
+    opts = opts || {};
+    var init = { method: opts.method || "GET", credentials: "same-origin", headers: {} };
+    if (opts.json !== undefined) { init.body = JSON.stringify(opts.json); init.headers["Content-Type"] = "application/json"; }
+    if (opts.body !== undefined) { init.body = opts.body; init.headers["Content-Type"] = "application/octet-stream"; }
+    return fetch(path, init).then(function (res) {
+      if (!res.ok) return res.json().catch(function () { return {}; }).then(function (b) { var e = new Error(b.error || ("HTTP " + res.status)); e.status = res.status; throw e; });
+      return opts.raw ? res.text() : res.json();
+    });
+  }
+  function driveList(q) { return api("/api/drive/items" + (q || "")).then(function (r) { return r.items || []; }); }
+  function driveRead(id) { return api("/api/drive/items/" + encodeURIComponent(id) + "/content", { raw: true }); }
+  function driveUpload(name, text, parentId) {
+    var bytes = new TextEncoder().encode(text);
+    return api("/api/drive/upload", { method: "POST", json: { name: name, size: bytes.length, contentType: "application/json", parentId: parentId } }).then(function (start) {
+      if (start.complete) return start.item;
+      return api("/api/drive/upload/" + encodeURIComponent(start.id) + "?part=1", { method: "PUT", body: bytes })
+        .then(function () { return api("/api/drive/upload/" + encodeURIComponent(start.id), { method: "POST" }); })
+        .then(function (r) { return r.item; });
+    });
+  }
+  function driveRemove(id) {
+    return api("/api/drive/items/" + encodeURIComponent(id), { method: "PATCH", json: { trashed: true } })
+      .then(function () { return api("/api/drive/items/" + encodeURIComponent(id), { method: "DELETE" }).catch(function () {}); })
+      .catch(function () {});
+  }
+
+  /** Two copies of the doc merged: each person and group keeps its newest edit. */
+  function mergeDoc(into, from) {
+    if (!from || typeof from !== "object") return into;
+    ["people", "groups"].forEach(function (k) {
+      var src = from[k] || {};
+      into[k] = into[k] || {};
+      for (var id in src) {
+        if (!Object.prototype.hasOwnProperty.call(src, id) || !src[id]) continue;
+        if (!into[k][id] || (src[id].updated || 0) > (into[k][id].updated || 0)) into[k][id] = src[id];
+      }
+    });
+    return into;
+  }
+  function loadDoc() {
+    return driveList("").then(function (root) {
+      var folders = root.filter(function (i) { return i.kind === "folder" && i.name === FOLDER && !i.trashedAt; })
+        .sort(function (a, b) { return a.id < b.id ? -1 : 1; });
+      if (folders.length) return folders[0];
+      return api("/api/drive/items", { method: "POST", json: { name: FOLDER, parentId: null } }).then(function (r) { return r.item; });
+    }).then(function (folder) {
+      S.folder = folder.id;
+      return driveList("?parent=" + encodeURIComponent(folder.id));
+    }).then(function (items) {
+      var files = items.filter(function (i) { return i.kind === "file" && i.name === FILE; });
+      S.fileIds = files.map(function (f) { return f.id; });
+      return Promise.all(files.map(function (f) { return driveRead(f.id).then(function (t) { try { return JSON.parse(t); } catch (e) { return null; } }).catch(function () { return null; }); }));
+    }).then(function (docs) {
+      var d = { v: 1, people: {}, groups: {} };
+      docs.forEach(function (x) { mergeDoc(d, x); });
+      mergeDoc(d, S.doc); // anything changed while loading
+      S.doc = d;
+    });
+  }
+  var saveTimer = null, saving = false, again = false;
+  function setStatus(t) { document.querySelectorAll(".mfc-status").forEach(function (el) { el.textContent = t; }); }
+  function saveSoon() {
+    clearTimeout(saveTimer);
+    setStatus("Saving…");
+    saveTimer = setTimeout(saveNow, SAVE_AFTER_MS);
+  }
+  function saveNow() {
+    saveTimer = null;
+    if (!S.folder) { saveTimer = setTimeout(saveNow, 1000); return; }
+    if (saving) { again = true; return; }
+    saving = true;
+    var old = S.fileIds.slice();
+    // Merge with whatever another device saved first, then write one new copy and remove the old ones.
+    driveList("?parent=" + encodeURIComponent(S.folder)).then(function (items) {
+      var files = items.filter(function (i) { return i.kind === "file" && i.name === FILE; });
+      var others = files.filter(function (f) { return old.indexOf(f.id) < 0; });
+      return Promise.all(others.map(function (f) { return driveRead(f.id).then(function (t) { try { mergeDoc(S.doc, JSON.parse(t)); } catch (e) {} }).catch(function () {}); }))
+        .then(function () { return files.map(function (f) { return f.id; }); });
+    }).then(function (ids) {
+      S.doc.saved = now();
+      return driveUpload(FILE, JSON.stringify(S.doc), S.folder).then(function (item) {
+        S.fileIds = [item.id];
+        return Promise.all(ids.filter(function (id) { return id !== item.id; }).map(driveRemove));
+      });
+    }).then(function () {
+      setStatus("Saved to Mailflare Drive");
+    }).catch(function () {
+      setStatus("Couldn't save. Trying again…");
+      setTimeout(saveSoon, 5000);
+    }).then(function () {
+      saving = false;
+      if (again) { again = false; saveSoon(); }
+      decorate();
+    });
+  }
+  window.addEventListener("pagehide", function () { if (saveTimer) { clearTimeout(saveTimer); saveNow(); } });
+
+  // ---------------------------------------------------------------------------------------------
+  // the address book: Mailflare's contacts plus what's saved here
+  // ---------------------------------------------------------------------------------------------
+  function person(email) { return S.doc.people[lc(email)] || null; }
+  function editPerson(email, fn) {
+    var k = lc(email), p = S.doc.people[k] ? JSON.parse(JSON.stringify(S.doc.people[k])) : {};
+    fn(p);
+    p.updated = now();
+    S.doc.people[k] = p;
+    saveSoon();
+    decorate();
+    return p;
+  }
+  function contactOf(email) {
+    var k = lc(email);
+    return S.byEmail[k] || S.extra[k] || { email: k, displayName: null, hasAvatar: false, lastSeenAt: null, missing: true };
+  }
+  function displayName(c) {
+    var p = person(c.email);
+    return (p && p.card && p.card.name) || c.displayName || c.email;
+  }
+  function isFavorite(email) { var p = person(email); return !!(p && p.favorite); }
+  function inGroup(email, gid) {
+    if (gid === "family") return FAMILY.indexOf(lc(email)) >= 0;
+    var p = person(email);
+    return !!(p && p.groups && p.groups.indexOf(gid) >= 0);
+  }
+  function groups() {
+    var out = [];
+    for (var id in S.doc.groups) { var g = S.doc.groups[id]; if (g && !g.deleted && g.name) out.push({ id: id, name: g.name }); }
+    return out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+  }
+  function mergedInto(email) { var p = person(email); return p && p.mergedInto && lc(p.mergedInto) !== lc(email) ? lc(p.mergedInto) : null; }
+  function mergedFrom(email) {
+    var k = lc(email), out = [];
+    for (var e in S.doc.people) if (S.doc.people[e] && lc(S.doc.people[e].mergedInto) === k && e !== k) out.push(e);
+    return out;
+  }
+  function isHidden(email) { var p = person(email); return !!(p && p.hidden); }
+  /** Everyone this view shows: Mailflare's list, plus anyone favorited, grouped or in the family. */
+  function everyone() {
+    var seen = {}, out = [];
+    function add(e) { e = lc(e); if (!e || seen[e]) return; seen[e] = 1; out.push(contactOf(e)); }
+    S.list.forEach(function (c) { add(c.email); });
+    for (var e in S.doc.people) { var p = S.doc.people[e]; if (p && (p.favorite || (p.groups && p.groups.length) || p.card)) add(e); }
+    FAMILY.forEach(add);
+    return out;
+  }
+  function matches(c, q) {
+    if (!q) return true;
+    q = q.toLowerCase();
+    var p = person(c.email), card = (p && p.card) || {};
+    return [displayName(c), c.email].concat(card.emails || [], (card.phones || []).map(function (x) { return x.value; }), card.organization || "")
+      .some(function (s) { return String(s || "").toLowerCase().indexOf(q) >= 0; });
+  }
+  function inFilter(c, f) {
+    if (mergedInto(c.email)) return false;
+    if (f === "favorites") return isFavorite(c.email);
+    if (f === "hidden") return isHidden(c.email);
+    return inGroup(c.email, f);
+  }
+  function fetchExtra(emails) {
+    var need = emails.filter(function (e) { e = lc(e); return e && !S.byEmail[e] && !S.extra[e]; });
+    return Promise.all(need.map(function (e) {
+      return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: e }).toString()).then(function (r) {
+        var c = r.contact || {}; S.extra[lc(e)] = { email: lc(e), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked, missing: !c.source };
+      }).catch(function () { S.extra[lc(e)] = { email: lc(e), displayName: null, hasAvatar: false, missing: true }; });
+    }));
+  }
+  function loadList() {
+    return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, limit: "500" }).toString()).then(function (r) {
+      S.list = (r.contacts || []).map(function (c) { return { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked, source: c.source }; });
+      S.byEmail = {};
+      S.list.forEach(function (c) { S.byEmail[c.email] = c; });
+    });
+  }
+  function pickMailbox() {
+    var stored = null;
+    try { stored = localStorage.getItem("selected-mailbox-id"); } catch (e) {}
+    return api("/api/mailboxes?view=selection").then(function (r) {
+      var list = r.mailboxes || [];
+      var m = list.filter(function (x) { return x.id === stored; })[0] || list.filter(function (x) { return x.isPrimary; })[0] || list[0];
+      S.mailbox = m ? m.id : stored;
+    }).catch(function () { S.mailbox = stored; });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // On Mailflare's page: toolbar, stars on rows, filters
+  // ---------------------------------------------------------------------------------------------
+  function page() {
+    if (!/^\/contacts\/?$/.test(location.pathname)) return null;
+    var input = document.querySelector('main input[type="search"], input[type="search"]');
+    if (!input) return null;
+    var box = input.closest(".relative");
+    var wrap = box && box.parentElement;
+    var section = wrap && wrap.querySelector(":scope > section");
+    if (!box || !section) return null;
+    return { input: input, box: box, wrap: wrap, section: section, list: section.querySelector(":scope > div.grid") };
+  }
+  function rowEmail(row) {
+    var sub = row.querySelector("p.no-font-mono");
+    var main = row.querySelector("p span.truncate");
+    return lc(sub ? sub.textContent : main ? main.textContent : "");
+  }
+  function chip(id, label, count) {
+    return h("button", { type: "button", class: "mfc-chip" + (S.filter === id ? " on" : ""), "data-filter": id, onclick: function () { setFilter(id); } },
+      label, count != null ? h("span", { class: "n", text: String(count) }) : null);
+  }
+  function buildBar() {
+    var all = everyone();
+    var favs = all.filter(function (c) { return inFilter(c, "favorites"); }).length;
+    var chips = h("div", { class: "mfc-chips", role: "tablist", "aria-label": "Show" },
+      chip("all", "All"),
+      chip("favorites", h("span", { style: "display:inline-flex;gap:6px;align-items:center" }, icon("star"), "Favorites"), favs),
+      FAMILY.length ? chip("family", "Family", FAMILY.length) : null,
+      groups().map(function (g) { return chip(g.id, g.name, all.filter(function (c) { return inFilter(c, g.id); }).length); }),
+      S.showHidden ? chip("hidden", "Hidden", all.filter(function (c) { return isHidden(c.email) && !mergedInto(c.email); }).length) : null,
+      h("button", { type: "button", class: "mfc-chip add", onclick: newGroup, text: "+ Group" }));
+    var tools = h("div", { class: "mfc-tools" },
+      h("button", { type: "button", class: "mfc-ibtn", "data-mfc": "cleanup", onclick: openCleanup, title: "Clean up" }, icon("broom"), h("span", { class: "t", text: "Clean up" })),
+      h("button", { type: "button", class: "mfc-ibtn", "data-mfc": "more", "aria-label": "More", onclick: openMore, html: ICON.more }));
+    return h("div", { class: "mfc-bar", "data-mfc-bar": "" }, chips, tools, h("div", { class: "mfc-status" }));
+  }
+  function setFilter(f) { S.filter = f; decorate(true); }
+  var lastBarKey = "";
+  function decorate(force) {
+    var P = page();
+    if (!P) return;
+    if (!S.loaded) return;
+    // toolbar
+    var barKey = [S.filter, S.showHidden, JSON.stringify(groups()), everyone().length, Object.keys(S.doc.people).length, S.doc.saved || 0, favCount()].join("|");
+    var bar = P.wrap.querySelector("[data-mfc-bar]");
+    if (!bar || force || barKey !== lastBarKey || bar.previousElementSibling !== P.box) {
+      var status = bar ? bar.querySelector(".mfc-status").textContent : "";
+      if (bar) bar.remove();
+      bar = buildBar();
+      bar.querySelector(".mfc-status").textContent = status;
+      P.box.insertAdjacentElement("afterend", bar);
+      lastBarKey = barKey;
+    }
+    // Mailflare's list (All) or ours (a filter)
+    var ours = P.wrap.querySelector("[data-mfc-list]");
+    if (S.filter === "all") {
+      P.section.classList.remove("mfc-hide");
+      if (ours) ours.remove();
+      decorateRows(P);
+    } else {
+      P.section.classList.add("mfc-hide");
+      var q = P.input.value.trim();
+      var key = S.filter + "|" + q + "|" + barKey;
+      if (!ours || ours.getAttribute("data-key") !== key || force) {
+        if (ours) ours.remove();
+        ours = renderFiltered(q);
+        ours.setAttribute("data-key", key);
+        P.section.insertAdjacentElement("afterend", ours);
+      }
+    }
+  }
+  function favCount() { var n = 0; for (var e in S.doc.people) if (S.doc.people[e] && S.doc.people[e].favorite) n++; return n; }
+  function starButton(email, cls) {
+    var on = isFavorite(email);
+    return h("button", { type: "button", class: (cls || "mfc-rowbtn") + " mfc-star" + (on ? " on" : ""), "data-mfc": "star", "aria-pressed": on ? "true" : "false",
+      "aria-label": on ? "Remove from favorites" : "Add to favorites", title: on ? "Remove from favorites" : "Add to favorites", html: ICON.star,
+      onclick: function (e) { e.stopPropagation(); e.preventDefault(); toggleFavorite(email); } });
+  }
+  function toggleFavorite(email) {
+    var on = !isFavorite(email);
+    editPerson(email, function (p) { p.favorite = on; });
+    toast(on ? "Added to Favorites" : "Removed from Favorites");
+  }
+  function cardButton(email) {
+    return h("button", { type: "button", class: "mfc-rowbtn", "data-mfc": "card", "aria-label": "Contact card", title: "Contact card", html: ICON.card,
+      onclick: function (e) { e.stopPropagation(); e.preventDefault(); openCard(email); } });
+  }
+  function badges(email) {
+    var bits = [];
+    var from = mergedFrom(email);
+    if (from.length) bits.push(h("span", { class: "mfc-tag", title: from.join(", "), text: "+" + from.length }));
+    groups().forEach(function (g) { if (inGroup(email, g.id)) bits.push(h("span", { class: "mfc-tag", text: g.name })); });
+    if (isHidden(email)) bits.push(h("span", { class: "mfc-tag hidden-tag", text: "Hidden" }));
+    return bits;
+  }
+  function decorateRows(P) {
+    if (!P.list) return;
+    var rows = Array.prototype.slice.call(P.list.children, 1);
+    rows.forEach(function (row) {
+      var email = rowEmail(row);
+      if (!email || email.indexOf("@") < 0) return;
+      if (row.getAttribute("data-mfc-email") !== email) {
+        row.setAttribute("data-mfc-email", email);
+        var old = row.querySelectorAll("[data-mfc-added]");
+        for (var i = 0; i < old.length; i++) old[i].remove();
+      }
+      if (!row.__mfcClick) {
+        row.__mfcClick = true;
+        row.addEventListener("click", function (e) {
+          if (e.target.closest("button, a, input")) return;
+          openCard(row.getAttribute("data-mfc-email"));
+        });
+      }
+      var acts = row.lastElementChild;
+      var stateKey = [isFavorite(email), isHidden(email), mergedFrom(email).join(","), JSON.stringify(groups().filter(function (g) { return inGroup(email, g.id); }))].join("|");
+      if (row.getAttribute("data-mfc-state") !== stateKey || !acts.querySelector("[data-mfc-added]")) {
+        row.setAttribute("data-mfc-state", stateKey);
+        var gone = row.querySelectorAll("[data-mfc-added]");
+        for (var j = 0; j < gone.length; j++) gone[j].remove();
+        var star = starButton(email); star.setAttribute("data-mfc-added", "");
+        var card = cardButton(email); card.setAttribute("data-mfc-added", "");
+        acts.insertBefore(card, acts.firstChild);
+        acts.insertBefore(star, acts.firstChild);
+        var nameLine = row.querySelector("p");
+        if (nameLine) {
+          var holder = h("span", { "data-mfc-added": "", style: "display:inline-flex;gap:6px;align-items:center;flex:none" },
+            isFavorite(email) ? h("span", { class: "mfc-rowstar", html: ICON.star.replace('fill="none"', 'fill="currentColor"') }) : null, badges(email));
+          if (holder.childNodes.length) nameLine.appendChild(holder);
+        }
+      }
+      var hide = !S.showHidden && (isHidden(email) || !!mergedInto(email));
+      row.classList.toggle("mfc-hide", hide);
+      row.classList.toggle("mfc-dim", S.showHidden && (isHidden(email) || !!mergedInto(email)));
+    });
+  }
+  function renderFiltered(q) {
+    var f = S.filter;
+    var people = everyone().filter(function (c) { return inFilter(c, f) && matches(c, q); })
+      .sort(function (a, b) { return displayName(a).localeCompare(displayName(b), undefined, { sensitivity: "base" }); });
+    var label = f === "favorites" ? "Favorites" : f === "family" ? "Family" : f === "hidden" ? "Hidden" : ((S.doc.groups[f] || {}).name || "Group");
+    if (!people.length) {
+      return h("div", { class: "mfc-list", "data-mfc-list": "" }, h("div", { class: "mfc-empty" },
+        h("b", { text: q ? "No matches in " + label : f === "favorites" ? "No favorites yet" : "No one in " + label + " yet" }),
+        q ? null : f === "favorites" ? "Tap the star on a contact to add them here." : f === "hidden" ? "Contacts you hide in Clean up show here." : "Open a contact's card and tick " + label + " under Groups."));
+    }
+    return h("div", { class: "mfc-list", "data-mfc-list": "", role: "list", "aria-label": label },
+      people.map(function (c) {
+        var name = displayName(c);
+        return h("div", { class: "row", role: "listitem", "data-mfc-email": c.email, onclick: function (e) { if (!e.target.closest("button")) openCard(c.email); } },
+          avatar(c),
+          h("div", { style: "min-width:0" },
+            h("div", { class: "nm" }, h("span", { style: "overflow:hidden;text-overflow:ellipsis", text: name }), badges(c.email)),
+            name !== c.email ? h("div", { class: "em", text: c.email }) : null),
+          h("div", { class: "acts" }, starButton(c.email), cardButton(c.email)));
+      }));
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // menus and sheets
+  // ---------------------------------------------------------------------------------------------
+  function closeMenus() { document.querySelectorAll(".mfc-menu").forEach(function (m) { m.remove(); }); }
+  function menu(anchor, items) {
+    closeMenus();
+    var r = anchor.getBoundingClientRect();
+    var m = h("div", { class: "mfc-menu", role: "menu" }, items.map(function (it) {
+      if (it === "-") return h("hr");
+      return h("button", { type: "button", role: "menuitem", onclick: function () { closeMenus(); it.run(); } }, icon(it.icon), it.label);
+    }));
+    document.body.appendChild(m);
+    var w = m.offsetWidth;
+    m.style.top = Math.min(r.bottom + 6, window.innerHeight - m.offsetHeight - 8) + "px";
+    m.style.left = Math.max(8, Math.min(r.right - w, window.innerWidth - w - 8)) + "px";
+    setTimeout(function () { document.addEventListener("click", function off(e) { if (!m.contains(e.target)) { closeMenus(); document.removeEventListener("click", off, true); } }, true); }, 0);
+    var first = m.querySelector("button"); if (first) first.focus();
+  }
+  function openMore(e) {
+    menu(e.currentTarget, [
+      { icon: "up", label: "Import contacts (.vcf)…", run: importVcf },
+      { icon: "down", label: "Export contacts (.vcf)", run: exportVcf },
+      "-",
+      { icon: "eye", label: S.showHidden ? "Don't show hidden contacts" : "Show hidden contacts", run: function () { S.showHidden = !S.showHidden; if (!S.showHidden && S.filter === "hidden") S.filter = "all"; decorate(true); } },
+      { icon: "tag", label: "Manage groups…", run: manageGroups }
+    ]);
+  }
+  function sheet(title, opts) {
+    opts = opts || {};
+    var scrim = h("div", { class: "mfc-scrim", role: "presentation" });
+    var body = h("div", { class: "mfc-sb" });
+    var action = opts.action ? h("button", { type: "button", class: "mfc-primary", text: opts.action, onclick: function () { opts.onAction && opts.onAction(); } }) : null;
+    var sh = h("div", { class: "mfc-sheet" + (opts.wide ? " wide" : ""), role: "dialog", "aria-modal": "true", "aria-label": title },
+      h("div", { class: "mfc-sh" },
+        h("button", { type: "button", class: "mfc-ibtn", "aria-label": "Close", html: ICON.close, onclick: function () { close(); } }),
+        h("h2", { text: title }), action),
+      body);
+    scrim.appendChild(sh);
+    function close() { scrim.remove(); document.removeEventListener("keydown", onKey, true); if (opts.onClose) opts.onClose(); }
+    function onKey(e) { if (e.key === "Escape") { e.stopPropagation(); close(); } }
+    scrim.addEventListener("mousedown", function (e) { if (e.target === scrim) close(); });
+    document.addEventListener("keydown", onKey, true);
+    document.body.appendChild(scrim);
+    return { body: body, close: close, action: action, title: sh.querySelector("h2") };
+  }
+  function newGroup() {
+    var name = (window.prompt("New group name") || "").trim().slice(0, 40);
+    if (!name) return;
+    var exists = groups().filter(function (g) { return g.name.toLowerCase() === name.toLowerCase(); })[0];
+    if (exists) { setFilter(exists.id); return; }
+    var id = uid();
+    S.doc.groups[id] = { name: name, updated: now() };
+    saveSoon();
+    setFilter(id);
+    toast("Group “" + name + "” created. Add people from their contact card.");
+  }
+  function manageGroups() {
+    var s = sheet("Groups");
+    function draw() {
+      s.body.innerHTML = "";
+      var list = groups();
+      var g = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Your groups" }),
+        list.length ? list.map(function (gr) {
+          var inp = h("input", { value: gr.name, maxlength: "40", "aria-label": "Group name" });
+          inp.addEventListener("change", function () { var v = inp.value.trim(); if (!v) { inp.value = gr.name; return; } S.doc.groups[gr.id] = { name: v, updated: now() }; saveSoon(); decorate(true); });
+          return h("div", { class: "mfc-field" }, inp, h("button", { type: "button", class: "mfc-x", "aria-label": "Delete group " + gr.name, html: ICON.minus, onclick: function () {
+            if (!window.confirm("Delete the group “" + gr.name + "”? The people in it stay in your contacts.")) return;
+            S.doc.groups[gr.id] = { name: gr.name, deleted: true, updated: now() };
+            if (S.filter === gr.id) S.filter = "all";
+            saveSoon(); decorate(true); draw();
+          } }));
+        }) : h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", style: "color:var(--mfc-sub)", text: "No groups yet." })),
+        h("button", { type: "button", class: "mfc-add", onclick: function () { s.close(); newGroup(); } }, icon("plus"), "New group"));
+      s.body.appendChild(g);
+      s.body.appendChild(h("p", { class: "mfc-note", text: "Family is built in: it's everyone with a family mailbox. Groups are saved in your Mailflare Drive." }));
+    }
+    draw();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // the contact card
+  // ---------------------------------------------------------------------------------------------
+  var PHONE_TYPES = ["mobile", "home", "work", "main", "other"];
+  var ADDR_TYPES = ["home", "work", "other"];
+  var EMAIL_TYPES = ["home", "work", "other"];
+  function cleanCard(card) {
+    var out = {};
+    if (card.name && card.name.trim()) out.name = card.name.trim().slice(0, 100);
+    ["organization", "title", "note", "birthday"].forEach(function (k) { if (card[k] && String(card[k]).trim()) out[k] = String(card[k]).trim().slice(0, k === "note" ? 4000 : 200); });
+    out.emails = (card.emails || []).map(lc).filter(function (e, i, a) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e) && a.indexOf(e) === i; }).slice(0, 20);
+    out.phones = (card.phones || []).filter(function (p) { return p.value && p.value.trim(); }).map(function (p) { return { type: p.type || "mobile", value: p.value.trim().slice(0, 40) }; }).slice(0, 20);
+    out.addresses = (card.addresses || []).filter(function (a) { return a.formatted && a.formatted.trim(); }).map(function (a) { return { type: a.type || "home", formatted: a.formatted.trim().slice(0, 300) }; }).slice(0, 10);
+    return out;
+  }
+  function fetchDetails(email) {
+    var k = lc(email);
+    if (S.detailCache[k]) return Promise.resolve(S.detailCache[k]);
+    return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: k }).toString()).then(function (r) {
+      var c = r.contact || {};
+      S.detailCache[k] = { contact: c, details: c.details || {} };
+      return S.detailCache[k];
+    }).catch(function () { return { contact: {}, details: {} }; });
+  }
+  function openCard(email, isNew) {
+    email = lc(email);
+    var target = mergedInto(email);
+    if (target) email = target;
+    var c = contactOf(email);
+    var s = sheet(isNew ? "New contact" : displayName(c), { action: "Save", wide: false, onAction: function () { save(); } });
+    s.body.appendChild(h("div", { class: "mfc-status", style: "text-align:center", text: "Loading…" }));
+    var base = isNew ? Promise.resolve({ contact: {}, details: {} }) : fetchDetails(email);
+    base.then(function (info) {
+      var p = person(email) || {};
+      var imported = info.details || {};
+      var stored = p.card || {};
+      // What's saved here wins; otherwise start from what Mailflare imported.
+      var card = {
+        name: stored.name || c.displayName || (info.contact && info.contact.displayName) || "",
+        emails: (stored.emails || (imported.emails || []).filter(function (e) { return lc(e) !== email; })).slice(),
+        phones: JSON.parse(JSON.stringify(stored.phones || imported.phones || [])),
+        addresses: JSON.parse(JSON.stringify(stored.addresses || imported.addresses || [])),
+        organization: stored.organization != null ? stored.organization : imported.organization || "",
+        title: stored.title != null ? stored.title : imported.title || "",
+        birthday: stored.birthday != null ? stored.birthday : imported.birthday || "",
+        note: stored.note != null ? stored.note : imported.note || ""
+      };
+      var state = { primary: isNew ? "" : email, favorite: !!p.favorite, hidden: !!p.hidden, groups: (p.groups || []).slice() };
+      draw(card, state);
+    });
+
+    function field(labelText, input, extra) { return h("div", { class: "mfc-field" }, h("label", { text: labelText }), input, extra || null); }
+    function draw(card, state) {
+      s.body.innerHTML = "";
+      s.card = card; s.state = state;
+      var name = card.name || state.primary || "New contact";
+      var heroContact = { email: state.primary || "new", displayName: card.name, hasAvatar: !isNew && c.hasAvatar };
+      var quick = h("div", { class: "mfc-quick" },
+        state.primary ? h("button", { type: "button", onclick: function () { composeTo(state.primary, card.name); } }, icon("mail"), "Email") : null,
+        card.phones[0] ? h("a", { href: "tel:" + card.phones[0].value.replace(/[^\d+]/g, "") }, icon("phone"), "Call") : null,
+        card.phones[0] ? h("a", { href: "sms:" + card.phones[0].value.replace(/[^\d+]/g, "") }, icon("text"), "Message") : null,
+        state.primary ? h("button", { type: "button", class: state.favorite ? "on" : "", "aria-pressed": state.favorite ? "true" : "false", onclick: function () { state.favorite = !state.favorite; draw(card, state); } }, icon("star"), state.favorite ? "Favorite" : "Favorite") : null);
+      s.body.appendChild(h("div", { class: "mfc-hero" }, avatar(heroContact), quick));
+
+      var nameIn = h("input", { value: card.name, placeholder: "Name", maxlength: "100", autocomplete: "off", "aria-label": "Name" });
+      nameIn.addEventListener("input", function () { card.name = nameIn.value; s.title.textContent = nameIn.value || "New contact"; });
+      var primaryIn = isNew ? h("input", { type: "email", value: state.primary, placeholder: "name@example.com", "aria-label": "Email" }) : null;
+      if (primaryIn) primaryIn.addEventListener("input", function () { state.primary = lc(primaryIn.value); });
+      s.body.appendChild(h("div", { class: "mfc-group" },
+        field("Name", nameIn),
+        isNew ? field("Email", primaryIn) : null,
+        field("Company", input(card, "organization", "Company")),
+        field("Job title", input(card, "title", "Job title"))));
+
+      // emails
+      var eg = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Email" }));
+      if (!isNew) eg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "lbl", text: "main" }), h("span", { class: "ro", text: state.primary })));
+      mergedFrom(state.primary).forEach(function (m) {
+        eg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "lbl", text: "merged" }), h("span", { class: "ro", text: m }),
+          h("button", { type: "button", class: "mfc-ibtn", title: "Unmerge", "aria-label": "Unmerge " + m, onclick: function () {
+            editPerson(m, function (p) { delete p.mergedInto; });
+            toast(m + " is its own contact again");
+            draw(card, state);
+          } }, icon("merge"), "Unmerge")));
+      });
+      card.emails.forEach(function (e, i) {
+        var inp = h("input", { type: "email", value: e, placeholder: "Email", "aria-label": "Email " + (i + 2) });
+        inp.addEventListener("input", function () { card.emails[i] = inp.value; });
+        eg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "lbl", text: "other" }), inp, removeBtn(function () { card.emails.splice(i, 1); draw(card, state); })));
+      });
+      eg.appendChild(h("button", { type: "button", class: "mfc-add", onclick: function () { card.emails.push(""); draw(card, state); focusLast(eg); } }, icon("plus"), "add email"));
+      s.body.appendChild(eg);
+
+      // phones
+      var pg = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Phone" }));
+      card.phones.forEach(function (ph, i) {
+        var inp = h("input", { type: "tel", value: ph.value, placeholder: "Phone", "aria-label": "Phone " + (i + 1) });
+        inp.addEventListener("input", function () { ph.value = inp.value; });
+        pg.appendChild(h("div", { class: "mfc-field" }, typeSelect(PHONE_TYPES, ph, "Phone type"), inp,
+          ph.value ? h("a", { class: "mfc-go", href: "tel:" + ph.value.replace(/[^\d+]/g, ""), "aria-label": "Call " + ph.value, html: ICON.phone }) : null,
+          removeBtn(function () { card.phones.splice(i, 1); draw(card, state); })));
+      });
+      pg.appendChild(h("button", { type: "button", class: "mfc-add", onclick: function () { card.phones.push({ type: card.phones.length ? "home" : "mobile", value: "" }); draw(card, state); focusLast(pg); } }, icon("plus"), "add phone"));
+      s.body.appendChild(pg);
+
+      // addresses
+      var ag = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Address" }));
+      card.addresses.forEach(function (ad, i) {
+        var ta = h("textarea", { rows: "3", placeholder: "Street, city, state, ZIP", "aria-label": "Address " + (i + 1) });
+        ta.value = ad.formatted || "";
+        ta.addEventListener("input", function () { ad.formatted = ta.value; });
+        ag.appendChild(h("div", { class: "mfc-field", style: "align-items:flex-start" }, typeSelect(ADDR_TYPES, ad, "Address type"), ta,
+          ad.formatted ? h("a", { class: "mfc-go", target: "_blank", rel: "noopener", href: "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(ad.formatted), "aria-label": "Open in Maps", html: ICON.map }) : null,
+          removeBtn(function () { card.addresses.splice(i, 1); draw(card, state); })));
+      });
+      ag.appendChild(h("button", { type: "button", class: "mfc-add", onclick: function () { card.addresses.push({ type: "home", formatted: "" }); draw(card, state); focusLast(ag); } }, icon("plus"), "add address"));
+      s.body.appendChild(ag);
+
+      // birthday, notes
+      var bd = h("input", { type: "date", value: /^\d{4}-\d{2}-\d{2}$/.test(card.birthday) ? card.birthday : "", "aria-label": "Birthday" });
+      bd.addEventListener("input", function () { card.birthday = bd.value; });
+      var nt = h("textarea", { rows: "4", placeholder: "Notes", "aria-label": "Notes" });
+      nt.value = card.note || "";
+      nt.addEventListener("input", function () { card.note = nt.value; });
+      s.body.appendChild(h("div", { class: "mfc-group" }, field("Birthday", bd), h("div", { class: "mfc-field", style: "align-items:flex-start" }, h("label", { text: "Notes", style: "padding-top:7px" }), nt)));
+      if (/^--\d{2}-\d{2}$/.test(card.birthday)) s.body.appendChild(h("p", { class: "mfc-note", text: "Birthday on file without a year: " + card.birthday.slice(2) + ". Pick a date to replace it." }));
+
+      // groups
+      var gg = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Groups" }));
+      if (FAMILY.length) gg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", text: "Family" }), h("span", { class: "mfc-note", text: FAMILY.indexOf(state.primary) >= 0 ? "family mailbox" : "family mailboxes only" })));
+      groups().forEach(function (gr) {
+        var on = state.groups.indexOf(gr.id) >= 0;
+        gg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", text: gr.name }),
+          h("button", { type: "button", class: "mfc-toggle" + (on ? " on" : ""), role: "switch", "aria-checked": on ? "true" : "false", "aria-label": gr.name,
+            onclick: function () { state.groups = on ? state.groups.filter(function (x) { return x !== gr.id; }) : state.groups.concat([gr.id]); draw(card, state); } })));
+      });
+      gg.appendChild(h("button", { type: "button", class: "mfc-add", onclick: function () {
+        var n = (window.prompt("New group name") || "").trim().slice(0, 40); if (!n) return;
+        var id = uid(); S.doc.groups[id] = { name: n, updated: now() }; state.groups.push(id); saveSoon(); draw(card, state);
+      } }, icon("plus"), "new group"));
+      s.body.appendChild(gg);
+
+      // visibility
+      if (!isNew) {
+        s.body.appendChild(h("div", { class: "mfc-group" }, h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", text: "Hide from the list" }),
+          h("button", { type: "button", class: "mfc-toggle" + (state.hidden ? " on" : ""), role: "switch", "aria-checked": state.hidden ? "true" : "false", "aria-label": "Hide from the list",
+            onclick: function () { state.hidden = !state.hidden; draw(card, state); } }))));
+        s.body.appendChild(h("p", { class: "mfc-note", text: (imported(info0()) ? "Details imported into Mailflare are shown above; your edits are saved in your Mailflare Drive (Contacts folder). " : "Extra details are saved in your Mailflare Drive (Contacts folder). ") + "The name is also saved in Mailflare, so Mail shows it." }));
+      }
+      s.body.appendChild(h("div", { class: "mfc-status", style: "text-align:center" }));
+    }
+    function info0() { return S.detailCache[email] || {}; }
+    function imported(i) { var d = i && i.details; return d && Object.keys(d).some(function (k) { return k !== "emails" && d[k] && (!Array.isArray(d[k]) || d[k].length); }); }
+    function input(card, key, ph) {
+      var el = h("input", { value: card[key] || "", placeholder: ph, maxlength: "200", "aria-label": ph });
+      el.addEventListener("input", function () { card[key] = el.value; });
+      return el;
+    }
+    function typeSelect(types, obj, label) {
+      var sel = h("select", { "aria-label": label }, types.map(function (t) { return h("option", { value: t, text: t }); }));
+      if (types.indexOf(obj.type) < 0 && obj.type) sel.appendChild(h("option", { value: obj.type, text: obj.type }));
+      sel.value = obj.type || types[0];
+      sel.addEventListener("change", function () { obj.type = sel.value; });
+      return sel;
+    }
+    function removeBtn(fn) { return h("button", { type: "button", class: "mfc-x", "aria-label": "Remove", html: ICON.minus, onclick: fn }); }
+    function focusLast(group) { setTimeout(function () { var all = group.querySelectorAll("input, textarea"); if (all.length) all[all.length - 1].focus(); }, 0); }
+    function save() {
+      var card = s.card, state = s.state;
+      if (!card) return;
+      var primary = lc(state.primary);
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(primary)) { toast("Add an email address first"); return; }
+      var clean = cleanCard(card);
+      clean.emails = clean.emails.filter(function (e) { return e !== primary; });
+      s.action.disabled = true;
+      var c0 = contactOf(primary);
+      var nameNow = clean.name || "";
+      var mfName = c0.displayName || "";
+      var mf = Promise.resolve();
+      if (isNew || c0.missing) {
+        mf = api("/api/contacts", { method: "POST", json: { mailboxId: S.mailbox, address: primary, displayName: nameNow || null } });
+      } else if (nameNow && nameNow !== mfName) {
+        mf = api("/api/contacts", { method: "PATCH", json: { mailboxId: S.mailbox, address: primary, displayName: nameNow } });
+      }
+      mf.then(function () {
+        if (S.byEmail[primary]) S.byEmail[primary].displayName = nameNow || S.byEmail[primary].displayName;
+        else S.extra[primary] = { email: primary, displayName: nameNow || null, hasAvatar: false };
+        editPerson(primary, function (p) {
+          p.card = clean;
+          p.favorite = state.favorite;
+          p.hidden = state.hidden;
+          p.groups = state.groups.filter(function (g) { return S.doc.groups[g] && !S.doc.groups[g].deleted; });
+        });
+        delete S.detailCache[primary];
+        refreshMailflareList();
+        s.close();
+        toast(isNew ? "Contact added" : "Contact saved");
+      }).catch(function (err) {
+        s.action.disabled = false;
+        toast(err && err.status === 403 ? "Only the mailbox owner can change this contact" : "Couldn't save to Mailflare. Try again.");
+      });
+    }
+  }
+  /** Mailflare's own composer: press the row's Email button (searching for the contact if it isn't shown). */
+  function composeTo(email, name) {
+    var P = page();
+    function findBtn() {
+      var row = P && P.list && P.list.querySelector('[data-mfc-email="' + CSS.escape(email) + '"]');
+      return row && row.querySelector('button[aria-label^="Send email"]');
+    }
+    document.querySelectorAll(".mfc-scrim").forEach(function (x) { x.remove(); });
+    if (S.filter !== "all") setFilter("all");
+    var b = findBtn();
+    if (b) { b.click(); return; }
+    if (P) {
+      setNativeValue(P.input, email);
+      var tries = 0;
+      (function wait() {
+        decorate();
+        var bb = findBtn();
+        if (bb) { bb.click(); return; }
+        if (++tries < 30) setTimeout(wait, 150); else window.location.href = "mailto:" + email;
+      })();
+    } else window.location.href = "mailto:" + email;
+  }
+  function setNativeValue(input, value) {
+    var setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    setter.call(input, value);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  /** Mailflare's list only updates on its own; nudge it by re-running its search. */
+  function refreshMailflareList() {
+    var P = page();
+    if (!P) return;
+    var v = P.input.value;
+    setNativeValue(P.input, v + " ");
+    setTimeout(function () { setNativeValue(P.input, v); }, 300);
+    loadList().then(function () { decorate(true); });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // Clean up: automated senders and duplicates
+  // ---------------------------------------------------------------------------------------------
+  var AUTO_LOCAL = /^(no[-_.]?reply|do[-_.]?not[-_.]?reply|donotreply|notifications?|notify|alerts?|mailer[-_]?daemon|mailer|bounces?|newsletters?|news|info|support|help|hello|team|updates?|marketing|promos?|promotions?|receipts?|billing|invoices?|orders?|shipping|shipment|accounts?|account[-_.]?security|security|system|automated|service|customer[-_.]?service|customercare|care|feedback|digest|reply|admin|postmaster|webmaster|communications?|contact|members?|rewards|deals|offers|store|shop|sales|jobs|careers|calendar|events?|invitations?|verify|verification|confirm|confirmation)([-_.+0-9].*)?$/i;
+  var AUTO_DOMAIN = /(^|\.)((e?mail|em|e|news|notice|notices|notifications?|bounce|bounces|marketing|mkt|send|sendgrid|mailchimp|mcsv|sg|reply|messages?|info|alerts?|updates?)\d*)\./i;
+  function looksAutomated(c) {
+    var at = c.email.indexOf("@");
+    if (at < 0) return false;
+    var local = c.email.slice(0, at), domain = c.email.slice(at + 1);
+    if (FAMILY.indexOf(c.email) >= 0) return false;
+    if (AUTO_LOCAL.test(local)) return true;
+    if (AUTO_DOMAIN.test(domain)) return true;
+    if (/\+[a-z0-9]{12,}$/i.test(local) || /^[a-z0-9]{24,}$/i.test(local)) return true;
+    if (/^\[.*\]$/.test((c.displayName || "").trim())) return true;
+    return false;
+  }
+  function normName(n) { return String(n || "").toLowerCase().replace(/["'.,()\[\]]/g, " ").replace(/\s+/g, " ").trim(); }
+  function duplicates() {
+    var byName = {};
+    everyone().forEach(function (c) {
+      if (mergedInto(c.email) || isHidden(c.email)) return;
+      var n = normName(displayName(c));
+      if (n.length < 3 || n.indexOf("@") >= 0) return;
+      (byName[n] = byName[n] || []).push(c);
+    });
+    var out = [];
+    for (var n in byName) if (byName[n].length > 1) out.push(byName[n].sort(function (a, b) { return (b.lastSeenAt || 0) - (a.lastSeenAt || 0); }));
+    return out.sort(function (a, b) { return displayName(a[0]).localeCompare(displayName(b[0])); });
+  }
+  function openCleanup() {
+    var auto = everyone().filter(function (c) { return !isHidden(c.email) && !mergedInto(c.email) && !isFavorite(c.email) && looksAutomated(c); });
+    var dupes = duplicates();
+    var pickAuto = {}; auto.forEach(function (c) { pickAuto[c.email] = true; });
+    var dupePick = dupes.map(function (g) { return { on: true, primary: g[0].email, group: g }; });
+    var s = sheet("Clean up", { action: "Apply", wide: true, onAction: apply });
+    function draw() {
+      s.body.innerHTML = "";
+      s.body.appendChild(h("p", { class: "mfc-note", text: "Nothing is deleted from Mailflare. Hidden contacts stay available (⋯ → Show hidden contacts), Mail still suggests them, and merges can be undone from the contact card." }));
+      var a = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Automated senders (" + auto.length + ")" }));
+      if (!auto.length) a.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", style: "color:var(--mfc-sub)", text: "None found." })));
+      else {
+        var allOn = auto.every(function (c) { return pickAuto[c.email]; });
+        a.appendChild(h("label", { class: "mfc-auto" }, h("input", { type: "checkbox", class: "mfc-check", checked: allOn, onchange: function (e) { auto.forEach(function (c) { pickAuto[c.email] = e.target.checked; }); draw(); } }), h("span", { text: "Hide all " + auto.length }), h("small", { text: "select or clear all" })));
+        auto.forEach(function (c) {
+          a.appendChild(h("label", { class: "mfc-auto" },
+            h("input", { type: "checkbox", class: "mfc-check", checked: !!pickAuto[c.email], onchange: function (e) { pickAuto[c.email] = e.target.checked; } }),
+            h("span", null, displayName(c) !== c.email ? displayName(c) + " · " : "", h("small", { text: c.email }))));
+        });
+      }
+      s.body.appendChild(a);
+      var d = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Duplicates (" + dupes.length + ")" }));
+      if (!dupes.length) d.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", style: "color:var(--mfc-sub)", text: "None found." })));
+      dupePick.forEach(function (dp, gi) {
+        var block = h("div", { class: "mfc-dupe" },
+          h("div", { class: "who" }, h("input", { type: "checkbox", class: "mfc-check", checked: dp.on, "aria-label": "Merge " + displayName(dp.group[0]), onchange: function (e) { dp.on = e.target.checked; } }),
+            "Merge " + displayName(dp.group[0]) + " (" + dp.group.length + ")"),
+          h("div", { class: "mfc-note", style: "padding:0", text: "Keep as the main address:" }),
+          dp.group.map(function (c) {
+            return h("label", null, h("input", { type: "radio", name: "mfc-dupe-" + gi, checked: dp.primary === c.email, onchange: function () { dp.primary = c.email; } }), h("span", { text: c.email }));
+          }));
+        d.appendChild(block);
+      });
+      s.body.appendChild(d);
+    }
+    function apply() {
+      var hidden = 0, merged = 0;
+      auto.forEach(function (c) { if (pickAuto[c.email]) { editPerson(c.email, function (p) { p.hidden = true; }); hidden++; } });
+      dupePick.forEach(function (dp) {
+        if (!dp.on) return;
+        dp.group.forEach(function (c) { if (c.email !== dp.primary) { editPerson(c.email, function (p) { p.mergedInto = dp.primary; }); merged++; } });
+      });
+      s.close();
+      decorate(true);
+      toast(hidden || merged ? [hidden ? "Hid " + hidden + " automated sender" + (hidden === 1 ? "" : "s") : "", merged ? "merged " + merged + " duplicate" + (merged === 1 ? "" : "s") : ""].filter(Boolean).join(", ") : "Nothing changed");
+    }
+    draw();
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // vCard: import through Mailflare's own importer, export from here
+  // ---------------------------------------------------------------------------------------------
+  function unfold(text) { return String(text).replace(/\r\n/g, "\n").replace(/\r/g, "\n").replace(/\n[ \t]/g, ""); }
+  function splitCards(text) {
+    var cards = [], m, re = /BEGIN:VCARD[\s\S]*?END:VCARD/gi;
+    var t = unfold(text);
+    while ((m = re.exec(t))) {
+      var lines = m[0].split("\n").filter(function (l) { return !/^(PHOTO|LOGO|SOUND|KEY)[;:]/i.test(l) && !/^item\d+\.(PHOTO|LOGO)[;:]/i.test(l); });
+      var card = lines.join("\r\n");
+      if (card.length <= 120 * 1024) cards.push(card);
+    }
+    return cards;
+  }
+  function importVcf() {
+    var inp = h("input", { type: "file", accept: ".vcf,text/vcard,text/x-vcard", style: "display:none" });
+    inp.addEventListener("change", function () {
+      var f = inp.files && inp.files[0];
+      inp.remove();
+      if (!f) return;
+      if (f.size > 25 * 1024 * 1024) { toast("That file is too large (25 MB max)"); return; }
+      f.text().then(function (text) {
+        var cards = splitCards(text);
+        if (!cards.length) { toast("No contacts found in that file"); return; }
+        var batches = [], cur = [], size = 0;
+        cards.forEach(function (c) {
+          if (cur.length >= 100 || size + c.length > 800 * 1024) { batches.push(cur); cur = []; size = 0; }
+          cur.push({ vcard: c, hasPhoto: false }); size += c.length + 40;
+        });
+        if (cur.length) batches.push(cur);
+        var totals = { created: 0, updated: 0, unchanged: 0, noEmail: 0 }, done = 0;
+        toast("Importing " + cards.length + " contacts…");
+        return batches.reduce(function (p, items) {
+          return p.then(function () {
+            return api("/api/import/contacts", { method: "POST", json: { mailboxId: S.mailbox, format: "vcard", items: items } }).then(function (r) {
+              ["created", "updated", "unchanged", "noEmail"].forEach(function (k) { totals[k] += r[k] || 0; });
+              done += items.length;
+              toast("Imported " + done + " of " + cards.length + "…");
+            });
+          });
+        }, Promise.resolve()).then(function () {
+          S.detailCache = {};
+          refreshMailflareList();
+          toast("Imported: " + totals.created + " new, " + totals.updated + " updated" + (totals.noEmail ? ", " + totals.noEmail + " without an email skipped" : ""));
+        });
+      }).catch(function (err) {
+        toast(err && err.status === 404 ? "Only the mailbox owner can import contacts" : "Import stopped: " + ((err && err.message) || "try again"));
+      });
+    });
+    document.body.appendChild(inp);
+    inp.click();
+  }
+  function vEsc(s) { return String(s || "").replace(/\\/g, "\\\\").replace(/\n/g, "\\n").replace(/([,;])/g, "\\$1"); }
+  function vLine(line) {
+    // fold at 75 octets-ish (characters is close enough for the readers that matter)
+    var out = [], s = line;
+    while (s.length > 75) { out.push(s.slice(0, 75)); s = " " + s.slice(75); }
+    out.push(s);
+    return out.join("\r\n");
+  }
+  function toVcard(c, card) {
+    var name = card.name || c.displayName || "";
+    var lines = ["BEGIN:VCARD", "VERSION:3.0", "FN:" + vEsc(name || c.email)];
+    var parts = name.split(" ");
+    lines.push("N:" + vEsc(parts.length > 1 ? parts.slice(-1)[0] : name) + ";" + vEsc(parts.length > 1 ? parts.slice(0, -1).join(" ") : "") + ";;;");
+    lines.push("EMAIL;TYPE=INTERNET,PREF:" + c.email);
+    (card.emails || []).forEach(function (e) { if (lc(e) !== c.email) lines.push("EMAIL;TYPE=INTERNET:" + e); });
+    mergedFrom(c.email).forEach(function (e) { if ((card.emails || []).indexOf(e) < 0) lines.push("EMAIL;TYPE=INTERNET:" + e); });
+    (card.phones || []).forEach(function (p) { lines.push("TEL;TYPE=" + String(p.type || "voice").toUpperCase().replace(/[^A-Z]/g, "") + ":" + vEsc(p.value)); });
+    (card.addresses || []).forEach(function (a) { lines.push("ADR;TYPE=" + String(a.type || "home").toUpperCase().replace(/[^A-Z]/g, "") + ":;;" + vEsc(a.formatted).replace(/\\n/g, ", ") + ";;;;"); });
+    if (card.organization) lines.push("ORG:" + vEsc(card.organization));
+    if (card.title) lines.push("TITLE:" + vEsc(card.title));
+    if (card.birthday) lines.push("BDAY:" + card.birthday);
+    if (card.note) lines.push("NOTE:" + vEsc(card.note));
+    var cats = groups().filter(function (g) { return inGroup(c.email, g.id); }).map(function (g) { return vEsc(g.name); });
+    if (isFavorite(c.email)) cats.push("Favorites");
+    if (cats.length) lines.push("CATEGORIES:" + cats.join(","));
+    lines.push("END:VCARD");
+    return lines.map(vLine).join("\r\n");
+  }
+  function exportVcf() {
+    var people = everyone().filter(function (c) { return !mergedInto(c.email) && !c.missing && (S.showHidden || !isHidden(c.email)); });
+    toast("Preparing " + people.length + " contacts…");
+    var i = 0, out = [];
+    function worker() {
+      if (i >= people.length) return Promise.resolve();
+      var c = people[i++];
+      var p = person(c.email);
+      var ready = p && p.card ? Promise.resolve({ details: {} }) : fetchDetails(c.email);
+      return ready.then(function (info) {
+        var stored = (p && p.card) || {};
+        var d = info.details || {};
+        out.push({ name: displayName(c), text: toVcard(c, {
+          name: stored.name || c.displayName, emails: stored.emails || (d.emails || []), phones: stored.phones || d.phones || [], addresses: stored.addresses || d.addresses || [],
+          organization: stored.organization != null ? stored.organization : d.organization, title: stored.title != null ? stored.title : d.title,
+          birthday: stored.birthday != null ? stored.birthday : d.birthday, note: stored.note != null ? stored.note : d.note }) });
+      }).then(worker);
+    }
+    Promise.all([worker(), worker(), worker(), worker(), worker(), worker()]).then(function () {
+      out.sort(function (a, b) { return a.name.localeCompare(b.name); });
+      var blob = new Blob([out.map(function (x) { return x.text; }).join("\r\n") + "\r\n"], { type: "text/vcard;charset=utf-8" });
+      var a = h("a", { href: URL.createObjectURL(blob), download: "Contacts " + new Date().toISOString().slice(0, 10) + ".vcf", style: "display:none" });
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      toast("Exported " + out.length + " contacts");
+    });
+  }
+
+  // ---------------------------------------------------------------------------------------------
+  // start, and keep up with Mailflare redrawing its page
+  // ---------------------------------------------------------------------------------------------
+  var queued = false;
+  function schedule() { if (queued) return; queued = true; requestAnimationFrame(function () { queued = false; decorate(); }); }
+  new MutationObserver(function (muts) {
+    for (var i = 0; i < muts.length; i++) {
+      var t = muts[i].target;
+      if (t && t.closest && t.closest("[data-mfc-bar], [data-mfc-list], .mfc-scrim, .mfc-menu, .mfc-toast, [data-mfc-added]")) continue;
+      schedule(); return;
+    }
+  }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener("input", function (e) { var P = page(); if (P && e.target === P.input && S.filter !== "all") decorate(true); }, true);
+  // Mailflare's own "Add contact" opens its dialog; offer the full card right after a new contact appears instead? Keep Mailflare's.
+  document.addEventListener("keydown", function (e) {
+    if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+    if (document.querySelector(".mfc-scrim")) return;
+    if (e.key === "f" && !e.metaKey && !e.ctrlKey && !e.altKey && page()) { setFilter(S.filter === "favorites" ? "all" : "favorites"); }
+  });
+
+  function start() {
+    pickMailbox().then(function () {
+      if (!S.mailbox) throw new Error("no mailbox");
+      return Promise.all([loadList(), loadDoc()]);
+    }).then(function () {
+      var wanted = [];
+      for (var e in S.doc.people) if (S.doc.people[e] && (S.doc.people[e].favorite || (S.doc.people[e].groups || []).length)) wanted.push(e);
+      return fetchExtra(wanted.concat(FAMILY));
+    }).then(function () {
+      S.loaded = true;
+      decorate(true);
+      setStatus("");
+    }).catch(function (err) {
+      console.warn("[contacts] couldn't load the extras:", err && err.message);
+      S.loaded = true;
+      decorate(true);
+      setStatus("Favorites and groups couldn't load. Reload to try again.");
+    });
+  }
+  window.__mfc = { S: S, openCard: openCard, decorate: decorate, looksAutomated: looksAutomated, splitCards: splitCards, toVcard: toVcard, mergeDoc: mergeDoc };
+  start();
+})();
