@@ -152,3 +152,14 @@ Mailflare's theme setting, and it uses Mailflare's own Geist font).
 
 The page source is `worker/tasks-notes.html`. After editing it, run `node tools/build-tasks-notes.mjs` to embed it
 into `WORKER.js`, then deploy.
+
+### Install Tasks & Notes as its own app
+
+Tasks & Notes has its own app manifest (`/tasks-notes/manifest.webmanifest`) and icon, so it installs separately
+from the Mailflare inbox: open it, then use **Install Tasks & Notes** at the bottom of the sidebar, Chrome's install
+icon in the address bar, or on a phone the browser menu → **Install app** / **Add to Home Screen**. Long-press the
+installed icon for **New Note** and **New Reminder** shortcuts. Press **N** to start a new note (or reminder). On a
+phone, a **New Note** button sits bottom-right like Mailflare's Compose button.
+
+The icon is original artwork in `worker/tasks-notes-icons/` (`icon.svg` is the source; the PNGs are rendered from
+it). `tools/build-tasks-notes.mjs` embeds the page and the icons into `WORKER.js`.
