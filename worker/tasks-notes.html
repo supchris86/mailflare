@@ -4,9 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Tasks &amp; Notes · Mailflare</title>
-<link rel="manifest" href="/manifest.webmanifest">
-<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/tasks-notes/manifest.webmanifest">
+<link rel="icon" href="/tasks-notes/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/tasks-notes/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/tasks-notes/apple-touch-icon.png">
 <meta name="theme-color" content="#202124">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Notes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <script nonce="__NONCE__">
 (function () {
   try {
@@ -38,7 +44,10 @@ body { background: var(--bg); color: var(--fg); font: 14px/1.45 Geist, "Geist Fa
 button, input, textarea, select { font: inherit; color: inherit; }
 button { cursor: pointer; background: none; border: 0; padding: 0; }
 svg { flex: none; }
-.app { display: grid; grid-template-rows: 64px 1fr; height: 100dvh; }
+.app { display: grid; grid-template-rows: 64px 1fr; height: 100dvh; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.install { display: flex; align-items: center; gap: 10px; margin: 12px 4px 0 12px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); font-weight: 600; color: var(--fg); align-self: flex-start; }
+.install:hover { background: var(--hover); }
+.install img { width: 20px; height: 20px; border-radius: 5px; }
 header.top { display: flex; align-items: center; gap: 12px; padding: 0 12px 0 16px; min-width: 0; }
 .app { width: 100%; overflow: hidden; }
 .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; color: var(--sub); }
@@ -153,6 +162,8 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
 .signin { margin: auto; text-align: center; padding: 40px; }
 .signin a { color: var(--primary); font-weight: 600; }
 .only-mobile { display: none !important; }
+.fab { position: fixed; right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom)); z-index: 30; display: none; align-items: center; gap: 12px; height: 48px; padding: 0 20px; border-radius: 16px; background: var(--compose); color: var(--compose-fg); font-size: 16px; font-weight: 500; box-shadow: 0 1px 2px rgba(0,0,0,.3), 0 1px 3px 1px rgba(0,0,0,.15); }
+.fab:hover, .fab:active { filter: brightness(1.08); }
 .print { display: none; }
 @media (max-width: 1100px) { .main { grid-template-columns: 220px 320px 1fr; } .brand { min-width: 0; } }
 @media (max-width: 760px) {
@@ -171,6 +182,10 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   .only-mobile { display: inline-flex !important; }
   .row .hdel { display: none !important; }
   .note-text { padding: 12px 18px 24px; }
+  .fab { display: inline-flex; }
+  aside.side .compose { display: none; } /* the floating button replaces it on a phone, as in Mailflare */
+  .main.v-detail ~ .fab { display: none; }
+  .pane.list .scroll, aside.side { padding-bottom: 88px; }
 }
 @media print {
   body { overflow: visible; background: #fff; color: #000; }
@@ -191,6 +206,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   // Boot data (from the Worker) and small helpers
   // -------------------------------------------------------------------------------------------
   var BOOT = JSON.parse(document.getElementById("boot").textContent || "{}");
+  var LAUNCH_NEW = new URLSearchParams(location.search).get("new"); // app shortcuts: ?new=note / ?new=reminder
   var ME = String(BOOT.user || "").toLowerCase();
   var FAMILY = (BOOT.family || []).map(function (e) { return String(e).toLowerCase(); });
   var MY_FOLDER = "Tasks & Notes";
@@ -719,6 +735,9 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     main.appendChild(renderList());
     main.appendChild(renderDetail());
     app.appendChild(main);
+    var isNotes = S.section === "notes";
+    app.appendChild(h("button", { class: "fab", "aria-label": isNotes ? "New note" : "New reminder", onclick: function () { if (isNotes) newNote(); else newReminderHere(); } },
+      icon("pencil", 19), isNotes ? "New Note" : "New Reminder"));
     var sl = $(".pane.list .scroll"); if (sl) sl.scrollTop = keepScroll;
     if (focusSel) {
       var el = document.querySelector('[data-focus="' + focusSel + '"]');
@@ -803,6 +822,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
       h("button", { class: S.newListSpace === "my" ? "on" : "", text: "Me", onclick: function () { S.newListSpace = "my"; render(); } }),
       h("button", { class: S.newListSpace === "fam" ? "on" : "", text: "Family", onclick: function () { S.newListSpace = "fam"; render(); } })));
     side.appendChild(row);
+    if (installPrompt) side.appendChild(h("button", { class: "install", onclick: installApp }, h("img", { src: "/tasks-notes/icon-192.png", alt: "" }), "Install Tasks & Notes"));
     side.appendChild(h("div", { id: "status", class: "status" + (S.statusErr ? " err" : ""), text: S.status || "" }));
     return side;
   }
@@ -1065,6 +1085,27 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   window.addEventListener("beforeunload", function (e) { if (anyDirty()) { flushAll(); e.preventDefault(); e.returnValue = ""; } });
   setInterval(refresh, POLL_MS);
 
+  // Installable app: Mailflare's service worker (same one the inbox uses) and Chrome's install prompt.
+  var installPrompt = null;
+  if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(function () {});
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installPrompt = e; if (S.ready) render(); });
+  window.addEventListener("appinstalled", function () { installPrompt = null; if (S.ready) render(); toast("Tasks & Notes installed"); });
+  function installApp() {
+    if (!installPrompt) return;
+    var p = installPrompt; installPrompt = null;
+    p.prompt(); p.userChoice.finally(function () { if (S.ready) render(); });
+  }
+  // App shortcuts (long-press the icon): New Note / New Reminder.
+  function openFromQuery() {
+    var what = LAUNCH_NEW; LAUNCH_NEW = null;
+    if (what === "note") { S.section = "notes"; S.scope = "my"; setTimeout(newNote, 0); }
+    if (what === "reminder") { setTimeout(newReminderHere, 0); }
+  }
+  document.addEventListener("keydown", function (e) {
+    var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+    if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "n" || e.key === "N") && S.ready && !$(".overlay")) { e.preventDefault(); if (S.section === "notes") newNote(); else newReminderHere(); }
+  });
+
   function openFromHash() {
     var m = /^#(note|reminder)=([a-f0-9]{24})$/.exec(location.hash || "");
     if (!m) return;
@@ -1090,6 +1131,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     openFromHash();
     setStatus(S.status || "Saved to Mailflare Drive");
     render();
+    openFromQuery();
     scheduleAlerts();
   }).catch(function (err) {
     if (err && err.status === 401) return signedOut();
