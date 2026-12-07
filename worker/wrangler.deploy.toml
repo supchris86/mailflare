@@ -53,7 +53,7 @@ enabled = true
 # after filling in the real value. A placeholder left here would break that feature.
 
 [vars]
-MAILFLARE_URL = "https://williamsfyi.com"
+MAILFLARE_URL = "https://mail.williamsfyi.com"   # williamsfyi.com itself serves the landing page
 NTFY_URL = "https://ntfy.williamsfyi.com"            # your ntfy server on the VPS (https only)
 NTFY_TOPIC = "mail-chris"
 WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
