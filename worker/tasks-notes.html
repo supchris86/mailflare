@@ -1101,7 +1101,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
           MEINFO.role === "admin" ? h("a", { class: "mf-item big", href: MAIL + "/admin", target: XT, rel: "noopener" }, mfIcon("shield", 18), "Admin") : null,
           h("button", { type: "button", class: "mf-item big", onclick: signOut }, mfIcon("logout", 18), "Sign out"))) : null);
     return h("header", { class: "mf-header" },
-      h("button", { type: "button", class: "mf-round mf-mobile mf-menu-btn", "aria-label": "Open menu", onclick: function () { S.view = "side"; render(); } }, mfIcon("menu", 20)),
+      h("button", { type: "button", class: "mf-round mf-mobile mf-menu-btn", "aria-label": S.view === "side" ? "Close menu" : "Open menu", "aria-expanded": S.view === "side" ? "true" : "false", onclick: function () { if (S.view === "side") { S.view = S.prevView && S.prevView !== "side" ? S.prevView : "main"; } else { S.prevView = S.view; S.view = "side"; } render(); } }, mfIcon("menu", 20)),
       // The app's own icon and name at the top, like a native app (Mail is in the apps menu).
       h("a", { class: "mf-round mf-mobile mf-logo mf-titled", href: BOOT.base || "/tasks-notes", "aria-label": "Tasks & Notes" }, h("img", { src: "/tasks-notes/icon-192.png", width: "28", height: "28", alt: "" }), h("span", { class: "mf-apptitle", text: "Notes" })),
       h("a", { class: "mf-brand mf-desktop", href: BOOT.base || "/tasks-notes", "aria-label": "Tasks & Notes" }, h("img", { src: "/tasks-notes/icon-192.png", alt: "" }), h("span", { text: "Tasks & Notes" })),
