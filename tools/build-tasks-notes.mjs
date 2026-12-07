@@ -1,5 +1,6 @@
 // Embeds the app pages and their icons into worker/WORKER.js, so the Worker stays a single file to deploy:
-// worker/tasks-notes.html (+ worker/tasks-notes-icons), worker/clock.html (+ worker/clock-icons), and the
+// worker/tasks-notes.html (+ worker/tasks-notes-icons), worker/clock.html (+ worker/clock-icons), worker/photos.html
+// (+ worker/photos-icons), and the
 // Calendar, Drive and Contacts app icons (worker/calendar-icons, worker/drive-icons, worker/contacts-icons), and the
 // Contacts additions (worker/contacts-addon.js and .css).
 // Run after editing a page or its icons:  node tools/build-tasks-notes.mjs
@@ -66,4 +67,5 @@ worker = embedAppIcons(worker);
 worker = embedContactsAddon(worker);
 worker = embed(worker, "tasks-notes.html", "tasks-notes-icons", "tasks-notes-html", "TASKS_NOTES_HTML", "TASKS_NOTES_ICONS");
 worker = embed(worker, "clock.html", "clock-icons", "clock-html", "CLOCK_HTML", "CLOCK_ICONS");
+worker = embed(worker, "photos.html", "photos-icons", "photos-html", "PHOTOS_HTML", "PHOTOS_ICONS");
 writeFileSync(workerPath, worker);
