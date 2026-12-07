@@ -1949,7 +1949,7 @@ async function handleEarth(request, env, url) {
     const sig = await earthStateSig(env, user, nonce, exp);
     const { challenge } = await earthPkce(env, nonce);
     const q = new URLSearchParams({
-      client_id: env.EARTH_CLIENT_ID,
+      client_id: String(env.EARTH_CLIENT_ID).trim(),
       redirect_uri: EARTH_CALLBACK,
       response_type: "code",
       scope: EARTH_SCOPES.map(([s]) => EARTH_SCOPE_BASE + s).join(" "),
@@ -1994,7 +1994,7 @@ async function earthCallback(request, env, url) {
     res = await fetch(GOOGLE_TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-      body: new URLSearchParams({ code, client_id: env.EARTH_CLIENT_ID, client_secret: env.EARTH_CLIENT_SECRET, redirect_uri: EARTH_CALLBACK, grant_type: "authorization_code", code_verifier: verifier }),
+      body: new URLSearchParams({ code, client_id: String(env.EARTH_CLIENT_ID).trim(), client_secret: String(env.EARTH_CLIENT_SECRET).trim(), redirect_uri: EARTH_CALLBACK, grant_type: "authorization_code", code_verifier: verifier }),
       signal: AbortSignal.timeout(15000)
     });
     tok = await res.json().catch(() => ({}));
@@ -2207,7 +2207,7 @@ export class EarthStore {
       res = await fetch(GOOGLE_TOKEN_URL, {
         method: "POST",
         headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-        body: new URLSearchParams({ client_id: this.env.EARTH_CLIENT_ID, client_secret: this.env.EARTH_CLIENT_SECRET, refresh_token: await this.unseal(doc.refresh), grant_type: "refresh_token" }),
+        body: new URLSearchParams({ client_id: String(this.env.EARTH_CLIENT_ID).trim(), client_secret: String(this.env.EARTH_CLIENT_SECRET).trim(), refresh_token: await this.unseal(doc.refresh), grant_type: "refresh_token" }),
         signal: AbortSignal.timeout(15000)
       });
       tok = await res.json().catch(() => ({}));
