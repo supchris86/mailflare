@@ -2371,6 +2371,7 @@ const CLOCK_MANIFEST = {
  * which work on the lock screen and on a Pebble paired with the phone. Separate from Mailflare's /sw.js on purpose.
  */
 const CLOCK_SW = `"use strict";
+const KEEP_ALERTS = 6; // repeat alerts left open while ringing (one minute's worth), so a press on the watch always lands
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 async function tellPages(msg) { for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) c.postMessage(msg); }
@@ -2379,7 +2380,7 @@ self.addEventListener("push", (event) => {
   try { m = event.data ? event.data.json() : {}; } catch (e) {}
   event.waitUntil((async () => {
     if (m.type === "clear") {
-      for (const t of [m.tag, m.tag + "~2"]) for (const n of await self.registration.getNotifications({ tag: t })) n.close();
+      for (const n of await self.registration.getNotifications()) if (n.tag === m.tag || n.tag.indexOf(m.tag + "#") === 0) n.close();
       // Chrome expects every push to show something: a silent note that closes straight away.
       await self.registration.showNotification("Clock", { tag: m.tag + "-cleared", silent: true, body: "Stopped" });
       for (const n of await self.registration.getNotifications({ tag: m.tag + "-cleared" })) n.close();
@@ -2390,27 +2391,45 @@ self.addEventListener("push", (event) => {
     const actions = [];
     if (m.actions && m.actions.snooze) actions.push({ action: "snooze", title: "Snooze" });
     if (m.actions && m.actions.stop) actions.push({ action: "stop", title: "Stop" });
-    // While ringing the Worker alerts every 10 s. Each alert goes up as a new notification, swapping between two tags
-    // and closing the other one, because the phone and the Pebble buzz for a new notification but not always for an
-    // update of the one already showing. So there's still only one Clock notification on screen.
-    const base = m.tag || "clock";
-    const tag = ringing && (m.alert || 1) % 2 === 0 ? base + "~2" : base;
-    const other = tag === base ? base + "~2" : base;
+    // While ringing the Worker alerts every 10 s. Each alert goes up as a new notification (tag "clock-KEY#n"),
+    // because the phone and the Pebble buzz for a new notification but not always for an update. The last few stay
+    // open: Snooze or Stop pressed on the watch goes to the notification it buzzed for, and Chrome ignores a press on a
+    // notification that has already been closed. Stop or Snooze then closes them all.
+    const base = m.tag || "clock", n = m.alert || 1;
+    const tag = ringing ? base + "#" + n : base;
     await self.registration.showNotification(m.title || "Clock", {
       body: m.body || "", tag, renotify: true, requireInteraction: ringing,
       icon: "/clock/icon-192.png", badge: "/clock/icon-192.png", vibrate: ringing ? [600, 300, 600, 300, 600, 300, 600] : [200],
-      timestamp: m.at || Date.now(), actions, data: { actions: m.actions || {}, url: m.url || "/clock" }
+      timestamp: m.at || Date.now(), actions, data: { actions: m.actions || {}, url: m.url || "/clock", key: m.key }
     });
-    if (ringing) for (const n of await self.registration.getNotifications({ tag: other })) n.close();
-    if (!ringing || (m.alert || 1) === 1) await tellPages({ type: "clock-changed" });
+    if (ringing) {
+      for (const old of await self.registration.getNotifications()) {
+        if (old.tag === base) { old.close(); continue; }
+        const k = old.tag.indexOf(base + "#") === 0 ? Number(old.tag.slice(base.length + 1)) : NaN;
+        if (k <= n - KEEP_ALERTS) old.close();
+      }
+    }
+    if (!ringing || n === 1) await tellPages({ type: "clock-changed" });
   })());
 });
 self.addEventListener("notificationclick", (event) => {
   const n = event.notification, data = n.data || {};
   n.close();
   event.waitUntil((async () => {
-    const url = data.actions && data.actions[event.action];
-    if (url) { await fetch(url, { method: "POST", mode: "no-cors", credentials: "omit" }).catch(() => {}); await tellPages({ type: "clock-changed" }); return; }
+    if (event.action === "snooze" || event.action === "stop") {
+      // Quiet this alarm on this phone straight away (all its repeat alerts), then tell the Worker, which stops it on
+      // every other device too.
+      const base = String(n.tag || "").split("#")[0];
+      for (const o of await self.registration.getNotifications()) if (o.tag === base || o.tag.indexOf(base + "#") === 0) o.close();
+      const url = data.actions && data.actions[event.action];
+      let sent = false;
+      if (url) sent = await fetch(url, { method: "POST", mode: "no-cors", credentials: "omit" }).then(() => true, () => false);
+      if (!sent && data.key) {
+        await fetch("/clock/api/action", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ do: event.action, id: data.key }) }).catch(() => {});
+      }
+      await tellPages({ type: "clock-changed" });
+      return;
+    }
     const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     for (const w of wins) if (w.url.startsWith(self.registration.scope)) return w.focus();
     return self.clients.openWindow(data.url || self.registration.scope);
