@@ -2341,15 +2341,18 @@ async function sendNtfyNotification(message, env, base) {
     const ntfy = ntfyBase(env);
     if (!route || !ntfy) return;
 
-    const subject = String(message.headers.get("subject") || "(No Subject)").slice(0, 250);
-    const from = String(message.headers.get("from") || message.from).slice(0, 250);
+    // Like Gmail: the sender's name as the title, then the subject, then a short preview of the message.
+    const subject = (decodeMimeWords(message.headers.get("subject")) || "(No Subject)").slice(0, 250);
+    const from = senderName(message.headers.get("from") || message.from).slice(0, 120);
     const messageIdHeader = message.headers.get("message-id");
 
     let emailId = null;
+    let preview = "";
     if (route.jmapToken) {
       try {
         const { accountId, apiUrl } = await getJmapSession(base, route.jmapToken);
         emailId = await findStoredEmailId(apiUrl, route.jmapToken, accountId, messageIdHeader);
+        if (emailId) preview = await getEmailPreview(apiUrl, route.jmapToken, accountId, emailId);
       } catch (jmapErr) {
         console.error("JMAP lookup failed, sending without buttons:", jmapErr && jmapErr.message);
       }
@@ -2376,7 +2379,7 @@ async function sendNtfyNotification(message, env, base) {
         topic: route.topic,
         ...(seqId ? { sequence_id: seqId } : {}),
         title: from,
-        message: subject,
+        message: preview ? subject + "\n" + preview : subject,
         priority: ntfyPriority(env),
         actions
       })
@@ -2384,6 +2387,62 @@ async function sendNtfyNotification(message, env, base) {
     if (!res.ok) console.error("ntfy push failed:", res.status);
   } catch (err) {
     console.error("Notification pipeline error:", err && err.message);
+  }
+}
+
+/**
+ * Decodes MIME encoded-words (RFC 2047) in a header, e.g. "=?UTF-8?q?Picked_up?= =?UTF-8?q?=E2=9C=85?=" -> "Picked up ✅".
+ * Q and B encodings, any charset the runtime knows (UTF-8 otherwise). Plain text passes through unchanged.
+ */
+function decodeMimeWords(value) {
+  if (value == null) return "";
+  const text = String(value).replace(/\r?\n[ \t]+/g, " ");
+  // Whitespace between two encoded-words is not part of the text.
+  const joined = text.replace(/(\?=)\s+(=\?)/g, "$1$2");
+  return joined.replace(/=\?([^?\s]+)\?([QqBb])\?([^?]*)\?=/g, (whole, charset, enc, data) => {
+    try {
+      let bytes;
+      if (enc.toUpperCase() === "B") {
+        const bin = atob(data.replace(/\s+/g, ""));
+        bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+      } else {
+        const out = [];
+        const s = data.replace(/_/g, " ");
+        for (let i = 0; i < s.length; i++) {
+          if (s[i] === "=" && /^[0-9A-Fa-f]{2}$/.test(s.substr(i + 1, 2))) { out.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; }
+          else out.push(s.charCodeAt(i) & 0xff);
+        }
+        bytes = new Uint8Array(out);
+      }
+      const cs = charset.split("*")[0].toLowerCase(); // RFC 2231 language suffix
+      let decoder;
+      try { decoder = new TextDecoder(cs); } catch { decoder = new TextDecoder("utf-8"); }
+      return decoder.decode(bytes);
+    } catch {
+      return whole;
+    }
+  }).replace(/\s+/g, " ").trim();
+}
+
+/** '"Walmart.com" <help@walmart.com>' -> 'Walmart.com'; a bare address stays as the address. */
+function senderName(fromHeader) {
+  const decoded = decodeMimeWords(fromHeader);
+  const m = /^\s*(.*?)\s*<([^<>]+)>\s*$/.exec(decoded);
+  if (m) {
+    const name = m[1].replace(/^"(.*)"$/, "$1").replace(/\\(.)/g, "$1").trim();
+    return name || m[2].trim();
+  }
+  return decoded.trim();
+}
+
+/** Mailflare's text preview of a stored email (the line Gmail shows under the subject). */
+async function getEmailPreview(apiUrl, jmapToken, accountId, emailId) {
+  try {
+    const data = await jmapCall(apiUrl, jmapToken, [["Email/get", { accountId, ids: [emailId], properties: ["preview"] }, "p1"]]);
+    const preview = data.methodResponses?.at(0)?.at(1)?.list?.at(0)?.preview || "";
+    return String(preview).replace(/\s+/g, " ").trim().slice(0, 160);
+  } catch {
+    return "";
   }
 }
 
