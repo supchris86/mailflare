@@ -205,6 +205,11 @@ new ones.
 - **vCard:** **⋯ → Import contacts** sends a .vcf through Mailflare's own importer (photos left out);
   **⋯ → Export contacts** downloads everyone (not hidden) as a .vcf, with full cards and groups. Export reads the
   whole address book, past the 500 Mailflare's list shows, by searching domain by domain.
+- **Contacts without an email:** Mailflare's address book is keyed by email, so its importer can't take them. The
+  import reads those cards itself (name, phones, addresses, company, job title, birthday, notes) and keeps them in
+  `Contacts.json` in Drive, so every contact in the file comes in. They show in the list, search, favorites, groups
+  and exports like anyone else; importing the same file again doesn't add them twice. Add an email on the card and
+  the contact moves into Mailflare, so Mail can suggest it (photos need an email too).
 - **Start over:** **⋯ → Delete all contacts…** removes every contact from your own Mailflare address book (each
   family member has their own), after you download a backup if you like and type DELETE. Blocked senders are kept.
   Favorites, cards and hidden marks start over on every device, and it then offers to import a fresh .vcf.

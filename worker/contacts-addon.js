@@ -49,6 +49,14 @@
   function now() { return Date.now(); }
   function lc(s) { return String(s || "").trim().toLowerCase(); }
   function uid() { return "g" + now().toString(36) + Math.random().toString(36).slice(2, 8); }
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  /**
+   * A contact with no email can't live in Mailflare (its address book is keyed by email), so it's kept only in the
+   * Contacts.json in Drive, under a key starting with "~" instead of an address. Add an email later and it moves
+   * into Mailflare.
+   */
+  function isLocal(key) { return String(key || "").charAt(0) === "~"; }
+  function newLocalKey() { return "~" + uid(); }
   var ICON = {
     star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3.4 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.8l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>',
     card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h3.5M14.5 13.5h3.5"/></svg>',
@@ -224,8 +232,10 @@
     return S.byEmail[k] || S.extra[k] || { email: k, displayName: null, hasAvatar: false, lastSeenAt: null, missing: true };
   }
   function displayName(c) {
-    var p = person(c.email);
-    return (p && p.card && p.card.name) || c.displayName || c.email;
+    var p = person(c.email), card = (p && p.card) || {};
+    if (card.name) return card.name;
+    if (isLocal(c.email)) return card.organization || (card.phones && card.phones[0] && card.phones[0].value) || "No name";
+    return c.displayName || c.email;
   }
   function isFavorite(email) { var p = person(email); return !!(p && p.favorite); }
   function inGroup(email, gid) {
@@ -241,6 +251,7 @@
   function mergedInto(email) { var p = person(email); return p && p.mergedInto && lc(p.mergedInto) !== lc(email) ? lc(p.mergedInto) : null; }
   function mergedFrom(email) {
     var k = lc(email), out = [];
+    if (!k) return out; // a card without an address yet: nothing is merged into it
     for (var e in S.doc.people) if (S.doc.people[e] && lc(S.doc.people[e].mergedInto) === k && e !== k) out.push(e);
     return out;
   }
@@ -258,7 +269,7 @@
     if (!q) return true;
     q = q.toLowerCase();
     var p = person(c.email), card = (p && p.card) || {};
-    return [displayName(c), c.email].concat(card.emails || [], (card.phones || []).map(function (x) { return x.value; }), card.organization || "")
+    return [displayName(c), isLocal(c.email) ? "" : c.email].concat(card.emails || [], (card.phones || []).map(function (x) { return x.value; }), card.organization || "")
       .some(function (s) { return String(s || "").toLowerCase().indexOf(q) >= 0; });
   }
   function inFilter(c, f) {
@@ -268,7 +279,7 @@
     return inGroup(c.email, f);
   }
   function fetchExtra(emails) {
-    var need = emails.filter(function (e) { e = lc(e); return e && !S.byEmail[e] && !S.extra[e]; });
+    var need = emails.filter(function (e) { e = lc(e); return e && !isLocal(e) && !S.byEmail[e] && !S.extra[e]; });
     return Promise.all(need.map(function (e) {
       return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: e }).toString()).then(function (r) {
         var c = r.contact || {}; S.extra[lc(e)] = { email: lc(e), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked, missing: !c.source };
@@ -504,11 +515,15 @@
   }
   function subtitle(c) {
     var p = person(c.email), card = (p && p.card) || {};
-    if (card.organization) return card.organization;
+    if (card.organization && card.organization !== displayName(c)) return card.organization;
     var g = groups().filter(function (gr) { return inGroup(c.email, gr.id); })[0];
     if (g) return g.name;
     if (FAMILY.indexOf(c.email) >= 0) return "Family";
     var name = displayName(c);
+    if (isLocal(c.email)) {
+      var phone = card.phones && card.phones[0] && card.phones[0].value;
+      return phone && phone !== name ? phone : "";
+    }
     return name !== c.email ? c.email : "";
   }
   function inView(c, f) {
@@ -574,6 +589,12 @@
         act("del", "Delete", "trash", function () { deleteOne(email); })),
       front);
   }
+  /** A no-email contact deleted (or moved into Mailflare): keep a marker so another device's copy doesn't bring it back. */
+  function forgetLocal(key) {
+    S.doc.people[key] = { hidden: true, deletedAt: now(), updated: now() };
+    S.allVersion++;
+    saveSoon();
+  }
   function toggleHidden(email) {
     var on = !isHidden(email);
     editPerson(email, function (p) { p.hidden = on; });
@@ -599,6 +620,15 @@
   function deleteOne(email) {
     var c = contactOf(email), name = displayName(c);
     if (FAMILY.indexOf(email) >= 0) { toast("Family mailboxes can't be deleted from here"); return; }
+    if (isLocal(email)) {
+      confirmBox("Delete " + name + "?", ["Their card is removed from your contacts for good."], "Delete").then(function (yes) {
+        if (!yes) return;
+        forgetLocal(email);
+        decorate(true);
+        toast("Deleted " + name);
+      });
+      return;
+    }
     confirmBox("Delete " + name + "?", [
       name !== email ? name + " (" + email + ") is removed from Mailflare for good, with their card and photo." : email + " is removed from Mailflare for good, with their card and photo.",
       "Your email with them isn't touched."
@@ -826,10 +856,11 @@
     email = lc(email);
     var target = mergedInto(email);
     if (target) email = target;
+    var local = !isNew && isLocal(email); // a contact without an email, kept only in Drive
     var c = contactOf(email);
     var s = sheet(isNew ? "New contact" : displayName(c), { action: "Save", wide: false, onAction: function () { save(); } });
     s.body.appendChild(h("div", { class: "mfc-status", style: "text-align:center", text: "Loading…" }));
-    var base = isNew ? Promise.resolve({ contact: {}, details: {} }) : fetchDetails(email);
+    var base = isNew || local ? Promise.resolve({ contact: {}, details: {} }) : fetchDetails(email);
     base.then(function (info) {
       var p = person(email) || {};
       var imported = info.details || {};
@@ -845,7 +876,7 @@
         birthday: stored.birthday != null ? stored.birthday : imported.birthday || "",
         note: stored.note != null ? stored.note : imported.note || ""
       };
-      var state = { primary: isNew ? "" : email, favorite: !!p.favorite, hidden: !!p.hidden, groups: (p.groups || []).slice() };
+      var state = { primary: isNew || local ? "" : email, favorite: !!p.favorite, hidden: !!p.hidden, groups: (p.groups || []).slice() };
       draw(card, state);
     });
 
@@ -871,17 +902,18 @@
 
       var nameIn = h("input", { value: card.name, placeholder: "Name", maxlength: "100", autocomplete: "off", "aria-label": "Name" });
       nameIn.addEventListener("input", function () { card.name = nameIn.value; s.title.textContent = nameIn.value || "New contact"; });
-      var primaryIn = isNew ? h("input", { type: "email", value: state.primary, placeholder: "name@example.com", "aria-label": "Email" }) : null;
+      var askEmail = isNew || local;
+      var primaryIn = askEmail ? h("input", { type: "email", value: state.primary, placeholder: local ? "Add an email (optional)" : "name@example.com", "aria-label": "Email" }) : null;
       if (primaryIn) primaryIn.addEventListener("input", function () { state.primary = lc(primaryIn.value); });
       s.body.appendChild(h("div", { class: "mfc-group" },
         field("Name", nameIn),
-        isNew ? field("Email", primaryIn) : null,
+        askEmail ? field("Email", primaryIn) : null,
         field("Company", input(card, "organization", "Company")),
         field("Job title", input(card, "title", "Job title"))));
 
       // emails
       var eg = h("div", { class: "mfc-group" }, h("div", { class: "cap", text: "Email" }));
-      if (!isNew) eg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "lbl", text: "main" }), h("span", { class: "ro", text: state.primary })));
+      if (!askEmail) eg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "lbl", text: "main" }), h("span", { class: "ro", text: state.primary })));
       mergedFrom(state.primary).forEach(function (m) {
         eg.appendChild(h("div", { class: "mfc-field" }, h("span", { class: "lbl", text: "merged" }), h("span", { class: "ro", text: m }),
           h("button", { type: "button", class: "mfc-ibtn", title: "Unmerge", "aria-label": "Unmerge " + m, onclick: function () {
@@ -952,7 +984,9 @@
         s.body.appendChild(h("div", { class: "mfc-group" }, h("div", { class: "mfc-field" }, h("span", { class: "mfc-row-text", text: "Hide from the list" }),
           h("button", { type: "button", class: "mfc-toggle" + (state.hidden ? " on" : ""), role: "switch", "aria-checked": state.hidden ? "true" : "false", "aria-label": "Hide from the list",
             onclick: function () { state.hidden = !state.hidden; draw(card, state); } }))));
-        s.body.appendChild(h("p", { class: "mfc-note", text: (imported(info0()) ? "Details imported into Mailflare are shown above; your edits are saved in your Mailflare Drive (Contacts folder). " : "Extra details are saved in your Mailflare Drive (Contacts folder). ") + "The name is also saved in Mailflare, so Mail shows it." }));
+        s.body.appendChild(h("p", { class: "mfc-note", text: local
+          ? "This contact has no email, so it's saved only in your Mailflare Drive (Contacts folder). Add an email above and it's saved in Mailflare too, so Mail can suggest it."
+          : (imported(info0()) ? "Details imported into Mailflare are shown above; your edits are saved in your Mailflare Drive (Contacts folder). " : "Extra details are saved in your Mailflare Drive (Contacts folder). ") + "The name is also saved in Mailflare, so Mail shows it." }));
       }
       s.body.appendChild(h("div", { class: "mfc-status", style: "text-align:center" }));
     }
@@ -1002,7 +1036,26 @@
       var card = s.card, state = s.state;
       if (!card) return;
       var primary = lc(state.primary);
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(primary)) { toast("Add an email address first"); return; }
+      if (!EMAIL_RE.test(primary)) {
+        if (primary) { toast("Check the email address"); return; }
+        if (!isNew && !local) { toast("Add an email address first"); return; }
+        // No email: keep the contact in Drive only.
+        var kept = cleanCard(card);
+        if (!kept.name && !kept.phones.length && !kept.organization && !kept.emails.length) { toast("Add a name or phone number first"); return; }
+        if (kept.emails.length) { state.primary = kept.emails[0]; return save(); } // an email was added lower down: use it
+        var key = local ? email : newLocalKey();
+        editPerson(key, function (p) {
+          p.card = kept;
+          p.favorite = state.favorite;
+          p.hidden = state.hidden;
+          p.groups = state.groups.filter(function (g) { return S.doc.groups[g] && !S.doc.groups[g].deleted; });
+        });
+        S.allVersion++;
+        s.close();
+        toast((isNew ? "Contact added" : "Contact saved") + (state.pendingPhoto ? ". Add an email to give it a photo." : ""));
+        decorate(true);
+        return;
+      }
       var clean = cleanCard(card);
       clean.emails = clean.emails.filter(function (e) { return e !== primary; });
       s.action.disabled = true;
@@ -1025,6 +1078,7 @@
           p.groups = state.groups.filter(function (g) { return S.doc.groups[g] && !S.doc.groups[g].deleted; });
         });
         delete S.detailCache[primary];
+        if (local) forgetLocal(email); // it has an email now, so it lives in Mailflare under that address
         var pending = state.pendingPhoto;
         if (pending) uploadAvatar(primary, pending.files).catch(function () { toast("The contact was saved, but its photo wasn't. Try again from the card."); });
         refreshMailflareList();
@@ -1200,7 +1254,8 @@
   function duplicates() {
     var byName = {};
     everyone().forEach(function (c) {
-      if (mergedInto(c.email) || isHidden(c.email)) return;
+      // Merging needs an address to keep, so contacts without an email stay out of it.
+      if (isLocal(c.email) || mergedInto(c.email) || isHidden(c.email)) return;
       var n = normName(displayName(c));
       if (n.length < 3 || n.indexOf("@") >= 0) return;
       (byName[n] = byName[n] || []).push(c);
@@ -1336,6 +1391,7 @@
       function worker() {
         if (i >= emails.length) return Promise.resolve();
         var e = emails[i++];
+        if (isLocal(e)) { S.doc.people[e] = { hidden: true, deletedAt: now(), updated: now() }; deleted++; return worker(); }
         var known = S.byEmail[e];
         var check = known ? Promise.resolve(known) : api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: e }).toString()).then(function (r) { return r.contact || {}; }).catch(function () { return {}; });
         return check.then(function (c) {
@@ -1432,6 +1488,89 @@
     }
     return cards;
   }
+  /**
+   * Reads one vCard (2.1, 3.0 or 4.0) into the card shape this file saves: name, emails, phones, addresses, company,
+   * job title, birthday, note. Used for cards with no email, which Mailflare's importer can't take.
+   */
+  function vUnesc(s) { return String(s).replace(/\\n/gi, "\n").replace(/\\([,;:\\])/g, "$1"); }
+  function vSplit(s, sep) {
+    var out = [], cur = "";
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] === "\\" && i + 1 < s.length) { cur += s[i] + s[i + 1]; i++; continue; }
+      if (s[i] === sep) { out.push(cur); cur = ""; continue; }
+      cur += s[i];
+    }
+    out.push(cur);
+    return out;
+  }
+  function decodeQP(s) {
+    s = s.replace(/=\r?\n/g, "");
+    var bytes = [];
+    for (var i = 0; i < s.length; i++) {
+      if (s[i] === "=" && /^[0-9A-F]{2}$/i.test(s.substr(i + 1, 2))) { bytes.push(parseInt(s.substr(i + 1, 2), 16)); i += 2; }
+      else bytes.push(s.charCodeAt(i) & 0xFF);
+    }
+    try { return new TextDecoder("utf-8").decode(new Uint8Array(bytes)); } catch (e) { return s; }
+  }
+  function parseVcard(text) {
+    // vCard 2.1 quoted-printable values continue onto the next line after a trailing "=": join those first.
+    var raw = [];
+    String(text).split(/\r?\n/).forEach(function (line) {
+      var prev = raw.length ? raw[raw.length - 1] : null;
+      if (prev != null && /QUOTED-PRINTABLE/i.test(prev.slice(0, prev.indexOf(":") + 1)) && /=$/.test(prev)) raw[raw.length - 1] = prev.slice(0, -1) + line;
+      else raw.push(line);
+    });
+    var card = { name: "", emails: [], phones: [], addresses: [], organization: "", title: "", birthday: "", note: "" };
+    var n = null;
+    raw.forEach(function (line) {
+      var colon = -1, inQuote = false;
+      for (var i = 0; i < line.length; i++) { if (line[i] === '"') inQuote = !inQuote; else if (line[i] === ":" && !inQuote) { colon = i; break; } }
+      if (colon < 0) return;
+      var head = line.slice(0, colon).replace(/^item\d+\./i, ""), value = line.slice(colon + 1);
+      var params = head.split(";"), prop = params.shift().toUpperCase();
+      var paramText = params.join(";").toUpperCase();
+      if (/QUOTED-PRINTABLE/.test(paramText)) value = decodeQP(value);
+      var types = [];
+      params.forEach(function (p) {
+        var kv = p.split("=");
+        if (kv.length === 1) types.push(kv[0].toLowerCase());
+        else if (kv[0].toUpperCase() === "TYPE") kv[1].replace(/"/g, "").split(",").forEach(function (t) { types.push(t.toLowerCase()); });
+      });
+      function typeOf(allowed, fallback) {
+        for (var k = 0; k < types.length; k++) {
+          if (types[k] === "cell") return allowed.indexOf("mobile") >= 0 ? "mobile" : fallback;
+          if (allowed.indexOf(types[k]) >= 0) return types[k];
+        }
+        return fallback;
+      }
+      if (prop === "FN") card.name = vUnesc(value).trim();
+      else if (prop === "N") n = vSplit(value, ";").map(function (x) { return vUnesc(x).trim(); });
+      else if (prop === "EMAIL") { var em = lc(vUnesc(value)); if (em) card.emails.push(em); }
+      else if (prop === "TEL") { var tel = vUnesc(value).replace(/^tel:/i, "").trim(); if (tel) card.phones.push({ type: typeOf(PHONE_TYPES, "mobile"), value: tel }); }
+      else if (prop === "ADR") {
+        var a = vSplit(value, ";").map(function (x) { return vUnesc(x).replace(/\n/g, ", ").trim(); });
+        // PO box; extended; street; city; region; postal code; country
+        var cityLine = [a[3], [a[4], a[5]].filter(Boolean).join(" ")].filter(Boolean).join(", ");
+        var formatted = [a[0], a[1], a[2], cityLine, a[6]].filter(Boolean).join("\n");
+        if (formatted) card.addresses.push({ type: typeOf(ADDR_TYPES, "home"), formatted: formatted });
+      }
+      else if (prop === "ORG") card.organization = vSplit(value, ";").map(vUnesc).filter(Boolean).join(", ").trim();
+      else if (prop === "TITLE") card.title = vUnesc(value).trim();
+      else if (prop === "NOTE") card.note = vUnesc(value).trim();
+      else if (prop === "BDAY") {
+        var b = value.trim(), m;
+        if ((m = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(b))) card.birthday = m[1] + "-" + m[2] + "-" + m[3];
+        else if ((m = /^--(\d{2})-?(\d{2})/.exec(b))) card.birthday = "--" + m[1] + "-" + m[2];
+      }
+    });
+    if (!card.name && n) card.name = [n[3], n[1], n[2], n[0], n[4]].filter(Boolean).join(" ").trim();
+    return card;
+  }
+  /** Same person, same phones: used so importing the same file twice doesn't add no-email contacts twice. */
+  function localKeyOf(card) {
+    var phones = (card.phones || []).map(function (p) { return String(p.value).replace(/\D/g, "").slice(-10); }).filter(Boolean).sort();
+    return normName(card.name) + "|" + lc(card.organization) + "|" + phones.join(",");
+  }
   function importVcf() {
     var inp = h("input", { type: "file", accept: ".vcf,text/vcard,text/x-vcard", style: "display:none" });
     inp.addEventListener("change", function () {
@@ -1442,14 +1581,41 @@
       f.text().then(function (text) {
         var cards = splitCards(text);
         if (!cards.length) { toast("No contacts found in that file"); return; }
-        var batches = [], cur = [], size = 0;
+        // Mailflare's importer only takes contacts with an email. The rest are kept here, in Drive.
+        var withEmail = [], noEmail = [];
         cards.forEach(function (c) {
+          var parsed = parseVcard(c);
+          if (parsed.emails.some(function (e) { return EMAIL_RE.test(e); })) withEmail.push(c);
+          else noEmail.push(parsed);
+        });
+        var totals = { created: 0, updated: 0, unchanged: 0, noEmail: 0, local: 0, localSame: 0 }, done = 0;
+        toast("Importing " + cards.length + " contacts…");
+
+        var known = {};
+        for (var k in S.doc.people) {
+          var pp = S.doc.people[k];
+          if (isLocal(k) && pp && pp.card && !pp.deletedAt) known[localKeyOf(pp.card)] = k;
+        }
+        noEmail.forEach(function (parsed) {
+          var clean = cleanCard(parsed);
+          clean.emails = [];
+          if (!clean.name && !clean.phones.length && !clean.organization && !clean.addresses.length) return; // an empty card
+          var sig = localKeyOf(clean);
+          if (known[sig]) { totals.localSame++; return; }
+          var key = newLocalKey();
+          known[sig] = key;
+          S.doc.people[key] = { card: clean, updated: now() };
+          totals.local++;
+        });
+        if (totals.local) { S.allVersion++; saveSoon(); decorate(true); }
+        done = noEmail.length;
+
+        var batches = [], cur = [], size = 0;
+        withEmail.forEach(function (c) {
           if (cur.length >= 100 || size + c.length > 800 * 1024) { batches.push(cur); cur = []; size = 0; }
           cur.push({ vcard: c, hasPhoto: false }); size += c.length + 40;
         });
         if (cur.length) batches.push(cur);
-        var totals = { created: 0, updated: 0, unchanged: 0, noEmail: 0 }, done = 0;
-        toast("Importing " + cards.length + " contacts…");
         return batches.reduce(function (p, items) {
           return p.then(function () {
             return api("/api/import/contacts", { method: "POST", json: { mailboxId: S.mailbox, format: "vcard", items: items } }).then(function (r) {
@@ -1461,7 +1627,10 @@
         }, Promise.resolve()).then(function () {
           S.detailCache = {};
           refreshMailflareList();
-          toast("Imported: " + totals.created + " new, " + totals.updated + " updated" + (totals.noEmail ? ", " + totals.noEmail + " without an email skipped" : ""));
+          var added = totals.created + totals.local, same = totals.unchanged + totals.localSame;
+          toast("Imported: " + added + " new, " + totals.updated + " updated" + (same ? ", " + same + " already here" : "") +
+            (totals.local ? " (" + totals.local + " without an email, saved in Drive)" : "") +
+            (totals.noEmail ? ". " + totals.noEmail + " couldn't be read" : ""));
         });
       }).catch(function (err) {
         toast(err && err.status === 404 ? "Only the mailbox owner can import contacts" : "Import stopped: " + ((err && err.message) || "try again"));
@@ -1479,11 +1648,12 @@
     return out.join("\r\n");
   }
   function toVcard(c, card) {
+    var local = isLocal(c.email);
     var name = card.name || c.displayName || "";
-    var lines = ["BEGIN:VCARD", "VERSION:3.0", "FN:" + vEsc(name || c.email)];
+    var lines = ["BEGIN:VCARD", "VERSION:3.0", "FN:" + vEsc(name || (local ? displayName(c) : c.email))];
     var parts = name.split(" ");
     lines.push("N:" + vEsc(parts.length > 1 ? parts.slice(-1)[0] : name) + ";" + vEsc(parts.length > 1 ? parts.slice(0, -1).join(" ") : "") + ";;;");
-    lines.push("EMAIL;TYPE=INTERNET,PREF:" + c.email);
+    if (!local) lines.push("EMAIL;TYPE=INTERNET,PREF:" + c.email);
     (card.emails || []).forEach(function (e) { if (lc(e) !== c.email) lines.push("EMAIL;TYPE=INTERNET:" + e); });
     mergedFrom(c.email).forEach(function (e) { if ((card.emails || []).indexOf(e) < 0) lines.push("EMAIL;TYPE=INTERNET:" + e); });
     (card.phones || []).forEach(function (p) { lines.push("TEL;TYPE=" + String(p.type || "voice").toUpperCase().replace(/[^A-Z]/g, "") + ":" + vEsc(p.value)); });
@@ -1504,7 +1674,7 @@
     return allContacts().then(function (all) {
       var seen = {};
       var people = all.list.concat(everyone()).filter(function (c) {
-        if (seen[c.email] || c.missing) return false;
+        if (seen[c.email] || (c.missing && !isLocal(c.email))) return false;
         seen[c.email] = 1;
         return !mergedInto(c.email) && (backup === true || S.showHidden || !isHidden(c.email));
       });
@@ -1579,6 +1749,7 @@
       setStatus("Favorites and groups couldn't load. Reload to try again.");
     });
   }
-  window.__mfc = { S: S, openCard: openCard, decorate: decorate, looksAutomated: looksAutomated, splitCards: splitCards, toVcard: toVcard, mergeDoc: mergeDoc };
+  window.__mfc = { S: S, openCard: openCard, decorate: decorate, looksAutomated: looksAutomated, splitCards: splitCards, toVcard: toVcard, mergeDoc: mergeDoc,
+    parseVcard: parseVcard, importVcf: importVcf, everyone: everyone, displayName: displayName, subtitle: subtitle, duplicates: duplicates };
   start();
 })();
