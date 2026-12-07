@@ -1881,6 +1881,25 @@ const EARTH_SCOPES = [
   ["sleep.readonly", "Sleep"],
   ["settings.readonly", "When your Fitbit Air last synced"]
 ];
+const EARTH_SCOPE_DETAILS = {
+  "activity_and_fitness.readonly": { icon: "walk", tint: "blue", main: true, detail: "Steps today, by the hour and for the last 7 days, plus active minutes" },
+  "health_metrics_and_measurements.readonly": { icon: "heart", tint: "red", detail: "Latest and resting heart rate, today's range, and blood oxygen (SpO₂)" },
+  "sleep.readonly": { icon: "moon", tint: "purple", detail: "How long you slept last night" },
+  "settings.readonly": { icon: "sync", tint: "green", detail: "So your watch can say how fresh the numbers are" }
+};
+// Material icons (24px), drawn in the row's tint like Mailflare's settings lists.
+const EARTH_ICONS = Object.fromEntries(Object.entries({
+  walk: "M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9 7 23h2.1l1.8-8 2.1 2v6h2v-7.5l-2.1-2 .6-3C14.8 12 16.8 13 19 13v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1L6 8.3V13h2V9.6l1.8-.7",
+  heart: "M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z",
+  moon: "M12.34 2.02C6.59 1.82 2 6.42 2 12c0 5.52 4.48 10 10 10 3.71 0 6.93-2.02 8.66-5.02-7.51-.25-12.09-8.43-8.32-14.96z",
+  sync: "M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z",
+  watch: "M20 12c0-2.54-1.19-4.81-3.04-6.27L16 0H8l-.95 5.73C5.19 7.19 4 9.45 4 12s1.19 4.81 3.05 6.27L8 24h8l.96-5.73C18.81 16.81 20 14.54 20 12zM6 12c0-3.31 2.69-6 6-6s6 2.69 6 6-2.69 6-6 6-6-2.69-6-6z",
+  lock: "M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z",
+  block: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zM4 12c0-4.42 3.58-8 8-8 1.85 0 3.55.63 4.9 1.69L5.69 16.9C4.63 15.55 4 13.85 4 12zm8 8c-1.85 0-3.55-.63-4.9-1.69L18.31 7.1C19.37 8.45 20 10.15 20 12c0 4.42-3.58 8-8 8z",
+  check: "M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z",
+  tick: "M9 16.17 4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z",
+  link: "M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z"
+}).map(([k, d]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${d}"/></svg>`]));
 const EARTH_REQUIRED_SCOPE = EARTH_SCOPE_BASE + "activity_and_fitness.readonly";
 const EARTH_COOKIE = "__Host-earth-oauth";
 const EARTH_STATE_TTL_S = 600;
@@ -2074,16 +2093,32 @@ async function earthPage(o, status = 200, cookie) {
     if (o.error) body += `<p class="err">${earthEsc(o.error)}</p>`;
     if (o.notice === "connected") body += `<p class="ok">Fitbit connected. Copy your Earth link into the Pebble app.</p>`;
     if (o.notice === "disconnected") body += `<p class="ok">Fitbit disconnected. Earth can't read your data any more.</p>`;
-    body += `<p class="disclose"><b>What Earth reads:</b> your Fitbit steps, active minutes, heart rate, blood oxygen, sleep and last sync time, from Google, so your Pebble can show them. The data goes only to your own phone and watch. The Worker keeps your Google sign-in (encrypted) and nothing else; it isn't shared with anyone. <a href="https://${EARTH_HOST}/privacy">Privacy policy</a> · <a href="https://${EARTH_HOST}/terms">Terms</a></p>`;
     if (st.expired) body += `<p class="err">Google ended Earth's sign-in. Connect again to keep your watch updating.</p>`;
     if (st.connected) {
-      body += `<h2>Connected</h2><p class="sub">Since <time data-ts="${Number(st.connectedAt) || 0}"></time>${st.lastUsedAt ? ` · last used <time data-ts="${Number(st.lastUsedAt)}"></time>` : ""}</p><ul>`;
-      for (const [s, label] of EARTH_SCOPES) body += `<li class="${granted.has(EARTH_SCOPE_BASE + s) ? "y" : "n"}">${earthEsc(label)}${granted.has(EARTH_SCOPE_BASE + s) ? "" : " (not allowed)"}</li>`;
-      body += `</ul>`;
+      body += `<div class="status"><span class="ic ok">${EARTH_ICONS.check}</span><div><b>Connected to Google</b><span>Since <time data-ts="${Number(st.connectedAt) || 0}"></time>${st.lastUsedAt ? ` · last used <time data-ts="${Number(st.lastUsedAt)}"></time>` : ""}</span></div></div>`;
+    }
+    // What Earth reads: one row per Google permission, with its state once connected.
+    body += `<section class="group"><div class="ghead"><h2>What Earth reads</h2><span>Read-only, from Google, only for your watch</span></div><div class="list">`;
+    for (const [s, label] of EARTH_SCOPES) {
+      const d = EARTH_SCOPE_DETAILS[s];
+      const on = granted.has(EARTH_SCOPE_BASE + s);
+      const chip = !st.connected ? (d.main ? `<span class="chip main">Main card</span>` : `<span class="chip">Optional</span>`)
+        : on ? `<span class="chip yes">${EARTH_ICONS.tick}Allowed</span>` : `<span class="chip no">Not allowed</span>`;
+      body += `<div class="item"><span class="ic ${d.tint}">${EARTH_ICONS[d.icon]}</span><div class="txt"><b>${earthEsc(label)}</b><span>${earthEsc(d.detail)}</span></div>${chip}</div>`;
+    }
+    body += `</div></section>`;
+    // Where it goes
+    body += `<section class="group"><div class="ghead"><h2>Where it goes</h2><span>Your numbers never sit on a server</span></div><div class="list">
+<div class="item"><span class="ic blue">${EARTH_ICONS.watch}</span><div class="txt"><b>Your phone and watch</b><span>Today's numbers, fetched fresh from Google and drawn on your Pebble</span></div><span class="chip yes">Only here</span></div>
+<div class="item"><span class="ic teal">${EARTH_ICONS.lock}</span><div class="txt"><b>Earth's sign-in server</b><span>Your Google sign-in, encrypted. No health data</span></div><span class="chip">Encrypted</span></div>
+<div class="item"><span class="ic red">${EARTH_ICONS.block}</span><div class="txt"><b>Never</b><span>Sold, shared, used for ads or to train AI</span></div><span class="chip no">Never</span></div>
+</div><div class="links"><a href="https://${EARTH_HOST}/privacy">Privacy policy</a><a href="https://${EARTH_HOST}/terms">Terms</a><a href="https://${EARTH_HOST}/">About Earth</a></div></section>`;
+    if (st.connected) {
       if (!granted.has(EARTH_REQUIRED_SCOPE)) body += `<p class="err">Steps weren't allowed, so Earth's main card stays empty. Connect again and tick Steps.</p>`;
       if (o.link) {
-        body += `<h2>Your Earth link</h2><p class="sub">Pebble app → Earth → Settings → Earth link. It's private: anyone with it can read your Fitbit data.</p>
-<div class="row"><input id="link" readonly value="${earthEsc(o.link)}"><button class="btn" id="copy" type="button">Copy</button></div>`;
+        body += `<section class="group"><div class="ghead"><h2>Your Earth link</h2><span>Pebble app → Earth → Settings → Earth link</span></div>
+<div class="linkbox"><span class="ic blue">${EARTH_ICONS.link}</span><input id="link" readonly value="${earthEsc(o.link)}" aria-label="Your Earth link"><button class="btn" id="copy" type="button">Copy</button></div>
+<p class="hint">Private to you, like a password: anyone with it can read your Fitbit data.</p></section>`;
       } else {
         body += `<p class="err">The Earth link needs WORKER_ORIGIN and PINS_SECRET on the Worker.</p>`;
       }
@@ -2109,7 +2144,37 @@ h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:20px 0 4px; }
 .row { display:flex; gap:8px; } .row input { flex:1; min-width:0; height:40px; border-radius:12px; border:1px solid var(--border); background:var(--bg); color:var(--fg); padding:0 12px; font:13px ui-monospace, monospace; }
 .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:20px; } form { margin:0; }
 ul { list-style:none; padding:0; margin:8px 0; } li { padding:2px 0; } li.y::before { content:"✓ "; color:var(--ok); } li.n { color:var(--sub); } li.n::before { content:"– "; }
-.ok { color:var(--ok); font-weight:600; } .err { color:var(--err); font-weight:600; } .disclose { font-size:13px; color:var(--sub); background:var(--bg); border-radius:14px; padding:10px 12px; }
+.ok { color:var(--ok); font-weight:600; } .err { color:var(--err); font-weight:600; }
+/* Mailflare-style grouped lists */
+:root { --row:#fff; --rowh:#f2f6fc; --list:#eef3fb;
+  --t-blue:#d3e3fd; --c-blue:#0b57d0; --t-red:#fce8e6; --c-red:#c5221f; --t-purple:#eaddff; --c-purple:#6b3fd4;
+  --t-green:#c4eed0; --c-green:#137333; --t-teal:#c2e7ff; --c-teal:#00639b; --t-gray:#e9eef6; --c-gray:#444746; }
+@media (prefers-color-scheme: dark) { :root { --row:#2f3033; --rowh:#35363a; --list:#202124;
+  --t-blue:#0842a0; --c-blue:#d3e3fd; --t-red:#8c1d18; --c-red:#ffdad6; --t-purple:#4a2a99; --c-purple:#eaddff;
+  --t-green:#0f5223; --c-green:#c4eed0; --t-teal:#004a77; --c-teal:#c2e7ff; --t-gray:#3c4043; --c-gray:#c4c7c5; } }
+.group { margin-top:22px; }
+.ghead { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 4px 10px; }
+.ghead h2 { margin:0; font-size:15px; font-weight:600; letter-spacing:-.005em; } .ghead span { color:var(--sub); font-size:12.5px; }
+.list { background:var(--list); border-radius:20px; padding:4px; display:grid; gap:2px; }
+.item { display:flex; align-items:center; gap:14px; background:var(--row); padding:12px 14px; border-radius:6px; transition:background .15s; }
+.item:first-child { border-radius:16px 16px 6px 6px; } .item:last-child { border-radius:6px 6px 16px 16px; } .item:only-child { border-radius:16px; }
+.item:hover { background:var(--rowh); }
+.ic { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; flex:none; }
+.ic svg { width:22px; height:22px; }
+.ic.blue { background:var(--t-blue); color:var(--c-blue); } .ic.red { background:var(--t-red); color:var(--c-red); }
+.ic.purple { background:var(--t-purple); color:var(--c-purple); } .ic.green, .ic.ok { background:var(--t-green); color:var(--c-green); }
+.ic.teal { background:var(--t-teal); color:var(--c-teal); }
+.txt { flex:1; min-width:0; } .txt b { display:block; font-weight:600; font-size:14.5px; } .txt span { display:block; color:var(--sub); font-size:13px; line-height:1.4; margin-top:1px; }
+.chip { flex:none; display:inline-flex; align-items:center; gap:4px; height:26px; padding:0 10px; border-radius:8px; font-size:12px; font-weight:600; background:var(--t-gray); color:var(--c-gray); white-space:nowrap; }
+.chip svg { width:15px; height:15px; } .chip.yes, .chip.main { background:var(--t-green); color:var(--c-green); } .chip.main { background:var(--t-blue); color:var(--c-blue); }
+.chip.no { background:var(--t-red); color:var(--c-red); }
+.status { display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:18px; background:var(--t-green); color:var(--c-green); margin-top:4px; }
+.status b { display:block; font-weight:600; } .status span { font-size:13px; opacity:.9; } .status .ic { background:transparent; width:28px; height:28px; } .status .ic svg { width:26px; height:26px; }
+.links { display:flex; gap:16px; flex-wrap:wrap; margin:12px 6px 0; font-size:13px; } .links a { color:var(--primary); text-decoration:none; font-weight:500; } .links a:hover { text-decoration:underline; }
+.linkbox { display:flex; align-items:center; gap:10px; background:var(--list); border-radius:20px; padding:8px 8px 8px 10px; }
+.linkbox input { flex:1; min-width:0; height:40px; border:0; border-radius:12px; background:var(--row); color:var(--fg); padding:0 12px; font:13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+.hint { color:var(--sub); font-size:12.5px; margin:8px 6px 0; }
+@media (max-width:480px) { main { padding:12px 8px 40px; } .card { padding:18px 14px; border-radius:22px; } .item { gap:12px; padding:12px 10px; } .chip { padding:0 8px; } .ic { width:36px; height:36px; } }
 </style></head><body><main><div class="card"><div class="title"><img src="https://${EARTH_HOST}/icon.png" alt="" width="52" height="52"><div><h1>Earth</h1><p class="sub">Fitbit Air on your Pebble</p></div></div>${body}</div></main>
 <script nonce="${nonce}">
 document.querySelectorAll("time[data-ts]").forEach(function (t) { var n = +t.dataset.ts; t.textContent = n ? new Date(n).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—"; });
