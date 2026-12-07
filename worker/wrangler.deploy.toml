@@ -45,6 +45,15 @@ class_name = "ClockStore"
 tag = "clock-v1"
 new_sqlite_classes = ["ClockStore"]
 
+# Holds each mail notification's ntfy copy for a minute; sent only if no Chrome device showed the email (CHROME_FIRST).
+[[durable_objects.bindings]]
+name = "MAIL_NOTIFY"
+class_name = "MailNotify"
+
+[[migrations]]
+tag = "mail-notify-v1"
+new_sqlite_classes = ["MailNotify"]
+
 # Mail that Mailflare can't take right now waits here; the cron job delivers it as soon as Mailflare answers.
 [[kv_namespaces]]
 binding = "MAIL_QUEUE"
@@ -63,6 +72,9 @@ MAILFLARE_URL = "https://mail.williamsfyi.com"   # williamsfyi.com itself serves
 # a verified destination address in Email Routing. The original still reaches Mailflare from the queue.
 BACKUP_FORWARD_TO = "you@example.com"
 BACKUP_FOR = "you@example.com"
+# Mail notifications come from Chrome for these people; ntfy is sent only if no Chrome device showed the email
+# within a minute. Everyone else keeps instant ntfy notifications.
+CHROME_FIRST = "you@example.com"
 NTFY_URL = "https://ntfy.williamsfyi.com"            # your ntfy server on the VPS (https only)
 NTFY_TOPIC = "mail-chris"
 WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point

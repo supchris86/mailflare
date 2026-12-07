@@ -658,6 +658,19 @@ export default {
 // ---------------------------------------------------------------------------------------------
 
 async function handleAppHost(request, env, url) {
+  if (url.pathname === "/pwa-seen") {
+    const user = await verifyAppUser(request, env);
+    if (!user) return deny();
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    if (request.headers.get("Origin") !== APP_ORIGIN) return forbidden();
+    if ((request.headers.get("Sec-Fetch-Site") || "same-origin") !== "same-origin") return forbidden();
+    const emailId = url.searchParams.get("id") || "";
+    if (!EMAIL_ID_RE.test(emailId)) return badRequest();
+    const route = getFamilyRoute(env, user);
+    if (!route || !env.MAIL_NOTIFY) return json({ ok: true });
+    return env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address))
+      .fetch("https://mail-notify/seen", { method: "POST", body: JSON.stringify({ emailId }) });
+  }
   if (url.pathname === "/load-more" || url.pathname === "/pwa-action" || url.pathname === "/pwa-find") {
     const user = await verifyAppUser(request, env);
     if (!user) return deny();
@@ -1257,6 +1270,11 @@ const SW_PATCH = [
   "    var timeout = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 5000); });",
   "    return Promise.race([lookup, timeout]);",
   "  }",
+  "  // Tells the Worker this email reached Chrome, so its ntfy copy (the fallback) isn't sent.",
+  "  function reportSeen(emailId) {",
+  "    if (!emailId) return Promise.resolve();",
+  "    return fetch('/pwa-seen?id=' + encodeURIComponent(emailId), { method: 'POST', credentials: 'same-origin' }).catch(function () {});",
+  "  }",
   "  reg.showNotification = function (title, options) {",
   "    options = options || {};",
   "    if (options.actions) return show(title, options);",
@@ -1268,7 +1286,7 @@ const SW_PATCH = [
   "        var data = Object.assign({}, options.data, { url: '/inbox/' + emailId });",
   "        options = Object.assign({}, options, { data: data, actions: actions });",
   "      }",
-  "      return show(title, options);",
+  "      return Promise.all([show(title, options), reportSeen(emailId)]);",
   "    });",
   "  };",
   "  function isOurs(event) { return !!(event && event.action && event.action.indexOf('mf-') === 0); }",
@@ -1285,6 +1303,18 @@ const SW_PATCH = [
   "    });",
   "  }",
   "  var add = self.addEventListener.bind(self);",
+  "  // With Mailflare open on screen, Mailflare shows no notification (the person is looking at the mail):",
+  "  // that still counts as reaching Chrome, so the ntfy fallback stays quiet.",
+  "  add('push', function (event) {",
+  "    var p = {};",
+  "    try { p = (event.data && event.data.json()) || {}; } catch (e) {}",
+  "    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (wins) {",
+  "      if (!wins.some(function (c) { return c.visibilityState === 'visible'; })) return;",
+  "      var opts = { body: p.body, data: { url: p.url || '/inbox' } };",
+  "      var known = emailIdFrom(opts.data);",
+  "      return (known ? Promise.resolve(known) : findEmailId(p.title, opts)).then(reportSeen);",
+  "    }));",
+  "  });",
   "  // Mailflare's own click handler is replaced by the one below.",
   "  self.addEventListener = function (type, listener, options) {",
   "    if (type === 'notificationclick') return;",
@@ -2466,17 +2496,26 @@ async function sendNtfyNotification(message, env, base) {
     }
 
     const seqId = emailId ? seqIdFor(emailId) : null;
+    const ntfyBody = {
+      topic: route.topic,
+      ...(seqId ? { sequence_id: seqId } : {}),
+      title: from,
+      message: preview ? subject + "\n" + preview : subject,
+      priority: ntfyPriority(env),
+      actions
+    };
+    // Chrome first: for these people ntfy is only the fallback. Hold it; if a Chrome device reports showing this
+    // email (/pwa-seen) within the hold, it is never sent.
+    if (emailId && env.MAIL_NOTIFY && chromeFirst(env, route.address)) {
+      const held = await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address))
+        .fetch("https://mail-notify/hold", { method: "POST", body: JSON.stringify({ emailId, body: ntfyBody }) });
+      if (held.ok) return;
+      console.error("Couldn't hold the ntfy notification, sending it now:", held.status);
+    }
     const res = await fetch(ntfy, {
       method: "POST",
       headers: { Authorization: "Bearer " + env.NTFY_TOKEN, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        topic: route.topic,
-        ...(seqId ? { sequence_id: seqId } : {}),
-        title: from,
-        message: preview ? subject + "\n" + preview : subject,
-        priority: ntfyPriority(env),
-        actions
-      })
+      body: JSON.stringify(ntfyBody)
     });
     if (!res.ok) console.error("ntfy push failed:", res.status);
   } catch (err) {
@@ -2537,6 +2576,81 @@ async function getEmailPreview(apiUrl, jmapToken, accountId, emailId) {
     return String(preview).replace(/\s+/g, " ").trim().slice(0, 160);
   } catch {
     return "";
+  }
+}
+
+/** People who get mail notifications from Chrome first, with ntfy only when no Chrome device showed one (CHROME_FIRST). */
+function chromeFirst(env, address) {
+  return String(env.CHROME_FIRST || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean).includes(String(address).toLowerCase());
+}
+
+const MAIL_NOTIFY_HOLD_MS = 60 * 1000;       // how long ntfy waits for a Chrome device to say it showed the email
+const MAIL_NOTIFY_SEEN_MS = 10 * 60 * 1000;  // a "shown" report is remembered this long (it can arrive before the hold)
+
+/**
+ * One per person. Holds a mail notification's ntfy copy for a minute and sends it only if no Chrome device reported
+ * showing that email in the meantime, so Chrome is the main channel and ntfy the fallback.
+ */
+export class MailNotify {
+  constructor(state, env) {
+    this.state = state;
+    this.env = env;
+  }
+
+  async fetch(request) {
+    const op = new URL(request.url).pathname.slice(1);
+    const body = await request.json().catch(() => ({}));
+    const id = String(body.emailId || "");
+    if (!EMAIL_ID_RE.test(id)) return badRequest();
+    const now = Date.now();
+    if (op === "seen") {
+      await this.state.storage.delete("p:" + id);
+      await this.state.storage.put("s:" + id, now);
+      await this.reschedule();
+      return json({ ok: true });
+    }
+    if (op === "hold") {
+      const seen = await this.state.storage.get("s:" + id);
+      if (seen && now - seen < MAIL_NOTIFY_SEEN_MS) return json({ ok: true, skipped: "already shown in Chrome" });
+      await this.state.storage.put("p:" + id, { due: now + MAIL_NOTIFY_HOLD_MS, body: body.body });
+      await this.reschedule();
+      return json({ ok: true, held: true });
+    }
+    return notFound();
+  }
+
+  async reschedule() {
+    const pending = await this.state.storage.list({ prefix: "p:" });
+    const seen = await this.state.storage.list({ prefix: "s:" });
+    let at = Infinity;
+    for (const v of pending.values()) at = Math.min(at, v.due);
+    for (const t of seen.values()) at = Math.min(at, t + MAIL_NOTIFY_SEEN_MS);
+    if (at === Infinity) await this.state.storage.deleteAlarm();
+    else await this.state.storage.setAlarm(Math.max(at, Date.now() + 500));
+  }
+
+  async alarm() {
+    const now = Date.now(), env = this.env, ntfy = ntfyBase(env);
+    for (const [key, v] of await this.state.storage.list({ prefix: "p:" })) {
+      if (v.due > now) continue;
+      await this.state.storage.delete(key);
+      if (!ntfy || !env.NTFY_TOKEN) continue;
+      try {
+        const res = await fetch(ntfy, {
+          method: "POST",
+          headers: { Authorization: "Bearer " + env.NTFY_TOKEN, "Content-Type": "application/json" },
+          body: JSON.stringify(v.body)
+        });
+        if (!res.ok) console.error("ntfy fallback push failed:", res.status);
+        else console.log("No Chrome device showed the email in time; sent it through ntfy");
+      } catch (err) {
+        console.error("ntfy fallback push failed:", err && err.message);
+      }
+    }
+    for (const [key, t] of await this.state.storage.list({ prefix: "s:" })) {
+      if (now - t >= MAIL_NOTIFY_SEEN_MS) await this.state.storage.delete(key);
+    }
+    await this.reschedule();
   }
 }
 

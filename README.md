@@ -54,6 +54,12 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/pwa-action` | mail.williamsfyi.com | POST | Mailflare login + same-origin check |
 | `/sw.js` | mail.williamsfyi.com | GET | Mailflare's service worker with a patch in front: each push notification links to its email (tap or a watch's Open on Phone opens it) and gets Archive / Delete buttons |
 | `/pwa-find` | mail.williamsfyi.com | GET | Mailflare login; tells the service worker which new inbox email a push notification is about |
+| `/pwa-seen` | mail.williamsfyi.com | POST | Mailflare login; the service worker reports a new-mail notification reached Chrome, so its ntfy fallback isn't sent |
+
+**Chrome first, ntfy as the fallback (mail).** For the people in `CHROME_FIRST`, a new email's ntfy notification is
+held for a minute by the `MailNotify` Durable Object (binding `MAIL_NOTIFY`). If any of their Chrome devices shows
+the notification (or has Mailflare open on screen), the service worker reports it through `/pwa-seen` and the ntfy copy
+is never sent; otherwise it goes out after the minute. Everyone else keeps instant ntfy notifications.
 | anything else | mail.williamsfyi.com | any | Mailflare's login; Worker injects the gesture script |
 | `/mail-action` | actions.williamsfyi.com | POST | Per-message signature |
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
