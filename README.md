@@ -59,10 +59,11 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
 | `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
 | `/__app-login` | mail.williamsfyi.com | GET | Mailflare login; hands a sealed, 60-second sign-in to notes / clock |
-| `/tasks-notes`, `/clock`, `/calendar`, `/drive`, `/contacts` | mail.williamsfyi.com | GET | 301 to the app's own host |
+| `/tasks-notes`, `/clock`, `/photos`, `/calendar`, `/drive`, `/contacts` | mail.williamsfyi.com | GET | 301 to the app's own host |
 | everything | calendar. / drive. / contacts.williamsfyi.com | any | That app's Mailflare pages with the app's own login cookie; `/api/*` passed to Mailflare |
 | everything | notes.williamsfyi.com | any | Tasks & Notes; `/api/*` passed to Mailflare with the app's own login cookie |
 | everything | clock.williamsfyi.com | any | Clock (`/clock/api/*`); `/api/*` passed to Mailflare like notes |
+| everything | photos.williamsfyi.com | any | Photos; `/api/*` (Drive) passed to Mailflare like notes |
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
 | `/clock-api`, `/clock-api/pins` | actions.williamsfyi.com | GET, POST | Per-person clock token (from `PINS_SECRET`) |
 | `/ai/v1/models`, `/ai/v1/chat/completions` | actions.williamsfyi.com | GET, POST | `AI_PROXY_SECRET` (Mailflare's AI settings); Gemma 4 26B and Qwen 3.8 27B only |
@@ -149,6 +150,7 @@ Each app lives on its own hostname, the way Gmail, Calendar and Keep do:
 - `contacts.williamsfyi.com`: Mailflare's Contacts
 - `notes.williamsfyi.com`: Tasks & Notes
 - `clock.williamsfyi.com`: Clock
+- `photos.williamsfyi.com`: Photos
 
 A browser lets one site install only one app at its root, so separate hosts are what let each one install as an
 independent app with its own icon, window, service worker and notifications. The apps menu in each one opens the
@@ -249,6 +251,32 @@ phone, a **New Note** button sits bottom-right like Mailflare's Compose button.
 
 The icon is original artwork in `worker/tasks-notes-icons/` (`icon.svg` is the source; the PNGs are rendered from
 it). `tools/build-tasks-notes.mjs` embeds the page and the icons into `WORKER.js`.
+
+## Photos
+
+`photos.williamsfyi.com` is iOS 17's Photos app over Mailflare Drive, with the same header, apps menu and Assistant as
+the other apps. It's right under Inbox in every apps menu. Nothing is copied: every photo and video in your Drive
+(any folder, plus what family members share with you) is the library, and the page reads it through Mailflare's own
+Drive API with your session.
+
+- **Library**: Years, Months and All Photos (newest at the bottom, like iOS), pinch or Ctrl + scroll to zoom the
+  grid, dates from the photo's own EXIF data when it has it.
+- **For You**: Memories (On This Day, busy months, a year in photos, your favorites), Featured Photos, Recently Added.
+- **Albums**: Drive folders that hold photos are the albums. New Album makes a Drive folder; Add to Album moves the
+  photos into it (a Drive file lives in one folder). Shared Albums group what each person shares with you. Media
+  Types (Videos, Screenshots, Animated) and Utilities (Duplicates, Hidden, Recently Deleted).
+- **Recently Deleted** is Drive's trash: Recover puts photos back where they were, Delete removes them for good.
+- **Favorites and Hidden** are saved in Drive (`Photos/Library.json`), so every device agrees.
+- **Viewer**: swipe between photos, swipe down to close, pinch, double-tap or scroll to zoom, filmstrip, Share,
+  Favorite, Info (name, date, size, album, Show in Drive) and Delete; videos play inline. Keys: ← →, F, I, Delete,
+  Esc.
+- **Select**: tap or drag across photos, then Share, Delete, Add to Album, Favorite, Hide or Download.
+- **Import**: from the + menu, an album's menu, or by dropping files on the window (into the `Photos` folder or the
+  open album), with Drive's resumable upload.
+
+Thumbnails are made once in the browser and kept in its cache, so Drive serves each photo in full only when you open
+it. The icon is original artwork in `worker/photos-icons/` (`icon.svg` is the source). The page source is
+`worker/photos.html`; `tools/build-tasks-notes.mjs` embeds it and the icons into `WORKER.js`.
 
 ## Clock
 
