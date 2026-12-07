@@ -2012,7 +2012,17 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
       h("button", { class: "icon-btn back", "aria-label": "Back to notes", onclick: function () { leaveNote(); S.noteId = null; S.view = "list"; render(); } }, icon("left")),
       h("h1", { text: noteTitle(n) }),
       x.sp === "fam" ? h("span", { class: "sub", text: "Family" }) : null,
-      h("button", { class: "btn plain only-mobile", text: "Done", onmousedown: function (e) { e.preventDefault(); }, onclick: function () { ta.blur(); } }),
+      // Done finishes the note: saves it (an empty one is discarded) and goes back to the list, ready for the next.
+      h("button", { class: "btn plain only-mobile", text: "Done", onmousedown: function (e) { e.preventDefault(); }, onclick: function () {
+        ta.blur();
+        var kept = !!(n.text || "").trim();
+        leaveNote();
+        flushAll();
+        if (!kept) S.noteId = null;
+        S.view = "list";
+        render();
+        if (kept) toast("Saved");
+      } }),
       h("button", { class: "icon-btn", "aria-label": "New note", title: "New note", onclick: newNote }, icon("plus"))));
     pane.appendChild(h("div", { class: "note-meta", text: longDate(n.updated || n.created) }));
     pane.appendChild(ta);
