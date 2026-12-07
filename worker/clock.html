@@ -1361,7 +1361,7 @@ button.cell:hover { background: var(--hover); }
   function repeatText(days, long) {
     var d = (days || []).slice().sort();
     if (!d.length) return long ? "Never" : "";
-    if (d.length === 7) return long ? "Every Day" : "every day";
+    if (d.length === 7) return long ? "Daily" : "every day";
     if (d.join() === "1,2,3,4,5") return long ? "Weekdays" : "every weekday";
     if (d.join() === "0,6") return long ? "Weekends" : "every weekend";
     if (d.length === 1) return (long ? "Every " : "every ") + DAYS[d[0]];
@@ -1633,10 +1633,18 @@ button.cell:hover { background: var(--hover); }
         if (existing) body.appendChild(h("div", { class: "group" }, h("button", { class: "cell danger", text: "Delete Alarm", onclick: function () { C.alarms = C.alarms.filter(function (y) { return y.id !== a.id; }); closeSheet(); saveNow(); render(); } })));
       } else if (page === "repeat") {
         body.appendChild(sheetBar("Back", function () { page = "main"; draw(); }, "Repeat", "", null));
+        var CHECK = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>';
+        // Quick choices first: one tap for every day, weekdays, weekends or never.
+        var quick = h("div", { class: "group" });
+        [["Daily", [0, 1, 2, 3, 4, 5, 6]], ["Weekdays", [1, 2, 3, 4, 5]], ["Weekends", [0, 6]], ["Never", []]].forEach(function (q) {
+          var on = a.repeat.slice().sort().join() === q[1].join();
+          quick.appendChild(h("button", { class: "cell", "data-repeat": q[0].toLowerCase(), onclick: function () { a.repeat = q[1].slice(); draw(); } }, h("span", { text: q[0] }), on ? h("span", { class: "check", html: CHECK }) : null));
+        });
+        body.appendChild(quick);
         var g = h("div", { class: "group" });
         DAYS.forEach(function (d, i) {
           var on = a.repeat.indexOf(i) >= 0;
-          g.appendChild(h("button", { class: "cell", onclick: function () { a.repeat = on ? a.repeat.filter(function (x) { return x !== i; }) : a.repeat.concat([i]).sort(); draw(); } }, h("span", { text: "Every " + d }), on ? h("span", { class: "check", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>' }) : null));
+          g.appendChild(h("button", { class: "cell", onclick: function () { a.repeat = on ? a.repeat.filter(function (x) { return x !== i; }) : a.repeat.concat([i]).sort(); draw(); } }, h("span", { text: "Every " + d }), on ? h("span", { class: "check", html: CHECK }) : null));
         });
         body.appendChild(g);
       } else if (page === "label") {
