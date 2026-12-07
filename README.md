@@ -306,8 +306,10 @@ Keys: **1**–**5** switch tabs, **/** searches, **Space** starts and stops the 
 
 **Where it lives.** Each family member's clock is a Cloudflare Durable Object (`ClockStore`, binding `CLOCK` in
 `wrangler.toml`). It wakes itself at the exact time something is due, so alarms and timers ring with the app closed.
-iOS behaviours kept: snooze is 9 minutes, a one-time alarm turns off after it rings, and a ring nobody answers stops
-after 15 minutes. An open Clock page rings too, with its own tones.
+iOS behaviours kept: snooze is 9 minutes and a one-time alarm turns off after it rings. **A ring keeps going until
+Stop or Snooze:** the Object alerts again every 10 seconds, each time as a new notification (the service worker swaps
+between two tags and closes the other), so the phone and the Pebble keep vibrating; a ring nobody answers stops after
+2 hours. An open Clock page rings too, with its own tones, and keeps vibrating until Stop.
 
 **Notifications: Chrome first, ntfy as the fallback.** Clock sends native Web Push (RFC 8291 encryption, VAPID) to
 every browser where you pressed **Turn On** (Clock also asks when you save an alarm, start a timer or set up Bedtime).

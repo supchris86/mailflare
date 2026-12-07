@@ -1403,13 +1403,21 @@ button.cell:hover { background: var(--hover); }
     }); } catch (e) { return 1; }
     return p.notes.length * p.step + p.gap;
   }
+  var buzzing = null;
+  function buzz() { if (navigator.vibrate) try { navigator.vibrate([400, 300, 400, 300, 400]); } catch (e) {} }
   function startRing(name, volume) {
     stopRing();
     var loop = function () { var d = playOnce(name, volume); ringing = setTimeout(loop, Math.max(600, d * 1000)); };
     loop();
-    if (navigator.vibrate) try { navigator.vibrate([400, 300, 400, 300, 400]); } catch (e) {}
+    // Keep vibrating, like the sound, until Stop or Snooze.
+    buzz();
+    buzzing = setInterval(buzz, 2500);
   }
-  function stopRing() { clearTimeout(ringing); ringing = null; }
+  function stopRing() {
+    clearTimeout(ringing); ringing = null;
+    clearInterval(buzzing); buzzing = null;
+    if (navigator.vibrate) try { navigator.vibrate(0); } catch (e) {}
+  }
 
   // ----- ringing: what the Worker says is going off, shown like the iOS alert -----
   var shownRing = null;
