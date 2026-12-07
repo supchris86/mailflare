@@ -39,7 +39,7 @@ const SECTION_APPS = {
   drive: { host: "drive.williamsfyi.com", name: "Drive", description: "Files for the Williams family, in Mailflare.", start: "/drive", paths: ["/drive"] },
   contacts: { host: "contacts.williamsfyi.com", name: "Contacts", description: "The Williams family's contacts, in Mailflare.", start: "/contacts", paths: ["/contacts"] }
 };
-const DEFAULT_MAILFLARE_URL = "https://williamsfyi.com";
+const DEFAULT_MAILFLARE_URL = "https://mail.williamsfyi.com"; // williamsfyi.com itself is the landing page
 
 const STORAGE_THRESHOLD_BYTES = 4_000_000;
 const MAX_RAW_BYTES = 25 * 1024 * 1024;
@@ -419,12 +419,134 @@ async function uploadToStorage(base, secret, raw) {
   if (response.status === 404 || response.status === 405) return null;
   if (!response.ok) throw new Error("Mailflare answered " + response.status + " to the upload request");
 
-  const ticket = await response.json();
+  const ticket = await mailflareJson(response, "Upload request");
   const target = new URL(ticket.url);
   if (target.protocol !== "https:") throw new Error("Storage upload URL must use https");
   const put = await fetch(target.toString(), { method: "PUT", headers: ticket.headers, body: raw });
   if (!put.ok) throw new Error("Storage answered " + put.status);
   return ticket.key;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Delivering mail to Mailflare, and the retry queue that keeps it when Mailflare is down
+// ---------------------------------------------------------------------------------------------
+
+const TOO_LARGE = { tooLarge: true };
+const QUEUE_PREFIX = "mail:";
+const QUEUE_TTL_SECONDS = 30 * 24 * 3600; // a queued email is kept up to 30 days
+const QUEUE_BATCH = 10;                    // emails retried per cron run
+// The cron job runs every minute, but KV's free tier allows ~1,000 lists a day: a small flag (one cheap read) says
+// whether anything is waiting, so the queue is only listed while it holds mail.
+const QUEUE_FLAG = "queue:pending";
+
+/** Reads Mailflare's reply, refusing anything that isn't JSON (a web page means MAILFLARE_URL points elsewhere). */
+async function mailflareJson(response, what) {
+  const type = response.headers.get("Content-Type") || "";
+  if (!type.includes("json")) {
+    const start = (await response.text()).slice(0, 60).replace(/\s+/g, " ");
+    throw new Error(what + ": expected Mailflare's JSON but got " + (type || "no content type") + " (status " + response.status +
+      ', starts "' + start + '"). Check MAILFLARE_URL points at Mailflare.');
+  }
+  return response.json();
+}
+
+/** Posts one email to Mailflare's /api/inbound, signed. Returns Mailflare's decision, or TOO_LARGE. Throws on failure. */
+async function deliverToMailflare(env, base, raw, from, to, headers) {
+  const uploadKey = raw.byteLength > STORAGE_THRESHOLD_BYTES ? await uploadToStorage(base, env.INBOUND_WEBHOOK_SECRET, raw) : null;
+  const post = async (headerMap) => {
+    const timestamp = String(nowSeconds());
+    return fetch(base + "/api/inbound", {
+      method: "POST",
+      headers: {
+        "Content-Type": "message/rfc822",
+        "X-Mailflare-From": from,
+        "X-Mailflare-To": to,
+        "X-Mailflare-Headers": headerMap,
+        "X-Mailflare-Timestamp": timestamp,
+        "X-Mailflare-Signature": await sign(env.INBOUND_WEBHOOK_SECRET, raw, from, to, headerMap, timestamp),
+        ...(uploadKey ? { "X-Mailflare-Upload": uploadKey } : {})
+      },
+      body: uploadKey ? undefined : raw
+    });
+  };
+  let response = await post(headers);
+  if (response.status === 431 || response.status === 494) response = await post("{}");
+  if (response.status === 413) return TOO_LARGE;
+  if (!response.ok) throw new Error("Mailflare answered " + response.status);
+  return mailflareJson(response, "Inbound mail");
+}
+
+/** Keeps an email Mailflare couldn't take. Returns false if it couldn't be kept. */
+async function queueForRetry(env, raw, from, to, headers) {
+  if (!env.MAIL_QUEUE) { console.error("MAIL_QUEUE is not bound: the email can't be kept for retry"); return false; }
+  try {
+    const id = QUEUE_PREFIX + new Date().toISOString() + ":" + crypto.randomUUID();
+    await env.MAIL_QUEUE.put(id, raw, {
+      expirationTtl: QUEUE_TTL_SECONDS,
+      metadata: { from: String(from).slice(0, 320), to: String(to).slice(0, 320), tries: 0 }
+    });
+    await env.MAIL_QUEUE.put(id + ":headers", headers, { expirationTtl: QUEUE_TTL_SECONDS });
+    await env.MAIL_QUEUE.put(QUEUE_FLAG, String(Date.now()), { expirationTtl: QUEUE_TTL_SECONDS });
+    console.warn("Queued an email for " + to + " until Mailflare answers again");
+    return true;
+  } catch (err) {
+    console.error("Couldn't queue the email:", err);
+    return false;
+  }
+}
+
+/** While Mailflare is down, mail for BACKUP_FOR gets a copy at BACKUP_FORWARD_TO (a verified Email Routing address). */
+async function forwardBackupCopy(env, message) {
+  const backup = String(env.BACKUP_FORWARD_TO || "").trim();
+  if (!backup) return;
+  const only = String(env.BACKUP_FOR || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean);
+  if (only.length && !only.includes(String(message.to).toLowerCase())) return;
+  try {
+    await message.forward(backup, new Headers({ "X-Mailflare-Backup": "Mailflare was unavailable; the original is queued for it" }));
+  } catch (err) {
+    console.error("Backup copy failed:", err);
+  }
+}
+
+/** Cron: hands queued emails to Mailflare, oldest first, and sends their notifications. */
+async function retryQueuedMail(env) {
+  if (!env.MAIL_QUEUE || !env.INBOUND_WEBHOOK_SECRET) return;
+  const flag = await env.MAIL_QUEUE.get(QUEUE_FLAG);
+  if (!flag) return;
+  const list = await env.MAIL_QUEUE.list({ prefix: QUEUE_PREFIX, limit: 100 });
+  const keys = list.keys.filter((k) => !k.name.endsWith(":headers")).slice(0, QUEUE_BATCH);
+  if (!keys.length) {
+    // Empty. Clear the flag, unless it was set in the last two minutes (KV listings can lag a fresh write).
+    if (Date.now() - Number(flag) > 120000) await env.MAIL_QUEUE.delete(QUEUE_FLAG);
+    return;
+  }
+  const base = mailflareBase(env);
+  for (const key of keys) {
+    const meta = key.metadata || {};
+    try {
+      const raw = await env.MAIL_QUEUE.get(key.name, "arrayBuffer");
+      if (!raw) continue; // expired between list and get
+      const headers = (await env.MAIL_QUEUE.get(key.name + ":headers")) || "{}";
+      const decision = await deliverToMailflare(env, base, raw, meta.from, meta.to, headers);
+      await env.MAIL_QUEUE.delete(key.name);
+      await env.MAIL_QUEUE.delete(key.name + ":headers");
+      if (decision === TOO_LARGE) { console.error("Queued email for " + meta.to + " was too large for Mailflare; dropped"); continue; }
+      if (decision.action === "reject") { console.warn("Mailflare rejected a queued email for " + meta.to + ": " + (decision.reason || "")); continue; }
+      if (decision.forwardTo || (decision.forwardToAll && decision.forwardToAll.length)) {
+        console.warn("A queued email for " + meta.to + " has a forwarding rule; forwarding only works on live delivery");
+      }
+      console.log("Delivered a queued email for " + meta.to);
+      if (decision.action === "store" && ntfyBase(env)) {
+        let parsed = {};
+        try { parsed = JSON.parse(headers); } catch (e) {}
+        await sendNtfyNotification({ from: meta.from, to: meta.to, headers: new Headers(parsed) }, env, base);
+      }
+    } catch (err) {
+      // Still down: try again next minute. Stop this run so a dead Mailflare isn't hit ten times a minute.
+      console.error("Queued email for " + meta.to + " (waiting since " + key.name.slice(QUEUE_PREFIX.length, QUEUE_PREFIX.length + 19) + "Z) still can't be delivered:", err);
+      return;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -449,39 +571,19 @@ export default {
     let decision;
 
     try {
-      const uploadKey =
-        raw.byteLength > STORAGE_THRESHOLD_BYTES
-          ? await uploadToStorage(base, env.INBOUND_WEBHOOK_SECRET, raw)
-          : null;
-
-      const post = async (headerMap) => {
-        const timestamp = String(nowSeconds());
-        return fetch(base + "/api/inbound", {
-          method: "POST",
-          headers: {
-            "Content-Type": "message/rfc822",
-            "X-Mailflare-From": message.from,
-            "X-Mailflare-To": message.to,
-            "X-Mailflare-Headers": headerMap,
-            "X-Mailflare-Timestamp": timestamp,
-            "X-Mailflare-Signature": await sign(env.INBOUND_WEBHOOK_SECRET, raw, message.from, message.to, headerMap, timestamp),
-            ...(uploadKey ? { "X-Mailflare-Upload": uploadKey } : {})
-          },
-          body: uploadKey ? undefined : raw
-        });
-      };
-
-      let response = await post(headers);
-      if (response.status === 431 || response.status === 494) response = await post("{}");
-      if (response.status === 413) {
+      decision = await deliverToMailflare(env, base, raw, message.from, message.to, headers);
+      if (decision === TOO_LARGE) {
         message.setReject("Message rejected: receiving server says the email is too large. Send a download link instead.");
         return;
       }
-      if (!response.ok) throw new Error("Mailflare answered " + response.status);
-      decision = await response.json();
     } catch (error) {
-      console.error("Relay to Mailflare failed:", error && error.message);
-      throw error;
+      // Mailflare is unreachable or answering wrongly. Never lose the email: keep it in the queue (the cron job
+      // delivers it as soon as Mailflare answers again) and send a readable copy to the backup mailbox meanwhile.
+      console.error("Relay to Mailflare failed, keeping the email for retry:", error);
+      const queued = await queueForRetry(env, raw, message.from, message.to, headers);
+      await forwardBackupCopy(env, message);
+      if (!queued) throw error; // nowhere to keep it: a temporary failure makes the sender try again later
+      return;
     }
 
     if (decision.action === "reject") {
@@ -546,6 +648,7 @@ export default {
 
   // 3. CRON: clear stale notifications (cleanup only, never sends)
   async scheduled(event, env, ctx) {
+    ctx.waitUntil(retryQueuedMail(env));
     ctx.waitUntil(reconcileFamilyInbox(env, 10));
   }
 };
@@ -2311,7 +2414,7 @@ function getJmapAuth(token) {
 async function getJmapSession(base, jmapToken) {
   const res = await fetch(base + "/.well-known/jmap", { headers: { Authorization: getJmapAuth(jmapToken) } });
   if (!res.ok) throw new Error("JMAP session failed: " + res.status);
-  const session = await res.json();
+  const session = await mailflareJson(res, "JMAP session");
   const accountId = session.primaryAccounts?.["urn:ietf:params:jmap:mail"];
   if (!accountId) throw new Error("JMAP session has no mail account");
 
@@ -2331,7 +2434,7 @@ async function jmapCall(apiUrl, jmapToken, methodCalls) {
     body: JSON.stringify({ using: ["urn:ietf:params:jmap:core", "urn:ietf:params:jmap:mail"], methodCalls })
   });
   if (!res.ok) throw new Error("JMAP call failed: " + res.status);
-  return res.json();
+  return mailflareJson(res, "JMAP call");
 }
 
 async function getMailboxes(apiUrl, jmapToken, accountId) {

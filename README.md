@@ -69,7 +69,14 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/ai/v1/models`, `/ai/v1/chat/completions` | actions.williamsfyi.com | GET, POST | `AI_PROXY_SECRET` (Mailflare's AI settings); Gemma 4 26B and Qwen 3.8 27B only |
 
 **`scheduled`** runs every minute and clears or deletes notifications for the 10 newest messages per mailbox
-that were read, moved or trashed.
+that were read, moved or trashed. It also delivers any queued mail (below).
+
+**Mail is never lost.** If Mailflare can't take an email (down, or `MAILFLARE_URL` answering with something that
+isn't Mailflare), the Worker keeps it in the `MAIL_QUEUE` KV namespace for up to 30 days and the cron job hands it to
+Mailflare as soon as it answers again, with its notification. Meanwhile mail for `BACKUP_FOR` is also forwarded to
+`BACKUP_FORWARD_TO` (a verified Email Routing address) so it can be read. Every failure is logged as an error, which
+Workers Issues sends to Discord. Only if the queue itself can't be written does the Worker fall back to a temporary
+failure, so the sender retries.
 
 ## Configuration
 
@@ -77,7 +84,10 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 
 | Variable | Kind | Used for |
 | --- | --- | --- |
-| `MAILFLARE_URL` | plain | Mailflare base URL (https only) |
+| `MAILFLARE_URL` | plain | Mailflare base URL (https only): `https://mail.williamsfyi.com` (the bare domain is the landing page) |
+| `BACKUP_FORWARD_TO` | plain | Optional: verified Email Routing address that gets a copy while Mailflare is down |
+| `BACKUP_FOR` | plain | Optional: comma-separated recipients whose mail is copied to `BACKUP_FORWARD_TO` |
+| `MAIL_QUEUE` | binding | KV namespace holding mail Mailflare couldn't take yet |
 | `NTFY_URL` | plain | ntfy server (https only) |
 | `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
 | `NTFY_PRIORITY` | plain | Optional: 4 (high) or 5 (urgent). Never below 3 (normal, buzzes, the Pebble shows it); lower values are ignored |

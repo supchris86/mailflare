@@ -45,6 +45,11 @@ class_name = "ClockStore"
 tag = "clock-v1"
 new_sqlite_classes = ["ClockStore"]
 
+# Mail that Mailflare can't take right now waits here; the cron job delivers it as soon as Mailflare answers.
+[[kv_namespaces]]
+binding = "MAIL_QUEUE"
+id = "8e25971c27ce495797959529031c9868"   # mailflare-mail-queue
+
 [observability]
 enabled = true
 
@@ -54,6 +59,10 @@ enabled = true
 
 [vars]
 MAILFLARE_URL = "https://mail.williamsfyi.com"   # williamsfyi.com itself serves the landing page
+# While Mailflare is down, mail for BACKUP_FOR (comma-separated) is also forwarded to BACKUP_FORWARD_TO, which must be
+# a verified destination address in Email Routing. The original still reaches Mailflare from the queue.
+BACKUP_FORWARD_TO = "you@example.com"
+BACKUP_FOR = "you@example.com"
 NTFY_URL = "https://ntfy.williamsfyi.com"            # your ntfy server on the VPS (https only)
 NTFY_TOPIC = "mail-chris"
 WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
