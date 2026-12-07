@@ -52,7 +52,8 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | --- | --- | --- | --- |
 | `/load-more` | mail.williamsfyi.com | GET | Mailflare login (`ep_session`, checked with Mailflare); mailbox from the login |
 | `/pwa-action` | mail.williamsfyi.com | POST | Mailflare login + same-origin check |
-| `/sw.js` | mail.williamsfyi.com | GET | Mailflare's service worker with a patch in front: Archive / Delete buttons on push notifications |
+| `/sw.js` | mail.williamsfyi.com | GET | Mailflare's service worker with a patch in front: each push notification links to its email (tap or a watch's Open on Phone opens it) and gets Archive / Delete buttons |
+| `/pwa-find` | mail.williamsfyi.com | GET | Mailflare login; tells the service worker which new inbox email a push notification is about |
 | anything else | mail.williamsfyi.com | any | Mailflare's login; Worker injects the gesture script |
 | `/mail-action` | actions.williamsfyi.com | POST | Per-message signature |
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |

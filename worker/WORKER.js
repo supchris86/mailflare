@@ -658,13 +658,17 @@ export default {
 // ---------------------------------------------------------------------------------------------
 
 async function handleAppHost(request, env, url) {
-  if (url.pathname === "/load-more" || url.pathname === "/pwa-action") {
+  if (url.pathname === "/load-more" || url.pathname === "/pwa-action" || url.pathname === "/pwa-find") {
     const user = await verifyAppUser(request, env);
     if (!user) return deny();
 
     if (url.pathname === "/load-more") {
       if (request.method !== "GET") return methodNotAllowed("GET");
       return loadMore(env, url, user);
+    }
+    if (url.pathname === "/pwa-find") {
+      if (request.method !== "GET") return methodNotAllowed("GET");
+      return pwaFind(env, url, user);
     }
 
     if (request.method !== "POST") return methodNotAllowed("POST");
@@ -1239,24 +1243,61 @@ const SW_PATCH = [
   "  }",
   "  var reg = self.registration;",
   "  var show = reg.showNotification.bind(reg);",
+  "  function isInboxLink(data) {",
+  "    try { return new URL((data && data.url) || '/inbox', self.location.origin).pathname.replace(/\\/$/, '') === '/inbox'; } catch (e) { return false; }",
+  "  }",
+  "  // Mailflare's new-mail push links to /inbox only: ask the Worker which new email it is (by title and text).",
+  "  function findEmailId(title, options) {",
+  "    if (!isInboxLink(options.data)) return Promise.resolve(null);",
+  "    var hint = (String(title || '') + '\\n' + String(options.body || '')).slice(0, 400);",
+  "    var lookup = fetch('/pwa-find?hint=' + encodeURIComponent(hint), { credentials: 'same-origin' })",
+  "      .then(function (r) { return r.ok ? r.json() : null; })",
+  "      .then(function (j) { var id = j && j.id; return id && /^[A-Za-z0-9_-]{1,128}$/.test(id) ? id : null; })",
+  "      .catch(function () { return null; });",
+  "    var timeout = new Promise(function (resolve) { setTimeout(function () { resolve(null); }, 5000); });",
+  "    return Promise.race([lookup, timeout]);",
+  "  }",
   "  reg.showNotification = function (title, options) {",
   "    options = options || {};",
-  "    if (!options.actions && emailIdFrom(options.data)) {",
-  "      var max = (typeof Notification !== 'undefined' && Notification.maxActions) || 2;",
-  "      var actions = [{ action: 'mf-archive', title: LABELS.archive }, { action: 'mf-delete', title: LABELS.delete }].slice(0, max);",
-  "      options = Object.assign({}, options, { actions: actions });",
-  "    }",
-  "    return show(title, options);",
+  "    if (options.actions) return show(title, options);",
+  "    var known = emailIdFrom(options.data);",
+  "    return (known ? Promise.resolve(known) : findEmailId(title, options)).then(function (emailId) {",
+  "      if (emailId) {",
+  "        var max = (typeof Notification !== 'undefined' && Notification.maxActions) || 2;",
+  "        var actions = [{ action: 'mf-archive', title: LABELS.archive }, { action: 'mf-delete', title: LABELS.delete }].slice(0, max);",
+  "        var data = Object.assign({}, options.data, { url: '/inbox/' + emailId });",
+  "        options = Object.assign({}, options, { data: data, actions: actions });",
+  "      }",
+  "      return show(title, options);",
+  "    });",
   "  };",
   "  function isOurs(event) { return !!(event && event.action && event.action.indexOf('mf-') === 0); }",
+  "  // A tap on the notification (or Open on Phone on a watch) opens its email in the app. Done here rather than",
+  "  // by Mailflare's handler, which fails silently when the open window isn't controlled by this service worker.",
+  "  function openApp(target) {",
+  "    return self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (wins) {",
+  "      var win = wins.filter(function (c) { return c.url.indexOf(self.location.origin) === 0; })[0];",
+  "      if (!win) return self.clients.openWindow(target);",
+  "      return win.focus()",
+  "        .then(function (focused) { return (focused || win).navigate(target); })",
+  "        .then(function (navigated) { if (!navigated) return self.clients.openWindow(target); })",
+  "        .catch(function () { return self.clients.openWindow(target); });",
+  "    });",
+  "  }",
   "  var add = self.addEventListener.bind(self);",
-  "  // Mailflare's own click handler opens the app; skip it when one of our buttons was pressed.",
+  "  // Mailflare's own click handler is replaced by the one below.",
   "  self.addEventListener = function (type, listener, options) {",
-  "    if (type !== 'notificationclick' || typeof listener !== 'function') return add(type, listener, options);",
-  "    return add(type, function (event) { if (isOurs(event)) return; return listener.call(this, event); }, options);",
+  "    if (type === 'notificationclick') return;",
+  "    return add(type, listener, options);",
   "  };",
   "  add('notificationclick', function (event) {",
-  "    if (!isOurs(event)) return;",
+  "    if (!isOurs(event)) {",
+  "      event.notification.close();",
+  "      var target = new URL((event.notification.data && event.notification.data.url) || '/inbox', self.location.origin);",
+  "      if (target.origin !== self.location.origin) target = new URL('/inbox', self.location.origin);",
+  "      event.waitUntil(openApp(target.href));",
+  "      return;",
+  "    }",
   "    var act = event.action.slice(3);",
   "    var emailId = emailIdFrom(event.notification.data);",
   "    event.notification.close();",
@@ -1305,6 +1346,33 @@ async function loadMore(env, url, user) {
 
   const emails = data.methodResponses?.at(1)?.at(1)?.list || [];
   return json({ ok: true, emails });
+}
+
+/**
+ * Mailflare's push notifications link to /inbox, not the email. The service worker asks here which new inbox email a
+ * notification is about (from its title and text), so it can link straight to it and add Archive / Delete.
+ */
+async function pwaFind(env, url, user) {
+  const route = getFamilyRoute(env, user);
+  if (!route || !route.jmapToken) return notConfigured();
+  const hint = String(url.searchParams.get("hint") || "").toLowerCase().slice(0, 400);
+
+  const { accountId, apiUrl } = await getJmapSession(mailflareBase(env), route.jmapToken);
+  const mailboxes = await getMailboxes(apiUrl, route.jmapToken, accountId);
+  const inbox = mailboxes.find((m) => m.role === "inbox");
+  if (!inbox) return json({ id: null });
+  const data = await jmapCall(apiUrl, route.jmapToken, [
+    ["Email/query", { accountId, filter: { inMailbox: inbox.id }, sort: [{ property: "receivedAt", isAscending: false }], limit: 8 }, "q"],
+    ["Email/get", { accountId, "#ids": { resultOf: "q", name: "Email/query", path: "/ids" }, properties: ["id", "from", "subject", "receivedAt"] }, "g"]
+  ]);
+  const emails = data.methodResponses?.at(1)?.at(1)?.list || [];
+  const recent = emails.filter((e) => Date.now() - Date.parse(e.receivedAt || 0) < 15 * 60 * 1000);
+  const words = (s) => String(s || "").toLowerCase().trim();
+  const match =
+    recent.find((e) => words(e.subject) && hint.includes(words(e.subject))) ||
+    recent.find((e) => (e.from || []).some((f) => (words(f.name) && hint.includes(words(f.name))) || (words(f.email) && hint.includes(words(f.email))))) ||
+    recent[0];
+  return json({ id: match && EMAIL_ID_RE.test(match.id) ? match.id : null });
 }
 
 async function pwaAction(env, url, user) {
