@@ -58,7 +58,8 @@
   function isLocal(key) { return String(key || "").charAt(0) === "~"; }
   function newLocalKey() { return "~" + uid(); }
   var ICON = {
-    star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3.4 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.8l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>',
+    gear: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+    star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="m12 3.4 2.6 5.4 5.9.8-4.3 4.1 1 5.9L12 16.8l-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/></svg>',
     card: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.6-1.6 1.8-2.4 3.2-2.4s2.6.8 3.2 2.4M14.5 10h3.5M14.5 13.5h3.5"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/></svg>',
     broom: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3 9.5 13.5M7 13h6l1.5 8h-9z"/><path d="M8.5 17.5v3.5M11 17v4"/></svg>',
@@ -288,7 +289,7 @@
   }
   function loadList() {
     return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, limit: "500" }).toString()).then(function (r) {
-      S.list = (r.contacts || []).map(function (c) { return { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked, source: c.source }; });
+      S.list = (r.contacts || []).map(function (c) { return { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked, source: c.source, createdAt: c.createdAt || null, remoteContentAllowed: !!c.remoteContentAllowed }; });
       S.byEmail = {};
       S.list.forEach(function (c) { S.byEmail[c.email] = c; });
     });
@@ -773,7 +774,9 @@
       { icon: "minus", label: "Delete all contacts…", danger: true, run: deleteEverything },
       "-",
       { icon: "eye", label: S.showHidden ? "Don't show hidden contacts" : "Show hidden contacts", run: function () { S.showHidden = !S.showHidden; if (!S.showHidden && S.filter === "hidden") S.filter = "all"; decorate(true); } },
-      { icon: "tag", label: "Manage groups…", run: manageGroups }
+      { icon: "tag", label: "Manage groups…", run: manageGroups },
+      "-",
+      { icon: "gear", label: "Contacts settings…", run: openSettings }
     ]);
   }
   function sheet(title, opts) {
@@ -1274,6 +1277,92 @@
     }
     return out;
   }
+  // ---------------------------------------------------------------------------------------------
+  // Settings: whether people who email you are added to Contacts
+  // ---------------------------------------------------------------------------------------------
+  // Mailflare adds everyone who emails you (source "inbound"). The choice is kept by the Worker (/mf-settings), which
+  // removes each new one as the email arrives; this page also tidies up whatever it missed.
+  S.prefs = { autoAddContacts: true, offAt: null };
+  function loadPrefs() {
+    return fetch("/mf-settings", { credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { if (j && j.prefs) S.prefs = j.prefs; })
+      .catch(function () {});
+  }
+  function savePrefs(autoAdd) {
+    return fetch("/mf-settings", { method: "PUT", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ autoAddContacts: autoAdd }) })
+      .then(function (r) { if (!r.ok) throw new Error("status " + r.status); return r.json(); })
+      .then(function (j) { S.prefs = j.prefs; return S.prefs; });
+  }
+  /** Added by Mailflare because they emailed you, and left as they were: nothing you chose is ever removed. */
+  function autoAdded(list, since) {
+    return (list || []).filter(function (c) {
+      if (c.source !== "inbound" || isLocal(c.email)) return false;
+      if (since && Date.parse(c.createdAt || 0) < since) return false;
+      if (FAMILY.indexOf(c.email) >= 0 || c.blocked || c.hasAvatar || c.remoteContentAllowed) return false;
+      var p = person(c.email);
+      if (p && (p.card || p.favorite || p.hidden || p.mergedInto || (p.groups || []).length)) return false;
+      if (mergedFrom(c.email).length) return false;
+      return true;
+    });
+  }
+  function removeContacts(list) {
+    var i = 0, done = 0;
+    function worker() {
+      if (i >= list.length) return Promise.resolve();
+      var e = list[i++].email;
+      return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, address: e }).toString(), { method: "DELETE" })
+        .then(function () { done++; delete S.byEmail[e]; }).catch(function () {}).then(worker);
+    }
+    return Promise.all([worker(), worker(), worker(), worker()]).then(function () { return done; });
+  }
+  /** With the setting off, anyone Mailflare added since it was turned off goes. */
+  function pruneAutoAdded() {
+    if (S.prefs.autoAddContacts !== false || !S.prefs.offAt) return Promise.resolve();
+    var gone = autoAdded(S.all && S.all.length ? S.all : S.list, S.prefs.offAt);
+    if (!gone.length) return Promise.resolve();
+    return removeContacts(gone).then(function (n) {
+      if (!n) return;
+      toast("Removed " + n + " " + (n === 1 ? "sender" : "senders") + " Mailflare added automatically");
+      refreshMailflareList();
+    });
+  }
+  function openSettings() {
+    var s = sheet("Contacts settings");
+    function draw() {
+      s.body.innerHTML = "";
+      var on = S.prefs.autoAddContacts !== false;
+      s.body.appendChild(h("div", { class: "mfc-group" }, h("div", { class: "mfc-field" },
+        h("span", { class: "mfc-row-text", text: "Add people who email you" }),
+        h("button", { type: "button", class: "mfc-toggle" + (on ? " on" : ""), role: "switch", "aria-checked": on ? "true" : "false", "aria-label": "Add people who email you",
+          "data-mfc": "auto-add", onclick: function () { flip(!on); } }))));
+      s.body.appendChild(h("p", { class: "mfc-note", text: on
+        ? "Everyone who emails you is added to your contacts, so Mail can suggest them."
+        : "People who email you aren't added to your contacts any more. Anyone you email, edit, favorite, group, block or give a photo stays, and so does family." }));
+      if (!on) {
+        var old = autoAdded(S.all && S.all.length ? S.all : S.list, null);
+        if (old.length) {
+          s.body.appendChild(h("button", { type: "button", class: "mfc-btn2", "data-mfc": "remove-auto", text: "Remove the " + old.length + " already added that way…",
+            onclick: function () {
+              confirmBox("Remove " + old.length + " " + (old.length === 1 ? "contact" : "contacts") + "?", [
+                "These were added only because they emailed you, and you haven't edited, favorited, grouped or blocked them. Their emails aren't touched."
+              ], "Remove").then(function (yes) {
+                if (!yes) return;
+                toast("Removing…");
+                removeContacts(old).then(function (n) { toast("Removed " + n); refreshMailflareList(); draw(); });
+              });
+            } }));
+        }
+      }
+    }
+    function flip(next) {
+      savePrefs(next).then(function () {
+        toast(next ? "People who email you will be added" : "People who email you won't be added");
+        draw();
+      }).catch(function () { toast("Couldn't save the setting. Try again."); });
+    }
+    draw();
+  }
   /** A centred "are you sure" popup. Resolves true only on the red button. */
   function confirmBox(title, body, okText, opts) {
     opts = opts || {};
@@ -1312,14 +1401,14 @@
     function search(q) {
       return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, limit: "500", q: q }).toString()).then(function (r) {
         var rows = r.contacts || [];
-        rows.forEach(function (c) { found[lc(c.email)] = { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked }; });
+        rows.forEach(function (c) { found[lc(c.email)] = { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked, source: c.source || null, createdAt: c.createdAt || null, remoteContentAllowed: !!c.remoteContentAllowed }; });
         if (rows.length < 500) return;
         if (q.length >= 12) { capped = true; return; }
         return DOMAIN_CHARS.concat(q.length > 2 ? ["."] : []).reduce(function (p, ch) { return p.then(function () { return search(q + ch); }); }, Promise.resolve());
       });
     }
     return api("/api/contacts?" + new URLSearchParams({ mailboxId: S.mailbox, limit: "500" }).toString()).then(function (r) {
-      (r.contacts || []).forEach(function (c) { found[lc(c.email)] = { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked }; });
+      (r.contacts || []).forEach(function (c) { found[lc(c.email)] = { email: lc(c.email), displayName: c.displayName || null, hasAvatar: !!c.hasAvatar, lastSeenAt: c.lastSeenAt || null, blocked: !!c.blocked, source: c.source || null, createdAt: c.createdAt || null, remoteContentAllowed: !!c.remoteContentAllowed }; });
       if ((r.contacts || []).length < 500) return;
       return DOMAIN_CHARS.reduce(function (p, ch) { return p.then(function () { return search("@" + ch); }); }, Promise.resolve());
     }).then(function () {
@@ -1741,7 +1830,11 @@
       decorate(true);
       setStatus("");
       api("/api/auth/me").then(function (r) { S.meName = (r.user && r.user.name) || ""; decorate(true); }).catch(function () {});
-      return loadAll().then(function () { decorate(true); });
+      return Promise.all([loadAll(), loadPrefs()]).then(function () {
+        decorate(true);
+        if (/[?&]settings=1\b/.test(location.search)) openSettings();
+        return pruneAutoAdded();
+      });
     }).catch(function (err) {
       console.warn("[contacts] couldn't load the extras:", err && err.message);
       S.loaded = true;
@@ -1750,6 +1843,6 @@
     });
   }
   window.__mfc = { S: S, openCard: openCard, decorate: decorate, looksAutomated: looksAutomated, splitCards: splitCards, toVcard: toVcard, mergeDoc: mergeDoc,
-    parseVcard: parseVcard, importVcf: importVcf, everyone: everyone, displayName: displayName, subtitle: subtitle, duplicates: duplicates };
+    parseVcard: parseVcard, importVcf: importVcf, autoAdded: autoAdded, everyone: everyone, displayName: displayName, subtitle: subtitle, duplicates: duplicates };
   start();
 })();

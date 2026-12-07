@@ -222,6 +222,12 @@ new ones.
 - **vCard:** **⋯ → Import contacts** sends a .vcf through Mailflare's own importer (photos left out);
   **⋯ → Export contacts** downloads everyone (not hidden) as a .vcf, with full cards and groups. Export reads the
   whole address book, past the 500 Mailflare's list shows, by searching domain by domain.
+- **Contacts settings** (⋯ → Contacts settings…, or **Settings → Contacts** in Mail): **Add people who email you**.
+  Mailflare adds everyone who emails you (contact source `inbound`). With this off, the Worker removes each new one as
+  the email arrives (when a phone reports the notification through `/pwa-seen`, using that person's session), and
+  Contacts removes any it missed when opened. Only untouched ones go: never anyone you emailed, imported, edited,
+  favorited, grouped, hid, blocked, gave a photo or allowed images from, nor family. The setting also offers to remove
+  the ones already added that way. It's kept per person in their `MailNotify` Durable Object (`/mf-settings`).
 - **Contacts without an email:** Mailflare's address book is keyed by email, so its importer can't take them. The
   import reads those cards itself (name, phones, addresses, company, job title, birthday, notes) and keeps them in
   `Contacts.json` in Drive, so every contact in the file comes in. They show in the list, search, favorites, groups
