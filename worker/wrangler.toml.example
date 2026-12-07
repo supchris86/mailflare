@@ -20,6 +20,7 @@ routes = [
   # Tasks & Notes and Clock, each on its own host so they install as separate apps.
   { pattern = "notes.williamsfyi.com", custom_domain = true },
   { pattern = "clock.williamsfyi.com", custom_domain = true },
+  { pattern = "photos.williamsfyi.com", custom_domain = true },
   # Mailflare's Calendar, Drive and Contacts, each on its own host too.
   { pattern = "calendar.williamsfyi.com", custom_domain = true },
   { pattern = "drive.williamsfyi.com", custom_domain = true },
