@@ -74,6 +74,14 @@ is never sent; otherwise it goes out after the minute. Everyone else keeps insta
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
 | `/clock-api`, `/clock-api/pins` | actions.williamsfyi.com | GET, POST | Per-person clock token (from `PINS_SECRET`) |
 | `/ai/v1/models`, `/ai/v1/chat/completions` | actions.williamsfyi.com | GET, POST | `AI_PROXY_SECRET` (Mailflare's AI settings); Gemma 4 26B and Qwen 3.8 27B only |
+| `/earth`, `/earth/connect`, `/earth/disconnect` | mail.williamsfyi.com | GET, POST | Mailflare login; connect or disconnect Google for the Earth Pebble app, and show the person's Earth link |
+| `/earth/callback` | mail.williamsfyi.com | GET | Google's redirect; signed state + this browser's one-time cookie + PKCE |
+| `/earth-api/token` | actions.williamsfyi.com | GET | Per-person Earth token (from `PINS_SECRET`); returns a short-lived, read-only Google access token |
+
+**Earth (Pebble).** Each person connects their own Google account at `mail.williamsfyi.com/earth`. The refresh token
+stays in their `EarthStore` Durable Object (binding `EARTH`), AES-GCM encrypted with a key derived from
+`ACTION_SECRET`; the Google client secret is a Worker secret. The Pebble app only keeps the per-person Earth link and
+trades it for an access token. If Google ends a sign-in, the error goes to Discord and `/earth` asks to connect again.
 
 **`scheduled`** runs every minute and clears or deletes notifications for the 10 newest messages per mailbox
 that were read, moved or trashed. It also delivers any queued mail (below).
@@ -108,6 +116,9 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `AI_PROXY_SECRET` | secret | API key Mailflare's AI settings use for `/ai/v1` |
 | `AI` | binding | Workers AI (`[ai] binding = "AI"` in `wrangler.toml`) |
 | `NTFY_TOKEN` | secret | ntfy publish, clear and delete |
+| `EARTH_CLIENT_ID` | plain | Google OAuth client for Earth (redirect URI `https://mail.williamsfyi.com/earth/callback`) |
+| `EARTH_CLIENT_SECRET` | secret | That client's secret |
+| `EARTH` | binding | Durable Object `EarthStore`, one per person |
 | `MAILFLARE_JMAP_TOKEN`, `JMAP_TOKEN_SARAH`, `JMAP_TOKEN_OLIVIA`, `JMAP_TOKEN_DOM` | secret | JMAP tokens per mailbox |
 
 ## Deploying

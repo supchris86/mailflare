@@ -54,6 +54,15 @@ class_name = "MailNotify"
 tag = "mail-notify-v1"
 new_sqlite_classes = ["MailNotify"]
 
+# Earth (Pebble): one Durable Object per family member keeps their Google Health sign-in, encrypted.
+[[durable_objects.bindings]]
+name = "EARTH"
+class_name = "EarthStore"
+
+[[migrations]]
+tag = "earth-v1"
+new_sqlite_classes = ["EarthStore"]
+
 # Mail that Mailflare can't take right now waits here; the cron job delivers it as soon as Mailflare answers.
 [[kv_namespaces]]
 binding = "MAIL_QUEUE"
@@ -78,6 +87,7 @@ CHROME_FIRST = "you@example.com,you@example.com,you@example.com,you@example.com"
 NTFY_URL = "https://ntfy.williamsfyi.com"            # your ntfy server on the VPS (https only)
 NTFY_TOPIC = "mail-chris"
 WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
+EARTH_CLIENT_ID = "1056220433078-vm45vrkf4u3sjltdif4odvr8sod28okl.apps.googleusercontent.com"   # Google Cloud > Earth OAuth client
 ACCESS_TEAM_DOMAIN = "williamsfyi.cloudflareaccess.com"
 ACCESS_AUD = "2dc6e00a69cfd9e5aa9f229ff8c28d53e0896873daaf44e9d6f8d762fa4589ae"   # Access app > Mailflare > Overview > Application Audience (AUD) Tag
 
@@ -88,6 +98,7 @@ ACCESS_AUD = "2dc6e00a69cfd9e5aa9f229ff8c28d53e0896873daaf44e9d6f8d762fa4589ae" 
 #   PINS_SECRET              derives one Pebble pins token per mailbox
 #   AI_PROXY_SECRET          Mailflare's AI settings use it as the API key for /ai/v1 (Workers AI)
 #   NTFY_TOKEN               ntfy publish/clear/delete
+#   EARTH_CLIENT_SECRET      the Earth OAuth client's secret (Google Cloud > Credentials); never leaves the Worker
 #   MAILFLARE_JMAP_TOKEN     JMAP token, chris@
 #   JMAP_TOKEN_SARAH         JMAP token, sarah@
 #   JMAP_TOKEN_OLIVIA        JMAP token, olivia@
