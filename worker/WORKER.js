@@ -2174,7 +2174,8 @@ ul { list-style:none; padding:0; margin:8px 0; } li { padding:2px 0; } li.y::bef
 .linkbox { display:flex; align-items:center; gap:10px; background:var(--list); border-radius:20px; padding:8px 8px 8px 10px; }
 .linkbox input { flex:1; min-width:0; height:40px; border:0; border-radius:12px; background:var(--row); color:var(--fg); padding:0 12px; font:13px ui-monospace, SFMono-Regular, Menlo, monospace; }
 .hint { color:var(--sub); font-size:12.5px; margin:8px 6px 0; }
-@media (max-width:480px) { main { padding:12px 8px 40px; } .card { padding:18px 14px; border-radius:22px; } .item { gap:12px; padding:12px 10px; } .chip { padding:0 8px; } .ic { width:36px; height:36px; } }
+@media (max-width:480px) { main { padding:12px 8px 40px; } .card { padding:18px 14px; border-radius:22px; } .item { gap:4px 12px; padding:12px 10px; flex-wrap:wrap; } .item .txt { flex:1 1 calc(100% - 52px); } .item .chip { margin-left:48px; height:24px; padding:0 8px; }
+  .ic { width:36px; height:36px; } .item .ic { align-self:flex-start; } .ghead span { flex-basis:100%; } }
 </style></head><body><main><div class="card"><div class="title"><img src="https://${EARTH_HOST}/icon.png" alt="" width="52" height="52"><div><h1>Earth</h1><p class="sub">Fitbit Air on your Pebble</p></div></div>${body}</div></main>
 <script nonce="${nonce}">
 document.querySelectorAll("time[data-ts]").forEach(function (t) { var n = +t.dataset.ts; t.textContent = n ? new Date(n).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—"; });
