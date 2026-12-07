@@ -26,7 +26,8 @@ routes = [
   # Mailflare's Calendar, Drive and Contacts, each on its own host too.
   { pattern = "calendar.williamsfyi.com", custom_domain = true },
   { pattern = "drive.williamsfyi.com", custom_domain = true },
-  { pattern = "contacts.williamsfyi.com", custom_domain = true }
+  { pattern = "contacts.williamsfyi.com", custom_domain = true },
+  { pattern = "earth.williamsfyi.com", custom_domain = true }
 ]
 
 # Workers AI for Mailflare's assistant (served at https://actions.williamsfyi.com/ai/v1).

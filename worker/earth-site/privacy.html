@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · Earth</title>
+<meta name="description" content="How Earth, the Pebble watchapp for Fitbit Air data, handles your Google Health data.">
+<meta name="theme-color" content="#071a2b">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="/"><img src="/icon.png" alt="">EARTH</a>
+  <nav class="nav">
+    <a href="/">Home</a>
+    <a class="on" href="/privacy">Privacy</a>
+    <a href="/terms">Terms</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <div class="doc-hero">
+    <span class="eyebrow">Privacy Policy</span>
+    <h1>Your health data stays yours.</h1>
+    <p class="lede">Earth reads your Fitbit data from Google so your Pebble can show it. Here is exactly what it reads, where everything lives, and how to make it all go away.</p>
+    <span class="updated">Effective December 7, 2026</span>
+
+    <div class="map" aria-label="Where Earth keeps things">
+      <div class="place">
+        <div class="head"><svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="0" width="5" height="2" fill="#1d4663"/><rect x="4" y="11" width="5" height="2" fill="#1d4663"/><rect x="2" y="2" width="9" height="9" fill="#c9ced3"/><rect x="3" y="3" width="7" height="7" fill="#fff"/><rect x="4" y="5" width="5" height="1" fill="#000"/><rect x="4" y="7" width="3" height="1" fill="#000"/></svg><b>Your watch</b></div>
+        <ul>
+          <li>Today's numbers: steps, heart rate, sleep, blood oxygen, active minutes</li>
+          <li>Steps by hour and the last 7 days</li>
+          <li>Your step goal and card choices</li>
+        </ul>
+      </div>
+      <div class="place">
+        <div class="head"><svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="0" width="7" height="13" fill="#000"/><rect x="4" y="1" width="5" height="9" fill="#3fd64a"/></svg><b>Your phone</b></div>
+        <ul>
+          <li class="lock">Your private Earth link</li>
+          <li class="lock">A read-only Google access token, good for about an hour</li>
+          <li>Your Earth settings</li>
+        </ul>
+      </div>
+      <div class="place">
+        <div class="head"><svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="1" width="5" height="1" fill="#0fa3c4"/><rect x="3" y="2" width="1" height="3" fill="#0fa3c4"/><rect x="9" y="2" width="1" height="3" fill="#0fa3c4"/><rect x="2" y="5" width="9" height="7" fill="#0fa3c4"/><rect x="6" y="7" width="1" height="3" fill="#071a2b"/></svg><b>Earth sign-in server</b></div>
+        <ul>
+          <li class="lock">Your Google sign-in tokens, encrypted</li>
+          <li>Which data you allowed</li>
+          <li>When you connected and last used Earth</li>
+        </ul>
+      </div>
+      <div class="place never">
+        <div class="head"><svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="2" width="9" height="9" fill="#ff6b6b"/><rect x="3" y="3" width="7" height="7" fill="#071a2b"/><rect x="4" y="4" width="1" height="1" fill="#ff6b6b"/><rect x="5" y="5" width="1" height="1" fill="#ff6b6b"/><rect x="6" y="6" width="1" height="1" fill="#ff6b6b"/><rect x="7" y="7" width="1" height="1" fill="#ff6b6b"/><rect x="8" y="8" width="1" height="1" fill="#ff6b6b"/></svg><b>Never, anywhere</b></div>
+        <ul>
+          <li class="no">Your health data on a server</li>
+          <li class="no">Selling or sharing your data</li>
+          <li class="no">Ads, analytics or tracking</li>
+          <li class="no">Using your data to train AI</li>
+        </ul>
+      </div>
+    </div>
+    <div class="legend"><span class="g">Kept there</span><span class="t">Kept there and secured</span><span class="r">Never happens</span></div>
+  </div>
+
+  <div class="doc">
+    <aside class="toc">
+      <b>On this page</b>
+      <ol>
+        <li><a href="#who">Who we are</a></li>
+        <li><a href="#reads">What Earth reads</a></li>
+        <li><a href="#use">How it's used</a></li>
+        <li><a href="#stored">What's stored, and where</a></li>
+        <li><a href="#share">Sharing</a></li>
+        <li><a href="#limited">Google API Limited Use</a></li>
+        <li><a href="#security">Security</a></li>
+        <li><a href="#control">Your choices</a></li>
+        <li><a href="#children">Children</a></li>
+        <li><a href="#changes">Changes</a></li>
+        <li><a href="#contact">Contact</a></li>
+      </ol>
+    </aside>
+
+    <article class="prose">
+      <h2 id="who">Who we are</h2>
+      <p>Earth is a Pebble watchapp made by the Williams family for the people who use Williams Mail at williamsfyi.com. It isn't a commercial product and isn't affiliated with Google, Fitbit or Core Devices. In this policy, "Earth", "we" and "us" mean the app, its sign-in server, and the family member who runs them.</p>
+
+      <h2 id="reads">What Earth reads</h2>
+      <p>When you tap <strong>Connect Fitbit</strong>, Google asks you to allow read-only access to some of your Google Health data. Earth asks for these permissions, and you can turn off any of them except Steps:</p>
+      <div class="scopes">
+        <div class="scope"><b>Activity and fitness</b><span>Steps and active minutes, for the Steps card, the step charts and Active minutes.</span><span class="tag">Main card</span></div>
+        <div class="scope"><b>Health metrics</b><span>Heart rate, resting heart rate and blood oxygen (SpO₂), for the Heart rate and Blood oxygen cards.</span><span class="tag opt">Optional</span></div>
+        <div class="scope"><b>Sleep</b><span>Last night's sleep sessions, for the Sleep card.</span><span class="tag opt">Optional</span></div>
+        <div class="scope"><b>Settings</b><span>Your Fitbit device's last sync time, so Earth can say how fresh the numbers are.</span><span class="tag opt">Optional</span></div>
+      </div>
+      <p>All of these are <strong>read-only</strong>. Earth can't change, add or delete anything in your Google or Fitbit account.</p>
+      <p>To know who is connecting, Earth also uses your Williams Mail sign-in (your williamsfyi.com address). It doesn't ask Google for your name, email, contacts or anything else.</p>
+
+      <h2 id="use">How it's used</h2>
+      <p>Earth uses your data for one thing: <strong>showing your own numbers on your own Pebble</strong>.</p>
+      <ul>
+        <li>Your phone asks Google for today's numbers and the last seven days of steps. It does this when you open Earth, when you hold Select, and at the interval you choose while Earth is open.</li>
+        <li>The phone turns the replies into a few small numbers and sends them to your watch over Bluetooth.</li>
+      </ul>
+      <p>Your data isn't used for advertising, profiling, research, analytics or training AI models. No person at Earth looks at it.</p>
+
+      <h2 id="stored">What's stored, and where</h2>
+      <ul>
+        <li><strong>On your watch:</strong>
+          <ul>
+            <li>The latest numbers Earth showed you, so the app opens instantly.</li>
+            <li>Your step goal and which cards are on.</li>
+            <li>This data is replaced at each refresh and removed when you uninstall Earth from the watch.</li>
+          </ul>
+        </li>
+        <li><strong>On your phone, inside the Pebble app:</strong>
+          <ul>
+            <li>Your Earth settings, including your private Earth link.</li>
+            <li>A Google access token that expires after about an hour.</li>
+            <li>Removed when you uninstall Earth.</li>
+          </ul>
+        </li>
+        <li><strong>On Earth's sign-in server (a Cloudflare Worker), one private record per person:</strong>
+          <ul>
+            <li>Your Google refresh and access tokens, encrypted with AES-256-GCM.</li>
+            <li>Which permissions you allowed.</li>
+            <li>When you connected and when Earth last used the sign-in.</li>
+            <li>Kept until you disconnect, then deleted.</li>
+          </ul>
+        </li>
+        <li><strong>Request logs:</strong> Cloudflare keeps standard logs of requests to the sign-in server for a few days, for troubleshooting. They contain addresses and errors, never health data.</li>
+      </ul>
+      <div class="note"><strong>Your health data is never stored on any server by Earth.</strong> It travels from Google to your phone over an encrypted connection, and only small summaries reach your watch.</div>
+
+      <h2 id="share">Sharing</h2>
+      <p>We don't sell, rent or share your data. The only services involved in running Earth are:</p>
+      <ul>
+        <li><strong>Google</strong>, which keeps your Fitbit data and handles sign-in.</li>
+        <li><strong>Cloudflare</strong>, which runs the sign-in server.</li>
+        <li><strong>The Pebble app by Core Devices</strong>, which runs Earth's phone code and talks to your watch.</li>
+      </ul>
+      <p>We'd only disclose information if the law required it, and Earth holds no health data to disclose.</p>
+
+      <h2 id="limited">Google API Limited Use</h2>
+      <p>Earth's use and transfer of information received from Google APIs to any other app will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements. In particular:</p>
+      <ul>
+        <li>Data is used only to show your own numbers on your own watch.</li>
+        <li>It isn't transferred to anyone except as needed to do that, as described above.</li>
+        <li>It isn't used for ads.</li>
+        <li>No person reads it.</li>
+      </ul>
+
+      <h2 id="security">Security</h2>
+      <ul>
+        <li>Every connection uses HTTPS.</li>
+        <li>Google's secret for Earth and your Google sign-in never leave the sign-in server.</li>
+        <li>Your stored tokens are encrypted.</li>
+        <li>The sign-in uses PKCE, a signed, short-lived request and a one-time browser cookie, so nobody else can finish your connection or tie your watch to someone else's account.</li>
+        <li>Your Earth link only works for you and can only fetch a short-lived, read-only token. Keep it private, like a password.</li>
+      </ul>
+
+      <h2 id="control">Your choices</h2>
+      <ul>
+        <li><strong>Disconnect:</strong> at <a href="https://mail.williamsfyi.com/earth">mail.williamsfyi.com/earth</a>, tap <strong>Disconnect</strong>. Earth deletes your stored sign-in and tells Google to revoke its access.</li>
+        <li><strong>Revoke at Google:</strong> remove Earth at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a> at any time.</li>
+        <li><strong>Choose what Earth reads:</strong> connect again and untick any optional permission, or hide cards in Earth's settings.</li>
+        <li><strong>Remove everything:</strong>
+          <ul>
+            <li>Disconnect, then uninstall Earth from the Pebble app. That removes the data on your phone and watch.</li>
+            <li>To have us confirm the deletion, email us at the address below.</li>
+          </ul>
+        </li>
+      </ul>
+
+      <h2 id="children">Children</h2>
+      <p>Earth is for Williams family members. A child uses it only with a parent who sets it up, and Earth handles a child's data exactly as described here.</p>
+
+      <h2 id="changes">Changes</h2>
+      <p>If Earth starts reading new data or uses it in a new way, we'll update this page and the effective date before the change. You'll be asked to approve any new permission on Google's screen.</p>
+
+      <h2 id="contact">Contact</h2>
+      <p>Questions or requests: <a href="mailto:chris@williamsfyi.com">chris@williamsfyi.com</a>.</p>
+    </article>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Earth · a Williams family app · williamsfyi.com</span>
+    <nav><a href="/">Home</a><a href="/terms">Terms</a><a href="https://mail.williamsfyi.com/earth">Connect</a></nav>
+  </div>
+</footer>
+</body>
+</html>

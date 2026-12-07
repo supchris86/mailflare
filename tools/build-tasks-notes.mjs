@@ -62,8 +62,25 @@ function embedContactsAddon(worker) {
   return worker.slice(0, lineEnd + 1) + "const CONTACTS_ADDON_JS = " + JSON.stringify(js) + ";\nconst CONTACTS_ADDON_CSS = " + JSON.stringify(css) + ";\n" + worker.slice(b);
 }
 
+// Earth's public site (earth.williamsfyi.com): every file in worker/earth-site, text as-is, images as base64.
+function embedEarthSite(worker) {
+  const dir = join(root, "worker", "earth-site");
+  const files = {};
+  for (const f of readdirSync(dir).sort()) {
+    const data = readFileSync(join(dir, f));
+    files[f] = /\.(png|jpg|ico)$/.test(f) ? { b64: data.toString("base64") } : { text: data.toString("utf8") };
+  }
+  const start = "// <earth-site>", end = "// </earth-site>";
+  const a = worker.indexOf(start), b = worker.indexOf(end);
+  if (a < 0 || b < a) throw new Error("earth-site markers not found in WORKER.js");
+  const lineEnd = worker.indexOf("\n", a);
+  console.log("Embedded the Earth site (" + Object.keys(files).length + " files) into WORKER.js");
+  return worker.slice(0, lineEnd + 1) + "const EARTH_SITE = " + JSON.stringify(files) + ";\n" + worker.slice(b);
+}
+
 let worker = readFileSync(workerPath, "utf8");
 worker = embedAppIcons(worker);
+worker = embedEarthSite(worker);
 worker = embedContactsAddon(worker);
 worker = embed(worker, "tasks-notes.html", "tasks-notes-icons", "tasks-notes-html", "TASKS_NOTES_HTML", "TASKS_NOTES_ICONS");
 worker = embed(worker, "clock.html", "clock-icons", "clock-html", "CLOCK_HTML", "CLOCK_ICONS");

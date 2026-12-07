@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Earth · Fitbit Air on your Pebble</title>
+<meta name="description" content="Earth is a Pebble watchapp that shows your Fitbit Air steps, heart rate, sleep, blood oxygen and active minutes at a glance. Steps first.">
+<meta name="theme-color" content="#071a2b">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon.png">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header class="wrap top">
+  <a class="brand" href="/"><img src="/icon.png" alt="">EARTH</a>
+  <nav class="nav">
+    <a href="#cards">On the watch</a>
+    <a href="#how">How it works</a>
+    <a href="#start">Get started</a>
+    <a href="/privacy">Privacy</a>
+    <a href="/terms">Terms</a>
+  </nav>
+</header>
+
+<main>
+  <div class="wrap hero">
+    <div>
+      <span class="eyebrow">A monitor for Fitbit Air data</span>
+      <h1>Your steps,<br>on your <span class="hl">wrist</span>.</h1>
+      <p class="lede">Earth is a Pebble watchapp that puts your Fitbit Air numbers one glance away: steps first, then heart rate, sleep, blood oxygen and active minutes. Built for the Pebble Steel's crisp black-and-white screen.</p>
+      <div class="ctas">
+        <a class="btn" href="https://mail.williamsfyi.com/earth">
+          <svg width="18" height="18" viewBox="0 0 9 9" shape-rendering="crispEdges" aria-hidden="true"><path fill="currentColor" d="M3 0h3v1H3zM1 1h2v1H1zM6 1h2v1H6zM0 2h1v5H0zM8 2h1v5H8zM1 7h2v1H1zM6 7h2v1H6zM3 8h3v1H3zM4 2h1v3h2v1H4z"/></svg>
+          Connect Fitbit
+        </a>
+        <a class="btn alt" href="#how">How it works</a>
+      </div>
+    </div>
+    <div class="hero-art">
+      <img class="globe" src="/globe.png" alt="" width="320" height="320">
+      <div class="steel" role="img" aria-label="A Pebble Steel showing 8,412 steps, 84 percent of a 10,000 step goal">
+        <div class="btns l"><i></i></div>
+        <div class="btns"><i></i><i></i><i></i></div>
+        <div class="screen">
+          <div class="sb">9:41</div>
+          <div class="body">
+            <span class="lbl">STEPS</span>
+            <span class="big">8,412</span>
+            <div class="bar"><b style="width:84%"></b></div>
+            <span class="meta">84% of 10,000<br>1,588 to go</span>
+            <span class="foot">Updated 4m ago</span>
+            <div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section id="cards">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">On the watch</span>
+        <h2>Five cards. Steps come first.</h2>
+        <p class="muted">Up and Down move between cards. Select on Steps opens the charts; press it again to switch between today by the hour and the last seven days. Hold Select to refresh.</p>
+      </div>
+      <div class="gallery">
+        <figure>
+          <div class="screen"><div class="sb">9:41</div><div class="body">
+            <span class="lbl">STEPS</span><span class="big">8,412</span><div class="bar"><b style="width:84%"></b></div>
+            <span class="meta">1,588 to go</span><span class="foot">Updated 4m ago</span>
+          </div></div>
+          <figcaption><b>Steps</b>Count and goal</figcaption>
+        </figure>
+        <figure>
+          <div class="screen"><div class="sb">TODAY</div><div class="body">
+            <span class="lbl">BY HOUR</span>
+            <div class="chart"><b style="height:2%"></b><b style="height:2%"></b><b style="height:2%"></b><b style="height:2%"></b><b style="height:2%"></b><b style="height:2%"></b><b style="height:18%"></b><b style="height:46%"></b><b style="height:30%"></b><b style="height:22%"></b><b style="height:38%"></b><b style="height:64%"></b><b style="height:92%"></b><b style="height:40%"></b><b style="height:28%"></b><b style="height:34%"></b><b style="height:70%"></b><b style="height:100%"></b><b style="height:44%"></b><b style="height:20%"></b><b style="height:8%"></b><b style="height:2%"></b><b style="height:2%"></b><b style="height:2%"></b></div>
+            <div class="axis"><span>12a</span><span>6a</span><span>12p</span><span>6p</span></div>
+          </div></div>
+          <figcaption><b>Steps by hour</b>Select on Steps</figcaption>
+        </figure>
+        <figure>
+          <div class="screen"><div class="sb">7 DAYS</div><div class="body">
+            <span class="lbl">THIS WEEK</span>
+            <div class="chart week"><b style="height:62%"></b><b style="height:88%"></b><b style="height:54%"></b><b style="height:100%"></b><b style="height:71%"></b><b style="height:47%"></b><b style="height:79%"></b></div>
+            <div class="axis"><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span><span>M</span></div>
+          </div></div>
+          <figcaption><b>Last 7 days</b>Select again</figcaption>
+        </figure>
+        <figure>
+          <div class="screen inv"><div class="sb" style="background:#fff;color:#000">9:41</div><div class="body">
+            <span class="lbl">HEART</span><span class="big">72</span>
+            <span class="meta">Resting 58<br>Avg 76 · 52–141</span><span class="foot" style="border-color:#fff">bpm</span>
+          </div></div>
+          <figcaption><b>Heart rate</b>Latest, resting, range</figcaption>
+        </figure>
+        <figure>
+          <div class="screen"><div class="sb">9:41</div><div class="body">
+            <span class="lbl">SLEEP</span><span class="big">7h 26m</span>
+            <span class="meta">Last night</span><span class="foot">Updated 4m ago</span>
+          </div></div>
+          <figcaption><b>Sleep</b>Last night</figcaption>
+        </figure>
+        <figure>
+          <div class="screen"><div class="sb">9:41</div><div class="body">
+            <span class="lbl">BLOOD O2</span><span class="big">97.4%</span>
+            <span class="meta">Latest SpO₂</span><span class="foot">Updated 4m ago</span>
+          </div></div>
+          <figcaption><b>Blood oxygen</b>Latest reading</figcaption>
+        </figure>
+        <figure>
+          <div class="screen"><div class="sb">9:41</div><div class="body">
+            <span class="lbl">ACTIVE</span><span class="big">46</span>
+            <span class="meta">minutes today</span><span class="foot">Updated 4m ago</span>
+          </div></div>
+          <figcaption><b>Active minutes</b>Today's total</figcaption>
+        </figure>
+      </div>
+
+      <div class="grid" style="margin-top:28px">
+        <div class="tile">
+          <svg class="ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="0" width="6" height="2" fill="#1d4663"/><rect x="3" y="10" width="6" height="2" fill="#1d4663"/><rect x="2" y="2" width="8" height="8" fill="#000"/><rect x="3" y="3" width="6" height="6" fill="#fff"/><rect x="4" y="6" width="1" height="2" fill="#000"/><rect x="5" y="5" width="1" height="3" fill="#000"/><rect x="6" y="4" width="1" height="4" fill="#000"/><rect x="10" y="4" width="1" height="2" fill="#9aa1a7"/></svg>
+          <h3>Made for the Steel</h3>
+          <p>Big, crisp numbers on the 144×168 black-and-white screen. Also runs on the Pebble Time and Pebble 2.</p>
+        </div>
+        <div class="tile">
+          <svg class="ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="1" y="1" width="10" height="10" fill="#0fa3c4"/><rect x="2" y="2" width="8" height="8" fill="#071a2b"/><rect x="5" y="3" width="1" height="4" fill="#3fd64a"/><rect x="6" y="6" width="2" height="1" fill="#3fd64a"/></svg>
+          <h3>Opens instantly</h3>
+          <p>Your last numbers are saved on the watch, so Earth shows them right away and freshens them in the background.</p>
+        </div>
+        <div class="tile">
+          <svg class="ico" viewBox="0 0 12 12" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="1" width="6" height="1" fill="#3fd64a"/><rect x="2" y="2" width="1" height="3" fill="#3fd64a"/><rect x="9" y="2" width="1" height="3" fill="#3fd64a"/><rect x="1" y="5" width="10" height="6" fill="#3fd64a"/><rect x="5" y="7" width="2" height="2" fill="#04210a"/></svg>
+          <h3>Private by design</h3>
+          <p>Your health data goes from Google straight to your own phone and watch. It's never stored on a server. <a href="/privacy">Read the privacy policy</a>.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">How it works</span>
+        <h2>From your Fitbit Air to your Pebble</h2>
+        <p class="muted">Your Fitbit Air syncs to the Fitbit app, and Google keeps the data. Earth asks Google for it with read-only permission you give once, then sends small, ready-to-draw numbers to your watch.</p>
+      </div>
+      <div class="flow">
+        <div class="node">
+          <svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="0" width="5" height="13" fill="#1d4663"/><rect x="3" y="3" width="7" height="7" fill="#000"/><rect x="4" y="4" width="5" height="5" fill="#0fa3c4"/><rect x="5" y="5" width="1" height="3" fill="#fff"/><rect x="7" y="5" width="1" height="3" fill="#fff"/></svg>
+          <b>Fitbit Air</b><span>Counts your steps, heart rate and sleep</span>
+        </div>
+        <div class="node">
+          <svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="2" y="5" width="9" height="5" fill="#9fc3d4"/><rect x="4" y="3" width="5" height="2" fill="#9fc3d4"/><rect x="3" y="4" width="1" height="1" fill="#9fc3d4"/><rect x="9" y="4" width="2" height="1" fill="#9fc3d4"/><rect x="1" y="7" width="1" height="3" fill="#9fc3d4"/><rect x="11" y="6" width="1" height="4" fill="#9fc3d4"/></svg>
+          <b>Google Health</b><span>Keeps your data after the Fitbit app syncs</span>
+        </div>
+        <div class="node key">
+          <svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="1" width="5" height="1" fill="#0fa3c4"/><rect x="3" y="2" width="1" height="3" fill="#0fa3c4"/><rect x="9" y="2" width="1" height="3" fill="#0fa3c4"/><rect x="2" y="5" width="9" height="7" fill="#0fa3c4"/><rect x="6" y="7" width="1" height="3" fill="#071a2b"/></svg>
+          <b>Earth sign-in</b><span>Holds your Google permission, encrypted. Never your health data</span>
+        </div>
+        <div class="node">
+          <svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="3" y="0" width="7" height="13" fill="#000"/><rect x="4" y="1" width="5" height="9" fill="#3fd64a"/><rect x="6" y="11" width="1" height="1" fill="#9fc3d4"/></svg>
+          <b>Your phone</b><span>The Pebble app fetches today's numbers</span>
+        </div>
+        <div class="node">
+          <svg viewBox="0 0 13 13" shape-rendering="crispEdges" aria-hidden="true"><rect x="4" y="0" width="5" height="2" fill="#1d4663"/><rect x="4" y="11" width="5" height="2" fill="#1d4663"/><rect x="2" y="2" width="9" height="9" fill="#c9ced3"/><rect x="3" y="3" width="7" height="7" fill="#fff"/><rect x="4" y="5" width="5" height="1" fill="#000"/><rect x="4" y="7" width="3" height="1" fill="#000"/><rect x="11" y="4" width="1" height="2" fill="#9aa1a7"/></svg>
+          <b>Pebble Steel</b><span>Shows them, steps first</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="start">
+    <div class="wrap">
+      <div class="sec-head">
+        <span class="eyebrow">Get started</span>
+        <h2>Two minutes, once</h2>
+        <p class="muted">Earth is a Williams family app. You'll need a Williams Mail account and the Pebble app with Earth installed.</p>
+      </div>
+      <ol class="steps">
+        <li><h3>Open Earth in Chrome</h3><p>Go to <span class="mono">mail.williamsfyi.com/earth</span> while signed in to Mail. Use a real browser; Google blocks sign-in inside the Pebble app.</p></li>
+        <li><h3>Connect Fitbit</h3><p>Choose your Google account and allow the data you want on your watch. Steps is the one that matters most.</p></li>
+        <li><h3>Copy your Earth link</h3><p>The Earth page shows a private link that's yours alone. Tap Copy.</p></li>
+        <li><h3>Paste it in Pebble</h3><p>Pebble app → Earth → Settings. Paste the link, set your step goal, pick your cards, and save.</p></li>
+      </ol>
+      <div class="note warn" style="margin-top:26px;max-width:760px">
+        <strong>About Google's warning.</strong> Earth is a private family app, so Google shows "Google hasn't verified this app" on the sign-in screen. Choose <strong>Advanced → Go to Earth</strong> to continue.
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <div class="callout">
+        <img src="/icon.png" alt="">
+        <div><h3>Ready to see your steps?</h3><p>Connect your Fitbit account and paste your Earth link into the Pebble app.</p></div>
+        <a class="btn" href="https://mail.williamsfyi.com/earth">Connect Fitbit</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Earth · a Williams family app · williamsfyi.com</span>
+    <nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://mail.williamsfyi.com/earth">Connect</a></nav>
+  </div>
+</footer>
+</body>
+</html>
