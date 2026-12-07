@@ -2060,8 +2060,9 @@ async function handleEarthApi(request, env, url) {
   return earthStub(env, route.address).fetch("https://earth/token", { method: "POST", body: "{}" });
 }
 
-function earthPage(o, status = 200, cookie) {
+async function earthPage(o, status = 200, cookie) {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+  const fontCss = await mailflareFontCss(); // Mailflare's Geist, served from mail.williamsfyi.com/_next/static/media
   const st = o.status || {};
   const granted = new Set(String(st.scope || "").split(/\s+/).filter(Boolean));
   let body = "";
@@ -2093,10 +2094,14 @@ function earthPage(o, status = 200, cookie) {
   }
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Earth · Fitbit for Pebble</title><meta name="theme-color" content="#202124">
+<link rel="icon" href="https://${EARTH_HOST}/favicon.png" type="image/png">
 <style nonce="${nonce}">
+${fontCss}
 :root { --bg:#f6f8fc; --fg:#202124; --card:#fff; --sub:#5f6368; --border:#dadce0; --primary:#0b57d0; --on:#fff; --ok:#137333; --err:#d93025; color-scheme: light; }
 @media (prefers-color-scheme: dark) { :root { --bg:#202124; --fg:#e8eaed; --card:#292a2d; --sub:#9aa0a6; --border:#3c4043; --primary:#8ab4f8; --on:#202124; --ok:#81c995; --err:#f28b82; color-scheme: dark; } }
-* { box-sizing: border-box; } body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 ui-sans-serif, system-ui, sans-serif; }
+* { box-sizing: border-box; } body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Geist, "Geist Fallback", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+.title { display:flex; align-items:center; gap:14px; margin-bottom:12px; } .title img { width:52px; height:52px; border-radius:13px; image-rendering:pixelated; box-shadow:0 0 0 2px #000; flex:none; }
+.title h1 { margin:0; } .title .sub { margin:2px 0 0; }
 main { max-width:560px; margin:0 auto; padding:24px 16px 48px; } .card { background:var(--card); border:1px solid var(--border); border-radius:24px; padding:20px 22px; }
 h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:20px 0 4px; } .sub { color:var(--sub); font-size:13px; margin:4px 0 12px; }
 .btn { display:inline-flex; align-items:center; justify-content:center; height:40px; padding:0 20px; border-radius:999px; border:0; background:var(--primary); color:var(--on); font:inherit; font-weight:600; text-decoration:none; cursor:pointer; }
@@ -2105,7 +2110,7 @@ h1 { font-size:22px; margin:0 0 4px; } h2 { font-size:16px; margin:20px 0 4px; }
 .acts { display:flex; gap:8px; flex-wrap:wrap; margin-top:20px; } form { margin:0; }
 ul { list-style:none; padding:0; margin:8px 0; } li { padding:2px 0; } li.y::before { content:"✓ "; color:var(--ok); } li.n { color:var(--sub); } li.n::before { content:"– "; }
 .ok { color:var(--ok); font-weight:600; } .err { color:var(--err); font-weight:600; } .disclose { font-size:13px; color:var(--sub); background:var(--bg); border-radius:14px; padding:10px 12px; }
-</style></head><body><main><div class="card"><h1>Earth</h1><p class="sub">Fitbit Air on your Pebble</p>${body}</div></main>
+</style></head><body><main><div class="card"><div class="title"><img src="https://${EARTH_HOST}/icon.png" alt="" width="52" height="52"><div><h1>Earth</h1><p class="sub">Fitbit Air on your Pebble</p></div></div>${body}</div></main>
 <script nonce="${nonce}">
 document.querySelectorAll("time[data-ts]").forEach(function (t) { var n = +t.dataset.ts; t.textContent = n ? new Date(n).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "—"; });
 var c = document.getElementById("copy"), l = document.getElementById("link");
@@ -2114,7 +2119,7 @@ if (c && l) c.addEventListener("click", function () { l.select(); (navigator.cli
   const headers = {
     ...SECURITY_HEADERS,
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; font-src 'self'; img-src https://${EARTH_HOST}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
   };
   if (cookie) headers["Set-Cookie"] = cookie;
   return new Response(html, { status, headers });
