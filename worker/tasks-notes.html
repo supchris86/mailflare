@@ -336,6 +336,18 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
 .empty { display: flex; flex: 1; align-items: center; justify-content: center; color: var(--sub); padding: 24px; text-align: center; }
 .note-meta { text-align: center; font-size: 12px; color: var(--sub); padding: 14px 0 0; }
 .note-text { flex: 1; width: 100%; border: 0; outline: 0; resize: none; background: transparent; padding: 14px 28px 28px; font-size: 16px; line-height: 1.6; color: var(--fg); }
+/* The note is rich text: lists, bold, italic, underline, strikethrough, links and headings survive copy and paste. */
+div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; -webkit-user-modify: read-write; }
+.note-text ul, .note-text ol { margin: 2px 0; padding-left: 1.5em; }
+.note-text li { margin: 1px 0; padding-left: 2px; }
+.note-text li > div, .note-text li > p { margin: 0; }
+.note-text p { margin: 0; }
+.note-text h1, .note-text h2, .note-text h3 { margin: 6px 0 2px; line-height: 1.3; }
+.note-text h1 { font-size: 22px; } .note-text h2 { font-size: 19px; } .note-text h3 { font-size: 17px; }
+.note-text a { color: var(--primary); text-decoration: underline; }
+.note-text blockquote { margin: 4px 0; padding-left: 12px; border-left: 3px solid var(--border); color: var(--mf-n600); }
+.note-text pre, .note-text code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 14px; }
+.note-text pre { margin: 4px 0; white-space: pre-wrap; }
 .toolbar { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-top: 1px solid var(--border); flex: none; }
 .rem { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px 10px 16px; border-bottom: 1px solid var(--border); }
 .rem:hover { background: var(--hover); }
@@ -409,6 +421,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   body { overflow: visible; background: #fff; color: #000; }
   .app, .overlay, .toast { display: none !important; }
   .print { display: block; white-space: pre-wrap; font: 14px/1.6 Georgia, serif; padding: 24px; }
+  .print ul, .print ol { margin: 2px 0; padding-left: 1.5em; }
 }
 </style>
 </head>
@@ -733,6 +746,138 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   // -------------------------------------------------------------------------------------------
   // Notes
   // -------------------------------------------------------------------------------------------
+  // ---------- Rich notes ----------
+  // A note keeps its formatted body in n.html and a plain-text copy in n.text (with "• " and "1. " for lists), which
+  // titles, search, email and the assistant use. Older notes have only n.text; they open with "- " lines as bullets.
+  // Every bit of HTML that reaches the page goes through cleanHtml: only a short list of tags survives, and only
+  // http(s), mailto and tel links, so a pasted page (or a shared note) can't run anything.
+  var RICH_BLOCK = { DIV: 1, P: 1, LI: 1, UL: 1, OL: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, BLOCKQUOTE: 1, PRE: 1, TR: 1, TABLE: 1, SECTION: 1, ARTICLE: 1, HEADER: 1, FOOTER: 1 };
+  var RICH_DROP = { SCRIPT: 1, STYLE: 1, HEAD: 1, META: 1, LINK: 1, TITLE: 1, IFRAME: 1, OBJECT: 1, EMBED: 1, SVG: 1, MATH: 1, TEMPLATE: 1, NOSCRIPT: 1, CANVAS: 1, VIDEO: 1, AUDIO: 1, SELECT: 1, BUTTON: 1, TEXTAREA: 1, FORM: 1 };
+  var RICH_MAP = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", INS: "u", S: "s", STRIKE: "s", DEL: "s", A: "a", UL: "ul", OL: "ol", LI: "li", BR: "br",
+    DIV: "div", P: "div", H1: "h2", H2: "h2", H3: "h3", H4: "h3", H5: "h3", H6: "h3", BLOCKQUOTE: "blockquote", PRE: "pre", CODE: "code", TR: "div", SUB: "sub", SUP: "sup" };
+  function cleanHtml(html) {
+    var doc;
+    try { doc = new DOMParser().parseFromString("<body>" + (html || "") + "</body>", "text/html"); } catch (e) { return ""; }
+    var out = document.createElement("div");
+    (function walk(src, dst) {
+      for (var c = src.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { dst.appendChild(document.createTextNode(c.nodeValue.replace(/ /g, " "))); continue; }
+        if (c.nodeType !== 1) continue;
+        var tag = c.tagName.toUpperCase();
+        if (RICH_DROP[tag]) continue;
+        if (tag === "INPUT") { if ((c.getAttribute("type") || "").toLowerCase() === "checkbox") dst.appendChild(document.createTextNode(c.checked ? "☑ " : "☐ ")); continue; }
+        if (tag === "IMG") { var alt = (c.getAttribute("alt") || "").trim(); if (alt) dst.appendChild(document.createTextNode(alt)); continue; }
+        var st = (c.getAttribute("style") || "").toLowerCase();
+        var name = RICH_MAP[tag] || null;
+        // Google Docs wraps everything in <b style="font-weight:normal">; spans carry bold and italic as styles.
+        if (name === "b" && /font-weight\s*:\s*(normal|[1-4]00)\b/.test(st)) name = null;
+        var node = name ? document.createElement(name) : null;
+        if (name === "a") {
+          var href = (c.getAttribute("href") || "").trim();
+          if (/^(https?:|mailto:|tel:)/i.test(href)) { node.setAttribute("href", href); node.setAttribute("target", "_blank"); node.setAttribute("rel", "noopener noreferrer"); }
+          else node = null;
+        }
+        var inner = node || document.createDocumentFragment(), wrap = inner;
+        if (!name && st) {
+          if (/font-weight\s*:\s*(bold|[6-9]00)\b/.test(st)) { var b = document.createElement("b"); wrap.appendChild(b); wrap = b; }
+          if (/font-style\s*:\s*italic/.test(st)) { var it = document.createElement("i"); wrap.appendChild(it); wrap = it; }
+          if (/text-decoration[^;]*underline/.test(st)) { var u = document.createElement("u"); wrap.appendChild(u); wrap = u; }
+          if (/text-decoration[^;]*line-through/.test(st)) { var x = document.createElement("s"); wrap.appendChild(x); wrap = x; }
+        }
+        if (name !== "br") walk(c, wrap);
+        // Table cells sit side by side, separated by a gap; unknown blocks keep their line breaks.
+        if (tag === "TD" || tag === "TH") inner.appendChild(document.createTextNode("\t"));
+        if (!node && RICH_BLOCK[tag] && !RICH_MAP[tag]) { var d = document.createElement("div"); d.appendChild(inner); dst.appendChild(d); }
+        else dst.appendChild(inner);
+      }
+    })(doc.body, out);
+    // A paragraph alone in a list item (Google Docs, Word) is just the item's text.
+    Array.prototype.slice.call(out.querySelectorAll("li > div")).forEach(function (d) {
+      var li = d.parentNode, blocks = Array.prototype.filter.call(li.childNodes, function (k) { return k.nodeType === 1 && k.tagName === "DIV"; });
+      if (blocks.length !== 1) return;
+      while (d.firstChild) li.insertBefore(d.firstChild, d);
+      li.removeChild(d);
+    });
+    // A list item may only sit in a list.
+    Array.prototype.slice.call(out.querySelectorAll("li")).forEach(function (li) {
+      if (!li.parentNode || /^(UL|OL)$/.test(li.parentNode.tagName)) return;
+      var ul = document.createElement("ul"); li.parentNode.insertBefore(ul, li); ul.appendChild(li);
+    });
+    return out.innerHTML;
+  }
+  // Plain text from a note's HTML: one line per block, "• " for bullets, "1. " for numbers, two spaces per level.
+  function htmlToText(root) {
+    var lines = [""], depth = 0;
+    // A new line, unless the current one is empty or holds only a list marker (a paragraph inside a list item).
+    function br() { var l = lines[lines.length - 1]; if (l !== "" && !/^\s*(?:\u2022|\d+\.) $/.test(l)) lines.push(""); }
+    (function walk(el, olCount) {
+      for (var c = el.firstChild; c; c = c.nextSibling) {
+        if (c.nodeType === 3) { lines[lines.length - 1] += c.nodeValue.replace(/\n/g, " "); continue; }
+        if (c.nodeType !== 1) continue;
+        var t = c.tagName;
+        if (t === "BR") { lines.push(""); continue; }
+        if (t === "UL" || t === "OL") { br(); depth++; walk(c, t === "OL" ? { n: 0 } : null); depth--; br(); continue; }
+        if (t === "LI") {
+          br();
+          var mark = olCount ? (++olCount.n) + ". " : "• ";
+          lines[lines.length - 1] = new Array(depth).join("  ") + mark;
+          walk(c, null); br(); continue;
+        }
+        if (/^(DIV|P|H1|H2|H3|BLOCKQUOTE|PRE)$/.test(t)) { br(); walk(c, olCount); br(); continue; }
+        walk(c, olCount);
+      }
+    })(root, null);
+    return lines.join("\n").replace(/\n{3,}/g, "\n\n").replace(/[ \t]+\n/g, "\n").replace(/^\n+|\s+$/g, "");
+  }
+  function htmlStringToText(html) { var d = document.createElement("div"); d.innerHTML = cleanHtml(html); return htmlToText(d); }
+  function escHtml(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  // Plain text to note HTML: one line per line; runs of "- ", "* ", "• " or "1. " lines become lists.
+  function textToHtml(text) {
+    var out = "", list = null;
+    String(text || "").split("\n").forEach(function (line) {
+      var mb = /^\s*[-*+•◦]\s+(.*)$/.exec(line), mn = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+      var want = mb ? "ul" : mn ? "ol" : null;
+      if (list && want !== list) { out += "</" + list + ">"; list = null; }
+      if (want) { if (!list) { out += "<" + want + ">"; list = want; } out += "<li>" + escHtml((mb || mn)[1]) + "</li>"; return; }
+      out += line ? "<div>" + escHtml(line) + "</div>" : "<div><br></div>";
+    });
+    if (list) out += "</" + list + ">";
+    return out;
+  }
+  function noteHtml(n) { return cleanHtml(n.html != null ? n.html : textToHtml(n.text || "")); }
+  function setNoteHtml(n, html) { n.html = html; n.text = htmlStringToText(html); }
+  // Caret position in a rich note as character offsets, so a re-render can put it back.
+  function caretOffsets(el) {
+    var sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) return null;
+    var r = sel.getRangeAt(0), pre = document.createRange();
+    pre.selectNodeContents(el); pre.setEnd(r.startContainer, r.startOffset);
+    var a = pre.toString().length;
+    return [a, a + r.toString().length];
+  }
+  function setCaretOffsets(el, off) {
+    if (!off) return;
+    var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, null, false), pos = 0, r = document.createRange(), node, started = false;
+    r.selectNodeContents(el); r.collapse(false);
+    while ((node = walker.nextNode())) {
+      var len = node.nodeValue.length;
+      if (!started && pos + len >= off[0]) { r.setStart(node, off[0] - pos); started = true; }
+      if (started && pos + len >= off[1]) { r.setEnd(node, off[1] - pos); break; }
+      pos += len;
+    }
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+  }
+  // Copy: rich HTML for apps that take it, plain text with real bullets for those that don't.
+  function putOnClipboard(html, text) {
+    if (navigator.clipboard && window.ClipboardItem && navigator.clipboard.write) {
+      return navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([text], { type: "text/plain" })
+      })]).catch(function () { return navigator.clipboard.writeText(text); });
+    }
+    return navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject();
+  }
+
   function noteTitle(n) { var line = (n.text || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean)[0]; return line ? line.slice(0, 80) : "New Note"; }
   function notePreview(n) { var lines = (n.text || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean); return lines[1] || ""; }
   function visibleNotes() {
@@ -759,7 +904,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     if (x && !(x.n.text || "").trim()) {
       var arr = docOf(x.sp, "notes").notes;
       var idx = arr.indexOf(x.n);
-      if (idx >= 0) { x.n.deleted = true; x.n.text = ""; x.n.updated = now(); touch(x.sp, "notes"); }
+      if (idx >= 0) { x.n.deleted = true; x.n.text = ""; x.n.html = ""; x.n.updated = now(); touch(x.sp, "notes"); }
     }
   }
   function openNote(id) { if (S.noteId !== id) leaveNote(); S.section = "notes"; S.noteId = id; S.remId = null; S.view = "detail"; render(); }
@@ -767,7 +912,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     var x = findNote(id); if (!x) return;
     var go = function () {
       var list = visibleNotes(), i = list.map(function (y) { return y.n.id; }).indexOf(id);
-      x.n.deleted = true; x.n.text = ""; x.n.updated = now(); touch(x.sp, "notes");
+      x.n.deleted = true; x.n.text = ""; x.n.html = ""; x.n.updated = now(); touch(x.sp, "notes");
       if (S.noteId === id) { var nxt = list[i + 1] || list[i - 1]; S.noteId = nxt ? nxt.n.id : null; if (!S.noteId) S.view = "list"; }
       render();
     };
@@ -1068,7 +1213,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     var app = $("#app");
     var focusSel = null, caret = null;
     var ae = document.activeElement;
-    if (ae && ae.dataset && ae.dataset.focus) { focusSel = ae.dataset.focus; try { caret = [ae.selectionStart, ae.selectionEnd]; } catch (e) {} }
+    if (ae && ae.dataset && ae.dataset.focus) { focusSel = ae.dataset.focus; try { caret = ae.isContentEditable ? caretOffsets(ae) : [ae.selectionStart, ae.selectionEnd]; } catch (e) {} }
     var scrollList = $(".pane.list .scroll"), keepScroll = scrollList ? scrollList.scrollTop : 0;
     app.innerHTML = "";
     app.appendChild(renderTop());
@@ -1087,14 +1232,14 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     var sl = $(".pane.list .scroll"); if (sl) sl.scrollTop = keepScroll;
     if (focusSel) {
       var el = document.querySelector('[data-focus="' + focusSel + '"]');
-      if (el) { el.focus(); if (caret && el.setSelectionRange) try { el.setSelectionRange(caret[0], caret[1]); } catch (e) {} }
+      if (el) { el.focus(); try { if (caret && el.isContentEditable) setCaretOffsets(el, caret); else if (caret && el.setSelectionRange) el.setSelectionRange(caret[0], caret[1]); } catch (e) {} }
     }
     try { history.replaceState(null, "", (BOOT.base || "/tasks-notes") + (S.noteId ? "#note=" + S.noteId : S.remId ? "#reminder=" + S.remId : "")); } catch (e) {}
   }
   // Re-render after a sync without disturbing the field being typed in.
   function renderLight() {
     var ae = document.activeElement;
-    if (ae && (ae.tagName === "TEXTAREA" || ae.tagName === "INPUT") && ae.closest(".pane.detail")) {
+    if (ae && (ae.tagName === "TEXTAREA" || ae.tagName === "INPUT" || ae.isContentEditable) && ae.closest(".pane.detail")) {
       var side = $("aside.side"), list = $(".pane.list");
       if (side) side.replaceWith(renderSide());
       if (list) { var st = $(".scroll", list) ? $(".scroll", list).scrollTop : 0; var nl = renderList(); list.replaceWith(nl); if ($(".scroll", nl)) $(".scroll", nl).scrollTop = st; }
@@ -1447,6 +1592,7 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   function agSaveAsNote(turnId, text) {
     var sp = S.scope === "fam" && S.spaces.fam ? "fam" : "my";
     var n = { id: uid(), text: text, created: now(), updated: now() };
+    setNoteHtml(n, textToHtml(text));
     leaveNote();
     docOf(sp, "notes").notes.push(n); touch(sp, "notes");
     AG.saved[turnId] = { kind: "note", id: n.id };
@@ -1455,7 +1601,8 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
   }
   function agAddToNote(turnId, text) {
     var x = findNote(S.noteId); if (!x) return;
-    x.n.text = (x.n.text || "").replace(/\s+$/, "") + ((x.n.text || "").trim() ? "\n\n" : "") + text;
+    var had = (x.n.text || "").trim();
+    setNoteHtml(x.n, noteHtml(x.n) + (had ? "<div><br></div>" : "") + textToHtml(text));
     x.n.updated = now(); touch(x.sp, "notes");
     AG.saved[turnId] = { kind: "note", id: x.n.id };
     render(); toast("Added to the note");
@@ -2041,14 +2188,69 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
     var n = x.n;
     var list = visibleNotes().map(function (y) { return y.n.id; });
     var idx = list.indexOf(n.id);
-    var ta = h("textarea", { class: "note-text", "data-focus": "note-" + n.id, "aria-label": "Note", spellcheck: "true" });
-    ta.value = n.text || "";
-    ta.addEventListener("input", function () {
-      n.text = ta.value; n.updated = now();
+    var ta = h("div", { class: "note-text", "data-focus": "note-" + n.id, contenteditable: "true", role: "textbox", "aria-multiline": "true", "aria-label": "Note", spellcheck: "true" });
+    ta.innerHTML = noteHtml(n);
+    function changed() {
+      n.html = ta.innerHTML; n.text = htmlToText(ta); n.updated = now();
       touch(x.sp, "notes");
       var meta = $(".note-meta"); if (meta) meta.textContent = longDate(n.updated);
       var row = document.querySelector(".pane.list .row.on .t"); if (row) row.textContent = noteTitle(n);
       var h1 = $(".pane.detail h1"); if (h1) h1.textContent = noteTitle(n);
+    }
+    ta.addEventListener("input", function (e) {
+      // "- ", "* " or "• " at the start of a line starts a bulleted list, "1. " a numbered one (like Apple Notes).
+      if (e.inputType === "insertText" && e.data === " ") {
+        var sel = window.getSelection(), node = sel && sel.anchorNode;
+        if (node && node.nodeType === 3 && !(node.parentNode && node.parentNode.closest && node.parentNode.closest("li"))) {
+          var before = node.nodeValue.slice(0, sel.anchorOffset);
+          var bullet = /^\s*[-*\u2022]\s$/.test(before), number = /^\s*1[.)]\s$/.test(before);
+          if ((bullet || number) && (!node.previousSibling || node.previousSibling.nodeName === "BR")) {
+            var r = document.createRange(); r.setStart(node, 0); r.setEnd(node, sel.anchorOffset);
+            sel.removeAllRanges(); sel.addRange(r);
+            document.execCommand("delete");
+            document.execCommand(bullet ? "insertUnorderedList" : "insertOrderedList");
+          }
+        }
+      }
+      changed();
+    });
+    // Paste: formatting and lists kept, anything else stripped; plain-text lists become real lists.
+    ta.addEventListener("paste", function (e) {
+      var cd = e.clipboardData; if (!cd) return;
+      var html = cd.getData("text/html"), text = cd.getData("text/plain");
+      if (!html && !text) return;
+      e.preventDefault();
+      var clean = html ? cleanHtml(html.replace(/^[\s\S]*<!--StartFragment-->|<!--EndFragment-->[\s\S]*$/g, "")) : null;
+      if (clean) document.execCommand("insertHTML", false, clean);
+      else if (/\n/.test(text) || /^\s*(?:[-*+\u2022]|\d+[.)])\s/m.test(text)) document.execCommand("insertHTML", false, textToHtml(text.replace(/\r\n?/g, "\n")));
+      else document.execCommand("insertText", false, text);
+      changed();
+    });
+    // Copy and cut: the selection as clean HTML and as plain text with bullets.
+    function copySel(e, cut) {
+      var sel = window.getSelection();
+      if (!sel || !sel.rangeCount || sel.isCollapsed || !e.clipboardData) return;
+      var frag = sel.getRangeAt(0).cloneContents(), d = document.createElement("div");
+      d.appendChild(frag);
+      // A selection inside one list item comes without its list: put it back so the bullet travels too.
+      var li = sel.anchorNode && sel.anchorNode.parentNode && sel.anchorNode.parentNode.closest ? sel.anchorNode.parentNode.closest("li") : null;
+      if (li && !d.querySelector("li") && ta.contains(li)) { var wrap = document.createElement(li.parentNode.tagName.toLowerCase()), item = document.createElement("li"); while (d.firstChild) item.appendChild(d.firstChild); wrap.appendChild(item); d.appendChild(wrap); }
+      var clean = cleanHtml(d.innerHTML), c2 = document.createElement("div"); c2.innerHTML = clean;
+      e.clipboardData.setData("text/html", clean);
+      e.clipboardData.setData("text/plain", htmlToText(c2));
+      e.preventDefault();
+      if (cut) { document.execCommand("delete"); changed(); }
+    }
+    ta.addEventListener("copy", function (e) { copySel(e, false); });
+    ta.addEventListener("cut", function (e) { copySel(e, true); });
+    // Tab and Shift+Tab indent and outdent list items.
+    ta.addEventListener("keydown", function (e) {
+      if (e.key !== "Tab") return;
+      var sel = window.getSelection(), n0 = sel && sel.anchorNode, el = n0 && (n0.nodeType === 1 ? n0 : n0.parentNode);
+      if (!el || !el.closest || !el.closest("li")) return;
+      e.preventDefault();
+      document.execCommand(e.shiftKey ? "outdent" : "indent");
+      changed();
     });
     ta.addEventListener("blur", function () { flushAll(); });
     pane.appendChild(h("div", { class: "pane-h" },
@@ -2088,8 +2290,8 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
       .then(function (r) { location.href = MAIL + "/drafts/" + encodeURIComponent(r.draft.id); })
       .catch(function () { toast("Couldn't create the email draft"); render(); });
   }
-  function printNote(n) { $("#print").textContent = n.text || ""; window.print(); }
-  function copyNote(n) { (navigator.clipboard ? navigator.clipboard.writeText(n.text || "") : Promise.reject()).then(function () { toast("Copied"); }).catch(function () { toast("Couldn't copy"); }); }
+  function printNote(n) { $("#print").innerHTML = noteHtml(n); window.print(); }
+  function copyNote(n) { putOnClipboard(noteHtml(n), n.text || "").then(function () { toast("Copied"); }).catch(function () { toast("Couldn't copy"); }); }
 
   function renderReminder(pane, x) {
     var i = x.i;
