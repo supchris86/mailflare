@@ -13,7 +13,7 @@ preview_urls = false
 keep_vars = true
 
 routes = [
-  # Web app proxy, /load-more, /pwa-action. Put this hostname behind Cloudflare Access.
+  # Web app proxy, /load-more, /pwa-action. Mailflare's own sign-in, no Cloudflare Access.
   { pattern = "mail.williamsfyi.com/*", zone_name = "williamsfyi.com" },
   # Notification buttons, Mailflare webhook, Pebble pins. NOT behind Access (ntfy and Mailflare call it).
   { pattern = "actions.williamsfyi.com", custom_domain = true },
@@ -26,10 +26,6 @@ routes = [
   { pattern = "drive.williamsfyi.com", custom_domain = true },
   { pattern = "contacts.williamsfyi.com", custom_domain = true }
 ]
-
-# Workers AI for Mailflare's assistant (served at https://actions.williamsfyi.com/ai/v1).
-[ai]
-binding = "AI"
 
 [triggers]
 crons = ["* * * * *"]
@@ -62,7 +58,6 @@ enabled = true
 #   ACTION_SECRET            signs notification buttons (never leaves the Worker)
 #   SYNC_SECRET              Mailflare outbound webhook only
 #   PINS_SECRET              derives one Pebble pins token per mailbox
-#   AI_PROXY_SECRET          Mailflare's AI settings use it as the API key for /ai/v1 (Workers AI)
 #   NTFY_TOKEN               ntfy publish/clear/delete
 #   MAILFLARE_JMAP_TOKEN     JMAP token, chris@
 #   JMAP_TOKEN_SARAH         JMAP token, sarah@

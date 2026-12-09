@@ -112,7 +112,6 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `ACTION_SECRET` | secret | Signs notification buttons |
 | `SYNC_SECRET` | secret | Mailflare outbound webhook |
 | `PINS_SECRET` | secret | Derives per-mailbox Pebble tokens |
-| `AI` | binding | Workers AI (`[ai] binding = "AI"` in `wrangler.toml`) |
 | `NTFY_TOKEN` | secret | ntfy publish, clear and delete |
 | `EARTH_CLIENT_ID` | plain | Google OAuth client for Earth (redirect URI `https://mail.williamsfyi.com/earth/callback`) |
 | `EARTH_CLIENT_SECRET` | secret | That client's secret |
@@ -130,9 +129,9 @@ This is the way to apply Durable Object migrations (Clock), which the dashboard 
 
 ```sh
 git config core.hooksPath .githooks       # once per clone: blocks commits that contain secrets
-node tools/new-secrets.mjs                # fresh ACTION_SECRET, SYNC_SECRET, PINS_SECRET, AI_PROXY_SECRET
+node tools/new-secrets.mjs                # fresh ACTION_SECRET, SYNC_SECRET, PINS_SECRET
 cd worker
-cp wrangler.toml.example wrangler.toml    # fill in Access and hostnames
+cp wrangler.toml.example wrangler.toml    # fill in hostnames
 npx wrangler secret put ACTION_SECRET     # repeat for every secret above
 npx wrangler deploy
 ```
