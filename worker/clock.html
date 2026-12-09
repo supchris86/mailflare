@@ -1435,32 +1435,55 @@ button.cell:hover { background: var(--hover); }
     for (var k = 0; k < len; k++) notes.push(base * Math.pow(2, scale[(seed >>> (k * 2 + 9)) % scale.length] / 12));
     return { notes: notes, step: 0.14 + ((seed >>> 5) % 4) * 0.05, wave: ["sine", "triangle", "square", "sine"][(seed >>> 11) % 4], gap: 0.5 + ((seed >>> 13) % 3) * 0.25 };
   }
-  function playOnce(name, volume, when) {
+  function playOnce(name, volume, when, dest) {
     var ctx = audio(); if (!ctx || !name || name === "None" || name === "Stop Playing") return 0;
     var p = soundPattern(name), t = when || ctx.currentTime, v = (volume == null ? 0.7 : volume) * 0.25;
     try { p.notes.forEach(function (f, i) {
       var o = ctx.createOscillator(), g = ctx.createGain();
       o.type = p.wave; o.frequency.value = f;
       g.gain.setValueAtTime(0, t + i * p.step); g.gain.linearRampToValueAtTime(v, t + i * p.step + 0.02); g.gain.exponentialRampToValueAtTime(0.0005, t + i * p.step + p.step * 1.8);
-      o.connect(g); g.connect(ctx.destination); o.start(t + i * p.step); o.stop(t + i * p.step + p.step * 2);
+      o.connect(g); g.connect(dest || ctx.destination); o.start(t + i * p.step); o.stop(t + i * p.step + p.step * 2);
     }); } catch (e) { return 1; }
     return p.notes.length * p.step + p.gap;
   }
-  var buzzing = null;
+  // The alarm sound plays until Stop or Snooze is chosen, here or on any other device (the Worker then reports
+  // nothing ringing and checkRinging stops it). It is laid out ahead on the audio clock through one gain node, so it
+  // keeps playing in a background tab, where Chrome slows timers down to once a minute. Stop cuts the gain node.
+  var RING_AHEAD = 90; // seconds of sound queued at a time; topped up every few seconds
+  var buzzing = null, ringOut = null, ringNext = 0, ringTop = null;
   function buzz() { if (navigator.vibrate) try { navigator.vibrate([400, 300, 400, 300, 400]); } catch (e) {} }
   function startRing(name, volume) {
     stopRing();
-    var loop = function () { var d = playOnce(name, volume); ringing = setTimeout(loop, Math.max(600, d * 1000)); };
-    loop();
+    var ctx = audio();
+    if (ctx && name && name !== "None" && name !== "Stop Playing") {
+      ringOut = ctx.createGain(); ringOut.connect(ctx.destination);
+      ringNext = ctx.currentTime + 0.05;
+      var out = ringOut;
+      var topUp = function () {
+        if (out !== ringOut) return;
+        if (ctx.state === "suspended") ctx.resume();
+        if (ringNext < ctx.currentTime) ringNext = ctx.currentTime + 0.05; // caught up after the tab was frozen
+        while (ringNext < ctx.currentTime + RING_AHEAD) ringNext += Math.max(0.6, playOnce(name, volume, ringNext, out));
+      };
+      topUp();
+      ringTop = setInterval(topUp, 3000);
+    }
     // Keep vibrating, like the sound, until Stop or Snooze.
     buzz();
     buzzing = setInterval(buzz, 2500);
   }
   function stopRing() {
     clearTimeout(ringing); ringing = null;
+    clearInterval(ringTop); ringTop = null;
+    if (ringOut) { try { ringOut.gain.setValueAtTime(0, AC.currentTime); ringOut.disconnect(); } catch (e) {} ringOut = null; }
     clearInterval(buzzing); buzzing = null;
     if (navigator.vibrate) try { navigator.vibrate(0); } catch (e) {}
   }
+  // Closing a sound picker or a sheet only ends a sound preview; it never silences an alarm that is ringing.
+  // (Previews are single plays straight to the speakers, so there is nothing to stop.)
+  function stopPreview() {}
+  // If the page was opened by a notification before it could play sound, the first tap anywhere starts it.
+  document.addEventListener("pointerdown", function () { if (ringOut && AC && AC.state === "suspended") AC.resume(); }, { passive: true });
 
   // ----- ringing: what the Worker says is going off, shown like the iOS alert -----
   var shownRing = null;
@@ -1698,7 +1721,7 @@ button.cell:hover { background: var(--hover); }
         body.appendChild(h("div", { class: "group" }, h("div", { class: "cell" }, inp)));
         setTimeout(function () { inp.focus(); inp.select(); }, 30);
       } else if (page === "sound") {
-        body.appendChild(sheetBar("Back", function () { stopRing(); page = "main"; draw(); }, "Sound", "", null));
+        body.appendChild(sheetBar("Back", function () { stopPreview(); page = "main"; draw(); }, "Sound", "", null));
         body.appendChild(soundList(SOUNDS.concat(["None"]), a.sound, function (s) { a.sound = s; draw(); }));
       }
     };
@@ -1708,7 +1731,7 @@ button.cell:hover { background: var(--hover); }
     var g = h("div", { class: "group scroll-in" });
     g.appendChild(h("div", { class: "group-cap", text: "Ringtones" }));
     names.forEach(function (s) {
-      g.appendChild(h("button", { class: "cell", onclick: function () { stopRing(); onPick(s); playOnce(s, volume); } },
+      g.appendChild(h("button", { class: "cell", onclick: function () { stopPreview(); onPick(s); playOnce(s, volume); } },
         h("span", { text: s }), s === current ? h("span", { class: "check", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m5 13 4 4L19 7"/></svg>' }) : null));
     });
     return g;
@@ -1875,7 +1898,7 @@ button.cell:hover { background: var(--hover); }
         });
         body.appendChild(g);
       } else if (step === 4) {
-        body.appendChild(sheetBar("Back", back, "Bedtime", "Next", function () { stopRing(); next(); }));
+        body.appendChild(sheetBar("Back", back, "Bedtime", "Next", function () { stopPreview(); next(); }));
         body.appendChild(h("h3", { class: "q", text: "Choose a wake-up sound." }));
         body.appendChild(soundList(BED_SOUNDS, b.sound, function (s) { b.sound = s; draw(); }, b.volume));
       } else {
@@ -1894,7 +1917,7 @@ button.cell:hover { background: var(--hover); }
     var draw = function () {
       body.innerHTML = "";
       if (page === "main") {
-        body.appendChild(sheetBar("", null, "Options", "Done", function () { stopRing(); closeSheet(); saveSoon(); render(); }));
+        body.appendChild(sheetBar("", null, "Options", "Done", function () { stopPreview(); closeSheet(); saveSoon(); render(); }));
         var row = h("div", { class: "days" });
         DAY3.forEach(function (d, i) { var on = b.days.indexOf(i) >= 0; row.appendChild(h("button", { class: "day" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false", "aria-label": DAYS[i], text: d.charAt(0), onclick: function () { b.days = on ? b.days.filter(function (x) { return x !== i; }) : b.days.concat([i]).sort(); draw(); } })); });
         body.appendChild(h("div", { class: "group-cap", text: "Days of the week" })); body.appendChild(row);
@@ -1914,7 +1937,7 @@ button.cell:hover { background: var(--hover); }
         });
         body.appendChild(g);
       } else {
-        body.appendChild(sheetBar("Back", function () { stopRing(); page = "main"; draw(); }, "Wake-up Sound", "", null));
+        body.appendChild(sheetBar("Back", function () { stopPreview(); page = "main"; draw(); }, "Wake-up Sound", "", null));
         body.appendChild(soundList(BED_SOUNDS, b.sound, function (s) { b.sound = s; draw(); }, b.volume));
       }
     };
@@ -2009,7 +2032,7 @@ button.cell:hover { background: var(--hover); }
       var body = h("div", { class: "sheet-body" });
       var draw = function () {
         body.innerHTML = "";
-        body.appendChild(sheetBar("Cancel", function () { stopRing(); closeSheet(); }, "When Timer Ends", "Set", function () { stopRing(); closeSheet(); saveSoon(); render(); }));
+        body.appendChild(sheetBar("Cancel", function () { stopPreview(); closeSheet(); }, "When Timer Ends", "Set", function () { stopPreview(); closeSheet(); saveSoon(); render(); }));
         body.appendChild(soundList(SOUNDS.concat(["Stop Playing"]), C.timer.sound, function (s) { C.timer.sound = s; draw(); }));
       };
       openSheet(body); draw();
@@ -2040,7 +2063,7 @@ button.cell:hover { background: var(--hover); }
   }
   function openSheet(content) {
     closeSheet();
-    var ov = h("div", { class: "overlay sheet-ov", onclick: function (e) { if (e.target === ov) { stopRing(); closeSheet(); } } }, h("div", { class: "sheet", role: "dialog", "aria-modal": "true" }, content));
+    var ov = h("div", { class: "overlay sheet-ov", onclick: function (e) { if (e.target === ov) { stopPreview(); closeSheet(); } } }, h("div", { class: "sheet", role: "dialog", "aria-modal": "true" }, content));
     document.body.appendChild(ov);
   }
   function closeSheet() { var o = $(".sheet-ov"); if (o) o.remove(); }
@@ -2188,7 +2211,7 @@ button.cell:hover { background: var(--hover); }
   function installApp() { if (!installPrompt) return; installPrompt.prompt(); installPrompt.userChoice.then(function () { installPrompt = null; render(); }).catch(function () {}); }
   document.addEventListener("click", function () { if (appsOpen || acctOpen) { appsOpen = false; acctOpen = false; render(); } });
   document.addEventListener("keydown", function (e) {
-    if (e.key === "Escape") { if ($(".sheet-ov")) { stopRing(); closeSheet(); } if (appsOpen || acctOpen) { appsOpen = acctOpen = false; render(); } }
+    if (e.key === "Escape") { if ($(".sheet-ov")) { stopPreview(); closeSheet(); } if (appsOpen || acctOpen) { appsOpen = acctOpen = false; render(); } }
     var t = e.target, typing = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
     if (typing || e.ctrlKey || e.metaKey || e.altKey || !S.ready || $(".sheet-ov")) return;
     if (e.key === "/") { e.preventDefault(); openSearch(); }
