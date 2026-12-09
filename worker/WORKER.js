@@ -48,17 +48,12 @@ const PAGE_SIZE = 20; // emails loaded per pull-up (labels in the page script fo
 const MAX_OFFSET = 10_000;
 
 // Mailflare's assistant, served by Workers AI through the AI binding (see handleAi).
-// Allowlist: nothing else can be billed to the account. Both run on the Workers Free plan and support tool calling.
-// (Kimi K2.5/K2.6 were retired by Cloudflare on 2026-11-20.) The first one is the default.
-const AI_MODELS = ["@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3.8-27b"];
-// Per-model settings applied when Mailflare does not set them. Qwen reasons at "xhigh" by default, which is slow
-// and spends far more tokens than an email assistant needs.
-const AI_MODEL_DEFAULTS = { "@cf/qwen/qwen3.8-27b": { reasoning_effort: "low" } };
+const AI_MODELS = ["@cf/moonshotai/kimi-k2.5"]; // allowlist: nothing else can be billed to the account
 const AI_MAX_BODY_BYTES = 2 * 1024 * 1024;
 const AI_FIELDS = [
   "messages", "tools", "tool_choice", "parallel_tool_calls", "stream", "stream_options",
   "max_tokens", "max_completion_tokens", "temperature", "top_p", "stop", "seed",
-  "frequency_penalty", "presence_penalty", "response_format", "reasoning_effort"
+  "frequency_penalty", "presence_penalty", "response_format"
 ];
 const BUTTON_TTL_SECONDS = 30 * 24 * 60 * 60; // notification buttons work for 30 days
 const ACCESS_CERT_TTL_MS = 60 * 60 * 1000; // re-fetch Access signing keys hourly
@@ -1639,12 +1634,10 @@ async function handleAi(request, env, url) {
     return badRequest();
   }
   if (!body || typeof body !== "object" || Array.isArray(body)) return badRequest();
-  if (!AI_MODELS.includes(body.model)) {
-    return json({ error: { message: "Model not allowed here. In Mailflare's AI settings choose one of: " + AI_MODELS.join(", "), type: "invalid_request_error" } }, 400);
-  }
+  if (!AI_MODELS.includes(body.model)) return json({ error: { message: "Model not allowed", type: "invalid_request_error" } }, 400);
   if (!Array.isArray(body.messages) || body.messages.length === 0) return badRequest();
 
-  const input = { ...(AI_MODEL_DEFAULTS[body.model] || {}) };
+  const input = {};
   for (const key of AI_FIELDS) if (body[key] !== undefined) input[key] = body[key];
 
   let result;
@@ -1685,14 +1678,12 @@ function describeAiError(err) {
     return out(429, "rate_limit_exceeded", "Workers AI rate limit reached. Try again in a minute.");
   if (/timed? ?out|timeout/i.test(raw))
     return out(504, "server_error", "Workers AI took too long to answer. Try again.");
-  if (code === "5028" || /deprecated/i.test(raw))
-    return out(410, "invalid_request_error", "Cloudflare retired this model (" + code + "). Update AI_MODELS in the Worker and the model in Mailflare's AI settings.");
   if (code && code.startsWith("5"))
     return out(400, "invalid_request_error", "Workers AI refused the request (" + code + "): " + detail);
   return out(502, "server_error", "The model is unavailable right now" + (code ? " (" + code + ")" : "") + (detail ? ": " + detail : ""));
 }
 
-/** Chat models on the binding answer in Chat Completions shape; older shapes ({ response, tool_calls }) are converted. */
+/** Kimi on the binding answers in Chat Completions shape; older shapes ({ response, tool_calls }) are converted. */
 function toChatCompletion(result, model) {
   if (result && typeof result === "object" && Array.isArray(result.choices)) {
     if (!result.model) result.model = model;
