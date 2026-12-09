@@ -1344,14 +1344,40 @@ const SW_PATCH = [
   "    var mail = known || isInboxLink(options.data);",
   "    if (!mail) return show(title, options);",
   "    var hint = hintOf(title, options.body);",
-  "    return lookupEmail(hint).then(function (found) {",
+  "    var base = options;",
+  "    var tag = base.tag || ('mf-mail-' + Date.now());",
+  "    var max = (typeof Notification !== 'undefined' && Notification.maxActions) || 2;",
+  "    var actions = [{ action: 'mf-archive', title: LABELS.archive }, { action: 'mf-delete', title: LABELS.delete }].slice(0, max);",
+  "    function build(emailId, preview, update) {",
+  "      var data = Object.assign({}, base.data, emailId ? { url: '/inbox/' + emailId } : { hint: hint, at: Date.now() });",
+  "      var o = Object.assign({}, base, { tag: tag, body: withPreview(base.body, preview), data: data, actions: actions });",
+  "      if (update) { o.renotify = false; o.silent = true; }",
+  "      return o;",
+  "    }",
+  "    // A quick look first (up to 3 s), so most notifications go up complete.",
+  "    var quick = Promise.race([lookupEmail(hint), new Promise(function (ok) { setTimeout(function () { ok(null); }, 3000); })]);",
+  "    return quick.then(function (found) {",
   "      var emailId = known || (found && found.id) || null;",
-  "      var max = (typeof Notification !== 'undefined' && Notification.maxActions) || 2;",
-  "      var actions = [{ action: 'mf-archive', title: LABELS.archive }, { action: 'mf-delete', title: LABELS.delete }].slice(0, max);",
-  "      var data = Object.assign({}, options.data, emailId ? { url: '/inbox/' + emailId } : { hint: hint, at: Date.now() });",
-  "      var body = withPreview(options.body, found && found.preview);",
-  "      options = Object.assign({}, options, { body: body, data: data, actions: actions });",
-  "      return Promise.all([show(title, options), reportSeen(emailId)]);",
+  "      var shown = show(title, build(emailId, found && found.preview, false));",
+  "      if (found && found.id && found.preview) return Promise.all([shown, reportSeen(emailId)]);",
+  "      // Not complete yet (the email can still be on its way into Mailflare): keep looking for up to ~30 s, then",
+  "      // update the same notification in place, quietly, with its link, buttons and preview.",
+  "      var later = shown.then(function () {",
+  "        var waits = [2000, 3000, 5000, 8000, 10000];",
+  "        function attempt(i) {",
+  "          if (i >= waits.length) return null;",
+  "          return new Promise(function (ok) { setTimeout(ok, waits[i]); }).then(function () { return lookupEmail(hint); })",
+  "            .then(function (r) { return r && r.id && (r.preview || i === waits.length - 1) ? r : attempt(i + 1); });",
+  "        }",
+  "        return attempt(0);",
+  "      }).then(function (r) {",
+  "        if (!r || !r.id) return reportSeen(emailId);",
+  "        return reg.getNotifications({ tag: tag }).then(function (open) {",
+  "          var still = open.length > 0;",
+  "          return Promise.all([still ? show(title, build(r.id, r.preview, true)) : null, reportSeen(r.id)]);",
+  "        });",
+  "      });",
+  "      return Promise.all([shown, later]);",
   "    });",
   "  };",
   "  function isOurs(event) { return !!(event && event.action && event.action.indexOf('mf-') === 0); }",
@@ -1458,7 +1484,32 @@ async function pwaFind(env, url, user) {
   const route = getFamilyRoute(env, user);
   if (!route || !route.jmapToken) return notConfigured();
   const hint = String(url.searchParams.get("hint") || "").toLowerCase().slice(0, 400);
+  const words = (s) => String(s || "").toLowerCase().trim();
+  const clean = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 200);
 
+  // 1. What the relay noted as this person's mail arrived: instant, and has the preview.
+  if (env.MAIL_NOTIFY) {
+    try {
+      const res = await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address)).fetch("https://mail-notify/recent-list", { method: "POST", body: "{}" });
+      const list = res.ok ? (await res.json()).list || [] : [];
+      const hit = list.find((r) => words(r.subject) && hint.includes(words(r.subject))) ||
+        list.find((r) => words(r.from).split(/[\s<>"]+/).some((w) => w.length > 3 && hint.includes(w)));
+      if (hit && EMAIL_ID_RE.test(hit.id)) return json({ id: hit.id, preview: clean(hit.preview) });
+    } catch (err) {
+      console.error("pwa-find: recent mail lookup failed:", err && err.message);
+    }
+  }
+
+  // 2. Mailflare's newest inbox mail over JMAP.
+  try {
+    return await pwaFindJmap(env, route, hint, words, clean);
+  } catch (err) {
+    console.error("pwa-find: JMAP lookup failed:", err && err.message);
+    return json({ id: null });
+  }
+}
+
+async function pwaFindJmap(env, route, hint, words, clean) {
   const { accountId, apiUrl } = await getJmapSession(mailflareBase(env), route.jmapToken);
   const mailboxes = await getMailboxes(apiUrl, route.jmapToken, accountId);
   const inbox = mailboxes.find((m) => m.role === "inbox");
@@ -1471,13 +1522,12 @@ async function pwaFind(env, url, user) {
   // Recent mail first; a press on an older notification's button still finds its email from the subject or sender.
   const recent = emails.filter((e) => Date.now() - Date.parse(e.receivedAt || 0) < 15 * 60 * 1000);
   const older = emails.filter((e) => !recent.includes(e));
-  const words = (s) => String(s || "").toLowerCase().trim();
   const bySubject = (list) => list.find((e) => words(e.subject) && hint.includes(words(e.subject)));
   const bySender = (list) => list.find((e) => (e.from || []).some((f) => (words(f.name) && hint.includes(words(f.name))) || (words(f.email) && hint.includes(words(f.email)))));
   const match = bySubject(recent) || bySender(recent) || bySubject(older) || recent[0];
   if (!match || !EMAIL_ID_RE.test(match.id)) return json({ id: null });
   // The preview is the notification's short description (the first words of the email, as Mailflare's JMAP gives them).
-  return json({ id: match.id, preview: String(match.preview || "").replace(/\s+/g, " ").trim().slice(0, 200) });
+  return json({ id: match.id, preview: clean(match.preview) });
 }
 
 async function pwaAction(env, url, user) {
@@ -2945,6 +2995,14 @@ async function sendNtfyNotification(message, env, base) {
       }
     }
 
+    // Note it for the PWA notification (its Archive / Delete and its preview), before anything below can fail.
+    if (emailId && EMAIL_ID_RE.test(emailId) && env.MAIL_NOTIFY) {
+      try {
+        await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address))
+          .fetch("https://mail-notify/recent-add", { method: "POST", body: JSON.stringify({ recent: { id: emailId, from: (message.headers.get("from") || message.from || "") + " " + from, subject, preview } }) });
+      } catch (err) { console.error("Couldn't note the new email for the PWA notification:", err && err.message); }
+    }
+
     let actions = [];
     const workerOrigin = workerOriginFor(env);
     if (!emailId) console.warn("ntfy buttons off for this email: Mailflare had not stored it yet");
@@ -3049,6 +3107,7 @@ function chromeFirst(env, address) {
 
 const MAIL_NOTIFY_HOLD_MS = 60 * 1000;       // how long ntfy waits for a Chrome device to say it showed the email
 const MAIL_NOTIFY_SEEN_MS = 10 * 60 * 1000;  // a "shown" report is remembered this long (it can arrive before the hold)
+const MAIL_RECENT_MS = 30 * 60 * 1000;       // how long a new email's id, subject and preview are kept for notifications
 
 /**
  * One per person. Holds a mail notification's ntfy copy for a minute and sends it only if no Chrome device reported
@@ -3074,6 +3133,20 @@ export class MailNotify {
       }
       await this.state.storage.put("prefs", prefs);
       return json({ prefs });
+    }
+    // Recently arrived mail (id, sender, subject, preview), noted by the relay as each email comes in, so the PWA's
+    // notification can be matched to its email and given a preview without asking Mailflare.
+    if (op === "recent-list") {
+      const list = [...(await this.state.storage.list({ prefix: "r:" })).values()].filter((r) => now - r.at < MAIL_RECENT_MS);
+      return json({ list: list.sort((a, b) => b.at - a.at) });
+    }
+    if (op === "recent-add") {
+      const r = body.recent || {};
+      if (!EMAIL_ID_RE.test(String(r.id || ""))) return badRequest();
+      await this.state.storage.put("r:" + r.id, { id: r.id, from: String(r.from || "").slice(0, 200), subject: String(r.subject || "").slice(0, 250), preview: String(r.preview || "").slice(0, 200), at: now });
+      const all = await this.state.storage.list({ prefix: "r:" });
+      for (const [k, v] of all) if (now - v.at >= MAIL_RECENT_MS) await this.state.storage.delete(k);
+      return json({ ok: true });
     }
     const id = String(body.emailId || "");
     if (!EMAIL_ID_RE.test(id)) return badRequest();
