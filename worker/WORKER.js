@@ -55,7 +55,19 @@ const SESSION_GRACE_MS = 30 * 60 * 1000; // a confirmed session survives a slow 
 const EMAIL_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const HEX64_RE = /^[0-9a-f]{64}$/;
 const ACTIONS = ["archive", "delete", "read"]; // notification buttons
-const PWA_ACTIONS = ["archive", "delete", "read", "unread"]; // swipes in the web app
+const PWA_ACTIONS = ["archive", "delete", "read", "unread", "star"]; // swipes in the web app, notification buttons
+// Buttons a person can put on their mail notifications (Chrome and the Pebble show at most two), in this order.
+const NOTIFY_BUTTONS = ["archive", "delete", "star", "read"];
+const NOTIFY_BUTTON_INFO = {
+  archive: { title: "Archive", color: "green", text: "Moves the email out of your inbox",
+    icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m20.54 5.23-1.39-1.68C18.88 3.21 18.47 3 18 3H6c-.47 0-.88.21-1.16.55L3.46 5.23C3.17 5.57 3 6.02 3 6.5V19c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V6.5c0-.48-.17-.93-.46-1.27zM12 17.5 6.5 12H10v-2h4v2h3.5L12 17.5zM5.12 5l.81-1h12l.94 1H5.12z"/></svg>` },
+  delete: { title: "Delete", color: "red", text: "Moves the email to Trash",
+    icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>` },
+  star: { title: "Star", color: "amber", text: "Stars the email and keeps it in your inbox",
+    icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 17.27 18.18 21l-1.64-7.03L22 9.24l-7.19-.61L12 2 9.19 8.63 2 9.24l5.46 4.73L5.82 21z"/></svg>` },
+  read: { title: "Mark read", color: "blue", text: "Marks the email as read and keeps it in your inbox",
+    icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.99 8c0-.72-.37-1.35-.94-1.7L12 1 2.95 6.3C2.38 6.65 2 7.28 2 8v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2l-.01-10zM12 13 3.74 7.84 12 3l8.26 4.84L12 13z"/></svg>` }
+};
 
 // Family mailboxes. Add a mailbox here and give it a JMAP token secret.
 const FAMILY = [
@@ -987,7 +999,7 @@ async function handleSectionApp(request, env, url, key) {
 /** Contacts settings (kept per person in their MailNotify Object): GET reads them, PUT changes them. */
 /** This person's mail settings, kept in their MailNotify Object (defaults if it can't be read). */
 async function mailPrefs(env, address) {
-  const defaults = { autoAddContacts: true, offAt: null, dismissRead: true };
+  const defaults = { autoAddContacts: true, offAt: null, dismissRead: true, buttons: ["archive", "delete"] };
   if (!env.MAIL_NOTIFY) return defaults;
   try {
     const res = await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(address)).fetch("https://mail-notify/prefs-get", { method: "POST", body: "{}" });
@@ -1013,7 +1025,8 @@ async function handleWatches(request, env, url) {
     if (!env.MAIL_NOTIFY) return json({ error: "Settings need the MAIL_NOTIFY binding" }, 503);
     const form = await request.formData().catch(() => null);
     const dismissRead = !!form && form.get("dismissRead") === "on";
-    await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address)).fetch("https://mail-notify/prefs-put", { method: "POST", body: JSON.stringify({ dismissRead }) });
+    const buttons = form ? form.getAll("button").map(String) : [];
+    await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address)).fetch("https://mail-notify/prefs-put", { method: "POST", body: JSON.stringify({ dismissRead, buttons }) });
     return new Response(null, { status: 303, headers: { ...SECURITY_HEADERS, Location: "/watches?saved=1" } });
   }
   if (!get) return methodNotAllowed("GET, POST");
@@ -1056,6 +1069,9 @@ h1 { font-size:22px; margin:0 0 2px; } .sub { color:var(--sub); font-size:13px; 
 .sw i::after { content:""; position:absolute; top:6px; left:6px; width:16px; height:16px; border-radius:50%; background:var(--thumb); transition:.15s; }
 .sw input:checked + i { background:var(--primary); border-color:var(--primary); } .sw input:checked + i::after { left:24px; top:2px; width:24px; height:24px; background:var(--on); }
 .sw input:focus-visible + i { outline:2px solid var(--primary); outline-offset:2px; }
+.sw input:disabled { cursor:not-allowed; } .sw input:disabled + i { opacity:.38; } label.item.off { cursor:default; } label.item.off .txt { opacity:.6; }
+.ic.amber { background:#ffdf99; color:#7a5900; } .ic.red { background:#ffdad6; color:#b3261e; }
+@media (prefers-color-scheme: dark) { .ic.amber { background:#5c4300; color:#ffdf99; } .ic.red { background:#8c1d18; color:#ffdad6; } }
 .chev { color:var(--sub); flex:none; } .save { margin-top:14px; display:flex; justify-content:flex-end; }
 .btn { height:40px; padding:0 20px; border-radius:999px; border:0; background:var(--primary); color:var(--on); font:inherit; font-weight:600; cursor:pointer; }
 .js .save { display:none; }
@@ -1067,7 +1083,13 @@ ${saved ? `<p class="ok">Saved</p>` : ""}
 <form method="post" action="/watches" id="f">
 <section class="group"><div class="ghead"><h2>Mail notifications</h2><span>Your watch shows your phone's Mailflare notifications</span></div><div class="list">
 <label class="item"><span class="ic blue">${mailSvg}</span><div class="txt"><b>Dismiss marks as read</b><span>Dismissing a new-mail notification on your watch, or swiping it away on your phone, marks that email as read in Mailflare</span></div><span class="sw"><input type="checkbox" name="dismissRead" ${prefs.dismissRead !== false ? "checked" : ""} aria-label="Dismiss marks as read"><i></i></span></label>
-<div class="item"><span class="ic green">${I.tick}</span><div class="txt"><b>Archive and Delete</b><span>Always on: pressed on your watch, they archive or delete the email in Mailflare</span></div></div>
+</div></section>
+<section class="group"><div class="ghead"><h2>Notification buttons</h2><span>Pick two: watches and Chrome show at most two buttons</span></div><div class="list" id="btns">
+${NOTIFY_BUTTONS.map((b) => {
+  const on = (prefs.buttons || ["archive", "delete"]).includes(b);
+  const info = NOTIFY_BUTTON_INFO[b];
+  return `<label class="item"><span class="ic ${info.color}">${info.icon}</span><div class="txt"><b>${info.title}</b><span>${info.text}</span></div><span class="sw"><input type="checkbox" name="button" value="${b}" ${on ? "checked" : ""} aria-label="${info.title} button"><i></i></span></label>`;
+}).join("\n")}
 </div></section>
 <div class="save"><button class="btn" type="submit">Save</button></div>
 </form>
@@ -1079,7 +1101,20 @@ ${saved ? `<p class="ok">Saved</p>` : ""}
 <script nonce="${nonce}">
 document.documentElement.className = "js";
 var f = document.getElementById("f");
-f.addEventListener("change", function () { f.submit(); });
+var boxes = [].slice.call(document.querySelectorAll('#btns input'));
+function limit() {
+  var n = boxes.filter(function (b) { return b.checked; }).length;
+  boxes.forEach(function (b) {
+    b.disabled = b.checked ? n <= 1 : n >= 2;
+    b.closest("label").classList.toggle("off", b.disabled && !b.checked);
+  });
+}
+limit();
+f.addEventListener("change", function () {
+  limit();
+  var n = boxes.filter(function (b) { return b.checked; }).length;
+  if (n >= 1 && n <= 2) { boxes.forEach(function (b) { b.disabled = false; }); f.submit(); }
+});
 </script></body></html>`;
   return new Response(html, { status: 200, headers: {
     ...SECURITY_HEADERS,
@@ -1392,11 +1427,31 @@ async function proxyServiceWorker(request) {
 }
 
 const SW_PATCH = [
-  "/* Mailflare Worker: Archive / Delete buttons on new-mail push notifications (phone and Pebble). */",
+  "/* Mailflare Worker: Archive / Delete / Star / Mark read buttons on new-mail push notifications (phone and Pebble). */",
   "(function () {",
   "  var ID_RE = /^\\/inbox\\/([A-Za-z0-9_-]{1,128})$/;",
-  "  var LABELS = { archive: 'Archive', delete: 'Delete' };",
-  "  var FAILED = { archive: 'Could not archive', delete: 'Could not delete' };",
+  "  var LABELS = { archive: 'Archive', delete: 'Delete', star: 'Star', read: 'Mark read' };",
+  "  var FAILED = { archive: 'Could not archive', delete: 'Could not delete', star: 'Could not star', read: 'Could not mark as read' };",
+  "  // The two buttons this person chose in Settings → Watches. Each lookup brings them; the last answer is kept in",
+  "  // Cache Storage so a notification shown before the lookup answers still gets the right buttons.",
+  "  var BUTTONS = ['archive', 'delete'];",
+  "  var PREFS_URL = '/__mf-notify-buttons';",
+  "  function validButtons(b) {",
+  "    if (!Array.isArray(b)) return null;",
+  "    var ok = b.filter(function (x, i) { return LABELS[x] && b.indexOf(x) === i; }).slice(0, 2);",
+  "    return ok.length ? ok : null;",
+  "  }",
+  "  function rememberButtons(b) {",
+  "    b = validButtons(b);",
+  "    if (!b || b.join() === BUTTONS.join()) return;",
+  "    BUTTONS = b;",
+  "    caches.open('mf-notify').then(function (c) { return c.put(PREFS_URL, new Response(JSON.stringify(b))); }).catch(function () {});",
+  "  }",
+  "  var buttonsReady = caches.open('mf-notify').then(function (c) { return c.match(PREFS_URL); })",
+  "    .then(function (r) { return r ? r.json() : null; }).then(function (b) { b = validButtons(b); if (b) BUTTONS = b; }).catch(function () {});",
+  "  function actionsFor(max) {",
+  "    return BUTTONS.map(function (b) { return { action: 'mf-' + b, title: LABELS[b] }; }).slice(0, max);",
+  "  }",
   "  function emailIdFrom(data) {",
   "    try {",
   "      var m = ID_RE.exec(new URL((data && data.url) || '', self.location.origin).pathname);",
@@ -1415,7 +1470,7 @@ const SW_PATCH = [
   "    var once = function () {",
   "      return fetch('/pwa-find?hint=' + encodeURIComponent(hint), { credentials: 'same-origin' })",
   "        .then(function (r) { return r.ok ? r.json() : null; })",
-  "        .then(function (j) { return j && j.id && /^[A-Za-z0-9_-]{1,128}$/.test(j.id) ? { id: j.id, preview: String(j.preview || '') } : null; })",
+  "        .then(function (j) { if (j) rememberButtons(j.buttons); return j && j.id && /^[A-Za-z0-9_-]{1,128}$/.test(j.id) ? { id: j.id, preview: String(j.preview || '') } : null; })",
   "        .catch(function () { return null; });",
   "    };",
   "    var lookup = once().then(function (r) { return r || new Promise(function (ok) { setTimeout(ok, 1500); }).then(once); });",
@@ -1440,7 +1495,8 @@ const SW_PATCH = [
   "    if (!emailId) return Promise.resolve();",
   "    return fetch('/pwa-seen?id=' + encodeURIComponent(emailId), { method: 'POST', credentials: 'same-origin' }).catch(function () {});",
   "  }",
-  "  // Every new-mail notification gets Archive and Delete, and a short preview of the email. If the email can't be",
+  "  // Every new-mail notification gets the person's two buttons (Archive and Delete unless they chose Star or Mark",
+  "  // read in Settings → Watches), and a short preview of the email. If the email can't be",
   "  // identified yet, the buttons are still there: a press looks it up then (see notificationclick).",
   "  reg.showNotification = function (title, options) {",
   "    options = options || {};",
@@ -1452,15 +1508,16 @@ const SW_PATCH = [
   "    var base = options;",
   "    var tag = base.tag || ('mf-mail-' + Date.now());",
   "    var max = (typeof Notification !== 'undefined' && Notification.maxActions) || 2;",
-  "    var actions = [{ action: 'mf-archive', title: LABELS.archive }, { action: 'mf-delete', title: LABELS.delete }].slice(0, max);",
   "    function build(emailId, preview, update) {",
   "      var data = Object.assign({}, base.data, emailId ? { url: '/inbox/' + emailId } : { hint: hint, at: Date.now() });",
-  "      var o = Object.assign({}, base, { tag: tag, body: withPreview(base.body, preview), data: data, actions: actions });",
+  "      var o = Object.assign({}, base, { tag: tag, body: withPreview(base.body, preview), data: data, actions: actionsFor(max) });",
   "      if (update) { o.renotify = false; o.silent = true; }",
   "      return o;",
   "    }",
   "    // A quick look first (up to 3 s), so most notifications go up complete.",
-  "    var quick = Promise.race([lookupEmail(hint), new Promise(function (ok) { setTimeout(function () { ok(null); }, 3000); })]);",
+  "    var quick = buttonsReady.then(function () {",
+  "      return Promise.race([lookupEmail(hint), new Promise(function (ok) { setTimeout(function () { ok(null); }, 3000); })]);",
+  "    });",
   "    return quick.then(function (found) {",
   "      var emailId = known || (found && found.id) || null;",
   "      var shown = show(title, build(emailId, found && found.preview, false));",
@@ -1611,6 +1668,9 @@ async function pwaFind(env, url, user) {
   const hint = String(url.searchParams.get("hint") || "").toLowerCase().slice(0, 400);
   const words = (s) => String(s || "").toLowerCase().trim();
   const clean = (s) => String(s || "").replace(/\s+/g, " ").trim().slice(0, 200);
+  // Every answer also says which two buttons this person chose (Settings → Watches), read alongside the lookup.
+  const prefsP = mailPrefs(env, route.address);
+  const reply = async (o) => json({ ...o, buttons: (await prefsP).buttons });
 
   // 1. What the relay noted as this person's mail arrived: instant, and has the preview.
   if (env.MAIL_NOTIFY) {
@@ -1619,7 +1679,7 @@ async function pwaFind(env, url, user) {
       const list = res.ok ? (await res.json()).list || [] : [];
       const hit = list.find((r) => words(r.subject) && hint.includes(words(r.subject))) ||
         list.find((r) => words(r.from).split(/[\s<>"]+/).some((w) => w.length > 3 && hint.includes(w)));
-      if (hit && EMAIL_ID_RE.test(hit.id)) return json({ id: hit.id, preview: clean(hit.preview) });
+      if (hit && EMAIL_ID_RE.test(hit.id)) return reply({ id: hit.id, preview: clean(hit.preview) });
     } catch (err) {
       console.error("pwa-find: recent mail lookup failed:", err && err.message);
     }
@@ -1627,14 +1687,14 @@ async function pwaFind(env, url, user) {
 
   // 2. Mailflare's newest inbox mail over JMAP.
   try {
-    return await pwaFindJmap(env, route, hint, words, clean);
+    return await pwaFindJmap(env, route, hint, words, clean, reply);
   } catch (err) {
     console.error("pwa-find: JMAP lookup failed:", err && err.message);
-    return json({ id: null });
+    return reply({ id: null });
   }
 }
 
-async function pwaFindJmap(env, route, hint, words, clean) {
+async function pwaFindJmap(env, route, hint, words, clean, json) {
   const { accountId, apiUrl } = await getJmapSession(mailflareBase(env), route.jmapToken);
   const mailboxes = await getMailboxes(apiUrl, route.jmapToken, accountId);
   const inbox = mailboxes.find((m) => m.role === "inbox");
@@ -3270,6 +3330,10 @@ export class MailNotify {
         prefs.offAt = body.autoAddContacts ? null : now;
       }
       if (typeof body.dismissRead === "boolean") prefs.dismissRead = body.dismissRead;
+      if (Array.isArray(body.buttons)) {
+        const picked = NOTIFY_BUTTONS.filter((b) => body.buttons.includes(b)).slice(0, 2);
+        if (picked.length) prefs.buttons = picked;
+      }
       await this.state.storage.put("prefs", prefs);
       return json({ prefs });
     }
@@ -3306,7 +3370,7 @@ export class MailNotify {
   }
 
   async prefs() {
-    return { autoAddContacts: true, offAt: null, dismissRead: true, ...((await this.state.storage.get("prefs")) || {}) };
+    return { autoAddContacts: true, offAt: null, dismissRead: true, buttons: ["archive", "delete"], ...((await this.state.storage.get("prefs")) || {}) };
   }
 
   async reschedule() {
@@ -3429,6 +3493,9 @@ async function applyEmailAction(apiUrl, jmapToken, accountId, emailId, action) {
     updatePatch = { "keywords/$seen": true };
   } else if (action === "unread") {
     updatePatch = { "keywords/$seen": null };
+  } else if (action === "star") {
+    // Starred (flagged, as Mailflare and every JMAP/IMAP client call it) and stays in the inbox.
+    updatePatch = { "keywords/$flagged": true };
   } else if (action === "archive") {
     if (!byRole.archive || !byRole.inbox) throw new Error("Archive mailbox not found");
     updatePatch = { ["mailboxIds/" + byRole.inbox]: null, ["mailboxIds/" + byRole.archive]: true, "keywords/$seen": true };
