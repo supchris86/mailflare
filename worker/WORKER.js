@@ -677,7 +677,8 @@ async function handleAppHost(request, env, url) {
   }
 
   if (url.pathname === "/__app-login") return appLoginIssue(request, env, url);
-  if (url.pathname === "/earth" || url.pathname.startsWith("/earth/")) return handleEarth(request, env, url);
+  if (url.pathname === "/watches" || url.pathname === "/watches/") return handleWatches(request, env, url);
+  if (url.pathname === "/earth" || url.pathname.startsWith("/earth/")) return handleEarth(request,env, url);
   // The apps moved to their own subdomains; old links and bookmarks follow them.
   if (url.pathname === "/tasks-notes" || url.pathname === "/tasks-notes/") return Response.redirect(NOTES_ORIGIN + "/" + url.search, 301);
   if (url.pathname === "/clock" || url.pathname === "/clock/") return Response.redirect(CLOCK_ORIGIN + "/" + url.search, 301);
@@ -984,6 +985,110 @@ async function handleSectionApp(request, env, url, key) {
 }
 
 /** Contacts settings (kept per person in their MailNotify Object): GET reads them, PUT changes them. */
+/** This person's mail settings, kept in their MailNotify Object (defaults if it can't be read). */
+async function mailPrefs(env, address) {
+  const defaults = { autoAddContacts: true, offAt: null, dismissRead: true };
+  if (!env.MAIL_NOTIFY) return defaults;
+  try {
+    const res = await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(address)).fetch("https://mail-notify/prefs-get", { method: "POST", body: "{}" });
+    return { ...defaults, ...((await res.json()).prefs || {}) };
+  } catch {
+    return defaults;
+  }
+}
+
+/**
+ * Settings → Watches (mail.williamsfyi.com/watches): how mail notifications behave on a watch (the Pebble shows the
+ * phone's Chrome notifications), plus the family's Pebble apps. Mailflare sign-in; saved in the person's MailNotify.
+ */
+async function handleWatches(request, env, url) {
+  const user = await verifyAppUser(request, env);
+  const get = request.method === "GET" || request.method === "HEAD";
+  if (!user) return get ? Response.redirect(APP_ORIGIN + "/login", 302) : deny();
+  const route = getFamilyRoute(env, user);
+  if (!route) return deny();
+  if (request.method === "POST") {
+    if (request.headers.get("Origin") !== APP_ORIGIN) return forbidden();
+    if ((request.headers.get("Sec-Fetch-Site") || "same-origin") !== "same-origin") return forbidden();
+    if (!env.MAIL_NOTIFY) return json({ error: "Settings need the MAIL_NOTIFY binding" }, 503);
+    const form = await request.formData().catch(() => null);
+    const dismissRead = !!form && form.get("dismissRead") === "on";
+    await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address)).fetch("https://mail-notify/prefs-put", { method: "POST", body: JSON.stringify({ dismissRead }) });
+    return new Response(null, { status: 303, headers: { ...SECURITY_HEADERS, Location: "/watches?saved=1" } });
+  }
+  if (!get) return methodNotAllowed("GET, POST");
+  return watchesPage(await mailPrefs(env, route.address), url.searchParams.get("saved") === "1");
+}
+
+async function watchesPage(prefs, saved) {
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+  const fontCss = await mailflareFontCss();
+  const I = EARTH_ICONS;
+  const mailSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"/></svg>`;
+  const alarmSvg = `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="m22 5.72-4.6-3.86-1.29 1.53 4.6 3.86L22 5.72zM7.88 3.39 6.6 1.86 2 5.71l1.29 1.53 4.59-3.85zM12.5 8H11v6l4.75 2.85.75-1.23-4-2.37V8zM12 4c-4.97 0-9 4.03-9 9s4.02 9 9 9c4.97 0 9-4.03 9-9s-4.03-9-9-9zm0 16c-3.87 0-7-3.13-7-7s3.13-7 7-7 7 3.13 7 7-3.13 7-7 7z"/></svg>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Watches · Settings · Mailflare</title><meta name="theme-color" content="#202124"><link rel="icon" href="/icon-192.png">
+<style nonce="${nonce}">
+${fontCss}
+:root { --bg:#f6f8fc; --fg:#202124; --card:#fff; --sub:#5f6368; --border:#dadce0; --primary:#0b57d0; --on:#fff; --ok:#137333;
+  --row:#fff; --rowh:#f2f6fc; --list:#eef3fb; --t-blue:#d3e3fd; --c-blue:#0b57d0; --t-green:#c4eed0; --c-green:#137333;
+  --t-purple:#eaddff; --c-purple:#6b3fd4; --t-teal:#c2e7ff; --c-teal:#00639b; --track:#e1e3e1; --thumb:#747775; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg:#202124; --fg:#e8eaed; --card:#292a2d; --sub:#9aa0a6; --border:#3c4043; --primary:#8ab4f8; --on:#202124; --ok:#81c995;
+  --row:#2f3033; --rowh:#35363a; --list:#202124; --t-blue:#0842a0; --c-blue:#d3e3fd; --t-green:#0f5223; --c-green:#c4eed0;
+  --t-purple:#4a2a99; --c-purple:#eaddff; --t-teal:#004a77; --c-teal:#c2e7ff; --track:#44474e; --thumb:#8e918f; color-scheme: dark; } }
+* { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Geist, "Geist Fallback", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+main { max-width:560px; margin:0 auto; padding:24px 16px 48px; } .card { background:var(--card); border:1px solid var(--border); border-radius:24px; padding:20px 22px; }
+.back { display:inline-flex; align-items:center; gap:6px; color:var(--primary); text-decoration:none; font-weight:500; font-size:14px; margin:0 0 10px 4px; }
+h1 { font-size:22px; margin:0 0 2px; } .sub { color:var(--sub); font-size:13px; margin:0 0 4px; }
+.ok { color:var(--ok); font-weight:600; font-size:14px; margin:12px 4px 0; }
+.group { margin-top:22px; } .ghead { display:flex; align-items:baseline; justify-content:space-between; gap:12px; flex-wrap:wrap; margin:0 4px 10px; }
+.ghead h2 { margin:0; font-size:15px; font-weight:600; } .ghead span { color:var(--sub); font-size:12.5px; }
+.list { background:var(--list); border-radius:20px; padding:4px; display:grid; gap:2px; }
+.item { display:flex; align-items:center; gap:14px; background:var(--row); padding:12px 14px; border-radius:6px; transition:background .15s; color:inherit; text-decoration:none; }
+.item:first-child { border-radius:16px 16px 6px 6px; } .item:last-child { border-radius:6px 6px 16px 16px; } .item:only-child { border-radius:16px; }
+.item:hover { background:var(--rowh); } label.item { cursor:pointer; }
+.ic { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; flex:none; } .ic svg { width:22px; height:22px; }
+.ic.blue { background:var(--t-blue); color:var(--c-blue); } .ic.green { background:var(--t-green); color:var(--c-green); }
+.ic.purple { background:var(--t-purple); color:var(--c-purple); } .ic.teal { background:var(--t-teal); color:var(--c-teal); }
+.txt { flex:1; min-width:0; } .txt b { display:block; font-weight:600; font-size:14.5px; } .txt span { display:block; color:var(--sub); font-size:13px; line-height:1.4; margin-top:1px; }
+.sw { position:relative; flex:none; width:52px; height:32px; } .sw input { position:absolute; inset:0; opacity:0; margin:0; cursor:pointer; }
+.sw i { position:absolute; inset:0; border-radius:999px; background:var(--track); border:2px solid var(--thumb); transition:.15s; pointer-events:none; }
+.sw i::after { content:""; position:absolute; top:6px; left:6px; width:16px; height:16px; border-radius:50%; background:var(--thumb); transition:.15s; }
+.sw input:checked + i { background:var(--primary); border-color:var(--primary); } .sw input:checked + i::after { left:24px; top:2px; width:24px; height:24px; background:var(--on); }
+.sw input:focus-visible + i { outline:2px solid var(--primary); outline-offset:2px; }
+.chev { color:var(--sub); flex:none; } .save { margin-top:14px; display:flex; justify-content:flex-end; }
+.btn { height:40px; padding:0 20px; border-radius:999px; border:0; background:var(--primary); color:var(--on); font:inherit; font-weight:600; cursor:pointer; }
+.js .save { display:none; }
+@media (max-width:480px) { main { padding:12px 8px 40px; } .card { padding:18px 14px; border-radius:22px; } .item { padding:12px 10px; gap:12px; } .ic { width:36px; height:36px; } .ghead span { flex-basis:100%; } }
+</style></head><body><main>
+<a class="back" href="/settings">‹ Settings</a>
+<div class="card"><h1>Watches</h1><p class="sub">Mail and Clock notifications on your watch</p>
+${saved ? `<p class="ok">Saved</p>` : ""}
+<form method="post" action="/watches" id="f">
+<section class="group"><div class="ghead"><h2>Mail notifications</h2><span>Your watch shows your phone's Mailflare notifications</span></div><div class="list">
+<label class="item"><span class="ic blue">${mailSvg}</span><div class="txt"><b>Dismiss marks as read</b><span>Dismissing a new-mail notification on your watch, or swiping it away on your phone, marks that email as read in Mailflare</span></div><span class="sw"><input type="checkbox" name="dismissRead" ${prefs.dismissRead !== false ? "checked" : ""} aria-label="Dismiss marks as read"><i></i></span></label>
+<div class="item"><span class="ic green">${I.tick}</span><div class="txt"><b>Archive and Delete</b><span>Always on: pressed on your watch, they archive or delete the email in Mailflare</span></div></div>
+</div></section>
+<div class="save"><button class="btn" type="submit">Save</button></div>
+</form>
+<section class="group"><div class="ghead"><h2>Pebble apps</h2><span>Family apps for the Pebble</span></div><div class="list">
+<a class="item" href="${CLOCK_ORIGIN}/"><span class="ic purple">${alarmSvg}</span><div class="txt"><b>Clock</b><span>Alarms ring and can be stopped or snoozed on your watch</span></div><span class="chev">›</span></a>
+<a class="item" href="/earth"><span class="ic teal">${I.walk}</span><div class="txt"><b>Earth</b><span>Fitbit Air steps and health on your Pebble</span></div><span class="chev">›</span></a>
+</div></section>
+</div></main>
+<script nonce="${nonce}">
+document.documentElement.className = "js";
+var f = document.getElementById("f");
+f.addEventListener("change", function () { f.submit(); });
+</script></body></html>`;
+  return new Response(html, { status: 200, headers: {
+    ...SECURITY_HEADERS,
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; font-src 'self'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
+  } });
+}
+
 async function contactsSettings(request, env, url) {
   const user = await verifyMailflareSession(request);
   const route = user && getFamilyRoute(env, user);
@@ -1449,9 +1554,8 @@ const SW_PATCH = [
   "    return once().then(function (r) { return r.ok ? r : new Promise(function (ok) { setTimeout(ok, 1500); }).then(once); },",
   "      function () { return new Promise(function (ok) { setTimeout(ok, 1500); }).then(once); });",
   "  }",
-  "  // Dismiss (on the Pebble, or swiping the notification away on the phone) marks that email as read in Mailflare,",
-  "  // so the inbox and the other devices agree. Closing it by pressing Archive or Delete, or by an update, doesn't",
-  "  // fire this event.",
+  "  // Dismiss (on the Pebble, or swiping the notification away on the phone) can mark that email as read in Mailflare",
+  "  // (Settings → Watches). Closing it by pressing Archive or Delete, or by an update, doesn't fire this event.",
   "  add('notificationclose', function (event) {",
   "    var nd = (event.notification && event.notification.data) || {};",
   "    var known = emailIdFrom(nd);",
@@ -1459,7 +1563,8 @@ const SW_PATCH = [
   "    var resolve = known ? Promise.resolve(known) : lookupEmail(nd.hint).then(function (r) { return r && r.id; });",
   "    event.waitUntil(resolve.then(function (id) {",
   "      if (!id) return;",
-  "      return sendAction(id, 'read').then(function () { if (typeof syncAppBadge === 'function') return syncAppBadge(); });",
+  "      // 'dismiss': the Worker marks it read only if Settings → Watches → Dismiss marks as read is on.",
+  "      return sendAction(id, 'dismiss').then(function () { if (typeof syncAppBadge === 'function') return syncAppBadge(); });",
   "    }).catch(function () {}));",
   "  });",
   "})();"
@@ -1553,6 +1658,13 @@ async function pwaFindJmap(env, route, hint, words, clean) {
 async function pwaAction(env, url, user) {
   const action = url.searchParams.get("action");
   const emailId = url.searchParams.get("id") || "";
+  if (action === "dismiss") {
+    // A dismissed notification (watch or phone): marks the email read only with Settings → Watches → Dismiss marks as read.
+    if (!EMAIL_ID_RE.test(emailId)) return badRequest();
+    const r = getFamilyRoute(env, user);
+    if (!r || !(await mailPrefs(env, r.address)).dismissRead) return json({ ok: true, skipped: "dismiss doesn't mark as read" });
+    return pwaAction(env, new URL("https://x/?id=" + encodeURIComponent(emailId) + "&action=read"), user);
+  }
   if (!PWA_ACTIONS.includes(action) || !EMAIL_ID_RE.test(emailId)) return badRequest();
 
   const route = getFamilyRoute(env, user);
@@ -1590,23 +1702,29 @@ async function proxyApp(request) {
  */
 const SETTINGS_LINK_SCRIPT = `<script>(function () {
   var HREF = "https://" + ${JSON.stringify(SECTION_APPS.contacts.host)} + ${JSON.stringify(SECTION_APPS.contacts.start)} + "?settings=1";
-  function add() {
-    if (location.pathname.indexOf("/settings") !== 0 || document.querySelector("[data-mf-contacts-settings]")) return;
-    var links = document.querySelectorAll("a[href^='/settings/']");
-    var after = null;
-    for (var i = 0; i < links.length; i++) if (/rules/i.test(links[i].getAttribute("href")) || /rules/i.test(links[i].textContent)) after = links[i];
-    if (!after) return;
+  // Adds a link after the given one, copying the look of a link that isn't the page you're on.
+  function addLink(after, links, href, text, mark) {
     var a = after.cloneNode(true);
-    a.setAttribute("href", HREF);
-    a.setAttribute("data-mf-contacts-settings", "");
+    a.setAttribute("href", href);
+    a.setAttribute(mark, "");
     a.removeAttribute("aria-current");
     // Style it like a link that isn't the page you're on, so it never looks selected.
     var plain = after;
     for (var j = 0; j < links.length; j++) if (links[j].getAttribute("href") !== location.pathname && !links[j].hasAttribute("aria-current")) { plain = links[j]; break; }
     a.className = plain.className;
     var label = a; while (label.firstElementChild && label.children.length === 1) label = label.firstElementChild;
-    label.textContent = "Contacts";
+    label.textContent = text;
     after.parentNode.insertBefore(a, after.nextSibling);
+    return a;
+  }
+  function add() {
+    if (location.pathname.indexOf("/settings") !== 0 || document.querySelector("[data-mf-contacts-settings]")) return;
+    var links = document.querySelectorAll("a[href^='/settings/']");
+    var after = null;
+    for (var i = 0; i < links.length; i++) if (/rules/i.test(links[i].getAttribute("href")) || /rules/i.test(links[i].textContent)) after = links[i];
+    if (!after) return;
+    var contacts = addLink(after, links, HREF, "Contacts", "data-mf-contacts-settings");
+    addLink(contacts, links, "/watches", "Watches", "data-mf-watches-settings");
   }
   new MutationObserver(add).observe(document.documentElement, { childList: true, subtree: true });
   add();
@@ -3151,6 +3269,7 @@ export class MailNotify {
         prefs.autoAddContacts = body.autoAddContacts;
         prefs.offAt = body.autoAddContacts ? null : now;
       }
+      if (typeof body.dismissRead === "boolean") prefs.dismissRead = body.dismissRead;
       await this.state.storage.put("prefs", prefs);
       return json({ prefs });
     }
@@ -3187,7 +3306,7 @@ export class MailNotify {
   }
 
   async prefs() {
-    return { autoAddContacts: true, offAt: null, ...((await this.state.storage.get("prefs")) || {}) };
+    return { autoAddContacts: true, offAt: null, dismissRead: true, ...((await this.state.storage.get("prefs")) || {}) };
   }
 
   async reschedule() {
