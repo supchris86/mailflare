@@ -49,41 +49,50 @@ h1 { font: 800 clamp(38px, 6vw, 64px)/1.02 var(--sans); letter-spacing: -.02em; 
 h1 .hl { color: var(--teal); }
 .lede { font-size: 19px; color: var(--sub); max-width: 34em; margin: 0 0 28px; }
 .ctas { display: flex; gap: 14px; flex-wrap: wrap; }
-.hero-art { position: relative; display: grid; place-items: center; min-height: 420px; }
+.hero-art { position: relative; display: grid; place-items: center; min-height: 560px; }
 .globe { position: absolute; width: 380px; max-width: 92%; image-rendering: pixelated; opacity: .95;
   filter: drop-shadow(0 0 60px #0fa3c455); animation: spin 60s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .globe { animation: none; } }
 
-/* Pebble Steel drawn in CSS: 144x168 screen, black and white */
-.steel { position: relative; width: 230px; padding: 34px 22px 40px; border-radius: 34px;
-  background: linear-gradient(145deg, #d8dde2, #8d959c 45%, #c9ced3 60%, #6d757c);
-  box-shadow: inset 0 2px 0 #fff8, inset 0 -3px 0 #0004, 0 30px 60px #0009, 0 0 0 3px #222; }
-.steel::before, .steel::after { content: ""; position: absolute; left: 50%; width: 120px; height: 60px; transform: translateX(-50%);
-  background: repeating-linear-gradient(90deg, #1b1b1b 0 10px, #262626 10px 12px); border-radius: 8px; z-index: -1; }
-.steel::before { top: -42px; } .steel::after { bottom: -42px; }
-.btns { position: absolute; right: -8px; top: 70px; display: grid; gap: 22px; }
-.btns i { display: block; width: 8px; height: 26px; border-radius: 3px; background: linear-gradient(90deg, #9aa1a7, #e2e6ea); }
-.btns.l { left: -8px; right: auto; top: 96px; }
-.screen { width: 186px; height: 217px; background: #fff; color: #000; border: 6px solid #111; border-radius: 6px; overflow: hidden;
-  font-family: var(--pixel); display: flex; flex-direction: column; image-rendering: pixelated; }
-.screen .sb { background: #000; color: #fff; font: 700 11px/16px var(--pixel); text-align: center; height: 16px; }
-.screen .body { flex: 1; padding: 10px 12px 6px; position: relative; display: flex; flex-direction: column; }
-.screen .lbl { font: 700 12px/1 var(--pixel); letter-spacing: .08em; }
-.screen .big { font: 800 40px/1 var(--pixel); letter-spacing: -.04em; margin: 10px 0 8px; }
-.screen .bar { height: 12px; border: 2px solid #000; border-radius: 3px; padding: 1px; }
-.screen .bar b { display: block; height: 100%; background: #000; }
-.screen .meta { font: 700 11px/1.3 var(--pixel); margin-top: 8px; }
-.screen .foot { font: 600 10px/1 var(--pixel); margin-top: auto; padding-top: 6px; border-top: 2px solid #000; }
-.screen .dots { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); display: grid; gap: 4px; }
-.screen .dots i { width: 5px; height: 5px; border: 1.5px solid #000; border-radius: 50%; }
-.screen .dots i.on { background: #000; }
-.screen.inv { background: #000; color: #fff; }
-.screen.inv .bar { border-color: #fff; } .screen.inv .bar b { background: #fff; }
-.chart { display: flex; align-items: flex-end; gap: 2px; height: 96px; margin-top: 10px; border-bottom: 2px solid #000; }
-.chart b { flex: 1; background: #000; min-height: 2px; }
-.chart.week b { margin: 0 3px; }
-.axis { display: flex; justify-content: space-between; font: 700 9px/1.6 var(--pixel); }
+/* Pebble Steel, drawn in CSS around a real 144x168 screenshot from the Pebble App Store.
+   Brushed stainless case with a polished chamfer, black glass front, one button on the left (Back) and three on
+   the right (Up, Select, Down), on a black leather strap. Sizes come from --u, one screen pixel. */
+.steel { --u: 1.5px; position: relative; width: calc(196 * var(--u)); height: calc(270 * var(--u)); margin: calc(64 * var(--u)) 0; }
+.steel .case { position: absolute; inset: 0; border-radius: calc(24 * var(--u)); padding: calc(8 * var(--u));
+  background:
+    repeating-linear-gradient(90deg, #ffffff10 0 1px, #00000008 1px 2px, transparent 2px 3px),
+    linear-gradient(100deg, #7d858c 0%, #b9c0c6 16%, #d7dce0 28%, #a9b0b6 44%, #959da4 56%, #c3c9ce 70%, #dde1e4 78%, #a2aab0 90%, #7a8289 100%);
+  box-shadow:
+    inset 0 0 0 calc(1 * var(--u)) #ffffffb0, inset 0 calc(2 * var(--u)) calc(2 * var(--u)) #ffffff90,
+    inset 0 calc(-3 * var(--u)) calc(4 * var(--u)) #0000004d, 0 0 0 calc(1 * var(--u)) #3c4247,
+    0 calc(26 * var(--u)) calc(40 * var(--u)) #000000a6, 0 calc(6 * var(--u)) calc(10 * var(--u)) #00000066; z-index: 2; }
+.steel .glass { position: relative; height: 100%; border-radius: calc(17 * var(--u)); overflow: hidden;
+  background: radial-gradient(140% 90% at 20% 0%, #2a2d31 0%, #0d0e10 45%, #050506 100%);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) #000, inset 0 calc(1.5 * var(--u)) 0 calc(.5 * var(--u)) #ffffff1f; }
+.steel .glass::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(125deg, #ffffff1c 0%, #ffffff08 28%, transparent 29%); }
+.steel .lcd { position: absolute; left: 50%; top: calc(33 * var(--u)); width: calc(144 * var(--u)); height: calc(168 * var(--u));
+  transform: translateX(-50%); display: block; image-rendering: pixelated; image-rendering: crisp-edges; background: #fff;
+  box-shadow: 0 0 0 calc(2 * var(--u)) #000; }
+.steel .led { position: absolute; left: calc(16 * var(--u)); top: calc(14 * var(--u)); width: calc(4 * var(--u)); height: calc(4 * var(--u));
+  border-radius: 50%; background: #1a1c1f; box-shadow: inset 0 0 0 calc(.5 * var(--u)) #2e3237; }
+.steel .key { position: absolute; width: calc(6 * var(--u)); height: calc(30 * var(--u)); border-radius: calc(2 * var(--u)); z-index: 1;
+  background: linear-gradient(90deg, #7c848b, #eef1f3 45%, #b7bec4 70%, #868e95);
+  box-shadow: 0 0 0 calc(.5 * var(--u)) #3c4247, 0 calc(2 * var(--u)) calc(3 * var(--u)) #00000059; }
+.steel .key.back { left: calc(-4 * var(--u)); top: calc(78 * var(--u)); }
+.steel .key.up { right: calc(-4 * var(--u)); top: calc(62 * var(--u)); }
+.steel .key.select { right: calc(-4 * var(--u)); top: calc(118 * var(--u)); }
+.steel .key.down { right: calc(-4 * var(--u)); top: calc(174 * var(--u)); }
+.steel .strap { position: absolute; left: 50%; transform: translateX(-50%); width: calc(132 * var(--u)); height: calc(84 * var(--u)); z-index: 0;
+  background: linear-gradient(90deg, #121212, #222 18%, #1a1a1a 50%, #242424 82%, #111);
+  box-shadow: inset 0 0 0 calc(1 * var(--u)) #000; }
+.steel .strap::before { content: ""; position: absolute; inset: 0 calc(7 * var(--u));
+  border-left: calc(1 * var(--u)) dashed #4a4a4a; border-right: calc(1 * var(--u)) dashed #4a4a4a; }
+.steel .strap.top { top: calc(-62 * var(--u)); border-radius: calc(8 * var(--u)) calc(8 * var(--u)) 0 0;
+  -webkit-mask: linear-gradient(to top, #000 55%, transparent); mask: linear-gradient(to top, #000 55%, transparent); }
+.steel .strap.bottom { bottom: calc(-62 * var(--u)); border-radius: 0 0 calc(8 * var(--u)) calc(8 * var(--u));
+  -webkit-mask: linear-gradient(to bottom, #000 55%, transparent); mask: linear-gradient(to bottom, #000 55%, transparent); }
 
 /* Sections */
 section { padding: 70px 0; }
@@ -95,8 +104,10 @@ h3 { font: 700 19px/1.3 var(--sans); margin: 0 0 6px; }
 /* Watch gallery */
 .gallery { display: flex; gap: 26px; overflow-x: auto; padding: 10px 4px 26px; scroll-snap-type: x mandatory; }
 .gallery figure { margin: 0; scroll-snap-align: start; flex: none; text-align: center; }
-.gallery .screen { width: 160px; height: 187px; border-width: 5px; border-radius: 10px; box-shadow: 0 0 0 3px #3b4752, 8px 8px 0 #0006; }
-.gallery .screen .big { font-size: 32px; margin: 8px 0 6px; }
+.gallery .shot { display: block; padding: 12px 10px 14px; border-radius: 18px;
+  background: radial-gradient(140% 90% at 20% 0%, #2a2d31 0%, #0d0e10 45%, #050506 100%);
+  box-shadow: 0 0 0 4px #aab2b8, 0 0 0 5px #3c4247, 8px 10px 0 #0006; }
+.gallery .shot img { display: block; width: 180px; height: 210px; image-rendering: pixelated; image-rendering: crisp-edges; background: #fff; }
 .gallery figcaption { margin-top: 14px; font: 700 13px/1.3 var(--pixel); color: var(--sub); }
 .gallery figcaption b { display: block; color: var(--ink); font-size: 14px; margin-bottom: 2px; }
 
@@ -187,7 +198,8 @@ footer a { color: var(--sub); } footer a:hover { color: var(--ink); }
 
 @media (max-width: 900px) {
   .hero { grid-template-columns: 1fr; padding-top: 10px; }
-  .hero-art { min-height: 380px; order: -1; }
+  .hero-art { min-height: 520px; order: -1; }
+  .steel { --u: 1.35px; }
   .grid, .steps { grid-template-columns: 1fr 1fr; }
   .flow { grid-template-columns: 1fr; gap: 26px; }
   .node { margin: 0; } .node:not(:last-child)::after { right: auto; left: 50%; top: auto; bottom: -22px; width: 4px; height: 18px; transform: translateX(-50%);
@@ -197,6 +209,9 @@ footer a { color: var(--sub); } footer a:hover { color: var(--ink); }
   .callout { grid-template-columns: 1fr; text-align: left; }
 }
 @media (max-width: 560px) {
+  .steel { --u: 1.2px; }
+  .hero-art { min-height: 470px; }
+  .gallery .shot img { width: 144px; height: 168px; }
   .grid, .steps, .map, .summary, .scopes { grid-template-columns: 1fr; }
   .nav { margin-left: 0; width: 100%; }
   .nav a { padding: 8px; font-size: 13px; }
