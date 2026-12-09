@@ -1466,9 +1466,11 @@ const SW_PATCH = [
   "  // Mailflare's new-mail push links to /inbox only: ask the Worker which new email it is (by title and text).",
   "  // Answers { id, preview } or null. Tried twice; gives up after 8 s so the notification still goes up.",
   "  function hintOf(title, body) { return (String(title || '') + '\\n' + String(body || '')).slice(0, 400); }",
-  "  function lookupEmail(hint) {",
+  "  // at: when the notification went up, so a button pressed days later finds the email that came then.",
+  "  function lookupEmail(hint, at) {",
+  "    var q = '/pwa-find?hint=' + encodeURIComponent(hint) + (at ? '&at=' + Math.round(at) : '');",
   "    var once = function () {",
-  "      return fetch('/pwa-find?hint=' + encodeURIComponent(hint), { credentials: 'same-origin' })",
+  "      return fetch(q, { credentials: 'same-origin' })",
   "        .then(function (r) { return r.ok ? r.json() : null; })",
   "        .then(function (j) { if (j) rememberButtons(j.buttons); return j && j.id && /^[A-Za-z0-9_-]{1,128}$/.test(j.id) ? { id: j.id, preview: String(j.preview || '') } : null; })",
   "        .catch(function () { return null; });",
@@ -1587,7 +1589,8 @@ const SW_PATCH = [
   "    event.notification.close();",
   "    if (!LABELS[act]) return;",
   "    // Not identified when it was shown: find it now from the notification's text.",
-  "    var resolve = emailId ? Promise.resolve(emailId) : nd.hint ? lookupEmail(nd.hint).then(function (r) { return r && r.id; }) : Promise.resolve(null);",
+  "    var shownAt = nd.at || event.notification.timestamp;",
+  "    var resolve = emailId ? Promise.resolve(emailId) : nd.hint ? lookupEmail(nd.hint, shownAt).then(function (r) { return r && r.id; }) : Promise.resolve(null);",
   "    event.waitUntil(resolve.then(function (id) {",
   "        if (!id) throw new Error('email not found');",
   "        emailId = id;",
@@ -1617,7 +1620,7 @@ const SW_PATCH = [
   "    var nd = (event.notification && event.notification.data) || {};",
   "    var known = emailIdFrom(nd);",
   "    if (!known && !nd.hint) return;",
-  "    var resolve = known ? Promise.resolve(known) : lookupEmail(nd.hint).then(function (r) { return r && r.id; });",
+  "    var resolve = known ? Promise.resolve(known) : lookupEmail(nd.hint, nd.at || event.notification.timestamp).then(function (r) { return r && r.id; });",
   "    event.waitUntil(resolve.then(function (id) {",
   "      if (!id) return;",
   "      // 'dismiss': the Worker marks it read only if Settings → Watches → Dismiss marks as read is on.",
@@ -1671,45 +1674,64 @@ async function pwaFind(env, url, user) {
   // Every answer also says which two buttons this person chose (Settings → Watches), read alongside the lookup.
   const prefsP = mailPrefs(env, route.address);
   const reply = async (o) => json({ ...o, buttons: (await prefsP).buttons });
+  // When the notification went up (ms). A button pressed hours or days later sends it, so the email that came then
+  // is chosen over a newer one with the same subject or sender. Without it: now (a notification being shown).
+  const atParam = Number(url.searchParams.get("at"));
+  const at = Number.isFinite(atParam) && atParam > 0 && atParam <= Date.now() + 60e3 ? atParam : Date.now();
+  const nearest = (list, time) => list.slice().sort((a, b) => Math.abs(time(a) - at) - Math.abs(time(b) - at))[0];
+  const SENDER_WINDOW_MS = 30 * 60 * 1000;
 
-  // 1. What the relay noted as this person's mail arrived: instant, and has the preview.
+  // 1. What the relay noted as this person's mail arrived (kept 30 days): instant, and has the preview.
   if (env.MAIL_NOTIFY) {
     try {
       const res = await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address)).fetch("https://mail-notify/recent-list", { method: "POST", body: "{}" });
-      const list = res.ok ? (await res.json()).list || [] : [];
-      const hit = list.find((r) => words(r.subject) && hint.includes(words(r.subject))) ||
-        list.find((r) => words(r.from).split(/[\s<>"]+/).some((w) => w.length > 3 && hint.includes(w)));
+      const list = (res.ok ? (await res.json()).list || [] : []).filter((r) => r.at <= at + 5 * 60e3);
+      const time = (r) => r.at;
+      const hit = nearest(list.filter((r) => words(r.subject) && hint.includes(words(r.subject))), time) ||
+        nearest(list.filter((r) => Math.abs(r.at - at) < SENDER_WINDOW_MS &&
+          words(r.from).split(/[\s<>"]+/).some((w) => w.length > 3 && hint.includes(w))), time);
       if (hit && EMAIL_ID_RE.test(hit.id)) return reply({ id: hit.id, preview: clean(hit.preview) });
     } catch (err) {
       console.error("pwa-find: recent mail lookup failed:", err && err.message);
     }
   }
 
-  // 2. Mailflare's newest inbox mail over JMAP.
+  // 2. Mailflare itself over JMAP: mail that came around that time, in any folder.
   try {
-    return await pwaFindJmap(env, route, hint, words, clean, reply);
+    return await pwaFindJmap(env, route, hint, words, clean, reply, at, nearest, SENDER_WINDOW_MS);
   } catch (err) {
     console.error("pwa-find: JMAP lookup failed:", err && err.message);
     return reply({ id: null });
   }
 }
 
-async function pwaFindJmap(env, route, hint, words, clean, json) {
+async function pwaFindJmap(env, route, hint, words, clean, json, at, nearest, senderWindow) {
   const { accountId, apiUrl } = await getJmapSession(mailflareBase(env), route.jmapToken);
   const mailboxes = await getMailboxes(apiUrl, route.jmapToken, accountId);
-  const inbox = mailboxes.find((m) => m.role === "inbox");
-  if (!inbox) return json({ id: null });
+  // Mail received around the notification's time, in any folder (it may have been archived or moved in Mailflare
+  // since), but not the person's own sent mail or drafts.
+  const skip = new Set(mailboxes.filter((m) => m.role === "sent" || m.role === "drafts").map((m) => m.id));
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d+Z$/, "Z");
   const data = await jmapCall(apiUrl, route.jmapToken, [
-    ["Email/query", { accountId, filter: { inMailbox: inbox.id }, sort: [{ property: "receivedAt", isAscending: false }], limit: 8 }, "q"],
-    ["Email/get", { accountId, "#ids": { resultOf: "q", name: "Email/query", path: "/ids" }, properties: ["id", "from", "subject", "receivedAt", "preview"] }, "g"]
+    ["Email/query", {
+      accountId,
+      filter: { after: iso(at - 6 * 3600e3), before: iso(at + 10 * 60e3) },
+      sort: [{ property: "receivedAt", isAscending: false }],
+      limit: 50
+    }, "q"],
+    ["Email/get", { accountId, "#ids": { resultOf: "q", name: "Email/query", path: "/ids" }, properties: ["id", "from", "subject", "receivedAt", "preview", "mailboxIds"] }, "g"]
   ]);
-  const emails = data.methodResponses?.at(1)?.at(1)?.list || [];
-  // Recent mail first; a press on an older notification's button still finds its email from the subject or sender.
-  const recent = emails.filter((e) => Date.now() - Date.parse(e.receivedAt || 0) < 15 * 60 * 1000);
-  const older = emails.filter((e) => !recent.includes(e));
-  const bySubject = (list) => list.find((e) => words(e.subject) && hint.includes(words(e.subject)));
-  const bySender = (list) => list.find((e) => (e.from || []).some((f) => (words(f.name) && hint.includes(words(f.name))) || (words(f.email) && hint.includes(words(f.email)))));
-  const match = bySubject(recent) || bySender(recent) || bySubject(older) || recent[0];
+  const emails = (data.methodResponses?.at(1)?.at(1)?.list || [])
+    .filter((e) => !Object.keys(e.mailboxIds || {}).every((id) => skip.has(id)));
+  const time = (e) => Date.parse(e.receivedAt || 0);
+  const bySubject = emails.filter((e) => words(e.subject) && hint.includes(words(e.subject)));
+  const bySender = emails.filter((e) => Math.abs(time(e) - at) < senderWindow &&
+    (e.from || []).some((f) => (words(f.name) && hint.includes(words(f.name))) || (words(f.email) && hint.includes(words(f.email)))));
+  // A notification going up right now with nothing to match: the newest mail of the last 15 minutes.
+  const showingNow = Math.abs(Date.now() - at) < 2 * 60e3;
+  const inbox = mailboxes.find((m) => m.role === "inbox");
+  const latest = showingNow && inbox ? emails.find((e) => e.mailboxIds?.[inbox.id] && at - time(e) < 15 * 60e3) : null;
+  const match = nearest(bySubject, time) || nearest(bySender, time) || latest;
   if (!match || !EMAIL_ID_RE.test(match.id)) return json({ id: null });
   // The preview is the notification's short description (the first words of the email, as Mailflare's JMAP gives them).
   return json({ id: match.id, preview: clean(match.preview) });
@@ -1731,9 +1753,9 @@ async function pwaAction(env, url, user) {
   if (!route || !route.jmapToken) return notConfigured();
 
   const { accountId, apiUrl } = await getJmapSession(mailflareBase(env), route.jmapToken);
-  await applyEmailAction(apiUrl, route.jmapToken, accountId, emailId, action);
-  if (action !== "unread") await syncNotification(env, route.topic, emailId, action === "delete");
-  return json({ ok: true, action, emailId });
+  const { gone } = await applyEmailAction(apiUrl, route.jmapToken, accountId, emailId, action);
+  if (action !== "unread") await syncNotification(env, route.topic, emailId, action === "delete" || gone);
+  return json({ ok: true, action, emailId, gone });
 }
 
 async function proxyApp(request) {
@@ -3305,7 +3327,10 @@ function chromeFirst(env, address) {
 
 const MAIL_NOTIFY_HOLD_MS = 60 * 1000;       // how long ntfy waits for a Chrome device to say it showed the email
 const MAIL_NOTIFY_SEEN_MS = 10 * 60 * 1000;  // a "shown" report is remembered this long (it can arrive before the hold)
-const MAIL_RECENT_MS = 30 * 60 * 1000;       // how long a new email's id, subject and preview are kept for notifications
+// How long a new email's id, sender, subject and preview are kept, so a notification's buttons find their email
+// however long ago it came (as long as the ntfy buttons work), and the most kept per person.
+const MAIL_RECENT_MS = BUTTON_TTL_SECONDS * 1000;
+const MAIL_RECENT_MAX = 1000;
 
 /**
  * One per person. Holds a mail notification's ntfy copy for a minute and sends it only if no Chrome device reported
@@ -3347,8 +3372,9 @@ export class MailNotify {
       const r = body.recent || {};
       if (!EMAIL_ID_RE.test(String(r.id || ""))) return badRequest();
       await this.state.storage.put("r:" + r.id, { id: r.id, from: String(r.from || "").slice(0, 200), subject: String(r.subject || "").slice(0, 250), preview: String(r.preview || "").slice(0, 200), at: now });
-      const all = await this.state.storage.list({ prefix: "r:" });
-      for (const [k, v] of all) if (now - v.at >= MAIL_RECENT_MS) await this.state.storage.delete(k);
+      const all = [...(await this.state.storage.list({ prefix: "r:" })).entries()].sort((a, b) => b[1].at - a[1].at);
+      const old = all.filter(([, v], i) => now - v.at >= MAIL_RECENT_MS || i >= MAIL_RECENT_MAX).map(([k]) => k);
+      for (let i = 0; i < old.length; i += 128) await this.state.storage.delete(old.slice(i, i + 128));
       return json({ ok: true });
     }
     const id = String(body.emailId || "");
@@ -3497,18 +3523,23 @@ async function applyEmailAction(apiUrl, jmapToken, accountId, emailId, action) {
     // Starred (flagged, as Mailflare and every JMAP/IMAP client call it) and stays in the inbox.
     updatePatch = { "keywords/$flagged": true };
   } else if (action === "archive") {
-    if (!byRole.archive || !byRole.inbox) throw new Error("Archive mailbox not found");
-    updatePatch = { ["mailboxIds/" + byRole.inbox]: null, ["mailboxIds/" + byRole.archive]: true, "keywords/$seen": true };
+    // The email ends up in Archive only, wherever it is now (the inbox, or already moved in Mailflare since the
+    // notification came), so a button pressed days later leaves it exactly where the person asked.
+    if (!byRole.archive) throw new Error("Archive mailbox not found");
+    updatePatch = { mailboxIds: { [byRole.archive]: true }, "keywords/$seen": true };
   } else if (action === "delete") {
-    if (!byRole.trash || !byRole.inbox) throw new Error("Trash mailbox not found");
-    updatePatch = { ["mailboxIds/" + byRole.inbox]: null, ["mailboxIds/" + byRole.trash]: true, "keywords/$seen": true };
+    if (!byRole.trash) throw new Error("Trash mailbox not found");
+    updatePatch = { mailboxIds: { [byRole.trash]: true }, "keywords/$seen": true };
   } else {
     throw new Error("Unknown action");
   }
 
   const setRes = await jmapCall(apiUrl, jmapToken, [["Email/set", { accountId, update: { [emailId]: updatePatch } }, "s1"]]);
-  const notUpdated = setRes.methodResponses?.at(0)?.at(1)?.notUpdated;
-  if (notUpdated && notUpdated[emailId]) throw new Error("Email/set failed");
+  const failed = setRes.methodResponses?.at(0)?.at(1)?.notUpdated?.[emailId];
+  // Already gone for good (emptied from Trash in Mailflare): nothing left to change, so the press is done.
+  if (failed && failed.type === "notFound") return { gone: true };
+  if (failed) throw new Error("Email/set failed: " + (failed.type || "unknown"));
+  return { gone: false };
 }
 
 async function getTimelinePins(apiUrl, jmapToken, accountId, limit) {
