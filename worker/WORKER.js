@@ -2754,16 +2754,28 @@ self.addEventListener("notificationclick", (event) => {
       const viaButton = () => url
         ? fetch(url, { method: "POST", mode: "no-cors", credentials: "omit" }).then(() => true, () => false)
         : Promise.resolve(false);
-      let sent = (await viaApi()) || (await viaApi());
-      if (!sent) sent = (await viaButton()) || (await viaButton());
-      await tellPages({ type: "clock-changed" });
+      const send = (async () => {
+        let sent = (await viaApi()) || (await viaApi());
+        if (!sent) sent = (await viaButton()) || (await viaButton());
+        await tellPages({ type: "clock-changed" });
+      })();
+      if (event.action === "stop") {
+        // Stop also opens Clock. Wait (up to 3 s) for the stop to land first, so the page doesn't open still ringing,
+        // and so the window opens while Chrome still counts it as part of the press.
+        await Promise.race([send, new Promise((ok) => setTimeout(ok, 3000))]);
+        await openClock(data.url);
+      }
+      await send;
       return;
     }
-    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    for (const w of wins) if (w.url.startsWith(self.registration.scope)) return w.focus();
-    return self.clients.openWindow(data.url || self.registration.scope);
+    await openClock(data.url);
   })());
 });
+async function openClock(url) {
+  const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const w of wins) if (w.url.startsWith(self.registration.scope)) return w.focus().catch(() => {});
+  return self.clients.openWindow(url || self.registration.scope).catch(() => {});
+}
 `;
 
 /**
