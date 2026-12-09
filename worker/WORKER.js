@@ -668,6 +668,14 @@ async function handleAppHost(request, env, url) {
     await removeAutoAddedSender(request, env, route, emailId);
     return res;
   }
+  if (url.pathname === "/pwa-state") {
+    const user = await verifyAppUser(request, env);
+    if (!user) return deny();
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    if (request.headers.get("Origin") !== APP_ORIGIN) return forbidden();
+    if ((request.headers.get("Sec-Fetch-Site") || "same-origin") !== "same-origin") return forbidden();
+    return pwaState(request, env, user);
+  }
   if (url.pathname === "/load-more" || url.pathname === "/pwa-action" || url.pathname === "/pwa-find") {
     const user = await verifyAppUser(request, env);
     if (!user) return deny();
@@ -1569,6 +1577,39 @@ const SW_PATCH = [
   "      var known = emailIdFrom(opts.data);",
   "      return (known ? Promise.resolve(known) : findEmailId(p.title, opts)).then(reportSeen);",
   "    }));",
+  "    // New mail wakes the phone: a good moment to clear notifications for mail dealt with elsewhere since.",
+  "    event.waitUntil(syncOpen());",
+  "  });",
+  "  // Closes this phone's mail notifications (and so the Pebble's) whose email is already read, archived, deleted or",
+  "  // moved in Mailflare. Asked for by Mailflare's pages (open, every 30 s, after a change) and on each new mail.",
+  "  var syncing = null, lastSync = 0;",
+  "  function syncOpen() {",
+  "    if (syncing) return syncing;",
+  "    if (Date.now() - lastSync < 3000) return Promise.resolve();",
+  "    lastSync = Date.now();",
+  "    syncing = reg.getNotifications().then(function (list) {",
+  "      var mail = list.filter(function (n) { var d = n.data || {}; return emailIdFrom(d) || (d.hint && isInboxLink(d)); });",
+  "      if (!mail.length) return;",
+  "      var unknown = mail.filter(function (n) { return !emailIdFrom(n.data); }).slice(0, 5);",
+  "      return Promise.all(unknown.map(function (n) {",
+  "        return lookupEmail(n.data.hint, n.data.at || n.timestamp).then(function (r) { if (r && r.id) n.mfId = r.id; });",
+  "      })).then(function () {",
+  "        var byId = {};",
+  "        mail.forEach(function (n) { var id = emailIdFrom(n.data) || n.mfId; if (id) (byId[id] = byId[id] || []).push(n); });",
+  "        var ids = Object.keys(byId);",
+  "        if (!ids.length) return;",
+  "        return fetch('/pwa-state', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids: ids }) })",
+  "          .then(function (r) { return r.ok ? r.json() : null; })",
+  "          .then(function (j) {",
+  "            ((j && j.handled) || []).forEach(function (id) { (byId[id] || []).forEach(function (n) { n.close(); }); });",
+  "            if (j && j.handled && j.handled.length && typeof syncAppBadge === 'function') return syncAppBadge();",
+  "          });",
+  "      });",
+  "    }).catch(function () {}).then(function () { syncing = null; });",
+  "    return syncing;",
+  "  }",
+  "  add('message', function (event) {",
+  "    if (event.data && event.data.type === 'mf-sync-notifications' && event.source && String(event.source.url || '').indexOf(self.location.origin + '/') === 0) event.waitUntil(syncOpen());",
   "  });",
   "  // Mailflare's own click handler is replaced by the one below.",
   "  self.addEventListener = function (type, listener, options) {",
@@ -1758,6 +1799,60 @@ async function pwaAction(env, url, user) {
   return json({ ok: true, action, emailId, gone });
 }
 
+/**
+ * Which of the emails behind the phone's open mail notifications are already dealt with in Mailflare: read, moved out
+ * of the inbox (archived, deleted, filed) or gone. The service worker closes those notifications, which also clears
+ * them from the Pebble, so the watch matches the inbox.
+ */
+async function pwaState(request, env, user) {
+  const route = getFamilyRoute(env, user);
+  if (!route || !route.jmapToken) return notConfigured();
+  const body = await request.json().catch(() => null);
+  const ids = [...new Set(Array.isArray(body && body.ids) ? body.ids.map(String) : [])].filter((id) => EMAIL_ID_RE.test(id)).slice(0, 100);
+  if (!ids.length) return json({ handled: [] });
+  const { accountId, apiUrl } = await getJmapSession(mailflareBase(env), route.jmapToken);
+  const mailboxes = await getMailboxes(apiUrl, route.jmapToken, accountId);
+  const inbox = mailboxes.find((m) => m.role === "inbox");
+  if (!inbox) return json({ handled: [] });
+  const data = await jmapCall(apiUrl, route.jmapToken, [["Email/get", { accountId, ids, properties: ["id", "mailboxIds", "keywords"] }, "g"]]);
+  const res = data.methodResponses?.at(0)?.at(1) || {};
+  const handled = [
+    ...(res.notFound || []),
+    ...(res.list || []).filter((e) => !e.mailboxIds?.[inbox.id] || e.keywords?.$seen).map((e) => e.id)
+  ].filter((id) => ids.includes(id));
+  return json({ handled });
+}
+
+/**
+ * On Mailflare's pages: asks the service worker to tidy the phone's mail notifications (close those already read,
+ * archived or deleted) when Mailflare opens, every 30 s while it's on screen, when it's left, and just after any
+ * change Mailflare makes to mail.
+ */
+const NOTIFY_SYNC_SCRIPT = `<script>(function () {
+  if (!("serviceWorker" in navigator)) return;
+  var last = 0;
+  function sync(force) {
+    if (!force && Date.now() - last < 5000) return;
+    last = Date.now();
+    navigator.serviceWorker.ready.then(function (r) {
+      var sw = navigator.serviceWorker.controller || r.active;
+      if (sw) sw.postMessage({ type: "mf-sync-notifications" });
+    }).catch(function () {});
+  }
+  sync(true);
+  setInterval(function () { if (document.visibilityState === "visible") sync(); }, 30000);
+  document.addEventListener("visibilitychange", function () { sync(true); });
+  var f = window.fetch;
+  if (typeof f === "function") window.fetch = function (input, init) {
+    var p = f.apply(this, arguments);
+    try {
+      var b = init && typeof init.body === "string" ? init.body : "";
+      if (b.indexOf("Email/set") >= 0) p.then(function () { setTimeout(function () { sync(true); }, 800); }, function () {});
+    } catch (e) {}
+    return p;
+  };
+})();</script>`;
+
 async function proxyApp(request) {
   let response;
   try {
@@ -1773,7 +1868,7 @@ async function proxyApp(request) {
   const transformed = new HTMLRewriter()
     // Send the Access cookie with the manifest request, so the browser can read the dark manifest.
     .on('link[rel="manifest"]', { element(el) { el.setAttribute("crossorigin", "use-credentials"); } })
-    .on("body", { element(el) { el.append(PWA_SCRIPT + SETTINGS_LINK_SCRIPT, { html: true }); } })
+    .on("body", { element(el) { el.append(PWA_SCRIPT + SETTINGS_LINK_SCRIPT + NOTIFY_SYNC_SCRIPT, { html: true }); } })
     .transform(response);
   return hardenProxied(transformed);
 }
