@@ -50,10 +50,6 @@ h1 .hl { color: var(--teal); }
 .lede { font-size: 19px; color: var(--sub); max-width: 34em; margin: 0 0 28px; }
 .ctas { display: flex; gap: 14px; flex-wrap: wrap; }
 .hero-art { position: relative; display: grid; place-items: center; min-height: 480px; }
-.globe { position: absolute; width: 380px; max-width: 92%; image-rendering: pixelated; opacity: .95;
-  filter: drop-shadow(0 0 60px #0fa3c455); animation: spin 60s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .globe { animation: none; } }
 
 /* The Pebble Steel, a photo with Earth's real Steps screen on its display */
 .watch-photo { position: relative; width: 250px; height: auto; filter: drop-shadow(0 26px 40px #000a); }
