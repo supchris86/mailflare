@@ -3854,7 +3854,16 @@ async function reconcileFamilyInbox(env, limit = 10) {
     const route = getFamilyRoute(env, member.address);
     if (!route || !route.jmapToken) continue;
     try {
-      const { accountId, apiUrl } = await getJmapSession(base, route.jmapToken);
+      // Mailflare sometimes refuses a single request while it restarts; wait a moment and try once more
+      // before calling it a failure, so a one-off blip doesn't raise an alert.
+      let session;
+      try {
+        session = await getJmapSession(base, route.jmapToken);
+      } catch (first) {
+        await new Promise((r) => setTimeout(r, 3000));
+        session = await getJmapSession(base, route.jmapToken);
+      }
+      const { accountId, apiUrl } = session;
       const mailboxes = await getMailboxes(apiUrl, route.jmapToken, accountId);
       const inboxId = mailboxes.find((m) => m.role === "inbox")?.id;
       const trashId = mailboxes.find((m) => m.role === "trash")?.id;
@@ -3883,7 +3892,7 @@ async function reconcileFamilyInbox(env, limit = 10) {
       results[route.address] = { cleared };
     } catch (err) {
       results[route.address] = { error: "failed" };
-      console.error("Cleanup failed:", err && err.message);
+      console.error("Cleanup failed (" + member.jmapEnv + "):", err && err.message);
     }
   }
   return results;
