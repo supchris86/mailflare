@@ -23,6 +23,7 @@ the Worker will not serve mail until they are done.
 | `site/index.html`, `site/fonts/` | Landing page for williamsfyi.com in Mailflare's design, no scripts, self-hosted font |
 | `vps/` | Caddy and ntfy config templates for the VPS |
 | `pebble/tasks-notes/` | Tasks & Notes for Pebble: the watch app and its phone sync through Mailflare Drive |
+| `pebble/clock/` | Clock for Pebble: the watch app and its phone sync with the person's ClockStore |
 | `tools/` | Secret generator, Pebble token maker, pre-commit secret scanner |
 | `SECURITY.md` | Security model, setup checklist, rotation |
 | `docs/cloudflare-setup.md` | Record of the live Cloudflare setup, what is verified, quick tests, backups |
@@ -73,6 +74,8 @@ is never sent; otherwise it goes out after the minute. Everyone else keeps insta
 | everything | photos.williamsfyi.com | any | Photos; `/api/*` (Drive) passed to Mailflare like notes |
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
 | `/clock-api`, `/clock-api/pins` | actions.williamsfyi.com | GET, POST | Per-person clock token (from `PINS_SECRET`) |
+| `/pebble/tasks`, `/pebble/clock` | mail.williamsfyi.com | GET | Public sign-in pages for the Tasks & Notes and Clock watch apps (Mailflare's own login and 2-step); the session goes back only to the Pebble app |
+| `/pebble/clock/api/state`, `/pebble/clock/api/action` | mail.williamsfyi.com | GET, PUT, POST | Clock for Pebble: `Authorization: Bearer` Mailflare session, checked with Mailflare's `/api/auth/me` |
 | `/earth`, `/earth/connect`, `/earth/disconnect` | mail.williamsfyi.com | GET, POST | Mailflare login; connect or disconnect Google for the Earth Pebble app, and show the person's Earth link |
 | `/earth/callback` | mail.williamsfyi.com | GET | Google's redirect; signed state + this browser's one-time cookie + PKCE |
 | `/earth-api/token` | actions.williamsfyi.com | GET | Per-person Earth token (from `PINS_SECRET`); returns a short-lived, read-only Google access token |
@@ -358,6 +361,22 @@ and `WORKER_ORIGIN`):
 - `POST` the same link with `&do=snooze`, `&do=stop`, `&do=toggle&id=…`, `&do=delete&id=…`,
   `&do=add&time=06:30&label=Gym&repeat=1,3,5` (0 = Sunday), `&do=timer&seconds=600` or `&do=timer-cancel`.
 - `GET /clock-api/pins?…` gives Pebble timeline pins for what rings in the next 48 hours.
+
+### Clock on Pebble
+
+`pebble/clock/` is a Pebble watch app for every Pebble with all of Clock, in the spirit of Alarmist and with every
+picture drawn by hand: the next alarm, big; alarms (on/off, time, repeat days, snooze, name by voice, new, delete);
+the timer with its ring, +1 minute, pause and cancel; the stopwatch with laps (fastest green, slowest red); Bedtime on
+a 24-hour dial; and world clocks with a little day or night face for each city. When something rings, the watch
+shows it with Snooze and Stop, and these reach every other device. The watch also wakes itself for what rings next,
+so it rings with the phone out of reach. Sign-in is Mailflare's own (email, password, 2-step code) on
+`mail.williamsfyi.com/pebble/clock`, the same page as Tasks & Notes. The phone then reads and changes the person's
+ClockStore through `mail.williamsfyi.com/pebble/clock/api/…` with that session (checked with Mailflare's
+`/api/auth/me`), saving the way the Clock page does, so the watch and the page never overwrite each other. On the
+original Pebble and Pebble Steel the screens are plainer, to fit their memory. See
+[`pebble/clock/README.md`](pebble/clock/README.md).
+
+![Clock for Pebble](pebble/clock/store/banner-720x320.png)
 
 **Icon and sounds.** The clock face is original artwork in `worker/clock-icons/` (a railway-style face; it does not
 copy the Swiss railway clock that iOS 6 used). The tones are generated in the browser, not Apple's sounds.

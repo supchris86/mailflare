@@ -1642,16 +1642,12 @@ static void bed_clicks(void *c) { window_single_click_subscribe(BUTTON_ID_SELECT
 // World Clock: a little face for each city, white in the day and dark at night
 // ---------------------------------------------------------------------------------------------------------------
 
-// A city's wall-clock time, worked out from UTC and its offset with plain arithmetic (no gmtime(): it is not
-// usable on every Pebble firmware). tm_yday holds a day number, only used to compare two cities' days.
-static struct tm city_tm(int16_t off) {
+// A city's wall-clock time, worked out from UTC and its offset with plain arithmetic, in a small struct so the
+// world clock's rows stay light on the stack (drawing a row is already deep). day is only used to compare cities.
+typedef struct { int8_t h, m; int16_t day; } CityTime;
+static CityTime city_tm(int16_t off) {
   int32_t t = (int32_t)time(NULL) + off * 60;
-  struct tm r;
-  memset(&r, 0, sizeof r);
-  r.tm_yday = t / 86400;
-  r.tm_hour = (t % 86400) / 3600;
-  r.tm_min = (t % 3600) / 60;
-  return r;
+  return (CityTime){ .h = (t % 86400) / 3600, .m = (t % 3600) / 60, .day = t / 86400 };
 }
 
 #ifndef LITE
@@ -1664,20 +1660,21 @@ static void mini_face(GContext *ctx, GPoint c, int r, int h, int m) {
   graphics_draw_circle(ctx, c, r);
   GRect box = GRect(c.x - r, c.y - r, 2 * r + 1, 2 * r + 1);
   graphics_context_set_fill_color(ctx, ink);
-  for (int i = 0; i < 12; i += 3) graphics_fill_circle(ctx, gpoint_from_polar(grect_inset(box, GEdgeInsets(3)), GOvalScaleModeFitCircle, DEG_TO_TRIGANGLE(i * 30)), 1);
+  // (tiny dots are drawn as squares: a radius-1 filled circle crashes some Pebble firmware)
+  for (int i = 0; i < 12; i += 3) { GPoint d = gpoint_from_polar(grect_inset(box, GEdgeInsets(3)), GOvalScaleModeFitCircle, DEG_TO_TRIGANGLE(i * 30)); graphics_fill_rect(ctx, GRect(d.x - 1, d.y - 1, 2, 2), 0, GCornerNone); }
   stroke(ctx, ink, 2);
   graphics_draw_line(ctx, c, gpoint_from_polar(grect_inset(box, GEdgeInsets(r / 2)), GOvalScaleModeFitCircle, DEG_TO_TRIGANGLE((h % 12) * 30 + m / 2)));
   graphics_context_set_stroke_width(ctx, 1);
   graphics_draw_line(ctx, c, gpoint_from_polar(grect_inset(box, GEdgeInsets(3)), GOvalScaleModeFitCircle, DEG_TO_TRIGANGLE(m * 6)));
   graphics_context_set_fill_color(ctx, PBL_IF_COLOR_ELSE(GColorOrange, ink));
-  graphics_fill_circle(ctx, c, 1);
+  graphics_fill_rect(ctx, GRect(c.x - 1, c.y - 1, 3, 3), 0, GCornerNone);
 }
 #endif
 
 // "Today, +6HRS" — the city's day and its difference from Clock's home time zone.
 static void offset_words(char *buf, size_t n, int16_t off) {
-  struct tm here = city_tm(D.home_off), there = city_tm(off);
-  int dd = there.tm_yday - here.tm_yday;
+  CityTime here = city_tm(D.home_off), there = city_tm(off);
+  int dd = there.day - here.day;
 
   const char *day = dd == 0 ? "Today" : dd > 0 ? "Tomorrow" : "Yesterday";
   int diff = off - D.home_off, a = diff < 0 ? -diff : diff;
@@ -1699,9 +1696,9 @@ static void wc_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
   GColor ink = menu_cell_layer_is_highlighted(l) ? GColorWhite : GColorBlack;
   if (i->row == D.n_cities) { text(ctx, "+ Add city", F18B, GRect(8, 8, b.size.w - 16, 24), GTextAlignmentLeft, ink); return; }
   City *ci = &D.cities[i->row];
-  struct tm t = city_tm(ci->off);
+  CityTime t = city_tm(ci->off);
   char tw[12], ow[24];
-  time_words(tw, sizeof tw, t.tm_hour, t.tm_min);
+  time_words(tw, sizeof tw, t.h, t.m);
   offset_words(ow, sizeof ow, ci->off);
   text(ctx, ci->name, F18B, GRect(6, 2, b.size.w - 12, 22), GTextAlignmentLeft, ink);
   text(ctx, ow, F14, GRect(6, 24, b.size.w - 12, 18), GTextAlignmentLeft, ink);
@@ -1719,14 +1716,14 @@ static void wc_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
     return;
   }
   City *ci = &D.cities[i->row];
-  struct tm t = city_tm(ci->off);
+  CityTime t = city_tm(ci->off);
   int r = s_big ? 17 : 14;
 #ifdef LITE
   r = -3;
 #else
-  mini_face(ctx, GPoint(x + r + 1, b.size.h / 2), r, t.tm_hour, t.tm_min);
+  mini_face(ctx, GPoint(x + r + 1, b.size.h / 2), r, t.h, t.m);
 #endif
-  char tw[8]; hm_text(tw, sizeof tw, t.tm_hour, t.tm_min);
+  char tw[8]; hm_text(tw, sizeof tw, t.h, t.m);
   if (!s_big) {
     // name across the row; then the time and how far ahead or behind
     int nx = x + 2 * r + 7, nw = b.size.w - nx - PBL_IF_ROUND_ELSE(26, 4);
@@ -1734,7 +1731,7 @@ static void wc_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
     text(ctx, ci->name, F18B, GRect(nx, b.size.h / 2 - 22, nw, 22), GTextAlignmentLeft, ink);
     int diff = ci->off - D.home_off, a = diff < 0 ? -diff : diff;
     snprintf(ow, sizeof ow, "%c%d%sh", diff < 0 ? '-' : '+', a / 60, a % 60 ? ".5" : "");
-    snprintf(line, sizeof line, "%s%s%s", tw, clock_is_24h_style() ? "" : " ", ampm(t.tm_hour));
+    snprintf(line, sizeof line, "%s%s%s", tw, clock_is_24h_style() ? "" : " ", ampm(t.h));
     text(ctx, line, F18B, GRect(nx, b.size.h / 2 - 3, nw, 22), GTextAlignmentLeft, ink);
     text(ctx, ow, F14, GRect(nx, b.size.h / 2 + 1, nw, 18), GTextAlignmentRight, sel ? GColorWhite : COL_SUB);
     return;
@@ -1743,7 +1740,7 @@ static void wc_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
   int aw = clock_is_24h_style() ? 0 : 20;
   int tww = text_w(tw, F24B);
   text(ctx, tw, F24B, GRect(tx - aw - tww - 2, (b.size.h - 30) / 2, tww + 2, 30), GTextAlignmentRight, ink);
-  if (aw) text(ctx, ampm(t.tm_hour), F14B, GRect(tx - aw, b.size.h / 2 - 2, aw, 16), GTextAlignmentRight, ink);
+  if (aw) text(ctx, ampm(t.h), F14B, GRect(tx - aw, b.size.h / 2 - 2, aw, 16), GTextAlignmentRight, ink);
   int nx = x + 2 * r + 7, nw = tx - aw - tww - 4 - nx;
   text(ctx, ci->name, F18B, GRect(nx, b.size.h / 2 - 21, nw, 22), GTextAlignmentLeft, ink);
   char ow[24]; offset_words(ow, sizeof ow, ci->off);
@@ -1906,7 +1903,7 @@ static void mn_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
       break;
     case 5:
       if (D.n_cities) {
-        struct tm t = city_tm(D.cities[0].off); char w[12]; time_words(w, sizeof w, t.tm_hour, t.tm_min);
+        CityTime t = city_tm(D.cities[0].off); char w[12]; time_words(w, sizeof w, t.h, t.m);
         snprintf(sub, sizeof sub, "%s %s", D.cities[0].name, w);
       } else snprintf(sub, sizeof sub, "Add a city");
       break;
