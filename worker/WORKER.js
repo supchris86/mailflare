@@ -1898,7 +1898,7 @@ async function pwaFind(env, url, user) {
       const hit = nearest(list.filter((r) => words(r.subject) && hint.includes(words(r.subject))), time) ||
         nearest(list.filter((r) => Math.abs(r.at - at) < SENDER_WINDOW_MS &&
           words(r.from).split(/[\s<>"]+/).some((w) => w.length > 3 && hint.includes(w))), time);
-      if (hit && EMAIL_ID_RE.test(hit.id)) return reply({ id: hit.id, preview: clean(hit.preview), from: senderName(hit.from), subject: clean(hit.subject) });
+      if (hit && EMAIL_ID_RE.test(hit.id)) return reply({ id: hit.id, preview: clean(hit.preview), from: notifySender(hit.from), subject: clean(hit.subject) });
     } catch (err) {
       console.error("pwa-find: recent mail lookup failed:", err && err.message);
     }
@@ -1914,10 +1914,8 @@ async function pwaFind(env, url, user) {
 }
 
 /** A sender's display name for a notification title, like Gmail: "Fanatical" from "Fanatical <news@example.com>". */
-function senderName(from) {
-  const s = String(from || "").trim();
-  const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(s);
-  return (m ? m[1] || m[2] : s).replace(/\s+/g, " ").trim().slice(0, 80);
+function notifySender(from) {
+  return senderName(String(from || "")).replace(/\s+/g, " ").slice(0, 80);
 }
 
 async function pwaFindJmap(env, route, hint, words, clean, json, at, nearest, senderWindow) {
@@ -1950,7 +1948,7 @@ async function pwaFindJmap(env, route, hint, words, clean, json, at, nearest, se
   if (!match || !EMAIL_ID_RE.test(match.id)) return json({ id: null });
   // The preview is the notification's short description (the first words of the email, as Mailflare's JMAP gives them).
   const who = (match.from || [])[0] || {};
-  return json({ id: match.id, preview: clean(match.preview), from: senderName(who.name || who.email), subject: clean(match.subject) });
+  return json({ id: match.id, preview: clean(match.preview), from: notifySender(who.name || who.email), subject: clean(match.subject) });
 }
 
 async function pwaAction(env, url, user) {
