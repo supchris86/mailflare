@@ -698,6 +698,7 @@ async function handleAppHost(request, env, url) {
 
   if (url.pathname === "/__app-login") return appLoginIssue(request, env, url);
   if (url.pathname === "/watches" || url.pathname === "/watches/") return handleWatches(request, env, url);
+  if (url.pathname === "/pebble/tasks") return pebbleTasksPage(request, url);
   if (url.pathname === "/earth" || url.pathname.startsWith("/earth/")) return handleEarth(request,env, url);
   // The apps moved to their own subdomains; old links and bookmarks follow them.
   if (url.pathname === "/tasks-notes" || url.pathname === "/tasks-notes/") return Response.redirect(NOTES_ORIGIN + "/" + url.search, 301);
@@ -1015,6 +1016,138 @@ async function mailPrefs(env, address) {
   } catch {
     return defaults;
   }
+}
+
+/**
+ * mail.williamsfyi.com/pebble/tasks: the Tasks & Notes Pebble app's settings page, opened from the Pebble phone app.
+ * The person signs in with Mailflare's own sign-in (email, password, then the 2-factor code), through Mailflare's
+ * /api/auth endpoints on this same origin; the Mailflare session token it returns goes back to the Pebble app,
+ * which uses it with Mailflare's API to read and write Tasks & Notes in Mailflare Drive. The token only ever goes
+ * to the Pebble app (pebblejs://close) or a local Pebble emulator, never to another site.
+ */
+function pebbleTasksPage(request, url) {
+  if (request.method !== "GET" && request.method !== "HEAD") return methodNotAllowed("GET");
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+  const page = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Tasks &amp; Notes for Pebble</title>
+<style nonce="${nonce}">
+:root { --bg:#f6f8fc; --fg:#202124; --card:#fff; --border:#dadce0; --primary:#0b57d0; --sub:#5f6368; --danger:#d93025; --green:#14a957; }
+@media (prefers-color-scheme: dark) { :root { --bg:#202124; --fg:#e8eaed; --card:#292a2d; --border:#3c4043; --primary:#8ab4f8; --sub:#9aa0a6; --danger:#f28b82; } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Geist, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+main { max-width:440px; margin:0 auto; padding:28px 22px 40px; }
+.brand { display:flex; align-items:center; gap:12px; margin-bottom:22px; }
+.brand img { width:48px; height:48px; border-radius:12px; }
+.brand b { display:block; font-size:20px; }
+.brand span { color:var(--sub); font-size:13.5px; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:20px; padding:22px; }
+h1 { font-size:22px; margin:0 0 6px; font-weight:600; }
+p { margin:0 0 16px; color:var(--sub); }
+label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
+input { width:100%; height:48px; border:1px solid var(--border); border-radius:12px; background:transparent; color:var(--fg); font:inherit; font-size:16px; padding:0 14px; outline:none; }
+input:focus { border-color:var(--primary); box-shadow:0 0 0 1px var(--primary); }
+button { width:100%; height:48px; margin-top:20px; border:0; border-radius:999px; background:var(--primary); color:#fff; font:inherit; font-size:16px; font-weight:600; cursor:pointer; }
+@media (prefers-color-scheme: dark) { button { color:#202124; } }
+button.quiet { background:transparent; color:var(--primary); border:1px solid var(--border); }
+button:disabled { opacity:.6; }
+.err { color:var(--danger); margin:14px 0 0; min-height:1em; }
+.who { display:flex; align-items:center; gap:12px; padding:12px 14px; border:1px solid var(--border); border-radius:14px; margin-bottom:6px; }
+.dot { width:36px; height:36px; border-radius:50%; background:var(--green); color:#fff; display:grid; place-items:center; font-weight:700; }
+.note { font-size:13px; color:var(--sub); margin:18px 2px 0; }
+[hidden] { display:none !important; }
+</style></head><body><main>
+<div class="brand"><img src="/tasks-notes/icon-192.png" alt=""><div><b>Tasks &amp; Notes</b><span>for Pebble, with Mailflare</span></div></div>
+<section class="card" id="signed" hidden>
+  <h1>Signed in</h1>
+  <p>Your Pebble shows your Tasks &amp; Notes lists and notes, and stays in sync with Mailflare.</p>
+  <div class="who"><div class="dot" id="initial"></div><div id="email"></div></div>
+  <button type="button" id="switch" class="quiet">Use another Mailflare account</button>
+  <button type="button" id="signout" class="quiet">Sign out on this watch</button>
+</section>
+<section class="card" id="login" hidden>
+  <h1>Sign in</h1>
+  <p>Use your Mailflare email and password, the same as mail.williamsfyi.com.</p>
+  <form id="f1" autocomplete="on">
+    <label for="email-in">Email</label><input id="email-in" name="email" type="email" autocomplete="username" required>
+    <label for="password-in">Password</label><input id="password-in" name="password" type="password" autocomplete="current-password" required>
+    <button id="go">Sign in</button>
+  </form>
+  <form id="f2" hidden>
+    <label for="code-in">2-step verification code</label>
+    <input id="code-in" name="code" inputmode="numeric" autocomplete="one-time-code" required>
+    <button id="verify">Verify</button>
+  </form>
+  <p class="err" id="err" role="alert"></p>
+</section>
+<p class="note">Your password goes only to Mailflare. The Pebble app keeps a Mailflare session, like a signed-in browser; sign out here to end it.</p>
+</main>
+<script nonce="${nonce}">
+(function () {
+  var back = "pebblejs://close#";
+  var m = /[?&]return_to=([^&#]*)/.exec(location.search);
+  if (m) {
+    var r = decodeURIComponent(m[1]);
+    // Only the Pebble app or a Pebble emulator on this computer may receive the session.
+    if (/^pebblejs:\\/\\/close/.test(r) || /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\\//.test(r) || /^https:\\/\\/qemu\\.repebble\\.com\\//.test(r)) back = r;
+  }
+  function done(obj) { location.href = back + encodeURIComponent(JSON.stringify(obj)); }
+  function $(id) { return document.getElementById(id); }
+  var hash = /signedin=([^&]*)/.exec(location.hash);
+  var who = hash ? decodeURIComponent(hash[1]) : "";
+  function show(signed) { $("signed").hidden = !signed; $("login").hidden = signed; }
+  if (who) { $("email").textContent = who; $("initial").textContent = who.charAt(0).toUpperCase(); }
+  show(!!who);
+  $("switch").onclick = function () { show(false); $("email-in").focus(); };
+  $("signout").onclick = function () { done({ signout: true }); };
+  var challenge = null, email = "";
+  function fail(text) { $("err").textContent = text; }
+  var messages = {
+    invalid_credentials: "Mailflare didn't recognise that email and password.",
+    turnstile_required: "Mailflare wants a security check first. Sign in at mail.williamsfyi.com in this browser, then try again.",
+    rate_limited: "Too many tries. Wait a few minutes and try again.",
+    code_mismatch: "That code didn't match. Try the newest one.",
+    passkey_expired: "The sign-in timed out. Start again."
+  };
+  function post(path, body) {
+    return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body) })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; }); });
+  }
+  function finish(r) {
+    if (!r.ok || !r.data.token) return fail(messages[r.data.code] || r.data.error || "Mailflare didn't sign you in. Try again.");
+    done({ token: r.data.token, email: email });
+  }
+  $("f1").onsubmit = function (e) {
+    e.preventDefault(); fail(""); $("go").disabled = true;
+    email = $("email-in").value.trim().toLowerCase();
+    post("/api/auth/login", { email: email, password: $("password-in").value }).then(function (r) {
+      $("go").disabled = false;
+      if (r.ok && r.data.mfaRequired && r.data.challengeToken) {
+        challenge = r.data.challengeToken;
+        $("f1").hidden = true; $("f2").hidden = false; $("code-in").focus();
+        return;
+      }
+      finish(r);
+    }, function () { $("go").disabled = false; fail("Couldn't reach Mailflare. Check the connection and try again."); });
+  };
+  $("f2").onsubmit = function (e) {
+    e.preventDefault(); fail(""); $("verify").disabled = true;
+    post("/api/auth/mfa/verify", { challengeToken: challenge, code: $("code-in").value.replace(/\\s+/g, "") }).then(function (r) {
+      $("verify").disabled = false; finish(r);
+    }, function () { $("verify").disabled = false; fail("Couldn't reach Mailflare. Check the connection and try again."); });
+  };
+})();
+</script></body></html>`;
+  return new Response(page, {
+    status: 200,
+    headers: {
+      ...SECURITY_HEADERS,
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Content-Security-Policy": "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+    }
+  });
 }
 
 /**

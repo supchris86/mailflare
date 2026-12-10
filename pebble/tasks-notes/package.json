@@ -1,0 +1,60 @@
+{
+  "name": "tasks-notes",
+  "author": "supchris86",
+  "version": "1.0.0",
+  "keywords": [
+    "pebble-app"
+  ],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Tasks & Notes",
+    "uuid": "50fa8990-b3e9-45df-9a25-00cb0786936d",
+    "sdkVersion": "3",
+    "projectType": "native",
+    "enableMultiJS": true,
+    "targetPlatforms": [
+      "aplite",
+      "basalt",
+      "chalk",
+      "diorite",
+      "emery",
+      "flint",
+      "gabbro"
+    ],
+    "capabilities": [
+      "configurable"
+    ],
+    "watchapp": {
+      "watchface": false
+    },
+    "messageKeys": [
+      "CMD",
+      "KEY",
+      "ARG",
+      "TEXT",
+      "KIND",
+      "IDX",
+      "NAME",
+      "LIST",
+      "DUE",
+      "FLAGS",
+      "OPEN",
+      "TOTAL",
+      "COUNT",
+      "STATUS",
+      "WHO",
+      "DATA"
+    ],
+    "resources": {
+      "media": [
+        {
+          "type": "bitmap",
+          "name": "IMAGE_MENU_ICON",
+          "file": "images/menu_icon.png",
+          "menuIcon": true
+        }
+      ]
+    }
+  }
+}
