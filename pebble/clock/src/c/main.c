@@ -21,10 +21,10 @@
 #define LITE 1
 #define LITE_CH 8                         // longest choice list without the city picker
 #define MAX_ALARMS 10
-#define MAX_CITIES 6
+#define MAX_CITIES 5
 #define MAX_LAPS 6
 #define MAX_RINGS 2
-#define MAX_NEXT 5
+#define MAX_NEXT 4
 #else
 #define MAX_ALARMS 24
 #define MAX_CITIES 12
@@ -809,6 +809,20 @@ static void ring_clicks(void *c) {
 // ---------------------------------------------------------------------------------------------------------------
 
 typedef void (*ChoiceCb)(int idx);
+typedef void (*TimeCb)(int a, int b, int c);
+
+// What a picker chose is acted on a moment after it closes, once its screen has been freed, so two pickers never
+// take memory at the same time (the original Pebble has very little).
+static struct { uint8_t kind; void *cb; int a, b, c; } NX;
+static void nx_run(void *d) {
+  if (NX.kind == 1) ((ChoiceCb)NX.cb)(NX.a);
+  else if (NX.kind == 2) ((TimeCb)NX.cb)(NX.a, NX.b, NX.c);
+}
+static void then(uint8_t kind, void *cb, int a, int b, int c) {
+  if (!cb) return;
+  NX.kind = kind; NX.cb = cb; NX.a = a; NX.b = b; NX.c = c;
+  app_timer_register(120, nx_run, NULL);
+}
 #define CH_MAX PBL_IF_BW_ELSE(LITE_CH, 30)
 static struct { char title[24]; char items[CH_MAX][22]; int n; ChoiceCb cb; GColor col; bool loading; } CH;
 
@@ -830,9 +844,8 @@ static void ch_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
 }
 static void ch_select(MenuLayer *m, MenuIndex *i, void *c) {
   if (CH.loading) return;
-  ChoiceCb cb = CH.cb;
   window_stack_remove(s_ch_w, false);
-  if (cb) cb(i->row);
+  then(1, CH.cb, i->row, 0, 0);
 }
 static void choice_open(const char *title, GColor col, ChoiceCb cb) {
   ensure(SC_CH);
@@ -850,7 +863,6 @@ static void choice_open(const char *title, GColor col, ChoiceCb cb) {
 // The time picker: big fields like Alarmist's, the one being set in colour with arrows above and below
 // ---------------------------------------------------------------------------------------------------------------
 
-typedef void (*TimeCb)(int a, int b, int c);
 static struct { char title[20]; int v[3]; int max[3]; int n; int f; bool ampm; bool timer; GColor col; TimeCb cb; char hint[32]; } TP;
 
 static void tp_open(const char *title, GColor col, bool timer, int a, int b, int c, const char *hint, TimeCb cb) {
@@ -940,9 +952,8 @@ static void tp_select(ClickRecognizerRef r, void *c) {
   if (TP.f < TP.n - 1) { TP.f++; layer_mark_dirty(s_tp_l); return; }
   int a = TP.v[0], bb = TP.v[1], cc = TP.n > 2 ? TP.v[2] : 0;
   if (TP.ampm) { a = (a % 12) + (TP.v[2] ? 12 : 0); cc = 0; }
-  TimeCb cb = TP.cb;
   window_stack_remove(s_tp_w, false);
-  if (cb) cb(a, bb, cc);
+  then(2, TP.cb, a, bb, cc);
 }
 static void tp_back(ClickRecognizerRef r, void *c) {
   if (TP.f > 0) { TP.f--; layer_mark_dirty(s_tp_l); return; }
@@ -959,7 +970,7 @@ static void tp_clicks(void *c) {
 // Repeat days: Done, the seven days with ticks, then the usual sets
 // ---------------------------------------------------------------------------------------------------------------
 
-typedef void (*MaskCb)(uint8_t mask);
+typedef void (*MaskCb)(int mask);
 static struct { uint8_t mask; MaskCb cb; GColor col; } RP;
 
 static uint16_t rp_rows(MenuLayer *m, uint16_t s, void *c) { return 12; }
@@ -1011,7 +1022,7 @@ static void rp_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
 static int16_t rp_h(MenuLayer *m, MenuIndex *i, void *c) { return i->row == 0 ? 42 : 34; }
 static void rp_select(MenuLayer *m, MenuIndex *i, void *c) {
   int r = i->row;
-  if (r == 0) { MaskCb cb = RP.cb; window_stack_remove(s_rep_w, false); if (cb) cb(RP.mask); return; }
+  if (r == 0) { window_stack_remove(s_rep_w, false); then(1, RP.cb, RP.mask, 0, 0); return; }
   if (r <= 7) RP.mask ^= 1 << (r - 1);
   else RP.mask = (uint8_t[]){ 0x7f, 0x3e, 0x41, 0 }[r - 8];
   menu_layer_reload_data(m);
@@ -1058,7 +1069,7 @@ static void save_alarm(const char *id, int h, int m, uint8_t mask, bool snooze, 
   refresh_all();
 }
 
-static void new_mask_done(uint8_t mask) { save_alarm("", s_new_h, s_new_m, mask, true, NULL); }
+static void new_mask_done(int mask) { save_alarm("", s_new_h, s_new_m, mask, true, NULL); }
 static void new_time_done(int h, int m, int x) { s_new_h = h; s_new_m = m; repeat_open(0, COL_ALARM, new_mask_done); }
 static void new_alarm(void) {
   time_t now = time(NULL); struct tm *t = localtime(&now);
@@ -1070,7 +1081,7 @@ static void edit_time_done(int h, int m, int x) {
   Alarm *a = &D.alarms[i];
   save_alarm(a->id, h, m, a->mask, a->sn, NULL);
 }
-static void edit_mask_done(uint8_t mask) {
+static void edit_mask_done(int mask) {
   int i = find_alarm(s_cur_id); if (i < 0) return;
   Alarm *a = &D.alarms[i];
   save_alarm(a->id, a->h, a->m, mask, a->sn, NULL);
@@ -1578,7 +1589,7 @@ static void bed_set_wake(int h, int m, int x) { D.bwh = h; D.bwm = m; bed_send()
 static void bed_set_bed(int h, int m, int x) { D.bbh = h; D.bbm = m; bed_send(); }
 static void setup_wake(int h, int m, int x) { D.bwh = h; D.bwm = m; D.bsetup = 1; D.ben = 1; if (!D.bmask) D.bmask = 0x7f; bed_send(); }
 static void setup_bed(int h, int m, int x) { D.bbh = h; D.bbm = m; tp_open("Wake up", COL_BED, false, D.bwh ? D.bwh : 7, D.bwm, 0, "Step 2 of 2", setup_wake); }
-static void bed_days(uint8_t mask) { D.bmask = mask; bed_send(); }
+static void bed_days(int mask) { D.bmask = mask; bed_send(); }
 static void bed_act(int idx) {
   switch (idx) {
     case 0: D.ben = !D.ben; bed_send(); break;
@@ -1961,10 +1972,15 @@ static void demo_load(void) {
   feed_end();
   s_status = 0;
 }
+static void demo_show(void *d);
 static void demo_next(void *d) {
   s_demo_step++;
-  // pop back to the main list before each screen
+  // back to the main list before each screen, then a moment for the closed one to be freed
   while (window_stack_get_top_window() != s_main_w && window_stack_get_top_window()) window_stack_pop(false);
+  app_timer_register(300, demo_show, NULL);
+}
+static void demo_show(void *d) {
+  APP_LOG(APP_LOG_LEVEL_INFO, "demo main only: %d bytes free", (int)heap_bytes_free());
   switch (s_demo_step) {
     case 1: open_scr(SC_ALARMS); break;
     case 2: new_alarm(); break;
@@ -1975,7 +1991,7 @@ static void demo_next(void *d) {
     case 7: ring_show("alarm:aaaaaaaaaaaaaaaaaaaaaa01", "alarm", "Catch flight", true); vibes_cancel(); break;
   }
   APP_LOG(APP_LOG_LEVEL_INFO, "demo screen %d: %d bytes free", s_demo_step, (int)heap_bytes_free());
-  if (s_demo_step < 7) app_timer_register(8000, demo_next, NULL);
+  if (s_demo_step < 7) app_timer_register(7700, demo_next, NULL);
 }
 #endif
 
@@ -2070,12 +2086,13 @@ static void init(void) {
   app_message_register_inbox_received(inbox);
   app_message_register_outbox_sent(outbox_sent);
   app_message_register_outbox_failed(outbox_failed);
-  app_message_open(PBL_IF_BW_ELSE(330, 512), PBL_IF_BW_ELSE(160, 256));   // a piece of the clock is at most 240 bytes
+  app_message_open(PBL_IF_BW_ELSE(268, 512), PBL_IF_BW_ELSE(124, 256));   // a piece of the clock is at most 240 bytes
 
   tick_timer_service_subscribe(SECOND_UNIT, tick);
   wakeup_service_subscribe(wakeup_handler);
 
 #ifdef CK_DEMO
+  APP_LOG(APP_LOG_LEVEL_INFO, "demo start: %d bytes free", (int)heap_bytes_free());
   demo_load();
   window_stack_push(s_main_w, false);
   app_timer_register(8000, demo_next, NULL);
