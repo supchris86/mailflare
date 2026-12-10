@@ -619,6 +619,7 @@ static MenuLayer *s_main_m;
 #define s_tp_w SC[SC_TP].w
 #define s_tp_l SC[SC_TP].l
 static void ensure(int id);
+static void scr_gone(void *d);
 
 static bool on_stack(Window *w) { return w && window_stack_contains_window(w); }
 static void push(Window *w) {
@@ -665,6 +666,11 @@ static void ring_show(const char *key, const char *kind, const char *label, bool
   copy(s_ring_label, label, sizeof s_ring_label);
   s_ring_snooze = snooze;
   s_ring_since = time(NULL);
+#ifdef LITE
+  // An alarm must always show: on the original Pebble, close the screens on top of the main list if it needs the room.
+  if (heap_bytes_free() < 520)
+    for (int k = 0; k < SC_N; k++) if (k != SC_RING && SC[k].w) { if (on_stack(SC[k].w)) window_stack_remove(SC[k].w, false); scr_gone((void *)k); }
+#endif
   open_scr(SC_RING);
   if (s_vibe_timer) app_timer_cancel(s_vibe_timer);
   s_vibe_timer = NULL;
@@ -784,10 +790,12 @@ static void ring_draw(Layer *l, GContext *ctx) {
   int pw = s_big ? 96 : 76, ph = s_big ? 30 : 26;
   int py = b.size.h - ph - PBL_IF_ROUND_ELSE(22, 8);
   if (s_ring_snooze) {
-    pill(ctx, GRect(b.size.w / 2 - pw - 4, py, pw, ph), "Snooze", COL_TRACK, GColorBlack);
-    pill(ctx, GRect(b.size.w / 2 + 4, py, pw, ph), "Stop", COL_RING, GColorWhite);
-    text(ctx, "UP", F14, GRect(b.size.w / 2 - pw - 4, py - 16, pw, 16), GTextAlignmentCenter, COL_SUB);
-    text(ctx, "DOWN", F14, GRect(b.size.w / 2 + 4, py - 16, pw, 16), GTextAlignmentCenter, COL_SUB);
+    // the arrows say which button: UP snoozes, DOWN (or SELECT) stops
+    GRect sz = GRect(b.size.w / 2 - pw - 4, py, pw, ph), st = GRect(b.size.w / 2 + 4, py, pw, ph);
+    pill(ctx, GRect(sz.origin.x, py, pw + 8, ph), "   Snooze", COL_TRACK, GColorBlack);
+    pill(ctx, st, "   Stop", COL_RING, GColorWhite);
+    arrow(ctx, GPoint(sz.origin.x + 12, py + ph / 2), 5, true, GColorBlack);
+    arrow(ctx, GPoint(st.origin.x + 14, py + ph / 2), 5, false, GColorWhite);
   } else {
     pill(ctx, GRect(b.size.w / 2 - pw / 2, py, pw, ph), "Stop", COL_RING, GColorWhite);
   }
@@ -1231,7 +1239,12 @@ static int32_t idle_secs(void) { return s_preset >= 0 ? PRESETS[s_preset] : (D.t
 static void action_hint(GContext *ctx, GRect b, int which, void (*pic)(GContext *, GPoint, int, GColor), GColor col) {
   // small pictures by the buttons, like an action bar
   int y = which == 0 ? b.size.h / 5 : which == 1 ? b.size.h / 2 : b.size.h * 4 / 5;
-  int x = b.size.w - PBL_IF_ROUND_ELSE((which == 1 ? 12 : 30), 9);
+  int x = b.size.w - 9;
+#ifdef PBL_ROUND
+  int r = b.size.w / 2, dy = y - b.size.h / 2, half = 0;
+  while ((half + 1) * (half + 1) <= r * r - dy * dy) half++;
+  x = r + half - 12;
+#endif
   pic(ctx, GPoint(x, y), 9, col);
 }
 #endif
@@ -1534,9 +1547,9 @@ static void bed_draw(Layer *l, GContext *ctx) {
   }
   if (d >= 110) {
     GRect lab = grect_inset(dial, GEdgeInsets(20));
-    const char *names[] = { "12AM", "6AM", "12PM", "6PM" };
-    for (int q = 0; q < 4; q++) {
-      GPoint p = gpoint_from_polar(lab, GOvalScaleModeFitCircle, DEG_TO_TRIGANGLE(q * 90));
+    const char *names[] = { "12AM", "12PM" };
+    for (int q = 0; q < 2; q++) {
+      GPoint p = gpoint_from_polar(lab, GOvalScaleModeFitCircle, DEG_TO_TRIGANGLE(q * 180));
       text(ctx, names[q], F14, GRect(p.x - 18, p.y - 10, 36, 16), GTextAlignmentCenter, COL_SUB);
     }
   }
@@ -1574,7 +1587,7 @@ static void bed_draw(Layer *l, GContext *ctx) {
   text(ctx, line, F14, GRect(0, b.size.h - below + 18, b.size.w, 18), GTextAlignmentCenter, COL_SUB);
 #else
   snprintf(line, sizeof line, "%s - %s", bt, wt);
-  if (d >= 110) text(ctx, line, F14, GRect(c.x - d / 2 + 18, c.y + (D.ben ? 10 : 24), d - 36, 18), GTextAlignmentCenter, COL_SUB);
+  if (d >= 110) text(ctx, line, F14, GRect(c.x - d / 2 + 12, c.y + (D.ben ? 10 : 24), d - 24, 18), GTextAlignmentCenter, COL_SUB);
 #endif
 }
 #endif
@@ -1701,6 +1714,18 @@ static void wc_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
   mini_face(ctx, GPoint(x + r + 1, b.size.h / 2), r, t.tm_hour, t.tm_min);
 #endif
   char tw[8]; hm_text(tw, sizeof tw, t.tm_hour, t.tm_min);
+  if (!s_big) {
+    // name across the row; then the time and how far ahead or behind
+    int nx = x + 2 * r + 7, nw = b.size.w - nx - PBL_IF_ROUND_ELSE(26, 4);
+    char line[28], ow[24];
+    text(ctx, ci->name, F18B, GRect(nx, b.size.h / 2 - 22, nw, 22), GTextAlignmentLeft, ink);
+    int diff = ci->off - D.home_off, a = diff < 0 ? -diff : diff;
+    snprintf(ow, sizeof ow, "%c%d%sh", diff < 0 ? '-' : '+', a / 60, a % 60 ? ".5" : "");
+    snprintf(line, sizeof line, "%s%s%s", tw, clock_is_24h_style() ? "" : " ", ampm(t.tm_hour));
+    text(ctx, line, F18B, GRect(nx, b.size.h / 2 - 3, nw, 22), GTextAlignmentLeft, ink);
+    text(ctx, ow, F14, GRect(nx, b.size.h / 2 + 1, nw, 18), GTextAlignmentRight, sel ? GColorWhite : COL_SUB);
+    return;
+  }
   int tx = b.size.w - PBL_IF_ROUND_ELSE(30, 6);
   int aw = clock_is_24h_style() ? 0 : 20;
   int tww = text_w(tw, F24B);
@@ -1991,7 +2016,7 @@ static void demo_show(void *d) {
     case 7: ring_show("alarm:aaaaaaaaaaaaaaaaaaaaaa01", "alarm", "Catch flight", true); vibes_cancel(); break;
   }
   APP_LOG(APP_LOG_LEVEL_INFO, "demo screen %d: %d bytes free", s_demo_step, (int)heap_bytes_free());
-  if (s_demo_step < 7) app_timer_register(7700, demo_next, NULL);
+  if (s_demo_step < 7) app_timer_register(9700, demo_next, NULL);
 }
 #endif
 
@@ -2095,7 +2120,7 @@ static void init(void) {
   APP_LOG(APP_LOG_LEVEL_INFO, "demo start: %d bytes free", (int)heap_bytes_free());
   demo_load();
   window_stack_push(s_main_w, false);
-  app_timer_register(8000, demo_next, NULL);
+  app_timer_register(10000, demo_next, NULL);
 #else
   load_saved();
   window_stack_push(s_main_w, false);

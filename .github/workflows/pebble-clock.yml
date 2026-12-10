@@ -57,11 +57,11 @@ jobs:
             pebble install --emulator $p build/*.pbw || { echo "no emulator for $p"; continue; }
             pebble emu-time-format --emulator $p --format 12h || true
             pebble install --emulator $p build/*.pbw || true
-            (timeout 75 pebble logs --emulator $p > out/$p/app.log 2>&1 &)
+            (timeout 110 pebble logs --emulator $p > out/$p/app.log 2>&1 &)
             t0=$(date +%s)
-            # The demo shows a new screen 8 s after launch, then every 8 s; shoot 4 s into each.
+            # The demo shows a new screen 10 s after launch, then every 10 s; shoot 5 s into each.
             for i in $(seq 0 7); do
-              target=$((t0 + 4 + 8 * i)); now=$(date +%s)
+              target=$((t0 + 5 + 10 * i)); now=$(date +%s)
               [ $target -gt $now ] && sleep $((target - now))
               pebble screenshot --emulator $p --no-open out/$p/$(printf '%02d' $i).png || true
             done
