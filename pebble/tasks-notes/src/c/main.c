@@ -258,6 +258,9 @@ static void date_text(uint32_t when, char *buf, int n) {
 // ---------------------------------------------------------------------------------------------------------------
 
 static bool send_cmd(uint8_t cmd, const char *key, int arg, const char *text) {
+#ifdef TN_DEMO
+  return true;
+#endif
   DictionaryIterator *out;
   if (app_message_outbox_begin(&out) != APP_MSG_OK) return false;
   dict_write_uint8(out, MESSAGE_KEY_CMD, cmd);
@@ -442,11 +445,18 @@ static void draw_row(GContext *ctx, const Layer *cell, Icon icon, bool check, bo
   }
 }
 
-static void item_sub(Item *it, char *buf, int n) {
+static void item_sub(Item *it, char *buf, int n, bool with_list) {
   char due[40];
   due_text(it->due, due, sizeof(due));
-  const char *bang = F_PRIO(it->flags) == 3 ? "!!! " : F_PRIO(it->flags) == 2 ? "!! " : F_PRIO(it->flags) == 1 ? "! " : "";
-  snprintf(buf, n, "%s%s%s%s", bang, due, F_REPEAT(it->flags) ? " (repeats)" : "", (it->flags & F_FAM) ? " - Family" : "");
+  const char *bang = F_PRIO(it->flags) == 3 ? "!!!" : F_PRIO(it->flags) == 2 ? "!!" : F_PRIO(it->flags) == 1 ? "!" : "";
+  const char *list = with_list && it->list < s_nlists ? s_lists[it->list].name : "";
+  buf[0] = '\0';
+  const char *parts[4] = { bang, due, F_REPEAT(it->flags) ? "repeats" : "", list };
+  for (int i = 0; i < 4; i++) {
+    if (!parts[i][0]) continue;
+    int len = strlen(buf);
+    snprintf(buf + len, n - len, "%s%s", len ? (i == 1 ? " " : " - ") : "", parts[i]);
+  }
 }
 
 static void draw_cell(GContext *ctx, const Layer *cell, MenuIndex *idx, void *data) {
@@ -513,8 +523,7 @@ static void draw_cell(GContext *ctx, const Layer *cell, MenuIndex *idx, void *da
     return;
   }
   Item *it = &s_items[s->rows[row]];
-  item_sub(it, sub, sizeof(sub));
-  if (s->view != V_LIST && it->list < s_nlists && !sub[0]) snprintf(sub, sizeof(sub), "%s", s_lists[it->list].name);
+  item_sub(it, sub, sizeof(sub), s->view != V_LIST);
   draw_row(ctx, cell, IC_DONE, true, it->flags & F_DONE, it->title, sub, 0, 0, hl);
 }
 
@@ -695,7 +704,7 @@ static void action_performed(ActionMenu *menu, const ActionMenuItem *item, void 
     case A_DETAILS: {
       Item *it = &s_items[i];
       char sub[64];
-      item_sub(it, sub, sizeof(sub));
+      item_sub(it, sub, sizeof(sub), false);
       open_text(it->key, it->title, sub, false);
       break;
     }
@@ -829,18 +838,23 @@ static void alert_update(Layer *layer, GContext *ctx) {
   if (s_alert_item < 0) return;
   Item *it = &s_items[s_alert_item];
   int pad = PBL_IF_ROUND_ELSE(b.size.w / 7, 8);
-  draw_icon(ctx, IC_TASKS, GRect(b.size.w / 2 - 14, PBL_IF_ROUND_ELSE(18, 10), 28, 28), GColorWhite);
+  draw_icon(ctx, IC_TASKS, GRect((b.size.w - 20) / 2 - 14, PBL_IF_ROUND_ELSE(18, 10), 28, 28), GColorWhite);
   graphics_context_set_text_color(ctx, GColorWhite);
-  graphics_draw_text(ctx, it->title, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), GRect(pad, 44, b.size.w - 2 * pad, 60),
+  graphics_draw_text(ctx, it->title, fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), GRect(pad, 44, b.size.w - 2 * pad - 20, 60),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
   char sub[64], due[40];
   due_text(it->due, due, sizeof(due));
   snprintf(sub, sizeof(sub), "%s\n%s", it->list < s_nlists ? s_lists[it->list].name : "", due);
-  graphics_draw_text(ctx, sub, fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(pad, 104, b.size.w - 2 * pad, 44),
+  graphics_draw_text(ctx, sub, fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(pad, 104, b.size.w - 2 * pad - 20, 44),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
-  graphics_draw_text(ctx, "SELECT done  DOWN snooze", fonts_get_system_font(FONT_KEY_GOTHIC_14),
-                     GRect(pad, b.size.h - PBL_IF_ROUND_ELSE(34, 22), b.size.w - 2 * pad, 18),
-                     GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+  // The buttons, drawn where they are: a tick beside SELECT, a clock beside DOWN (snooze 10 minutes).
+  int bx = b.size.w - PBL_IF_ROUND_ELSE(30, 22);
+  graphics_context_set_fill_color(ctx, PBL_IF_COLOR_ELSE(GColorDarkGreen, GColorWhite));
+  graphics_fill_rect(ctx, GRect(bx - 4, b.size.h / 2 - 16, 30, 32), 8, GCornersLeft);
+  graphics_fill_rect(ctx, GRect(bx - 4, b.size.h - PBL_IF_ROUND_ELSE(70, 40), 30, 32), 8, GCornersLeft);
+  GColor ink = PBL_IF_COLOR_ELSE(GColorWhite, GColorBlack);
+  draw_icon(ctx, IC_DONE, GRect(bx, b.size.h / 2 - 10, 20, 20), ink);
+  draw_icon(ctx, IC_SNOOZE, GRect(bx, b.size.h - PBL_IF_ROUND_ELSE(64, 34), 20, 20), ink);
 }
 
 static void alert_done(ClickRecognizerRef r, void *ctx) {
@@ -944,6 +958,9 @@ static void parse_records(const uint8_t *p, int len) {
 }
 
 static void inbox(DictionaryIterator *iter, void *ctx) {
+#ifdef TN_DEMO
+  return;                                                    // screenshots: keep the sample lists and notes
+#endif
   s_phone_up = true;
   Tuple *st = dict_find(iter, MESSAGE_KEY_STATUS);
   if (st) {
