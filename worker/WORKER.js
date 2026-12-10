@@ -1644,7 +1644,7 @@ const SW_PATCH = [
   "    var once = function () {",
   "      return fetch(q, { credentials: 'same-origin' })",
   "        .then(function (r) { return r.ok ? r.json() : null; })",
-  "        .then(function (j) { if (j) rememberButtons(j.buttons); return j && j.id && /^[A-Za-z0-9_-]{1,128}$/.test(j.id) ? { id: j.id, preview: String(j.preview || '') } : null; })",
+  "        .then(function (j) { if (j) rememberButtons(j.buttons); return j && j.id && /^[A-Za-z0-9_-]{1,128}$/.test(j.id) ? { id: j.id, preview: String(j.preview || ''), from: String(j.from || ''), subject: String(j.subject || '') } : null; })",
   "        .catch(function () { return null; });",
   "    };",
   "    var lookup = once().then(function (r) { return r || new Promise(function (ok) { setTimeout(ok, 1500); }).then(once); });",
@@ -1682,9 +1682,12 @@ const SW_PATCH = [
   "    var base = options;",
   "    var tag = base.tag || ('mf-mail-' + Date.now());",
   "    var max = (typeof Notification !== 'undefined' && Notification.maxActions) || 2;",
-  "    function build(emailId, preview, update) {",
+  "    // Laid out like Gmail's: the sender as the title, then the subject, then the first words of the email.",
+  "    function heading(found) { return found && found.from ? found.from : title; }",
+  "    function build(emailId, found, update) {",
   "      var data = Object.assign({}, base.data, emailId ? { url: '/inbox/' + emailId } : { hint: hint, at: Date.now() });",
-  "      var o = Object.assign({}, base, { tag: tag, body: withPreview(base.body, preview), data: data, actions: actionsFor(max) });",
+  "      var body = found && found.subject ? withPreview(found.subject, found.preview) : withPreview(base.body, found && found.preview);",
+  "      var o = Object.assign({}, base, { tag: tag, body: body, data: data, actions: actionsFor(max), timestamp: base.timestamp || Date.now() });",
   "      if (update) { o.renotify = false; o.silent = true; }",
   "      return o;",
   "    }",
@@ -1694,7 +1697,7 @@ const SW_PATCH = [
   "    });",
   "    return quick.then(function (found) {",
   "      var emailId = known || (found && found.id) || null;",
-  "      var shown = show(title, build(emailId, found && found.preview, false));",
+  "      var shown = show(heading(found), build(emailId, found, false));",
   "      if (found && found.id && found.preview) return Promise.all([shown, reportSeen(emailId)]);",
   "      // Not complete yet (the email can still be on its way into Mailflare): keep looking for up to ~30 s, then",
   "      // update the same notification in place, quietly, with its link, buttons and preview.",
@@ -1710,7 +1713,7 @@ const SW_PATCH = [
   "        if (!r || !r.id) return reportSeen(emailId);",
   "        return reg.getNotifications({ tag: tag }).then(function (open) {",
   "          var still = open.length > 0;",
-  "          return Promise.all([still ? show(title, build(r.id, r.preview, true)) : null, reportSeen(r.id)]);",
+  "          return Promise.all([still ? show(heading(r), build(r.id, r, true)) : null, reportSeen(r.id)]);",
   "        });",
   "      });",
   "      return Promise.all([shown, later]);",
@@ -1730,16 +1733,16 @@ const SW_PATCH = [
   "    });",
   "  }",
   "  var add = self.addEventListener.bind(self);",
-  "  // With Mailflare open on screen, Mailflare shows no notification (the person is looking at the mail):",
-  "  // that still counts as reaching Chrome, so the ntfy fallback stays quiet.",
+  "  // With Mailflare open on screen, Mailflare only shows its own in-page banner. Like Gmail, the phone still gets",
+  "  // a real notification, with its buttons, so the watch buzzes and can act on it.",
   "  add('push', function (event) {",
   "    var p = {};",
   "    try { p = (event.data && event.data.json()) || {}; } catch (e) {}",
   "    event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (wins) {",
   "      if (!wins.some(function (c) { return c.visibilityState === 'visible'; })) return;",
-  "      var opts = { body: p.body, data: { url: p.url || '/inbox' } };",
-  "      var known = emailIdFrom(opts.data);",
-  "      return (known ? Promise.resolve(known) : findEmailId(p.title, opts)).then(reportSeen);",
+  "      var opts = { body: p.body, icon: p.icon, badge: p.badge, data: { url: p.url || '/inbox' } };",
+  "      if (!isInboxLink(opts.data) && !emailIdFrom(opts.data)) return;",
+  "      return reg.showNotification(p.title || 'New email', opts);",
   "    }));",
   "    // New mail wakes the phone: a good moment to clear notifications for mail dealt with elsewhere since.",
   "    event.waitUntil(syncOpen());",
@@ -1895,7 +1898,7 @@ async function pwaFind(env, url, user) {
       const hit = nearest(list.filter((r) => words(r.subject) && hint.includes(words(r.subject))), time) ||
         nearest(list.filter((r) => Math.abs(r.at - at) < SENDER_WINDOW_MS &&
           words(r.from).split(/[\s<>"]+/).some((w) => w.length > 3 && hint.includes(w))), time);
-      if (hit && EMAIL_ID_RE.test(hit.id)) return reply({ id: hit.id, preview: clean(hit.preview) });
+      if (hit && EMAIL_ID_RE.test(hit.id)) return reply({ id: hit.id, preview: clean(hit.preview), from: senderName(hit.from), subject: clean(hit.subject) });
     } catch (err) {
       console.error("pwa-find: recent mail lookup failed:", err && err.message);
     }
@@ -1908,6 +1911,13 @@ async function pwaFind(env, url, user) {
     console.error("pwa-find: JMAP lookup failed:", err && err.message);
     return reply({ id: null });
   }
+}
+
+/** A sender's display name for a notification title, like Gmail: "Fanatical" from "Fanatical <news@example.com>". */
+function senderName(from) {
+  const s = String(from || "").trim();
+  const m = /^\s*"?([^"<]*?)"?\s*<([^>]+)>\s*$/.exec(s);
+  return (m ? m[1] || m[2] : s).replace(/\s+/g, " ").trim().slice(0, 80);
 }
 
 async function pwaFindJmap(env, route, hint, words, clean, json, at, nearest, senderWindow) {
@@ -1939,7 +1949,8 @@ async function pwaFindJmap(env, route, hint, words, clean, json, at, nearest, se
   const match = nearest(bySubject, time) || nearest(bySender, time) || latest;
   if (!match || !EMAIL_ID_RE.test(match.id)) return json({ id: null });
   // The preview is the notification's short description (the first words of the email, as Mailflare's JMAP gives them).
-  return json({ id: match.id, preview: clean(match.preview) });
+  const who = (match.from || [])[0] || {};
+  return json({ id: match.id, preview: clean(match.preview), from: senderName(who.name || who.email), subject: clean(match.subject) });
 }
 
 async function pwaAction(env, url, user) {
