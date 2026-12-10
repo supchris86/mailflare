@@ -699,6 +699,8 @@ async function handleAppHost(request, env, url) {
   if (url.pathname === "/__app-login") return appLoginIssue(request, env, url);
   if (url.pathname === "/watches" || url.pathname === "/watches/") return handleWatches(request, env, url);
   if (url.pathname === "/pebble/tasks") return pebbleTasksPage(request, url);
+  if (url.pathname === "/pebble/clock") return pebbleTasksPage(request, url, "clock");
+  if (url.pathname.startsWith("/pebble/clock/api/")) return handleClockWatchApi(request, env, url);
   if (url.pathname === "/earth" || url.pathname.startsWith("/earth/")) return handleEarth(request,env, url);
   // The apps moved to their own subdomains; old links and bookmarks follow them.
   if (url.pathname === "/tasks-notes" || url.pathname === "/tasks-notes/") return Response.redirect(NOTES_ORIGIN + "/" + url.search, 301);
@@ -1025,13 +1027,20 @@ async function mailPrefs(env, address) {
  * which uses it with Mailflare's API to read and write Tasks & Notes in Mailflare Drive. The token only ever goes
  * to the Pebble app (pebblejs://close) or a local Pebble emulator, never to another site.
  */
-function pebbleTasksPage(request, url) {
+/** The Pebble apps that sign in with Mailflare (settings pages at /pebble/tasks and /pebble/clock). */
+const PEBBLE_SIGNIN_APPS = {
+  tasks: { name: "Tasks &amp; Notes", icon: "/tasks-notes/icon-192.png", shows: "Your Pebble shows your Tasks &amp; Notes lists and notes, and stays in sync with Mailflare." },
+  clock: { name: "Clock", icon: "/clock/icon-192.png", shows: "Your Pebble shows your alarms, timer, stopwatch, bedtime and world clocks, and stays in sync with Clock." }
+};
+
+function pebbleTasksPage(request, url, appKey = "tasks") {
   if (request.method !== "GET" && request.method !== "HEAD") return methodNotAllowed("GET");
+  const A = PEBBLE_SIGNIN_APPS[appKey] || PEBBLE_SIGNIN_APPS.tasks;
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="same-origin">
-<title>Tasks &amp; Notes for Pebble</title>
+<title>${A.name} for Pebble</title>
 <style nonce="${nonce}">
 :root { --bg:#f6f8fc; --fg:#202124; --card:#fff; --border:#dadce0; --primary:#0b57d0; --sub:#5f6368; --danger:#d93025; --green:#14a957; }
 @media (prefers-color-scheme: dark) { :root { --bg:#202124; --fg:#e8eaed; --card:#292a2d; --border:#3c4043; --primary:#8ab4f8; --sub:#9aa0a6; --danger:#f28b82; } }
@@ -1058,10 +1067,10 @@ button:disabled { opacity:.6; }
 .note { font-size:13px; color:var(--sub); margin:18px 2px 0; }
 [hidden] { display:none !important; }
 </style></head><body><main>
-<div class="brand"><img src="/tasks-notes/icon-192.png" alt=""><div><b>Tasks &amp; Notes</b><span>for Pebble, with Mailflare</span></div></div>
+<div class="brand"><img src="${A.icon}" alt=""><div><b>${A.name}</b><span>for Pebble, with Mailflare</span></div></div>
 <section class="card" id="signed" hidden>
   <h1>Signed in</h1>
-  <p>Your Pebble shows your Tasks &amp; Notes lists and notes, and stays in sync with Mailflare.</p>
+  <p>${A.shows}</p>
   <div class="who"><div class="dot" id="initial"></div><div id="email"></div></div>
   <button type="button" id="switch" class="quiet">Use another Mailflare account</button>
   <button type="button" id="signout" class="quiet">Sign out on this watch</button>
@@ -2273,6 +2282,71 @@ async function handleClockPebble(request, env, url) {
   return call("action", { do: pick("do"), id: pick("id"), seconds: pick("seconds"), time: pick("time"), label: pick("label"), repeat: pick("repeat") });
 }
 
+/**
+ * The family mailbox that owns a Mailflare session token sent as "Authorization: Bearer …" (the Clock and Tasks &
+ * Notes watch apps hold one after signing in at /pebble/…). Mailflare's own /api/auth/me decides, so a signed-out,
+ * expired or half-finished (2-step) session is refused by Mailflare itself.
+ */
+async function verifyMailflareBearer(request) {
+  const m = /^Bearer\s+(\S+)$/i.exec(request.headers.get("Authorization") || "");
+  const token = m ? m[1] : "";
+  if (!token || token.length > 512 || !/^[A-Za-z0-9._~+\/=-]+$/.test(token)) return null;
+  const key = "bearer:" + toHex(await crypto.subtle.digest("SHA-256", enc.encode(token)));
+  const cached = sessionCache.get(key);
+  if (cached && cached.expires > Date.now()) return cached.user;
+  let user = null;
+  try {
+    const res = await fetch(APP_ORIGIN + "/api/auth/me", {
+      method: "GET",
+      headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+      redirect: "manual",
+      signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS)
+    });
+    if (res.status === 200) {
+      const body = await res.json();
+      const route = getFamilyRoute({}, body && body.user && body.user.email);
+      user = route ? route.address : null;
+    }
+  } catch (err) {
+    if (cached && cached.user && cached.verifiedAt > Date.now() - SESSION_GRACE_MS) return cached.user;
+    console.error("Mailflare watch session check failed:", err && err.message);
+    return null;
+  }
+  if (sessionCache.size > 500) sessionCache.clear();
+  sessionCache.set(key, { user, expires: Date.now() + SESSION_CACHE_MS, verifiedAt: Date.now() });
+  return user;
+}
+
+/**
+ * Clock for Pebble (mail.williamsfyi.com/pebble/clock/api/…), with the watch's Mailflare session:
+ *   GET  state   → the whole clock, as the Clock page sees it, plus when each alarm, timer and wake-up next rings
+ *   PUT  state   → { state, baseRev } like the Clock page saves (only the parts sent change; 409 on a newer copy)
+ *   POST action  → { do, id, … } stop, snooze, toggle, add, delete, timer, timer-cancel
+ * No cookies are involved (the session travels in the Authorization header), so other sites can't make these requests.
+ */
+async function handleClockWatchApi(request, env, url) {
+  if (!env.CLOCK) return json({ error: "Clock needs its Durable Object" }, 503);
+  const user = await verifyMailflareBearer(request);
+  if (!user) return json({ error: "Sign in with Mailflare", code: "signed_out" }, 401);
+  const path = url.pathname.slice("/pebble/clock/api/".length);
+  const stub = clockStub(env, user);
+  const call = (op, body) => stub.fetch("https://clock/" + op, { method: "POST", body: JSON.stringify({ user, ...(body || {}) }) });
+  if (path === "state" && request.method === "GET") return call("watch");
+  const body = request.method === "GET" ? null : await request.json().catch(() => null);
+  if (path === "state" && request.method === "PUT") {
+    if (!body || typeof body !== "object" || !body.state || typeof body.state !== "object") return badRequest();
+    const { tz, ...parts } = body.state;          // the watch never changes Clock's time zone
+    const res = await call("put", { state: parts, baseRev: body.baseRev });
+    return res.status === 200 || res.status === 409 ? call("watch").then(async (w) => new Response(await w.text(), { status: res.status, headers: w.headers })) : res;
+  }
+  if (path === "action" && request.method === "POST") {
+    if (!body || typeof body.do !== "string") return badRequest();
+    const res = await call("action", { do: body.do, id: body.id, seconds: body.seconds, time: body.time, label: body.label, repeat: body.repeat });
+    return res.ok ? call("watch") : res;
+  }
+  return notFound();
+}
+
 /** ntfy buttons on a ringing alarm or timer: Snooze and Stop, signed like the mail buttons. */
 async function signClockButton(env, action, user, id) {
   const exp = nowSeconds() + 60 * 60 * 24;
@@ -2874,6 +2948,13 @@ export class ClockStore {
     if (op === "put") return this.put(body.state, body.baseRev);
     if (op === "action") return this.action(body);
     if (op === "summary") return json(this.summary());
+    if (op === "watch") {
+      // The Pebble app: everything the Clock page sees (minus the browser push list), plus what rings next and when.
+      const { pushDevices, ...state } = publicClock(doc);
+      const upcoming = this.events().filter((e) => e.kind !== "reminder").slice(0, 16)
+        .map((e) => ({ key: e.key, kind: e.kind, at: e.at, label: e.kind === "alarm" ? e.a.label || "Alarm" : e.kind === "timer" ? "Timer" : "Wake Up", snoozed: !!e.snoozed }));
+      return json({ state, upcoming, now: Date.now() });
+    }
     if (op === "pins") return json(this.pins());
     if (op === "push-key") return json({ publicKey: (await this.vapid()).publicKey });
     if (op === "push-subscribe") return this.subscribe(body.subscription, body.device, body.origin);
