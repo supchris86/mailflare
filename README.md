@@ -22,6 +22,7 @@ the Worker will not serve mail until they are done.
 | `worker/.dev.vars.example` | Local development variables template (throwaway values only) |
 | `site/index.html`, `site/fonts/` | Landing page for williamsfyi.com in Mailflare's design, no scripts, self-hosted font |
 | `vps/` | Caddy and ntfy config templates for the VPS |
+| `pebble/tasks-notes/` | Tasks & Notes for Pebble: the watch app and its phone sync through Mailflare Drive |
 | `tools/` | Secret generator, Pebble token maker, pre-commit secret scanner |
 | `SECURITY.md` | Security model, setup checklist, rotation |
 | `docs/cloudflare-setup.md` | Record of the live Cloudflare setup, what is verified, quick tests, backups |
@@ -287,6 +288,16 @@ phone, a **New Note** button sits bottom-right like Mailflare's Compose button.
 
 The icon is original artwork in `worker/tasks-notes-icons/` (`icon.svg` is the source; the PNGs are rendered from
 it). `tools/build-tasks-notes.mjs` embeds the page and the icons into `WORKER.js`.
+
+### Tasks & Notes on Pebble
+
+`pebble/tasks-notes/` is a Pebble watch app for every Pebble with the same lists, reminders and notes, kept in sync
+with the web app through Mailflare Drive: check reminders off, add them and notes by voice, see Scheduled and
+Completed, read notes, and get a buzz at a reminder's due time (done or snooze from the watch). Sign-in is
+Mailflare's own (email, password, 2-step code) on `mail.williamsfyi.com/pebble/tasks`, a page the Worker serves for
+the Pebble app's settings. See [`pebble/tasks-notes/README.md`](pebble/tasks-notes/README.md).
+
+![Tasks & Notes for Pebble](pebble/tasks-notes/store/banner-720x320.png)
 
 ## Photos
 
