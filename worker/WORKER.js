@@ -2953,7 +2953,11 @@ export class ClockStore {
       const { pushDevices, ...state } = publicClock(doc);
       const upcoming = this.events().filter((e) => e.kind !== "reminder").slice(0, 16)
         .map((e) => ({ key: e.key, kind: e.kind, at: e.at, label: e.kind === "alarm" ? e.a.label || "Alarm" : e.kind === "timer" ? "Timer" : "Wake Up", snoozed: !!e.snoozed }));
-      return json({ state, upcoming, now: Date.now() });
+      // Minutes from UTC right now, for the world clock and the home time zone (the watch can't look these up).
+      const now = Date.now();
+      const offset = (tz) => { try { const p = tzParts(now, tz); return Math.round((Date.UTC(p.y, p.mo - 1, p.d, p.h, p.mi, p.s) - Math.floor(now / 1000) * 1000) / 60000); } catch { return 0; } };
+      const offsets = Object.fromEntries([doc.tz, ...doc.cities.map((c) => c.tz)].map((tz) => [tz, offset(tz)]));
+      return json({ state, upcoming, offsets, now });
     }
     if (op === "pins") return json(this.pins());
     if (op === "push-key") return json({ publicKey: (await this.vapid()).publicKey });
