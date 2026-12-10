@@ -792,7 +792,11 @@ static void ring_draw(Layer *l, GContext *ctx) {
   if (s_ring_snooze) {
     // the arrows say which button: UP snoozes, DOWN (or SELECT) stops
     GRect sz = GRect(b.size.w / 2 - pw - 4, py, pw, ph), st = GRect(b.size.w / 2 + 4, py, pw, ph);
-    pill(ctx, GRect(sz.origin.x, py, pw + 8, ph), "   Snooze", COL_TRACK, GColorBlack);
+    pill(ctx, GRect(sz.origin.x, py, pw + 8, ph), "   Snooze", PBL_IF_COLOR_ELSE(COL_TRACK, GColorWhite), GColorBlack);
+#ifndef PBL_COLOR
+    graphics_context_set_stroke_color(ctx, GColorBlack); graphics_context_set_stroke_width(ctx, 2);
+    graphics_draw_round_rect(ctx, GRect(sz.origin.x, py, pw + 8, ph), ph / 2);
+#endif
     pill(ctx, st, "   Stop", COL_RING, GColorWhite);
     arrow(ctx, GPoint(sz.origin.x + 12, py + ph / 2), 5, true, GColorBlack);
     arrow(ctx, GPoint(st.origin.x + 14, py + ph / 2), 5, false, GColorWhite);
@@ -1575,7 +1579,7 @@ static void bed_draw(Layer *l, GContext *ctx) {
   icon_bell(ctx, pw, kr + 3, night);
   // the hours of sleep in the middle
   char s[20]; sleep_words(s, sizeof s, sleep_min());
-  text(ctx, s, d >= 110 ? F18B : F14B, GRect(c.x - d / 2 + 14, c.y - (d >= 110 ? 12 : 9), d - 28, 22), GTextAlignmentCenter, GColorBlack);
+  text(ctx, s, d >= 140 ? F18B : F14B, GRect(c.x - d / 2 + 20, c.y - (d >= 140 ? 12 : 9), d - 40, 22), GTextAlignmentCenter, GColorBlack);
   if (!D.ben) text(ctx, "Off", F14B, GRect(c.x - 30, c.y + 8, 60, 18), GTextAlignmentCenter, COL_SUB);
   char bt[12], wt[12], line[32];
   time_words(bt, sizeof bt, D.bbh, D.bbm); time_words(wt, sizeof wt, D.bwh, D.bwm);
@@ -1638,7 +1642,17 @@ static void bed_clicks(void *c) { window_single_click_subscribe(BUTTON_ID_SELECT
 // World Clock: a little face for each city, white in the day and dark at night
 // ---------------------------------------------------------------------------------------------------------------
 
-static struct tm city_tm(int16_t off) { time_t t = time(NULL) + off * 60; return *gmtime(&t); }
+// A city's wall-clock time, worked out from UTC and its offset with plain arithmetic (no gmtime(): it is not
+// usable on every Pebble firmware). tm_yday holds a day number, only used to compare two cities' days.
+static struct tm city_tm(int16_t off) {
+  int32_t t = (int32_t)time(NULL) + off * 60;
+  struct tm r;
+  memset(&r, 0, sizeof r);
+  r.tm_yday = t / 86400;
+  r.tm_hour = (t % 86400) / 3600;
+  r.tm_min = (t % 3600) / 60;
+  return r;
+}
 
 #ifndef LITE
 static void mini_face(GContext *ctx, GPoint c, int r, int h, int m) {
@@ -1664,8 +1678,7 @@ static void mini_face(GContext *ctx, GPoint c, int r, int h, int m) {
 static void offset_words(char *buf, size_t n, int16_t off) {
   struct tm here = city_tm(D.home_off), there = city_tm(off);
   int dd = there.tm_yday - here.tm_yday;
-  if (dd > 1) dd = -1;                          // across New Year
-  else if (dd < -1) dd = 1;
+
   const char *day = dd == 0 ? "Today" : dd > 0 ? "Tomorrow" : "Yesterday";
   int diff = off - D.home_off, a = diff < 0 ? -diff : diff;
   if (a % 60) snprintf(buf, n, "%s, %c%d.%dHRS", day, diff < 0 ? '-' : '+', a / 60, (a % 60) * 10 / 60);
