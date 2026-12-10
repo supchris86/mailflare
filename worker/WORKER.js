@@ -1030,7 +1030,7 @@ function pebbleTasksPage(request, url) {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   const page = `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="same-origin">
 <title>Tasks &amp; Notes for Pebble</title>
 <style nonce="${nonce}">
 :root { --bg:#f6f8fc; --fg:#202124; --card:#fff; --border:#dadce0; --primary:#0b57d0; --sub:#5f6368; --danger:#d93025; --green:#14a957; }
@@ -1118,24 +1118,53 @@ button:disabled { opacity:.6; }
     if (!r.ok || !r.data.token) return fail(messages[r.data.code] || r.data.error || "Mailflare didn't sign you in. Try again.");
     done({ token: r.data.token, email: email });
   }
+  // The password stays in this page only until sign-in finishes: if Mailflare drops the 2-step challenge (it
+  // answers "passkey_expired" for a challenge it no longer has, however it was lost), the page asks for a fresh one
+  // and tries the same code once more, instead of sending the person back to the start.
+  var password = "", busy = false;
+  function login() {
+    return post("/api/auth/login", { email: email, password: password });
+  }
+  function offline() { busy = false; $("go").disabled = $("verify").disabled = false; fail("Couldn't reach Mailflare. Check the connection and try again."); }
   $("f1").onsubmit = function (e) {
-    e.preventDefault(); fail(""); $("go").disabled = true;
+    e.preventDefault();
+    if (busy) return;                           // one sign-in at a time: a second one would replace the challenge
+    busy = true; fail(""); $("go").disabled = true;
     email = $("email-in").value.trim().toLowerCase();
-    post("/api/auth/login", { email: email, password: $("password-in").value }).then(function (r) {
-      $("go").disabled = false;
+    password = $("password-in").value;
+    login().then(function (r) {
+      busy = false; $("go").disabled = false;
       if (r.ok && r.data.mfaRequired && r.data.challengeToken) {
         challenge = r.data.challengeToken;
         $("f1").hidden = true; $("f2").hidden = false; $("code-in").focus();
         return;
       }
       finish(r);
-    }, function () { $("go").disabled = false; fail("Couldn't reach Mailflare. Check the connection and try again."); });
+    }, offline);
   };
+  function verify(code, retried) {
+    return post("/api/auth/mfa/verify", { challengeToken: challenge, code: code }).then(function (r) {
+      if (r.ok && r.data.token) { password = ""; return finish(r); }
+      if (r.data.code === "passkey_expired" && !retried) {
+        return login().then(function (again) {
+          if (again.ok && again.data.mfaRequired && again.data.challengeToken) {
+            challenge = again.data.challengeToken;
+            return verify(code, true);
+          }
+          busy = false; $("verify").disabled = false;
+          return finish(again);
+        });
+      }
+      busy = false; $("verify").disabled = false;
+      if (r.data.code === "passkey_expired") return fail("Mailflare didn't accept the sign-in. Wait for your next code, then tap Verify.");
+      fail(messages[r.data.code] || r.data.error || "That code didn't work. Try the newest one.");
+    });
+  }
   $("f2").onsubmit = function (e) {
-    e.preventDefault(); fail(""); $("verify").disabled = true;
-    post("/api/auth/mfa/verify", { challengeToken: challenge, code: $("code-in").value.replace(/\\s+/g, "") }).then(function (r) {
-      $("verify").disabled = false; finish(r);
-    }, function () { $("verify").disabled = false; fail("Couldn't reach Mailflare. Check the connection and try again."); });
+    e.preventDefault();
+    if (busy) return;
+    busy = true; fail(""); $("verify").disabled = true;
+    verify($("code-in").value.replace(/\\s+/g, ""), false).catch(offline);
   };
 })();
 </script></body></html>`;
@@ -1145,6 +1174,8 @@ button:disabled { opacity:.6; }
       ...SECURITY_HEADERS,
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
+      // Like Mailflare's own sign-in page: its auth requests carry this page as the Referer.
+      "Referrer-Policy": "same-origin",
       "Content-Security-Policy": "default-src 'none'; script-src 'nonce-" + nonce + "'; style-src 'nonce-" + nonce + "'; img-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
     }
   });
