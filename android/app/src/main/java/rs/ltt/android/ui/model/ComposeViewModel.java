@@ -738,6 +738,17 @@ public class ComposeViewModel extends AbstractAttachmentViewModel {
                     Collections.emptyList());
         }
 
+        // Post: a reply typed into a notification, with the original quoted under it.
+        public static Draft quickReply(final EmailWithReferences email, final String text) {
+            final EmailUtil.ReplyAddresses replyAddresses = EmailUtil.reply(email);
+            return new Draft(
+                    replyAddresses.getTo(),
+                    replyAddresses.getCc(),
+                    EmailUtil.getResponseSubject(email),
+                    text + rs.ltt.android.util.Quoting.quote(email),
+                    Collections.emptyList());
+        }
+
         // Mailflare: forwarding keeps the attachments and quotes the original under a header.
         private static Draft forward(EmailWithReferences email) {
             return new Draft(

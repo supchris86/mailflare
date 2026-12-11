@@ -51,7 +51,7 @@
     <string name="download_attachment">Stáhnout přílohu</string>
     <string name="remove_attachment">Odstranit přílohu</string>
     <string name="reply">Odpovědět</string>
-    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare nemá potřebná oprávnění pro přidání této přílohy.</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Post nemá potřebná oprávnění pro přidání této přílohy.</string>
     <string name="decrypt_email">Dešifrovat e-mail</string>
     <string name="results_in_email">Výsledky v e-mailu</string>
     <string name="search_for_x_in_email">Hledat „%s“ v e-mailu</string>
@@ -163,10 +163,10 @@
     <string name="enter_a_valid_email_address">Zadejte platnou e-mailovou adresu</string>
     <string name="unable_to_establish_secure_connection">Nepodařilo se navázat zabezpečené spojení</string>
     <string name="could_not_store_account_credentials">Nepodařilo se uložit údaje účtu</string>
-    <string name="foreground_service_notification_text">Mailflare běží na pozadí, aby vás mohla upozornit na novou poštu</string>
+    <string name="foreground_service_notification_text">Post běží na pozadí, aby vás mohla upozornit na novou poštu</string>
     <string name="role_name_sent">Odeslané</string>
     <string name="role_name_flagged">Oblíbené</string>
-    <string name="session_resource_help_dialog_message">Mailflare používá k synchronizaci e-mailů poměrně nový protokol JMAP, který však váš poskytovatel e-mailu ještě nemusí podporovat. \n \nObraťte se na svého poskytovatele a zeptejte se na JMAP a na adresu URL připojení JMAP. \n \nNa správně nakonfigurovaném serveru Mailflare automaticky zjistí adresu URL připojení.</string>
+    <string name="session_resource_help_dialog_message">Post používá k synchronizaci e-mailů poměrně nový protokol JMAP, který však váš poskytovatel e-mailu ještě nemusí podporovat. \n \nObraťte se na svého poskytovatele a zeptejte se na JMAP a na adresu URL připojení JMAP. \n \nNa správně nakonfigurovaném serveru Post automaticky zjistí adresu URL připojení.</string>
     <string name="no_application_to_open_x">Žádná aplikace nedokáže otevřít %s. Zkuste místo toho přílohu stáhnout.</string>
     <string name="endpoint_not_found">Na této adrese není žádná e-mailová služba</string>
     <string name="role_name_archive">Archiv</string>
@@ -174,15 +174,15 @@
     <string name="autocrypt_enable_description">Zapnout podporu koncového šifrování. K odchozím e-mailům bude přiložen váš veřejný klíč. Tím umožníte vašim kontaktům posílat vám šifrované e-maily.</string>
     <string name="attachment_download_failed">Nepodařilo se stáhnout přílohu</string>
     <string name="encryption_provider_can_not_create_secret_key">Poskytovatel šifrování na tomto zařízení nedokáže vytvořit váš tajný klíč.</string>
-    <string name="autocrypt_export_explained_hint_three">V dalším kroku vytvoří Mailflare bezpečný nastavovací kód. Tento kód si budete muset zapsat a uložit na bezpečné místo.</string>
+    <string name="autocrypt_export_explained_hint_three">V dalším kroku vytvoří Post bezpečný nastavovací kód. Tento kód si budete muset zapsat a uložit na bezpečné místo.</string>
     <string name="could_not_determine_metadata_of_attachment">Nepodařilo se rozpoznat typ, velikost a název přílohy, kterou se snažíte přidat.</string>
     <string name="transfer_secret_key">Tajný klíč přenosu</string>
-    <string name="autocrypt_export_explained_hint_one">Pro přenesení vašeho tajného klíče na jiné zařízení vytvoří Mailflare nastavovací zprávu. Obsahuje váš tajný klíč chráněný nastavovacím klíčem.</string>
-    <string name="enter_your_setup_code">Zadejte nastavovací kód pro importování vašeho tajného klíče nebo tento krok přeskočte, pokud chcete, aby Mailflare vygeneroval nový tajný klíč na tomto zařízení.</string>
+    <string name="autocrypt_export_explained_hint_one">Pro přenesení vašeho tajného klíče na jiné zařízení vytvoří Post nastavovací zprávu. Obsahuje váš tajný klíč chráněný nastavovacím klíčem.</string>
+    <string name="enter_your_setup_code">Zadejte nastavovací kód pro importování vašeho tajného klíče nebo tento krok přeskočte, pokud chcete, aby Post vygeneroval nový tajný klíč na tomto zařízení.</string>
     <string name="enter_the_bearer_token">Zadejte Bearer Token</string>
     <string name="enter_a_bearer_token">Zadejte Bearer Token</string>
     <string name="wrong_bearer_token">Nesprávný Bearer Token. Zkuste to znovu.</string>
-    <string name="import_private_key_help_dialog_message">Mailflare detekoval nastavovací zprávu Autocrypt vytvořenou jednou z dalších aplikací, které používáte. Importem tajného klíče z této zprávy můžete začít používat Autocrypt i zde v Mailflare!\n\nZadejte prosím svůj nastavovací kód.\n\nPokud si svůj nastavovací kód nepamatujete, můžete tento krok přeskočit a Mailflare vygeneruje nový tajný klíč v tomto zařízení.</string>
+    <string name="import_private_key_help_dialog_message">Post detekoval nastavovací zprávu Autocrypt vytvořenou jednou z dalších aplikací, které používáte. Importem tajného klíče z této zprávy můžete začít používat Autocrypt i zde v Post!\n\nZadejte prosím svůj nastavovací kód.\n\nPokud si svůj nastavovací kód nepamatujete, můžete tento krok přeskočit a Post vygeneruje nový tajný klíč v tomto zařízení.</string>
     <plurals name="x_emails_in_trash">
         <item quantity="one">V koši je %d položka.</item>
         <item quantity="few">V koši jsou %d položky.</item>
@@ -193,7 +193,7 @@
         <item quantity="few">%d e-maily budou nevratně smazány.</item>
         <item quantity="other">%d e-mailů bude nevratně smazáno.</item>
     </plurals>
-    <string name="assign_role_detailed_explanation">Mailflare potřebuje ke správné funkci štítek (poštovní schránku) s rolí %1$s. Pokud nechcete štítek s názvem %2$s pro tento účel používat, můžete klepnout na tlačítko Zrušit a pomocí počítačového nebo webového klienta vytvořit jiný štítek s rolí %1$s.</string>
+    <string name="assign_role_detailed_explanation">Post potřebuje ke správné funkci štítek (poštovní schránku) s rolí %1$s. Pokud nechcete štítek s názvem %2$s pro tento účel používat, můžete klepnout na tlačítko Zrušit a pomocí počítačového nebo webového klienta vytvořit jiný štítek s rolí %1$s.</string>
     <plurals name="incorrect_secret_key">
         <item quantity="one">Nemáte správný tajný klíč pro dešifrování %d e-mailu.</item>
         <item quantity="few">Nemáte správný tajný klíč pro dešifrování %d e-mailů.</item>

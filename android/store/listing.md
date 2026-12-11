@@ -1,13 +1,13 @@
-# Google Play listing — Mailflare
+# Google Play listing — Post
 
-**App name** (30 max): Mailflare – JMAP Email
+**App name** (30 max): Post – JMAP Email
 
 **Short description** (80 max):
-Fast, private email for Mailflare and any JMAP mail server. Your mail, your server.
+Instant, private email for Mailflare and any JMAP server. No Google needed.
 
 **Full description:**
 
-Mailflare is a modern email app for people who run their own mail, or use a provider that speaks JMAP, the fast open standard for email.
+Post is a modern email app for people who run their own mail, or use a provider that speaks JMAP, the fast open standard for email.
 
 Sign in with your email and password. For Mailflare servers, 2-step verification is built in, and the app gets its own key that you can see and revoke from Mailflare's Settings → Devices. It also works with Fastmail, Stalwart, Cyrus, Apache James and other JMAP servers.
 
@@ -19,7 +19,8 @@ What you get
 • Compose, reply, reply all and forward, with attachments, drafts and Undo send
 • Contact suggestions as you type
 • Rich HTML email shown safely: no scripts, and images from the web stay hidden until you allow them (per message or per sender)
-• Notifications with Archive, Delete and Mark read buttons
+• Instant new-mail notifications straight from your own server, with no Google services: Post keeps a light connection open (or uses your server's push), and a battery saver mode checks every 15 minutes instead
+• One notification per conversation, a sound per account, quiet hours, and up to three quick actions: Reply right from the notification, Archive, Delete or Mark read
 • Several accounts, switch from the menu
 • Signatures and the name people see, per address
 • Vacation auto-reply (on servers that support it)
@@ -29,10 +30,10 @@ What you get
 
 Private by design
 • No ads, no tracking, no analytics
-• The app talks only to your mail server. There is no Mailflare cloud in between
+• The app talks only to your mail server. There is no Post cloud in between
 • Your password is sent only to your server, once, and is never stored for Mailflare sign-ins
 
-Open source under the GNU GPL v3. Built on Ltt.rs by Daniel Gultsch.
+Open source under the GNU GPL v3. Built on Ltt.rs by Daniel Gultsch; notifications modelled on Sterna Mail.
 
 **Category:** Communication · **Tags:** Email
 **Contact email:** (your support address)
@@ -44,7 +45,7 @@ Open source under the GNU GPL v3. Built on Ltt.rs by Daniel Gultsch.
 | --- | --- |
 | App icon, 512×512 | `icon-512.png` |
 | Feature graphic, 1024×500 | `feature-graphic-1024x500.png` |
-| Phone screenshots, 1080×1920 | `screenshots/1-inbox.png` … `7-inbox-dark.png` |
+| Phone screenshots, 1080×1920 | `screenshots/1-inbox.png` … `8-notifications.png` |
 
 ## Data safety answers
 
@@ -56,6 +57,10 @@ Open source under the GNU GPL v3. Built on Ltt.rs by Daniel Gultsch.
 | Data types | Personal info → Email address; Messages → Emails. Purpose: App functionality. Not sold, not used for ads. |
 
 The data goes only between the phone and the user's own mail server. Google counts that as "collected" because the app handles it, but no developer server receives it.
+
+## Foreground service declaration (App content → Foreground services)
+
+Type: **Special use**. Description: *"Instant mail: when the user turns on Instant for an account, Post keeps one JMAP EventSource connection open to the user's own mail server so new mail is announced immediately. Self-hosted JMAP servers have no Google push path to the app. The user starts it by adding an account, sees an ongoing notification while it runs, and can switch any account to Battery saver (checks every 15 minutes), which stops it."* Video: a screen recording of Settings → Notifications, switching Instant and Battery saver, and the ongoing notification.
 
 ## Content rating
 

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Mailflare for Android. The data layer (database, sync, push) comes from Ltt.rs by Daniel Gultsch (Apache 2.0). -->
+<!-- Post, an email app for Mailflare and any JMAP server. The data layer (database, sync, push) comes from Ltt.rs by Daniel Gultsch (Apache 2.0). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <queries>
@@ -31,11 +31,32 @@
         android:localeConfig="@xml/locales_config"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Mailflare"
+        android:theme="@style/Theme.Post"
         tools:targetApi="37">
 
-        <service android:name=".service.EventMonitorService"
-            android:foregroundServiceType="dataSync" />
+        <service android:name=".service.EventMonitorService" />
+
+        <!-- Instant mail (like Sterna): one JMAP EventSource connection per account to the user's own
+             mail server. specialUse, not dataSync: Android 15+ budgets dataSync services and then stops
+             them. Self-hosted JMAP servers have no Google/FCM path to the app. -->
+        <service
+            android:name="com.williamsfyi.post.push.InstantMailService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Realtime new-mail push over a persistent JMAP EventSource connection to the user's own mail server; no FCM/Google alternative exists for self-hosted servers." />
+        </service>
+
+        <receiver
+            android:name="com.williamsfyi.post.push.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".push.FirebasePushMessageReceiver"
@@ -59,7 +80,7 @@
         </receiver>
 
         <receiver
-            android:name="com.williamsfyi.mailflare.notify.NotificationActionReceiver"
+            android:name="com.williamsfyi.post.notify.NotificationActionReceiver"
             android:exported="false" />
 
         <provider
@@ -73,10 +94,10 @@
         </provider>
 
         <activity
-            android:name="com.williamsfyi.mailflare.MainActivity"
+            android:name="com.williamsfyi.post.MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:theme="@style/Theme.Mailflare.Starting"
+            android:theme="@style/Theme.Post.Starting"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

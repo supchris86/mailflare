@@ -219,9 +219,28 @@ public class EmailNotification extends AbstractNotification {
             notificationManager.cancel(notificationTagSummary(account.getId()), SUMMARY_ID);
             return;
         }
+        // Post (like Sterna): one notification per conversation. Only the newest new message of
+        // a thread is shown, and it replaces the thread's earlier notification.
+        final java.util.Map<String, EmailWithBodiesAndSubject> newestPerThread =
+                new java.util.LinkedHashMap<>();
         for (final EmailWithBodiesAndSubject email : addedEmails) {
+            final EmailWithBodiesAndSubject seen = newestPerThread.get(email.threadId);
+            if (seen == null
+                    || email.getEffectiveDate().isAfter(seen.getEffectiveDate())) {
+                newestPerThread.put(email.threadId, email);
+            }
+        }
+        final List<String> active = getActiveEmailIds(context, account.getId());
+        for (final EmailWithBodiesAndSubject email : newestPerThread.values()) {
+            for (final EmailWithBodiesAndSubject other : allEmails) {
+                if (email.threadId.equals(other.threadId)
+                        && !other.getId().equals(email.getId())
+                        && active.contains(other.getId())) {
+                    notificationManager.cancel(new Tag(account.id, other.getId()).toString(), ID);
+                }
+            }
             final Tag tag = new Tag(account.id, email.getId());
-            final Notification notification = get(email);
+            final Notification notification = get(email, unreadInThread(email.threadId));
             notificationManager.notify(tag.toString(), ID, notification);
         }
         if (addedEmails.size() > 0 || dismissedEmails.size() > 0) {
@@ -231,7 +250,15 @@ public class EmailNotification extends AbstractNotification {
         }
     }
 
-    private Notification get(final EmailWithBodiesAndSubject email) {
+    private int unreadInThread(final String threadId) {
+        int n = 0;
+        for (final EmailWithBodiesAndSubject e : allEmails) {
+            if (threadId.equals(e.threadId)) n++;
+        }
+        return n;
+    }
+
+    private Notification get(final EmailWithBodiesAndSubject email, final int inThread) {
         final From from = email.getFirstFrom();
         final AvatarDrawable avatar = AvatarDrawable.of(context, from);
         final String subject = getSubject(email);
@@ -244,10 +271,20 @@ public class EmailNotification extends AbstractNotification {
         }
         final NotificationCompat.BigTextStyle bigTextStyle =
                 new NotificationCompat.BigTextStyle().bigText(bigText);
-        return new NotificationCompat.Builder(context, notificationChannelId(account.getId()))
-                .setSmallIcon(R.drawable.ic_email_outline_24dp)
-                .setContentTitle(getFromAsString(context, from))
+        final NotificationCompat.Builder builder =
+                new NotificationCompat.Builder(context, notificationChannelId(account.getId()));
+        addQuickActions(builder, email);
+        return builder
+                .setSmallIcon(R.drawable.ic_mf_logo)
+                .setContentTitle(
+                        inThread > 1
+                                ? getFromAsString(context, from) + " (" + inThread + ")"
+                                : getFromAsString(context, from))
                 .setContentText(subject)
+                .setCategory(NotificationCompat.CATEGORY_EMAIL)
+                .setAutoCancel(true)
+                .setOnlyAlertOnce(true)
+                .setSilent(com.williamsfyi.post.push.NotifySettings.isQuietNow(context))
                 .setSubText(account.getName())
                 .setLargeIcon(avatar.toBitmap())
                 .setWhen(email.getEffectiveDate().toEpochMilli())
@@ -256,19 +293,75 @@ public class EmailNotification extends AbstractNotification {
                 .setGroup(getGroupKey(account))
                 .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
                 .setContentIntent(getPendingIntent(email))
-                .addAction(0, context.getString(R.string.mf_archive), action(email, "archive"))
-                .addAction(0, context.getString(R.string.mf_delete), action(email, "delete"))
-                .addAction(0, context.getString(R.string.mf_mark_read), action(email, "read"))
                 .build();
     }
 
-    // Mailflare: Gmail-style buttons on each mail notification (Archive, Delete, Mark read).
+    // Post: the quick actions chosen in Settings → Notifications (up to three, in order):
+    // Archive, Delete, Mark read, and Reply typed right in the notification.
+    private void addQuickActions(
+            final NotificationCompat.Builder builder, final EmailWithBodiesAndSubject email) {
+        for (final String name : com.williamsfyi.post.push.NotifySettings.quickActions(context)) {
+            switch (name) {
+                case "ARCHIVE" ->
+                        builder.addAction(
+                                R.drawable.ic_mf_logo,
+                                context.getString(R.string.mf_archive),
+                                action(email, "archive"));
+                case "DELETE" ->
+                        builder.addAction(
+                                R.drawable.ic_mf_logo,
+                                context.getString(R.string.mf_delete),
+                                action(email, "delete"));
+                case "READ" ->
+                        builder.addAction(
+                                R.drawable.ic_mf_logo,
+                                context.getString(R.string.mf_mark_read),
+                                action(email, "read"));
+                case "REPLY" -> {
+                    final androidx.core.app.RemoteInput input =
+                            new androidx.core.app.RemoteInput.Builder("reply")
+                                    .setLabel(context.getString(R.string.mf_reply))
+                                    .build();
+                    builder.addAction(
+                            new NotificationCompat.Action.Builder(
+                                            R.drawable.ic_mf_logo,
+                                            context.getString(R.string.mf_reply),
+                                            replyAction(email))
+                                    .addRemoteInput(input)
+                                    .setAllowGeneratedReplies(true)
+                                    .setSemanticAction(
+                                            NotificationCompat.Action.SEMANTIC_ACTION_REPLY)
+                                    .build());
+                }
+                default -> {}
+            }
+        }
+    }
+
+    private PendingIntent replyAction(final EmailWithBodiesAndSubject email) {
+        final Tag tag = new Tag(account.getId(), email.getId());
+        final Intent intent = new Intent("com.williamsfyi.post.NOTIFICATION_reply");
+        intent.setClassName(context, ACTION_RECEIVER);
+        intent.putExtra("action", "reply");
+        intent.putExtra("account", account.getId());
+        intent.putExtra("thread", email.threadId);
+        intent.putExtra("email", email.getId());
+        intent.putExtra("tag", tag.toString());
+        // Mutable: the system fills in the typed reply.
+        return PendingIntent.getBroadcast(
+                context,
+                (tag.toString() + "reply").hashCode(),
+                intent,
+                PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    }
+
+    // Post: buttons on each mail notification.
     public static final String ACTION_RECEIVER =
-            "com.williamsfyi.mailflare.notify.NotificationActionReceiver";
+            "com.williamsfyi.post.notify.NotificationActionReceiver";
 
     private PendingIntent action(final EmailWithBodiesAndSubject email, final String action) {
         final Tag tag = new Tag(account.getId(), email.getId());
-        final Intent intent = new Intent("com.williamsfyi.mailflare.NOTIFICATION_" + action);
+        final Intent intent = new Intent("com.williamsfyi.post.NOTIFICATION_" + action);
         intent.setClassName(context, ACTION_RECEIVER);
         intent.putExtra("action", action);
         intent.putExtra("account", account.getId());
@@ -296,7 +389,7 @@ public class EmailNotification extends AbstractNotification {
                             getFromAsString(context, email.getFirstFrom()), getSubject(email)));
         }
         return new NotificationCompat.Builder(context, notificationChannelId(account.getId()))
-                .setSmallIcon(R.drawable.ic_email_outline_24dp)
+                .setSmallIcon(R.drawable.ic_mf_logo)
                 .setSubText(account.getName())
                 .setContentTitle(
                         context.getResources()

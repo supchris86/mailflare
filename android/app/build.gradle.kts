@@ -21,7 +21,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.williamsfyi.mailflare"
+        applicationId = "com.williamsfyi.post"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
@@ -36,12 +36,12 @@ android {
 
     signingConfigs {
         create("release") {
-            val store = signingValue("storeFile", "MAILFLARE_KEYSTORE")
+            val store = signingValue("storeFile", "POST_KEYSTORE")
             if (store != null) {
                 storeFile = rootProject.file(store)
-                storePassword = signingValue("storePassword", "MAILFLARE_KEYSTORE_PASSWORD")
-                keyAlias = signingValue("keyAlias", "MAILFLARE_KEY_ALIAS")
-                keyPassword = signingValue("keyPassword", "MAILFLARE_KEY_PASSWORD")
+                storePassword = signingValue("storePassword", "POST_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "POST_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "POST_KEY_PASSWORD")
             }
         }
     }
@@ -51,7 +51,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (signingValue("storeFile", "MAILFLARE_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
+            if (signingValue("storeFile", "POST_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
         }
         debug {
             applicationIdSuffix = ".debug"

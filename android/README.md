@@ -1,39 +1,40 @@
-# Mailflare for Android
+# Post
 
-A native email app for **Mailflare and any JMAP mail server**, in Material 3 Expressive, ready for Google Play.
+**Post** is a native Android email app for **Mailflare and any JMAP mail server**, in Material 3 Expressive, ready for Google Play. It's the app for this stack's mail: new mail arrives instantly, with no Google services needed.
 
 ![Feature graphic](store/feature-graphic-1024x500.png)
 
-| Inbox | Conversation | Reply | Folders | Dark |
+| Inbox | Conversation | Reply | Notifications | Dark |
 | --- | --- | --- | --- | --- |
-| ![](store/screenshots/1-inbox.png) | ![](store/screenshots/2-conversation.png) | ![](store/screenshots/3-reply.png) | ![](store/screenshots/4-folders.png) | ![](store/screenshots/7-inbox-dark.png) |
+| ![](store/screenshots/1-inbox.png) | ![](store/screenshots/2-conversation.png) | ![](store/screenshots/3-reply.png) | ![](store/screenshots/8-notifications.png) | ![](store/screenshots/7-inbox-dark.png) |
 
 ## Where it comes from
 
-- **Data layer: [Ltt.rs](https://codeberg.org/iNPUTmice/lttrs-android)** by Daniel Gultsch (Apache 2.0, see `LICENSE-Lttrs`). Its Room database, offline-first actions, sync workers, JMAP push (Google push channel and UnifiedPush), notifications and the `jmap-mua` library are kept in `app/src/main/java/rs/ltt/android`, with small changes marked "Mailflare".
-- **Screens: new, in Jetpack Compose** (`app/src/main/java/com/williamsfyi/mailflare`). Ltt.rs's old XML screens were removed.
-- **Features modelled on [Twake Mail](https://github.com/linagora/tmail-flutter)** (LINAGORA): signatures per address, vacation responder, folder management, safe HTML with images on request, mailto and sharing. No Twake Mail code is used.
+- **Data layer: [Ltt.rs](https://codeberg.org/iNPUTmice/lttrs-android)** by Daniel Gultsch (Apache 2.0, see `LICENSE-Lttrs`). Its Room database, offline-first actions, sync workers, JMAP push and the `jmap-mua` library are kept in `app/src/main/java/rs/ltt/android`, with small changes marked "Mailflare" or "Post".
+- **Screens: new, in Jetpack Compose** (`app/src/main/java/com/williamsfyi/post`).
+- **Notifications modelled on [Sterna Mail](https://codeberg.org/emon/sterna-mail)** (GPL-3.0): an always-open JMAP EventSource in a `specialUse` foreground service, one notification per conversation, chosen quick actions with inline reply, quiet hours, a channel per account. The design is Sterna's; the code is Post's own.
+- **Features modelled on [Twake Mail](https://github.com/linagora/tmail-flutter)** (LINAGORA): signatures per address, vacation responder, folder management, safe HTML with images on request.
 
 ## Features
 
 | Area | What it does |
 | --- | --- |
 | Sign-in | Email and password. A Mailflare server is detected by its `/api/auth/device` endpoint (probed with no credentials); the 2-step code is asked for when the account has one, and the app gets a **device key** (Settings → Devices in Mailflare, revocable) instead of keeping the password. Any other server: JMAP autodiscovery with the password, an API token for servers that only take Bearer tokens (Fastmail), or a server address typed in. |
-| Inbox | Gmail-style rows (avatar, senders with count, date, subject, preview, star), unread in bold, pull to refresh with the expressive loading indicator, Compose button that shrinks on scroll |
+| New mail | **Instant** per account: a JMAP EventSource connection kept open by a foreground service (`InstantMailService`), so new mail is announced as soon as the server sees it. It reconnects with backoff, immediately when the network comes back, catches up after any gap, and restarts after a reboot or update. Servers that confirm a JMAP push subscription push instead (UnifiedPush or Google's push channel), with no open connection. **Battery saver** per account: a check every 15 minutes. Every account also keeps the 15-minute check as a safety net. |
+| Notifications | One per conversation (the newest message, with a count), grouped per account, a channel per account (its own sound), **up to three quick actions** chosen from Reply (typed in the notification), Archive, Delete and Mark read, **quiet hours** (mail still shows, silently), and a notifications switch per account |
+| Inbox | Gmail-style rows, unread in bold, stars, pull to refresh, Compose button that shrinks on scroll |
 | Swipes | Right: Archive, left: Delete by default, each with Undo; choose Archive, Delete, Mark read, Star or None for each side |
 | Selection | Long-press to select; Archive, Delete, Mark read/unread, Star, Move to |
-| Drawer | Accounts (switch, add), folders with unread counts, Starred, Settings |
-| Search | Search pill, recent searches |
-| Conversation | Messages as cards, unread ones open; HTML in a locked-down view (no scripts, files or forms; links open in the browser; inline images from the server; web images hidden until **Show** or **Always** for that sender); attachments open in other apps; expressive floating toolbar for Reply, Reply all, Forward |
-| Compose | From (any of your addresses), To with contact suggestions, Cc, subject, body, attachments, quoted replies, Forward with attachments, drafts saved on close, **Undo send** (5 s by default, up to 30 s or off) |
-| Notifications | Per account, with **Archive**, **Delete** and **Mark read** buttons |
-| Settings | Theme (system/light/dark), dynamic colour, swipe actions, web images (ask/always/never), Undo send delay, notifications, signatures, vacation responder, folders, sign out (revokes the Mailflare device key) |
-| Other | Several accounts, offline reading and queued changes, `mailto:` links, Share → Mailflare |
+| Drawer, search | Accounts (switch, add), folders with unread counts, Starred, Settings; search with recent searches |
+| Conversation | Messages as cards, unread ones open; HTML in a locked-down view (no scripts, files or forms; links open in the browser; web images hidden until **Show** or **Always** for that sender); attachments; floating toolbar for Reply, Reply all, Forward |
+| Compose | From (any of your addresses), To with contact suggestions, Cc, attachments, quoted replies, Forward with attachments, drafts saved on close, **Undo send** |
+| Settings | Theme, dynamic colour, swipe actions, web images, Undo send delay, Notifications, signatures, vacation responder, folders, sign out (revokes the Mailflare device key) |
+| Other | Several accounts, offline reading and queued changes, `mailto:` links, Share → Post |
 
 ### Notes for Mailflare servers
 
-- **Instant push:** Mailflare's push goes to browsers (Web Push) and iPhones (APNs), not to an Android app's key, and it has no JMAP push. While the app is open it follows changes live (JMAP event source); in the background it checks every 15 minutes. Mailflare's existing Chrome and ntfy alerts keep arriving as before. Servers with JMAP push (Stalwart, Fastmail, Cyrus) get instant notifications.
-- **`APP_URL`:** without `APP_URL` set, Mailflare behind a reverse proxy announces its JMAP addresses as `https://0.0.0.0:3000/…`. The app corrects this for itself (requests stay on the server you signed in to, and credentials never go anywhere else; see `SameServerAuthentication`), but other JMAP clients can't. Setting `APP_URL=https://mail.williamsfyi.com` in Mailflare's environment fixes it for all of them.
+- **Instant mail works with Mailflare as it is:** Mailflare's JMAP offers an EventSource, which is what Post keeps open. Android shows a quiet "Instant mail is on" notification for the connection; it can be hidden under Notifications → Sounds and channels.
+- **`APP_URL`:** without `APP_URL` set, Mailflare behind a reverse proxy announces its JMAP addresses as `https://0.0.0.0:3000/…`. Post corrects this for itself (requests stay on the server you signed in to, and credentials never go anywhere else; see `SameServerAuthentication`), but other JMAP clients can't. Setting `APP_URL=https://mail.williamsfyi.com` in Mailflare's environment fixes it for all of them.
 - Mailflare allows one folder per message, so **Move to** replaces the folder in a single change.
 
 ## Building
@@ -47,23 +48,24 @@ cd android
 ./gradlew :app:bundleRelease          # app/build/outputs/bundle/release/app-release.aab (for Play)
 ```
 
-Versions: Android Gradle Plugin 9.5.3, Gradle 9.9.4, Kotlin 2.5.0, Compose BOM 2026.12.00, Material 3 1.5.0. `minSdk` 26 (Android 8), `targetSdk` 37 (Android 17). Application id `com.williamsfyi.mailflare` (debug builds add `.debug`).
+Versions: Android Gradle Plugin 9.5.3, Gradle 9.9.4, Kotlin 2.5.0, Compose BOM 2026.12.00, Material 3 1.5.0. `minSdk` 26 (Android 8), `targetSdk` 37 (Android 17). Application id `com.williamsfyi.post` (debug builds add `.debug`).
 
 ### Tests
 
 - `MailflareAuthTest`: detection, password sign-in, 2-step codes, wrong password, https-only addresses, against Mailflare's documented answers.
 - `SameServerAuthenticationTest`: the `0.0.0.0:3000` fix, and that public and home-network servers are left alone.
-- `EndToEndTest`: signs in to Ltt.rs's mock JMAP server filled with a made-up inbox (`DemoMailServer`), syncs through Ltt.rs, then draws the inbox, conversation, reply, drawer, settings, sign-in and dark theme with Robolectric. Also checks HTML bodies and signatures over JMAP. The pictures are the store screenshots.
+- `QuietHoursTest`: quiet-hour windows, including ones past midnight.
+- `EndToEndTest`: signs in to Ltt.rs's mock JMAP server filled with a made-up inbox (`DemoMailServer`), syncs, then draws the screens (the store screenshots). It also delivers new mail and checks the notifications: two new replies in one conversation make one notification with the newest message and a count, another conversation gets its own, and the quick actions chosen in Settings appear in order with Reply taking typed text.
 
 GitHub Actions (`.github/workflows/android.yml`) runs the tests and builds the bundle on every change under `android/`.
 
 ## Releasing on Google Play
 
 1. **Make an upload key** (once, keep it safe; Google Play App Signing holds the real signing key):
-   `keytool -genkeypair -v -keystore mailflare-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias upload`
+   `keytool -genkeypair -v -keystore post-upload.jks -keyalg RSA -keysize 4096 -validity 10000 -alias upload`
 2. **Sign locally:** copy `keystore.properties.example` to `keystore.properties` (git-ignored) and fill it in, then `./gradlew :app:bundleRelease`.
-   **Or sign on GitHub:** add the secrets `ANDROID_UPLOAD_KEYSTORE_BASE64` (`base64 -w0 mailflare-upload.jks`), `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`; the workflow's artifact is then signed.
-3. In Play Console: create the app, upload the `.aab` to Internal testing first, and fill in the listing from `store/listing.md` (text, graphics, Data safety, content rating). Privacy policy: `PRIVACY.md`.
+   **Or sign on GitHub:** add the secrets `ANDROID_UPLOAD_KEYSTORE_BASE64` (`base64 -w0 post-upload.jks`), `ANDROID_UPLOAD_KEYSTORE_PASSWORD`, `ANDROID_UPLOAD_KEY_ALIAS`, `ANDROID_UPLOAD_KEY_PASSWORD`; the workflow's artifact is then signed.
+3. In Play Console: create the app, upload the `.aab` to Internal testing first, and fill in the listing from `store/listing.md` (text, graphics, Data safety, content rating, and the **foreground service declaration** for instant mail). Privacy policy: `PRIVACY.md`.
 4. Raise `versionCode` in `app/build.gradle.kts` for every upload.
 
 ## Licences

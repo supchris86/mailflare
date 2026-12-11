@@ -73,7 +73,7 @@
     <string name="could_not_store_account_credentials">Kunne ikke lagre identitetsdetaljer for konto</string>
     <string name="reserved_mailbox_name">Reservert navn. Prøv noe annet.</string>
     <string name="no_name_specified">Inget navn angitt. Prøv igjen.</string>
-    <string name="assign_role_detailed_explanation">Mailflare trenger en etikett (e-postboks) med rollen %1$s for å fungere riktig. Hvis du ikke ønsker å bruke etiketten ved navn %2$s til det formålet kan du klikke «Avbryt» og bruke din skrivebord- eller vevklient for å opprette en annen etikett med rollen %1$s.</string>
+    <string name="assign_role_detailed_explanation">Post trenger en etikett (e-postboks) med rollen %1$s for å fungere riktig. Hvis du ikke ønsker å bruke etiketten ved navn %2$s til det formålet kan du klikke «Avbryt» og bruke din skrivebord- eller vevklient for å opprette en annen etikett med rollen %1$s.</string>
     <string name="assign_role_question">Du har allerede en etikett ved navn %1$s. Ønsker du å tildele den rollen %2$s\?</string>
     <string name="reassign_role_question">Du har allerede en etikett som heter %1$s med rollen %2$s. Ønsker du å omfordele den %3$s-rollen\?</string>
     <string name="assign_role">Tildel rolle</string>
@@ -89,11 +89,11 @@
     <string name="cancel">Avbryt</string>
     <string name="confirm">Bekreft</string>
     <string name="remove_account_dialog_message">Fjerning av kontoen sletter alle dens meldinger og all annen tilknyttet data fra enheten.</string>
-    <string name="session_resource_help_dialog_message">Mailflare bruker den relativt nye JMAP-protokollen til å synkronisere e-post, men det er ikke sikkert at din tilbyder støtter denne protokollen enda.
+    <string name="session_resource_help_dialog_message">Post bruker den relativt nye JMAP-protokollen til å synkronisere e-post, men det er ikke sikkert at din tilbyder støtter denne protokollen enda.
 \n
 \nKontakt din tilbyder og spør om JMAP og JMAP-tilkoblingsnettadresse.
 \n
-\nPå en tjener som er satt opp riktig vil Mailflare oppdage tilkoblingsnettadressen automatisk.</string>
+\nPå en tjener som er satt opp riktig vil Post oppdage tilkoblingsnettadressen automatisk.</string>
     <string name="role_name_all">All e-post</string>
     <string name="vacation_response">Feriesvar</string>
     <string name="view_emails">Vis e-poster</string>
@@ -120,7 +120,7 @@
     <string name="role_name_sent">Sendt</string>
     <string name="role_name_inbox">Innboks</string>
     <string name="foreground_service">Forgrunnstjeneste</string>
-    <string name="foreground_service_notification_text">Mailflare fortsetter å kjøre for å varsle deg om mottatt e-post</string>
+    <string name="foreground_service_notification_text">Post fortsetter å kjøre for å varsle deg om mottatt e-post</string>
     <string name="no_application_to_open_x">Ingen programmer kunne vise %s. Prøv å laste ned vedlegget istedenfor.</string>
     <string name="attachment_is_not_cached">Vedlegget er ikke hurtiglagret</string>
     <plurals name="x_emails_in_trash">
@@ -150,11 +150,11 @@
     <string name="no_body">(ingen brødtekst)</string>
     <string name="no_subject">(uten emne)</string>
     <string name="could_not_cache_attachment">Kunne ikke hurtiglagre vedlegg</string>
-    <string name="import_private_key_help_dialog_message">Mailflare har oppdaget en Autocrypt-oppsettsmelding laget av en av de andre programmene du bruker. Ved å importere den hemmelige nøkkelen fra denne meldingen kan du begynne å bruke Autocrypt her i Mailflare også.
+    <string name="import_private_key_help_dialog_message">Post har oppdaget en Autocrypt-oppsettsmelding laget av en av de andre programmene du bruker. Ved å importere den hemmelige nøkkelen fra denne meldingen kan du begynne å bruke Autocrypt her i Post også.
 \n
 \nSkriv inn din oppsettskode.
 \n
-\nHvis du ikke husker den kan du hoppe over dette steget, og så vil Mailflare generere en fersk hemmelig nøkkel på denne enheten.</string>
+\nHvis du ikke husker den kan du hoppe over dette steget, og så vil Post generere en fersk hemmelig nøkkel på denne enheten.</string>
     <string name="could_not_configure_autocrypt">Kunne ikke sette opp Autocrypt</string>
     <string name="could_not_store_setup_message">Kunne ikke lagre oppsettsmelding</string>
     <string name="autocrypt_export_explained_hint_done">Oppsettsmeldingen har blitt opprettet. Du kan nå starte importeringsprosessen på din andre enhet.</string>
@@ -167,13 +167,13 @@
     <string name="autocrypt_no_preference_description">Ved behov. Du og dine kontakter vil kunne skru på kryptering som det høver seg for enkeltstående e-poster.</string>
     <string name="autocrypt_mutual_description">Du ønsker å motta krypterte e-poster. Ende-til-ende -kryptering vil bli brukt som forvalg for alle kotantker som også ønsker å motta krypterte e-poster.</string>
     <string name="encryption_is_not_available_for_those_recipients">Valget om å sende kryptert e-post er ikke tilgjengelig for disse mottagerne.</string>
-    <string name="autocrypt_export_explained_hint_one">For å overføre din hemmelige nøkkel til en annen enhet vil Mailflare opprette en oppsettsmelding. Denne inneholder din hemmelige nøkkel, beskyttet av en oppsettskode.</string>
-    <string name="autocrypt_export_explained_hint_three">I neste steg vil Mailflare opprette en sikker oppsettskode. Du vil måtte skrive ned koden og oppbevare den på et trygt sted.</string>
+    <string name="autocrypt_export_explained_hint_one">For å overføre din hemmelige nøkkel til en annen enhet vil Post opprette en oppsettsmelding. Denne inneholder din hemmelige nøkkel, beskyttet av en oppsettskode.</string>
+    <string name="autocrypt_export_explained_hint_three">I neste steg vil Post opprette en sikker oppsettskode. Du vil måtte skrive ned koden og oppbevare den på et trygt sted.</string>
     <string name="import_secret_key">Importer hemmelig nøkkel</string>
     <string name="autocrypt_export_explained_hint_two">Oppsettsmeldingen er en vanlig e-post etikettmerket «Sendt». Andre programmer vil kunne plukke den opp derfra og importere din hemmelige nøkkel.</string>
     <string name="autocrypt_export_explained_hint_four">Du må bruke denne oppsettskoden på din andre enhet for å importere din hemmelige nøkkel. Oppbevar denne oppsettskoden på et trygt sted.</string>
     <string name="view_email">Vis e-post</string>
-    <string name="enter_your_setup_code">Skriv inn oppsettskoden din for å importere din hemmelige nøkkel, eller hopp over dette steget hvis du vil at Mailflare skal generere en fersk oppsettsnøkkel på denne enheten.</string>
+    <string name="enter_your_setup_code">Skriv inn oppsettskoden din for å importere din hemmelige nøkkel, eller hopp over dette steget hvis du vil at Post skal generere en fersk oppsettsnøkkel på denne enheten.</string>
     <string name="show_account_selector">Vis kontovelger</string>
     <string name="hide_account_selector">Skjul kontovelger</string>
     <string name="reply_all">Svar alle</string>
@@ -197,7 +197,7 @@
     <string name="reply">Svar</string>
     <string name="remove_attachment">Fjern vedlegg</string>
     <string name="could_not_determine_metadata_of_attachment">Kunne ikke avgjøre type, størrelse, og navn på vedlegget du prøver å legge til.</string>
-    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare mangler nødvendige tilganger for å legge til dette vedlegget.</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Post mangler nødvendige tilganger for å legge til dette vedlegget.</string>
     <string name="attachment_download_failed">Kunne ikke laste ned vedlegg</string>
     <string name="email_not_cached">E-posten som inneholder vedlegget er ikke hurtiglagret.</string>
     <string name="decrypt_email">Dekrypter e-post</string>

@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "Mailflare"
+rootProject.name = "Post"
 include(":app")

@@ -273,7 +273,7 @@ public class EventMonitorService extends LifecycleService {
         }
         final WorkManager workManager = WorkManager.getInstance(getApplication());
         workManager.enqueueUniqueWork(
-                QueryRefreshWorker.uniqueName(queryInfo.accountId),
+                QueryRefreshWorker.uniqueName(account.getId()),
                 ExistingWorkPolicy.REPLACE,
                 workRequest);
         return true;

@@ -72,6 +72,11 @@ public class MainMailboxQueryRefreshWorker extends QueryRefreshWorker {
         // If we decide to do so checking with `ProcessLifecycleOwner.get().getLifecycle()
         // .getCurrentState().isAtLeast(Lifecycle.State.STARTED);` in EmailNotification.Builder is
         // a good way for telling.
+        // Post: an account's notification switch governs whether new mail is announced.
+        if (!com.williamsfyi.post.push.NotifySettings.notificationsOn(
+                getApplicationContext(), this.account)) {
+            return Result.success();
+        }
         EmailNotification.builder()
                 .setAccount(account)
                 .setContext(getApplicationContext())

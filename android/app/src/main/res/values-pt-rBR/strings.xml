@@ -73,7 +73,7 @@
     <string name="archive">Arquivar</string>
     <string name="cancel">Cancelar</string>
     <string name="confirm">Confirmar</string>
-    <string name="assign_role_detailed_explanation">Mailflare precisa de uma etiqueta (caixa de correio) com a função de %1$s para funcionar corretamente. Se você não quiser usar a etiqueta chamada %2$s para esse fim, você pode tocar em cancelar e usar seu clientedesktop ou web para criar uma função diferente com a função de %1$s.</string>
+    <string name="assign_role_detailed_explanation">Post precisa de uma etiqueta (caixa de correio) com a função de %1$s para funcionar corretamente. Se você não quiser usar a etiqueta chamada %2$s para esse fim, você pode tocar em cancelar e usar seu clientedesktop ou web para criar uma função diferente com a função de %1$s.</string>
     <string name="assign_role_question">Você já tem uma etiqueta chamada %1$s. Gostaria de atribui-la com a função de %2$s\?</string>
     <string name="reassign_role_question">Você já tem uma etiqueta chamada %1$s com a função de %2$s. Você gostaria de reatribuí-la com a função de %3$s\?</string>
     <string name="assign_role">Atribuir função</string>
@@ -93,7 +93,7 @@
     <string name="role_name_sent">Enviados</string>
     <string name="role_name_inbox">Caixa de entrada</string>
     <string name="foreground_service">Serviço de primeiro plano</string>
-    <string name="foreground_service_notification_text">Mailflare continua em execução para notificar sobre correios eletrônicos recebidos</string>
+    <string name="foreground_service_notification_text">Post continua em execução para notificar sobre correios eletrônicos recebidos</string>
     <string name="add_another_account">Adicionar outra conta</string>
     <string name="manage_accounts">Gerenciar contas</string>
     <string name="create">Criar</string>

@@ -7,7 +7,7 @@ import rs.ltt.android.ui.notification.EmailNotification;
 /** Intents into Mailflare's single Compose activity (it replaced Ltt.rs's LttrsActivity). */
 public final class Intents {
 
-    public static final String MAIN_ACTIVITY = "com.williamsfyi.mailflare.MainActivity";
+    public static final String MAIN_ACTIVITY = "com.williamsfyi.post.MainActivity";
     public static final String EXTRA_ACCOUNT_ID = "account";
     public static final String EXTRA_THREAD_ID = "thread";
     public static final String EXTRA_EMAIL_ID = "email";

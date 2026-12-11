@@ -63,7 +63,7 @@
     <string name="assign_role">Rol ata</string>
     <string name="reassign_role_question">%2$s rolüne sahip %1$s adlı bir etiketiniz zaten var. %3$s rolünü yeniden atamak ister misiniz\?</string>
     <string name="assign_role_question">%1$s adında bir etiketiniz zaten var. Ona %2$s rolünü atamak ister misiniz\?</string>
-    <string name="assign_role_detailed_explanation">Mailflare\'nin düzgün çalışması için %1$s rolüne sahip bir etikete (posta kutusu) ihtiyacı vardır. Bu amaçla %2$s adlı etiketi kullanmak istemiyorsanız, iptal düğmesine tıklayabilir ve masaüstünüzü veya web istemcinizi kullanarak %1$s rolüyle farklı bir etiket oluşturabilirsiniz.</string>
+    <string name="assign_role_detailed_explanation">Post\'nin düzgün çalışması için %1$s rolüne sahip bir etikete (posta kutusu) ihtiyacı vardır. Bu amaçla %2$s adlı etiketi kullanmak istemiyorsanız, iptal düğmesine tıklayabilir ve masaüstünüzü veya web istemcinizi kullanarak %1$s rolüyle farklı bir etiket oluşturabilirsiniz.</string>
     <string name="confirm">Onayla</string>
     <string name="cancel">İptal et</string>
     <string name="change_labels">Etiketleri değiştir</string>
@@ -121,7 +121,7 @@
     <string name="encrypted_email">(şifreli e-posta)</string>
     <string name="no_body">(kimse)</string>
     <string name="no_subject">(konu yok)</string>
-    <string name="autocrypt_export_explained_hint_one">Gizli anahtarınızı başka bir cihaza aktarmak için Mailflare bir Kurulum Mesajı oluşturacaktır. Bir Kurulum Kodu ile korunan gizli anahtarınızı içerir.</string>
+    <string name="autocrypt_export_explained_hint_one">Gizli anahtarınızı başka bir cihaza aktarmak için Post bir Kurulum Mesajı oluşturacaktır. Bir Kurulum Kodu ile korunan gizli anahtarınızı içerir.</string>
     <string name="could_not_store_setup_message">Kurulum Mesajı depolanamadı</string>
     <string name="done">Tamamlandı</string>
     <string name="autocrypt_export_explained_hint_done">Kurulum Mesajı oluşturuldu. Artık diğer cihazınızda içe aktarma işlemini başlatabilirsiniz.</string>
@@ -164,34 +164,34 @@
     <string name="add_at_least_one_recipient">Bir alıcı ekleyin.</string>
     <string name="the_address_x_is_invalid">&lt;%s&gt; adresinde bir sorun var</string>
     <string name="create">Oluştur</string>
-    <string name="foreground_service_notification_text">Mailflare gelen e-postaları bildirmek için çalışmaya devam ediyor</string>
+    <string name="foreground_service_notification_text">Post gelen e-postaları bildirmek için çalışmaya devam ediyor</string>
     <string name="role_name_all">Tüm E-postalar</string>
     <string name="encryption_options">Şifreleme seçenekleri</string>
     <string name="role_name_flagged">Yıldızlı</string>
     <string name="role_name_important">Önemli</string>
-    <string name="session_resource_help_dialog_message">Mailflare, e-postayı senkronize etmek için nispeten yeni bir JMAP protokolü kullanır, ancak e-posta sağlayıcınız henüz bunu desteklemiyor olabilir.
+    <string name="session_resource_help_dialog_message">Post, e-postayı senkronize etmek için nispeten yeni bir JMAP protokolü kullanır, ancak e-posta sağlayıcınız henüz bunu desteklemiyor olabilir.
 \n
 \nSağlayıcınızla iletişime geçin ve JMAP ve JMAP bağlantı URL\'sini sorun.
 \n
-\nDüzgün ayarlanmış bir sunucuda Mailflare, bağlantı URL\'sini otomatik olarak keşfedecektir.</string>
+\nDüzgün ayarlanmış bir sunucuda Post, bağlantı URL\'sini otomatik olarak keşfedecektir.</string>
     <string name="import_private_key_help_dialog_title">Autocrypt Kurulum Mesajı algılandı</string>
     <string name="manage_labels">Etiketleri yönet</string>
     <string name="attachment_download_failed">Ek indirilemedi</string>
     <string name="autocrypt_enable_description">Uçtan uca şifreleme desteğini etkinleştirin. Genel anahtarınız giden e-postalara eklenecektir. Bu kişilerinizin size şifreli e-postalar göndermesini sağlar.</string>
     <string name="hide_account_selector">Hesap seçiciyi gizle</string>
     <string name="autocrypt_mutual_description">Şifreli e-postalar almak istiyorsunuz. Şifreli e-postalar almak isteyen tüm kişiler için varsayılan olarak uçtan uca şifreleme kullanılacaktır.</string>
-    <string name="import_private_key_help_dialog_message">Mailflare, kullandığınız diğer uygulamalardan biri tarafından oluşturulan bir Autocrypt Kurulum Mesajı algıladı. Bu mesajdan gizli anahtarı içe aktararak Autocrypt\'i burada Mailflare\'de de kullanmaya başlayabilirsiniz!
+    <string name="import_private_key_help_dialog_message">Post, kullandığınız diğer uygulamalardan biri tarafından oluşturulan bir Autocrypt Kurulum Mesajı algıladı. Bu mesajdan gizli anahtarı içe aktararak Autocrypt\'i burada Post\'de de kullanmaya başlayabilirsiniz!
 \n
 \nLütfen Kurulum Kodunuzu girin.
 \n
-\nKurulum Kodunuzu hatırlamıyorsanız bu adımı atlayabilirsiniz ve Mailflare bu cihazda yeni bir gizli anahtar oluşturacaktır.</string>
+\nKurulum Kodunuzu hatırlamıyorsanız bu adımı atlayabilirsiniz ve Post bu cihazda yeni bir gizli anahtar oluşturacaktır.</string>
     <string name="autocrypt_export_explained_hint_two">Kurulum Mesajı, Gönderilmiş olarak etiketlenmiş normal bir e-postadır. Diğer uygulamalar onu oradan alıp gizli anahtarınızı alabilir.</string>
-    <string name="autocrypt_export_explained_hint_three">Sonraki adımda Mailflare güvenli bir Kurulum Kodu oluşturacaktır. Bu kodu bir yere yazmanız ve güvenli bir yerde saklamanız gerekecek.</string>
+    <string name="autocrypt_export_explained_hint_three">Sonraki adımda Post güvenli bir Kurulum Kodu oluşturacaktır. Bu kodu bir yere yazmanız ve güvenli bir yerde saklamanız gerekecek.</string>
     <string name="autocrypt_export_explained_hint_four">Gizli anahtarınızı içe aktarmak için bu Kurulum Kodunu diğer cihazınızda kullanmanız gerekecektir. Bu Kurulum Kodunu güvenli bir yerde saklayın.</string>
     <string name="skip">Atla</string>
     <string name="import_secret_key">Gizli anahtarı içe aktar</string>
-    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare, bu eki katmak için gerekli izinlere sahip değil.</string>
-    <string name="enter_your_setup_code">Gizli anahtarınızı almak için Kurulum Kodunu yazın veya Mailflare\'nin bu cihazda yeni bir gizli anahtar oluşturmasını istiyorsanız bu adımı atlayın.</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Post, bu eki katmak için gerekli izinlere sahip değil.</string>
+    <string name="enter_your_setup_code">Gizli anahtarınızı almak için Kurulum Kodunu yazın veya Post\'nin bu cihazda yeni bir gizli anahtar oluşturmasını istiyorsanız bu adımı atlayın.</string>
     <plurals name="x_emails_in_trash">
         <item quantity="one">Çöp kutusunda şu anda %d e-posta var.</item>
         <item quantity="other">Çöp kutusunda şu anda %d e-posta var.</item>

@@ -54,32 +54,32 @@
     <string name="enter_your_password">请输入您的密码</string>
     <string name="download_complete">下载完成</string>
     <string name="no_application_to_open_x">没有应用可以显示 %s。请尝试下载附件。</string>
-    <string name="autocrypt_export_explained_hint_three">在下一步中，Mailflare 将创建一个安全的设置代码。您必须写下该代码并将其保存在安全的地方。</string>
+    <string name="autocrypt_export_explained_hint_three">在下一步中，Post 将创建一个安全的设置代码。您必须写下该代码并将其保存在安全的地方。</string>
     <string name="show_helper_dialog">显示帮助对话框</string>
     <plurals name="n_moved_to_inbox">
         <item quantity="other">%d 已移至收件箱</item>
     </plurals>
     <string name="upload_complete">上传完成</string>
-    <string name="enter_your_setup_code">请输入设置代码以导入您的密钥，如果您想要 Mailflare 在此设备上生成新密钥，请跳过此步骤。</string>
+    <string name="enter_your_setup_code">请输入设置代码以导入您的密钥，如果您想要 Post 在此设备上生成新密钥，请跳过此步骤。</string>
     <string name="mark_not_important">标记为不重要</string>
     <string name="search_hint">在邮件中搜索</string>
     <string name="assign_role_question">您已经有名为 %1$s 的标签。是否为其分配 %2$s 角色？</string>
-    <string name="foreground_service_notification_text">Mailflare 持续运行以通知收到的邮件</string>
+    <string name="foreground_service_notification_text">Post 持续运行以通知收到的邮件</string>
     <string name="enter_an_email_address">请输入电子邮件地址</string>
     <string name="enter_a_valid_email_address">请输入有效的电子邮件地址</string>
     <string name="attachments">附件</string>
     <string name="could_not_determine_metadata_of_attachment">无法确定您尝试添加的附件的类型、大小和名称。</string>
     <string name="remove_label">移除标签</string>
-    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare 没有添加此附件所需的权限。</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Post 没有添加此附件所需的权限。</string>
     <string name="to_x">至 %s</string>
-    <string name="assign_role_detailed_explanation">Mailflare 需要角色为 %1$s 的标签（邮箱）才能正常工作。如果您不想为此目的使用名为 %2$s 的标签，可以点按取消，然后使用桌面或 Web 客户端创建角色为 %1$s 的不同标签。</string>
+    <string name="assign_role_detailed_explanation">Post 需要角色为 %1$s 的标签（邮箱）才能正常工作。如果您不想为此目的使用名为 %2$s 的标签，可以点按取消，然后使用桌面或 Web 客户端创建角色为 %1$s 的不同标签。</string>
     <string name="remove_account_dialog_message">移除此账号会从设备中删除其所有邮件和其他相关数据。</string>
     <string name="delete">删除</string>
     <string name="transfer_secret_key">转移密钥</string>
     <string name="could_not_cache_attachment">无法缓存附件</string>
     <string name="unable_to_establish_secure_connection">无法建立安全连接</string>
     <string name="empty_trash">清空已删除邮件</string>
-    <string name="autocrypt_export_explained_hint_one">要将您的密钥转移到其他设备，Mailflare 将创建一封设置邮件，其中包含受设置代码保护的密钥。</string>
+    <string name="autocrypt_export_explained_hint_one">要将您的密钥转移到其他设备，Post 将创建一封设置邮件，其中包含受设置代码保护的密钥。</string>
     <string name="role_name_junk">垃圾邮件</string>
     <string name="ok">确定</string>
     <string name="apply_changes">应用更改</string>
@@ -112,7 +112,7 @@
     <string name="decrypt_email">解密邮件</string>
     <string name="sign_in_instruction">使用您的电子邮件账号。</string>
     <string name="search_for_x_in_email">在邮件中搜索“%s”</string>
-    <string name="import_private_key_help_dialog_message">Mailflare 检测到由您使用的其他应用之一创建的 Autocrypt 设置邮件。通过从此邮件导入密钥，您也可以在 Mailflare 中开始使用 Autocrypt！\n\n请输入您的设置代码。\n\n如果您不记得设置代码，可以跳过此步骤，Mailflare 将在此设备上生成新密钥。</string>
+    <string name="import_private_key_help_dialog_message">Post 检测到由您使用的其他应用之一创建的 Autocrypt 设置邮件。通过从此邮件导入密钥，您也可以在 Post 中开始使用 Autocrypt！\n\n请输入您的设置代码。\n\n如果您不记得设置代码，可以跳过此步骤，Post 将在此设备上生成新密钥。</string>
     <string name="combined_size_of_attachments_exceeds_the_limit_of_x">所有附件的总大小超出了 %s 的限制</string>
     <string name="invalid_session_resource">此地址没有有效的电子邮件服务</string>
     <string name="attach_file">附加文件</string>
@@ -162,11 +162,11 @@
     <string name="encrypted_email">（加密邮件）</string>
     <string name="enter_a_label_name">请输入新标签名称</string>
     <string name="enter_a_bearer_token">请输入持有者令牌</string>
-    <string name="session_resource_help_dialog_message">Mailflare 使用相对较新的 JMAP 协议来同步邮件，但您的邮件服务提供者可能尚未支持。
+    <string name="session_resource_help_dialog_message">Post 使用相对较新的 JMAP 协议来同步邮件，但您的邮件服务提供者可能尚未支持。
 \n
 \n请联系您的提供者并询问 JMAP 和 JMAP 连接 URL。
 \n
-\nMailflare 在正确配置的服务器上将自动发现连接 URL。</string>
+\nPost 在正确配置的服务器上将自动发现连接 URL。</string>
     <string name="email_address">电子邮件地址</string>
     <plurals name="could_not_download_x_encrypted_emails">
         <item quantity="other">无法下载 %d 封加密邮件</item>

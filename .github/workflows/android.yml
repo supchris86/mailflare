@@ -1,6 +1,6 @@
-# Mailflare for Android: run the tests and build the Play Store bundle on every change under android/.
+# Post (the Android app): run the tests and build the Play Store bundle on every change under android/.
 # With the four ANDROID_* secrets set, the bundle is signed with your upload key, ready for Play.
-name: Android app
+name: Android app (Post)
 
 on:
   push:
@@ -40,17 +40,17 @@ jobs:
         run: echo "$KEYSTORE" | base64 -d > upload.jks
       - name: Build the release bundle and APK
         env:
-          MAILFLARE_KEYSTORE: ${{ env.HAS_KEY == 'true' && 'upload.jks' || '' }}
-          MAILFLARE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
-          MAILFLARE_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
-          MAILFLARE_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
+          POST_KEYSTORE: ${{ env.HAS_KEY == 'true' && 'upload.jks' || '' }}
+          POST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
+          POST_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
+          POST_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
         run: ./gradlew :app:bundleRelease :app:assembleRelease
       - name: Remove the key
         if: always()
         run: rm -f upload.jks
       - uses: actions/upload-artifact@v4
         with:
-          name: mailflare-android
+          name: post-android
           path: |
             android/app/build/outputs/bundle/release/*.aab
             android/app/build/outputs/apk/release/*.apk

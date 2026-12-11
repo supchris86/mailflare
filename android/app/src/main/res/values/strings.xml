@@ -13,7 +13,7 @@
   ~ limitations under the License.
   -->
 <resources>
-    <string name="app_name" translatable="false">Mailflare</string>
+    <string name="app_name" translatable="false">Post</string>
     <string name="archive">Archive</string>
     <string name="mark_unread">Mark as unread</string>
     <string name="mark_read">Mark as read</string>
@@ -93,7 +93,7 @@
     <string name="assign_role">Assign role</string>
     <string name="reassign_role_question">You already have a label called %1$s with the role of %2$s. Would you like to reassign it the role of %3$s?</string>
     <string name="assign_role_question">You already have a label called %1$s. Would you like to assign it the role of %2$s?</string>
-    <string name="assign_role_detailed_explanation">Mailflare needs a label (mailbox) with the role of %1$s to work correctly. If you don’t want to use the label called %2$s for that purpose you can tap cancel and use your desktop or web client to create a different label with the role of %1$s.</string>
+    <string name="assign_role_detailed_explanation">Post needs a label (mailbox) with the role of %1$s to work correctly. If you don’t want to use the label called %2$s for that purpose you can tap cancel and use your desktop or web client to create a different label with the role of %1$s.</string>
     <string name="confirm">Confirm</string>
     <string name="cancel">Cancel</string>
     <string name="change_labels">Change labels</string>
@@ -106,7 +106,7 @@
     <string name="create">Create</string>
     <string name="manage_accounts">Manage accounts</string>
     <string name="add_another_account">Add another account</string>
-    <string name="foreground_service_notification_text">Mailflare keeps running to notify about incoming e-mail</string>
+    <string name="foreground_service_notification_text">Post keeps running to notify about incoming e-mail</string>
     <string name="foreground_service">Foreground service</string>
     <string name="role_name_inbox">Inbox</string>
     <string name="role_name_sent">Sent</string>
@@ -119,11 +119,11 @@
     <string name="role_name_junk">Spam</string>
     <string name="role_name_subscribed">Subscribed</string>
     <string name="session_resource_help_dialog_title">What is a connection URL?</string>
-    <string name="session_resource_help_dialog_message">Mailflare uses a relatively new JMAP protocol to sync e-mail, but your e-mail provider may not yet support it.
+    <string name="session_resource_help_dialog_message">Post uses a relatively new JMAP protocol to sync e-mail, but your e-mail provider may not yet support it.
 \n
 \nContact your provider and ask about JMAP and the JMAP connection URL.
 \n
-\nOn a properly configured server Mailflare will auto-discover the connection URL.</string>
+\nOn a properly configured server Post will auto-discover the connection URL.</string>
     <plurals name="x_new_emails">
         <item quantity="one">%d new e-mail</item>
         <item quantity="other">%d new e-mails</item>
@@ -170,9 +170,9 @@
     <string name="encrypted_email">(encrypted e-mail)</string>
     <string name="no_body">(no body)</string>
     <string name="no_subject">(no subject)</string>
-    <string name="autocrypt_export_explained_hint_one">To transfer your secret key to another device Mailflare will create a Setup Message. It contains your secret key protected by a Setup Code.</string>
+    <string name="autocrypt_export_explained_hint_one">To transfer your secret key to another device Post will create a Setup Message. It contains your secret key protected by a Setup Code.</string>
     <string name="autocrypt_export_explained_hint_two">The Setup Message is a regular e-mail labeled as Sent. Other apps will be able to pick it up from there and import your secret key.</string>
-    <string name="autocrypt_export_explained_hint_three">In the next step Mailflare will create a secure Setup Code. You will have to write that code down and keep it in a secure place.</string>
+    <string name="autocrypt_export_explained_hint_three">In the next step Post will create a secure Setup Code. You will have to write that code down and keep it in a secure place.</string>
     <string name="autocrypt_export_explained_hint_four">You’ll need to use this Setup Code on your other device to import your secret key. Keep this Setup Code in a secure place.</string>
     <string name="could_not_store_setup_message">Could not store Setup Message</string>
     <string name="done">Done</string>
@@ -180,10 +180,10 @@
     <string name="view_email">View email</string>
     <string name="import_secret_key">Import secret key</string>
     <string name="skip">Skip</string>
-    <string name="enter_your_setup_code">Type in the Setup Code to import your secret key or skip this step if you want Mailflare to generate a fresh secret key on this device.</string>
+    <string name="enter_your_setup_code">Type in the Setup Code to import your secret key or skip this step if you want Post to generate a fresh secret key on this device.</string>
     <string name="wrong_setup_code">Wrong Setup Code. Try again!</string>
     <string name="import_private_key_help_dialog_title">Autocrypt Setup Message detected</string>
-    <string name="import_private_key_help_dialog_message">Mailflare has detected an Autocrypt Setup Message created by one of the other apps you use. By importing the secret key from this message you can start using Autocrypt here in Mailflare too!\n\nPlease enter your Setup Code.\n\nIf you don’t remember your Setup Code you can skip this step and Mailflare will generate a fresh secret key on this device.</string>
+    <string name="import_private_key_help_dialog_message">Post has detected an Autocrypt Setup Message created by one of the other apps you use. By importing the secret key from this message you can start using Autocrypt here in Post too!\n\nPlease enter your Setup Code.\n\nIf you don’t remember your Setup Code you can skip this step and Post will generate a fresh secret key on this device.</string>
     <string name="reply_all">Reply all</string>
     <string name="forward_email">Forward e-mail</string>
     <string name="more_options">More options</string>
@@ -193,7 +193,7 @@
     <string name="remove_attachment">Remove attachment</string>
     <string name="reply">Reply</string>
     <string name="could_not_determine_metadata_of_attachment">Could not determine type, size and name of the attachment you are trying to add.</string>
-    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare doesn’t have the necessary permissions to add this attachment.</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Post doesn’t have the necessary permissions to add this attachment.</string>
     <string name="decrypt_email">Decrypt e-mail</string>
     <string name="results_in_email">Results in e-mail</string>
     <string name="search_for_x_in_email">Search for \"%s\" in e-mail</string>

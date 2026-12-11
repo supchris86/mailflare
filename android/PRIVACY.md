@@ -1,8 +1,8 @@
-# Mailflare for Android — Privacy policy
+# Post — Privacy policy
 
 *Last updated: December 11, 2026*
 
-Mailflare is an email app. It connects your phone directly to the mail server you sign in to (a Mailflare server, or any other JMAP mail server).
+Post is an email app. It connects your phone directly to the mail server you sign in to (a Mailflare server, or any other JMAP mail server).
 
 ## What the app handles
 
@@ -17,7 +17,7 @@ Mailflare is an email app. It connects your phone directly to the mail server yo
 
 ## Notifications
 
-When your server supports JMAP push, the app registers a push address so new mail arrives instantly. Push messages go from your server through Google's push service (or a UnifiedPush distributor you choose) and are encrypted end to end; they contain no message content.
+For instant mail, Post keeps a connection open from your phone to your own mail server; nothing passes through anyone else. When your server supports JMAP push instead, the app registers a push address: those messages go from your server through Google's push service (or a UnifiedPush distributor you choose), are encrypted end to end, and contain no message content.
 
 ## Images in email
 

@@ -76,7 +76,7 @@
     <string name="change_labels">Changer les étiquettes</string>
     <string name="cancel">Annuler</string>
     <string name="confirm">Confirmer</string>
-    <string name="assign_role_detailed_explanation">Mailflare a besoin d’une étiquette (boîte aux lettres) avec le rôle de %1$s pour fonctionner correctement. Si vous ne souhaitez pas utiliser l’étiquette appelée %2$s à cette fin, vous pouvez appuyer sur Annuler et utiliser votre ordinateur ou votre client Web pour créer une étiquette différente avec le rôle %1$s.</string>
+    <string name="assign_role_detailed_explanation">Post a besoin d’une étiquette (boîte aux lettres) avec le rôle de %1$s pour fonctionner correctement. Si vous ne souhaitez pas utiliser l’étiquette appelée %2$s à cette fin, vous pouvez appuyer sur Annuler et utiliser votre ordinateur ou votre client Web pour créer une étiquette différente avec le rôle %1$s.</string>
     <string name="assign_role_question">Vous avez déjà une étiquette appelée %1$s. Souhaitez-vous lui assigner le rôle de %2$s \?</string>
     <string name="reassign_role_question">Vous avez déjà une étiquette appelée %1$s avec le rôle de %2$s. Souhaitez-vous lui réassigner le rôle de %3$s \?</string>
     <string name="assign_role">Assigner le rôle</string>
@@ -89,11 +89,11 @@
     <string name="add_another_account">Ajouter un autre compte</string>
     <string name="manage_accounts">Gérer les comptes</string>
     <string name="role_name_flagged">Favoris</string>
-    <string name="session_resource_help_dialog_message">Mailflare utilise un protocole JMAP relativement nouveau pour synchroniser les courriels, mais il se peut que votre fournisseur de messagerie ne le prenne pas encore en charge.
+    <string name="session_resource_help_dialog_message">Post utilise un protocole JMAP relativement nouveau pour synchroniser les courriels, mais il se peut que votre fournisseur de messagerie ne le prenne pas encore en charge.
 \n
 \nContactez votre fournisseur et renseignez-vous sur JMAP et l’URL de connexion JMAP.
 \n
-\nSur un serveur correctement configuré, Mailflare découvrira automatiquement l’URL de connexion.</string>
+\nSur un serveur correctement configuré, Post découvrira automatiquement l’URL de connexion.</string>
     <string name="session_resource_help_dialog_title">Qu’est-ce qu’une URL de connexion \?</string>
     <string name="role_name_subscribed">Abonnements</string>
     <string name="role_name_junk">Indésirables</string>
@@ -105,7 +105,7 @@
     <string name="role_name_sent">Envoyés</string>
     <string name="role_name_inbox">Boîte de réception</string>
     <string name="foreground_service">Service de premier plan</string>
-    <string name="foreground_service_notification_text">Mailflare continue de fonctionner pour notifier l’arrivée d’un courriel</string>
+    <string name="foreground_service_notification_text">Post continue de fonctionner pour notifier l’arrivée d’un courriel</string>
     <plurals name="x_new_emails">
         <item quantity="one">%d nouveau courriel</item>
         <item quantity="many">%d nouveaux courriels</item>
@@ -152,7 +152,7 @@
     <string name="encrypted_email">(courriel chiffré)</string>
     <string name="no_body">(pas de corps)</string>
     <string name="no_subject">(sans objet)</string>
-    <string name="autocrypt_export_explained_hint_one">Pour transférer votre clé secrète à un autre appareil, Mailflare crée un message de configuration. Il contient votre clé secrète protégée par un code de configuration.</string>
+    <string name="autocrypt_export_explained_hint_one">Pour transférer votre clé secrète à un autre appareil, Post crée un message de configuration. Il contient votre clé secrète protégée par un code de configuration.</string>
     <string name="autocrypt_export_explained_hint_four">Vous devrez utiliser ce code de configuration sur votre autre appareil pour importer votre clé secrète. Conservez ce code de configuration dans un endroit sûr.</string>
     <string name="could_not_store_setup_message">Impossible de stocker le message de configuration</string>
     <string name="done">Terminé</string>
@@ -181,19 +181,19 @@
         <item quantity="many">Impossible de télécharger %d courriels chiffrés</item>
     </plurals>
     <string name="could_not_determine_metadata_of_attachment">Impossible de déterminer le type, la taille et le nom de la pièce jointe que vous essayez d’ajouter.</string>
-    <string name="autocrypt_export_explained_hint_three">Dans l’étape suivante, Mailflare créera un code de configuration sécurisé. Vous devrez écrire ce code et le conserver dans un endroit sûr.</string>
+    <string name="autocrypt_export_explained_hint_three">Dans l’étape suivante, Post créera un code de configuration sécurisé. Vous devrez écrire ce code et le conserver dans un endroit sûr.</string>
     <string name="cleartext">Texte en clair</string>
     <string name="autocrypt_enable_description">Activez la prise en charge du chiffrement de bout en bout. Votre clé publique sera jointe aux courriels sortants. Ceci permet à vos contacts de vous envoyer des courriels chiffrés.</string>
     <string name="autocrypt_encryption_preference">Préférence de chiffrement</string>
-    <string name="enter_your_setup_code">Saisissez le code de configuration pour importer votre clé secrète ou passez cette étape si vous souhaitez que Mailflare génère une nouvelle clé secrète sur cet appareil.</string>
+    <string name="enter_your_setup_code">Saisissez le code de configuration pour importer votre clé secrète ou passez cette étape si vous souhaitez que Post génère une nouvelle clé secrète sur cet appareil.</string>
     <string name="autocrypt_export_explained_hint_two">Le message de configuration est un courriel ordinaire étiqueté comme Envoyé. D’autres applications pourront le récupérer à partir de là et importer votre clé secrète.</string>
     <string name="encryption_options">Options de chiffrement</string>
-    <string name="import_private_key_help_dialog_message">Mailflare a détecté un message de configuration d’Autocrypt créé par l’une des autres applications que vous utilisez. En important la clé secrète de ce message, vous pouvez commencer à utiliser Autocrypt ici dans Mailflare aussi !
+    <string name="import_private_key_help_dialog_message">Post a détecté un message de configuration d’Autocrypt créé par l’une des autres applications que vous utilisez. En important la clé secrète de ce message, vous pouvez commencer à utiliser Autocrypt ici dans Post aussi !
 \n
 \nVeuillez entrer votre code d’installation.
 \n
-\nSi vous ne vous souvenez pas de votre code d’installation, vous pouvez sauter cette étape et Mailflare va générer une nouvelle clé secrète sur cet appareil.</string>
-    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare n’a pas les autorisations nécessaires pour ajouter cette pièce jointe.</string>
+\nSi vous ne vous souvenez pas de votre code d’installation, vous pouvez sauter cette étape et Post va générer une nouvelle clé secrète sur cet appareil.</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Post n’a pas les autorisations nécessaires pour ajouter cette pièce jointe.</string>
     <plurals name="incorrect_secret_key">
         <item quantity="one">Vous n’avez pas la bonne clé secrète pour déchiffrer %d courriel.</item>
         <item quantity="many">Vous n’avez pas la bonne clé secrète pour déchiffrer %d courriels.</item>

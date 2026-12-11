@@ -60,6 +60,10 @@ public abstract class IdentityDao extends AbstractEntityDao {
     public abstract LiveData<List<IdentityWithNameAndEmail>> getIdentitiesLiveData(
             final Long accountId);
 
+    // Post: for replies sent from a notification, off the main thread.
+    @Query("select :accountId as accountId,id,name,email from identity")
+    public abstract List<IdentityWithNameAndEmail> getIdentities(final Long accountId);
+
     @Query("select :accountId as accountId,id,name,email from identity where id=:id limit 1")
     public abstract IdentityWithNameAndEmail get(final Long accountId, final String id);
 

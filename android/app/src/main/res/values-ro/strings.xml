@@ -77,7 +77,7 @@
     <string name="could_not_store_account_credentials">Nu s-au putut stoca datele de autentificare</string>
     <string name="cancel">Anulare</string>
     <string name="confirm">Confirmare</string>
-    <string name="assign_role_detailed_explanation">Mailflare are nevoie de o etichetă (cutie poștală) cu rolul de %1$s pentru a funcționa corect. Dacă nu doriți să utilizați eticheta denumită %2$s în acest scop, puteți atinge revocare și utilizați clientul desktop sau web pentru a crea o etichetă diferită cu rolul de %1$s.</string>
+    <string name="assign_role_detailed_explanation">Post are nevoie de o etichetă (cutie poștală) cu rolul de %1$s pentru a funcționa corect. Dacă nu doriți să utilizați eticheta denumită %2$s în acest scop, puteți atinge revocare și utilizați clientul desktop sau web pentru a crea o etichetă diferită cu rolul de %1$s.</string>
     <string name="assign_role_question">Aveți deja o etichetă numită %1$s. Doriți să îi atribuiți rolul de %2$s\?</string>
     <string name="reassign_role_question">Aveți deja o etichetă numită %1$s cu rolul %2$s. Doriți să-i reatribuiți rolul %3$s\?</string>
     <string name="assign_role">Atribuire rol</string>
@@ -92,11 +92,11 @@
     <string name="enter_a_label_name">Introduceți un nou nume de etichetă</string>
     <string name="add_another_account">Adăugarea altui cont</string>
     <string name="manage_accounts">Gestionare conturilor</string>
-    <string name="session_resource_help_dialog_message">Mailflare utilizează un protocol relativ nou numit JMAP pentru a sincroniza e-mailurile, dar s-ar putea ca furnizorul dvs. de e-mail să îl nu suporte încă.
+    <string name="session_resource_help_dialog_message">Post utilizează un protocol relativ nou numit JMAP pentru a sincroniza e-mailurile, dar s-ar putea ca furnizorul dvs. de e-mail să îl nu suporte încă.
 \n
 \nContactați-vă furnizorul și întrebați despre JMAP și despre adresa de conexiune JMAP.
 \n
-\nPe un server configurat corespunzător, Mailflare va putea să descopere automat adresa de conexiune.</string>
+\nPe un server configurat corespunzător, Post va putea să descopere automat adresa de conexiune.</string>
     <string name="session_resource_help_dialog_title">Ce este o adresă de conexiune\?</string>
     <string name="role_name_subscribed">Abonat</string>
     <string name="role_name_junk">Spam</string>
@@ -109,7 +109,7 @@
     <string name="role_name_sent">Trimise</string>
     <string name="role_name_inbox">Primite</string>
     <string name="foreground_service">Serviciul în prim-plan</string>
-    <string name="foreground_service_notification_text">Mailflare continuă să ruleze pentru a vă notifica despre e-mailurile primite</string>
+    <string name="foreground_service_notification_text">Post continuă să ruleze pentru a vă notifica despre e-mailurile primite</string>
     <plurals name="x_new_emails">
         <item quantity="one">%d e-mail nou</item>
         <item quantity="few">%d e-mailuri noi</item>
@@ -159,13 +159,13 @@
     <string name="encryption_is_not_available_for_those_recipients">Opțiunea de a trimite un e-mail criptat nu este disponibilă pentru acei destinatari.</string>
     <string name="no_body">(fără corp)</string>
     <string name="no_subject">(fără subiect)</string>
-    <string name="autocrypt_export_explained_hint_one">Pentru a vă transfera cheia secretă către un alt dispozitiv, Mailflare va crea un mesaj de configurare. Acesta conține cheia voastră secretă protejată de un Cod de configurare.</string>
-    <string name="autocrypt_export_explained_hint_three">La pasul următor, Mailflare va crea un Cod de configurare securizat. Va trebui să scrieți acest cod și să îl păstrați într-un loc sigur.</string>
+    <string name="autocrypt_export_explained_hint_one">Pentru a vă transfera cheia secretă către un alt dispozitiv, Post va crea un mesaj de configurare. Acesta conține cheia voastră secretă protejată de un Cod de configurare.</string>
+    <string name="autocrypt_export_explained_hint_three">La pasul următor, Post va crea un Cod de configurare securizat. Va trebui să scrieți acest cod și să îl păstrați într-un loc sigur.</string>
     <string name="autocrypt_export_explained_hint_four">Va trebui să utilizați acest Cod de configurare pe celălalt dispozitiv pentru a importa cheia secretă. Păstrați acest Cod de configurare într-un loc sigur.</string>
     <string name="done">Gata</string>
     <string name="import_secret_key">Importare cheie secretă</string>
     <string name="skip">Omite</string>
-    <string name="enter_your_setup_code">Introduceți Codul de configurare pentru a importa cheia secretă sau omiteți peste acest pas dacă doriți ca Mailflare să genereze o nouă cheie secretă pe acest dispozitiv.</string>
+    <string name="enter_your_setup_code">Introduceți Codul de configurare pentru a importa cheia secretă sau omiteți peste acest pas dacă doriți ca Post să genereze o nouă cheie secretă pe acest dispozitiv.</string>
     <string name="decrypt_email">Decriptare e-mail</string>
     <plurals name="could_not_download_x_encrypted_emails">
         <item quantity="one">Nu s-a putut descărca %d e-mail criptat</item>
@@ -175,11 +175,11 @@
     <string name="could_not_store_setup_message">Nu s-a putut stoca Mesajul de configurare</string>
     <string name="wrong_setup_code">Cod de configurare greșit. Încercați din nou!</string>
     <string name="import_private_key_help_dialog_title">Mesaj de configurare Autocrypt detectat</string>
-    <string name="import_private_key_help_dialog_message">Mailflare a detectat un Mesaj de configurare Autocrypt creat de una dintre celelalte aplicații pe care le utilizați. Prin importarea cheii secrete din acest mesaj puteți începe să folosiți Autocrypt și aici, în Mailflare!
+    <string name="import_private_key_help_dialog_message">Post a detectat un Mesaj de configurare Autocrypt creat de una dintre celelalte aplicații pe care le utilizați. Prin importarea cheii secrete din acest mesaj puteți începe să folosiți Autocrypt și aici, în Post!
 \n
 \nVă rugăm să introduceți Codul de configurare.
 \n
-\nDacă nu vă amintiți Codul de configurare, puteți omite peste acest pas și Mailflare va genera o cheie secretă nouă pe acest dispozitiv.</string>
+\nDacă nu vă amintiți Codul de configurare, puteți omite peste acest pas și Post va genera o cheie secretă nouă pe acest dispozitiv.</string>
     <string name="could_not_configure_autocrypt">Nu s-a putut configura Autocrypt</string>
     <string name="send_as_cleartext">Trimitere ca text clar</string>
     <string name="attachment_download_failed">Nu s-a putut descărca atașamentul</string>
@@ -209,5 +209,5 @@
     <string name="reply">Răspunde</string>
     <string name="remove_attachment">Eliminare atașament</string>
     <string name="could_not_determine_metadata_of_attachment">Nu s-a putut determina tipul, dimensiunea și numele atașamentului pe care încercați să îl adăugați.</string>
-    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare nu are permisiunile necesare pentru a adăuga acest atașament.</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Post nu are permisiunile necesare pentru a adăuga acest atașament.</string>
 </resources>

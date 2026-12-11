@@ -108,7 +108,7 @@
     <string name="no_body">(brak treści)</string>
     <string name="no_subject">(brak tematu)</string>
     <string name="autocrypt_export_explained_hint_two">Wiadomość Ustawiania to zwykły e-mail oznaczony jako Wysłany. Inne aplikacje będą mogły go stamtąd pobrać i zaimportować twój klucz prywatny.</string>
-    <string name="autocrypt_export_explained_hint_three">W następnym kroku Mailflare stworzy bezpieczny Kod Ustawiania. Zapisz go i trzymaj go w bezpiecznym miejscu.</string>
+    <string name="autocrypt_export_explained_hint_three">W następnym kroku Post stworzy bezpieczny Kod Ustawiania. Zapisz go i trzymaj go w bezpiecznym miejscu.</string>
     <string name="autocrypt_export_explained_hint_four">Kod Ustawiania będzie potrzebny do importu twojego klucza prywatnego. Trzymaj go w bezpiecznym miejscu.</string>
     <string name="could_not_store_setup_message">Nie można wysłać Wiadomości Ustawiania</string>
     <string name="done">Zrobione</string>
@@ -135,11 +135,11 @@
     <string name="role_name_trash">Kosz</string>
     <string name="role_name_junk">Spam</string>
     <string name="role_name_subscribed">Subskrybowane</string>
-    <string name="session_resource_help_dialog_message">Mailflare używa relatywnie nowego protokołu JMAP do synchronizacji poczty e-mail lecz twój dostawca poczty jeszcze go nie wspiera.
+    <string name="session_resource_help_dialog_message">Post używa relatywnie nowego protokołu JMAP do synchronizacji poczty e-mail lecz twój dostawca poczty jeszcze go nie wspiera.
 \n
 \nSkontaktuj się ze swoim dostawcą i zapytaj o JMAP oraz o URL połączenia JMAP.
 \n
-\nNa prawidłowo skonfigurowanym serwerze Mailflare sam wykryje URL połączenia.</string>
+\nNa prawidłowo skonfigurowanym serwerze Post sam wykryje URL połączenia.</string>
     <string name="download_complete">Pobieranie zakończone</string>
     <string name="the_file_exceeds_the_limit_of_x">Plik przekracza dopuszczalny rozmiar %s</string>
     <string name="upload_complete">Wysyłanie zakończone</string>
@@ -159,14 +159,14 @@
     <string name="autocrypt_no_preference_description">Na żądanie. Twoje kontakty i ty będziecie musieli włączyć szyfrowanie ręcznie dla każdego e-maila.</string>
     <string name="could_not_configure_autocrypt">Nie można skonfigurować Autocrypta</string>
     <string name="encryption_provider_can_not_create_secret_key">Dostarczyciel szyfrowania nie może skonfigurować twojego klucza prywatnego.</string>
-    <string name="autocrypt_export_explained_hint_one">Aby wysłać swój klucz prywatny do innego urządzenia Mailflare utworzy Wiadomość Ustawiania. Ona zawiera twój klucz prywatny chroniony Kodem Ustawiania.</string>
-    <string name="enter_your_setup_code">Wpisz Kod Ustawiania aby zaimportować klucz prywatny lub pomiń ten krok jeśli chcesz żeby Mailflare stworzył nowy klucz prywatny na tym urządzeniu.</string>
+    <string name="autocrypt_export_explained_hint_one">Aby wysłać swój klucz prywatny do innego urządzenia Post utworzy Wiadomość Ustawiania. Ona zawiera twój klucz prywatny chroniony Kodem Ustawiania.</string>
+    <string name="enter_your_setup_code">Wpisz Kod Ustawiania aby zaimportować klucz prywatny lub pomiń ten krok jeśli chcesz żeby Post stworzył nowy klucz prywatny na tym urządzeniu.</string>
     <string name="autocrypt_export_explained_hint_done">Wiadomość Ustawiania została stworzona. Możesz zacząć proces importu na innym urządzeniu.</string>
-    <string name="import_private_key_help_dialog_message">Mailflare wykrył Wiadomość Ustawiania Autocrypt stworzoną przez inną aplikację. Kiedy zaimportowujesz klucz prywatny z tej wiadomości Autocrypt będzie dostępny również w Mailflare
+    <string name="import_private_key_help_dialog_message">Post wykrył Wiadomość Ustawiania Autocrypt stworzoną przez inną aplikację. Kiedy zaimportowujesz klucz prywatny z tej wiadomości Autocrypt będzie dostępny również w Post
 \n
 \nProszę o wpisanie Kodu Ustawiania.
 \n
-\nJeśli nie pamiętasz Kodu Ustawiania możesz pominąć ten krok a Mailflare stworzy nowy klucz prywatny na tym urządzeniu.</string>
+\nJeśli nie pamiętasz Kodu Ustawiania możesz pominąć ten krok a Post stworzy nowy klucz prywatny na tym urządzeniu.</string>
     <string name="view_email">Pokaż e-mail</string>
     <string name="apply_changes">Zatwierdź zmiany</string>
     <string name="role_name_sent">Wysłane</string>
@@ -179,11 +179,11 @@
     <string name="manage_accounts">Zarządzaj kontami</string>
     <string name="add_another_account">Dodaj kolejne konto</string>
     <string name="role_name_inbox">Odebrane</string>
-    <string name="assign_role_detailed_explanation">Mailflare potrzebuje etykiety (skrzynki pocztowej) z rolą %1$s aby prawidłowo pracować. Jeśli nie chcesz używać etykiety %2$s do tego celu kliknij anuluj lub użyj swojego klienta desktopowego aby stworzyć inną etykietę z rolą %1$s.</string>
+    <string name="assign_role_detailed_explanation">Post potrzebuje etykiety (skrzynki pocztowej) z rolą %1$s aby prawidłowo pracować. Jeśli nie chcesz używać etykiety %2$s do tego celu kliknij anuluj lub użyj swojego klienta desktopowego aby stworzyć inną etykietę z rolą %1$s.</string>
     <string name="label_as">Oznacz jako</string>
     <string name="no_name_specified">Nie określono nazwy. Spróbuj ponownie.</string>
     <string name="new_label">Nowa etykieta</string>
-    <string name="foreground_service_notification_text">Mailflare ciągle działa i powiadamia o nowej poczcie</string>
+    <string name="foreground_service_notification_text">Post ciągle działa i powiadamia o nowej poczcie</string>
     <string name="attachments">Załączniki</string>
     <string name="no_application_to_open_x">Żadna aplikacja nie obsługuje %s. Spróbuj pobrać załącznik.</string>
     <string name="manage_labels">Zarządzaj etykietami</string>
@@ -207,7 +207,7 @@
         <item quantity="many">Nie masz klucza prywatnego aby odszyfrować %d e-maili.</item>
         <item quantity="other">Nie masz klucza prywatnego aby odszyfrować %d e-maili.</item>
     </plurals>
-    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare nie ma wymaganych uprawnień aby dodać ten załącznik.</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Post nie ma wymaganych uprawnień aby dodać ten załącznik.</string>
     <plurals name="could_not_decrypt_x_emails">
         <item quantity="one">Nie można odszyfrować %d e-maila</item>
         <item quantity="few">Nie można odszyfrować %d e-maili</item>

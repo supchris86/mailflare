@@ -129,4 +129,11 @@ public abstract class PushSubscriptionDao {
                 },
                 MoreExecutors.directExecutor());
     }
+
+    // Post: true once the server has confirmed a push subscription for these credentials
+    // (PushVerification received), so the always-on connection isn't needed for them.
+    @Query(
+            "SELECT COUNT(*) > 0 FROM push_subscription WHERE credentialsId=:credentialsId AND"
+                    + " pushSubscriptionId IS NOT NULL AND verificationCode IS NOT NULL")
+    public abstract boolean hasVerifiedPush(Long credentialsId);
 }
