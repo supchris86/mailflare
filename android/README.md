@@ -48,7 +48,7 @@ cd android
 ./gradlew :app:bundleRelease          # app/build/outputs/bundle/release/app-release.aab (for Play)
 ```
 
-Versions: Android Gradle Plugin 9.5.3, Gradle 9.9.4, Kotlin 2.5.0, Compose BOM 2026.12.00, Material 3 1.5.0. `minSdk` 26 (Android 8), `targetSdk` 37 (Android 17). Application id `com.williamsfyi.post` (debug builds add `.debug`).
+Versions: Android Gradle Plugin 9.5.3, Gradle 9.9.4, Kotlin 2.5.0, Compose BOM 2026.12.00, Material 3 1.5.0. `minSdk` 26 (Android 8), `targetSdk` 37 (Android 17). Application id `com.post.email` (debug builds add `.debug`).
 
 ### Tests
 

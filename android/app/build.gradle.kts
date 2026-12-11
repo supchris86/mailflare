@@ -21,7 +21,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.williamsfyi.post"
+        applicationId = "com.post.email"
         minSdk = 26
         targetSdk = 37
         versionCode = 1
