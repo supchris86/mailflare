@@ -78,9 +78,21 @@ function embedEarthSite(worker) {
   return worker.slice(0, lineEnd + 1) + "const EARTH_SITE = " + JSON.stringify(files) + ";\n" + worker.slice(b);
 }
 
+// Post's privacy policy (williamsfyi.com/post/privacy), from site/post-privacy.html.
+function embedPostPrivacy(worker) {
+  const html = readFileSync(join(root, "site", "post-privacy.html"), "utf8");
+  const start = "// <post-privacy>", end = "// </post-privacy>";
+  const a = worker.indexOf(start), b = worker.indexOf(end);
+  if (a < 0 || b < a) throw new Error("post-privacy markers not found in WORKER.js");
+  const lineEnd = worker.indexOf("\n", a);
+  console.log("Embedded Post's privacy policy (" + html.length + " chars) into WORKER.js");
+  return worker.slice(0, lineEnd + 1) + "const POST_PRIVACY_HTML = " + JSON.stringify(html) + ";\n" + worker.slice(b);
+}
+
 let worker = readFileSync(workerPath, "utf8");
 worker = embedAppIcons(worker);
 worker = embedEarthSite(worker);
+worker = embedPostPrivacy(worker);
 worker = embedContactsAddon(worker);
 worker = embed(worker, "tasks-notes.html", "tasks-notes-icons", "tasks-notes-html", "TASKS_NOTES_HTML", "TASKS_NOTES_ICONS");
 worker = embed(worker, "clock.html", "clock-icons", "clock-html", "CLOCK_HTML", "CLOCK_ICONS");

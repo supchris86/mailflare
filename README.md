@@ -81,6 +81,7 @@ is never sent; otherwise it goes out after the 15 seconds. Everyone else keeps i
 | `/earth/callback` | mail.williamsfyi.com | GET | Google's redirect; signed state + this browser's one-time cookie + PKCE |
 | `/earth-api/token` | actions.williamsfyi.com | GET | Per-person Earth token (from `PINS_SECRET`); returns a short-lived, read-only Google access token |
 | `/`, `/privacy`, `/terms` | earth.williamsfyi.com | GET | Public: Earth's home page, privacy policy and terms (Google's consent screen links here). Sources in `worker/earth-site/`, embedded by `node tools/build-tasks-notes.mjs` |
+| `/post/privacy` | williamsfyi.com | GET | Public: the privacy policy for Post, the Android app (Google Play links here). Only this path is routed to the Worker. Source `site/post-privacy.html`, embedded by `node tools/build-tasks-notes.mjs` |
 
 **Earth (Pebble).** Each person connects their own Google account at `mail.williamsfyi.com/earth`. The refresh token
 stays in their `EarthStore` Durable Object (binding `EARTH`), AES-GCM encrypted with a key derived from

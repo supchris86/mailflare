@@ -118,6 +118,8 @@ fun SignInScreen(onSignedIn: (Long) -> Unit, onCancel: (() -> Unit)? = null, vm:
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
+                val uri = androidx.compose.ui.platform.LocalUriHandler.current
+                TextButton(onClick = { uri.openUri(com.williamsfyi.post.settings.PRIVACY_POLICY_URL) }) { Text("Privacy policy") }
             }
         }
     }

@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy · Post</title>
+<meta name="description" content="How Post, the email app for Android, handles your data.">
+<meta name="theme-color" content="#fff8f5" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1a1110" media="(prefers-color-scheme: dark)">
+<meta name="referrer" content="no-referrer">
+<style>
+  :root {
+    --bg: #fff8f5; --card: #ffffff; --ink: #231917; --sub: #5f4a44; --line: #ecdcd6;
+    --brand: #c4451a; --brand2: #f5813b; --ok: #1f7a3d; --no: #b3261e; --chip: #fde3d8;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #1a1110; --card: #251a18; --ink: #f1dfda; --sub: #c4aaa2; --line: #3a2b28;
+      --brand: #ffb59a; --brand2: #f5813b; --ok: #7bd894; --no: #ffb4ab; --chip: #3f2a22; }
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; color: var(--ink); font: 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: var(--brand); text-underline-offset: 3px; }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 0 22px; }
+  header { display: flex; align-items: center; gap: 14px; padding: 28px 0 8px; }
+  .logo { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;
+    background: linear-gradient(160deg, var(--brand2), #b3330c); box-shadow: 0 6px 18px #b3330c40; }
+  .logo svg { width: 30px; height: 30px; }
+  .name { font-weight: 800; font-size: 24px; letter-spacing: -.01em; line-height: 1; }
+  .name small { display: block; font-weight: 500; font-size: 14px; color: var(--sub); margin-top: 4px; letter-spacing: 0; }
+  h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.08; letter-spacing: -.02em; margin: 34px 0 12px; }
+  .lede { font-size: 19px; color: var(--sub); margin: 0 0 10px; }
+  .updated { display: inline-block; font-size: 14px; font-weight: 600; color: var(--brand); background: var(--chip);
+    border-radius: 999px; padding: 4px 12px; margin: 6px 0 26px; }
+  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 18px; }
+  @media (max-width: 620px) { .summary { grid-template-columns: 1fr; } }
+  .box { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; }
+  .box h3 { margin: 0 0 8px; font-size: 16px; }
+  .box ul { margin: 0; padding: 0; list-style: none; }
+  .box li { padding-left: 26px; position: relative; margin: 6px 0; font-size: 15.5px; line-height: 1.5; }
+  .box li::before { position: absolute; left: 0; top: 0; font-weight: 800; }
+  .yes li::before { content: "\2713"; color: var(--ok); }
+  .no li::before { content: "\2715"; color: var(--no); }
+  h2 { font-size: 23px; letter-spacing: -.01em; margin: 40px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); }
+  p, li { color: var(--ink); }
+  .muted { color: var(--sub); }
+  table { width: 100%; border-collapse: collapse; font-size: 15.5px; margin: 8px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--sub); }
+  footer { margin: 48px 0 40px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--sub); }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="logo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round">
+      <rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M3.5 6.5l8.5 6.5 8.5-6.5"/>
+    </svg>
+  </div>
+  <div class="name">Post<small>Email for Android</small></div>
+</header>
+
+<main>
+<h1>Privacy Policy</h1>
+<p class="lede">Post is an email app. It connects your phone straight to the mail server you sign in to. The developer runs no server for the app and never sees your mail, your contacts or your password.</p>
+<span class="updated">Effective December 11, 2026</span>
+
+<div class="summary">
+  <div class="box yes">
+    <h3>What Post does</h3>
+    <ul>
+      <li>Talks only to the mail server you choose, over an encrypted (HTTPS) connection</li>
+      <li>Keeps a copy of your mail on your phone so you can read it offline</li>
+      <li>Deletes everything for an account when you sign out</li>
+    </ul>
+  </div>
+  <div class="box no">
+    <h3>What Post never does</h3>
+    <ul>
+      <li>Send your data to the developer or any company</li>
+      <li>Show ads, use analytics, crash reporting or tracking</li>
+      <li>Sell, share or use your data to train AI</li>
+    </ul>
+  </div>
+</div>
+
+<h2>Who this applies to</h2>
+<p>This policy covers the Post app for Android (package <code>com.post.email</code>), published on Google Play by Chris Williams ("we"). Post is a client for JMAP mail servers, including Mailflare servers. Your mail is held by whoever runs the mail server you sign in to, under that provider's own privacy policy.</p>
+
+<h2>Data Post handles</h2>
+<table>
+  <tr><th>Data</th><th>Why</th><th>Where it goes</th></tr>
+  <tr><td>Email address, password and two-step code</td><td>To sign you in</td><td>Sent only to your mail server. For Mailflare servers, Post swaps them for a device key and does not keep your password. For other servers, the password or access token you enter is stored on your phone so Post can stay signed in.</td></tr>
+  <tr><td>Email messages, attachments, folders and labels</td><td>To show, search, send and organize your mail</td><td>Downloaded from and sent to your mail server. A copy is stored on your phone.</td></tr>
+  <tr><td>Names and email addresses of people you write to</td><td>To fill in addresses as you type</td><td>Read from your mail on your server. A copy is stored on your phone.</td></tr>
+  <tr><td>Files you attach</td><td>To send them with an email</td><td>Read only when you pick them, then sent to your mail server.</td></tr>
+  <tr><td>App settings (theme, notifications, signatures, swipe actions)</td><td>To remember your choices</td><td>Stored on your phone. Signatures and vacation replies you set are saved on your mail server.</td></tr>
+</table>
+<p class="muted">Post does not collect your location, phone contacts, photos, device identifiers, advertising ID or usage statistics.</p>
+
+<h2>Notifications</h2>
+<p>To tell you about new mail instantly, Post keeps a connection open from your phone to your own mail server. Nothing passes through the developer or a third party. Android shows a quiet ongoing notification while this connection is on, and you can switch it off per account in Settings → Notifications.</p>
+<p>If your mail server supports JMAP push instead, Post can register a push address with it. Those messages travel from your server through Google's push service (Firebase Cloud Messaging) or a UnifiedPush app you choose. They are encrypted end to end and carry no email content.</p>
+
+<h2>Images in email</h2>
+<p>Pictures stored on the web are blocked until you choose to show them, because loading them can tell a sender when you opened their email and roughly where you are. You can allow images for senders you trust.</p>
+
+<h2>Sharing</h2>
+<p>We do not sell, rent or share any data. The only parties that ever receive your data are the ones you choose: your mail server, the people you email, and (for push) the push service described above. We do not use your data for advertising or to train artificial intelligence.</p>
+
+<h2>Security</h2>
+<p>Post connects to mail servers only over HTTPS. Stored mail and sign-in details stay in Post's private app storage, which other apps cannot read. Android's backup is turned off for this data.</p>
+
+<h2>Keeping and deleting your data</h2>
+<p>Data stays on your phone until you sign out of an account or uninstall Post. Signing out deletes that account's mail, settings and sign-in details from your phone, and for Mailflare servers also cancels the app's device key. Uninstalling deletes everything Post stored. To delete mail from your server, delete it in Post or ask your mail provider. Because we hold no data about you, there is nothing for us to delete on our side.</p>
+
+<h2>Children</h2>
+<p>Post is not directed at children under 13 and we do not knowingly collect data from them.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the new version will be posted on this page with a new effective date. Changes that affect how your data is handled will also be noted in the app's release notes.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy or Post: open an issue at <a href="https://github.com/supchris86/mailflare/issues">github.com/supchris86/mailflare/issues</a>.</p>
+</main>
+
+<footer>Post · <a href="https://williamsfyi.com/">williamsfyi.com</a></footer>
+</div>
+</body>
+</html>

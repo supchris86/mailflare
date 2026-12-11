@@ -279,6 +279,7 @@ fun AboutScreen(onBack: () -> Unit) {
             Text("An email app for Mailflare and any other JMAP mail server.")
             Text("Built on Ltt.rs by Daniel Gultsch (Apache License 2.0), whose database, sync and push code this app uses, and the jmap-mua library. Features inspired by Twake Mail by LINAGORA.", style = MaterialTheme.typography.bodyMedium)
             Text("This app is free software under the GNU General Public License v3.", style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { uri.openUri(PRIVACY_POLICY_URL) }) { Text("Privacy policy") }
             TextButton(onClick = { uri.openUri("https://codeberg.org/iNPUTmice/lttrs-android") }) { Text("Ltt.rs source code") }
             TextButton(onClick = { uri.openUri("https://www.apache.org/licenses/LICENSE-2.0") }) { Text("Apache License 2.0") }
             TextButton(onClick = { uri.openUri("https://www.gnu.org/licenses/gpl-3.0.html") }) { Text("GNU GPL v3") }
@@ -286,3 +287,6 @@ fun AboutScreen(onBack: () -> Unit) {
         }
     }
 }
+
+/** Post's privacy policy, also linked from the Play Store listing. */
+const val PRIVACY_POLICY_URL = "https://williamsfyi.com/post/privacy"

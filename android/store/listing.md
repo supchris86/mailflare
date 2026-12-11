@@ -37,7 +37,7 @@ Open source under the GNU GPL v3. Built on Ltt.rs by Daniel Gultsch; notificatio
 
 **Category:** Communication · **Tags:** Email
 **Contact email:** (your support address)
-**Privacy policy URL:** https://github.com/supchris86/mailflare/blob/main/android/PRIVACY.md
+**Privacy policy URL:** https://williamsfyi.com/post/privacy
 
 ## Graphics (in this folder)
 

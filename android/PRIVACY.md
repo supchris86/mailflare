@@ -1,5 +1,7 @@
 # Post — Privacy policy
 
+The published policy is at https://williamsfyi.com/post/privacy (source: `site/post-privacy.html`). This file is a short summary.
+
 *Last updated: December 11, 2026*
 
 Post is an email app. It connects your phone directly to the mail server you sign in to (a Mailflare server, or any other JMAP mail server).
