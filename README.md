@@ -24,6 +24,7 @@ the Worker will not serve mail until they are done.
 | `vps/` | Caddy and ntfy config templates for the VPS |
 | `pebble/tasks-notes/` | Tasks & Notes for Pebble: the watch app and its phone sync through Mailflare Drive |
 | `pebble/clock/` | Clock for Pebble: the watch app and its phone sync with the person's ClockStore |
+| `android/` | Mailflare for Android: a native JMAP email app (Material 3 Expressive) for Mailflare and any JMAP server, built on Ltt.rs; Play Store assets in `android/store/`. See `android/README.md` |
 | `tools/` | Secret generator, Pebble token maker, pre-commit secret scanner |
 | `SECURITY.md` | Security model, setup checklist, rotation |
 | `docs/cloudflare-setup.md` | Record of the live Cloudflare setup, what is verified, quick tests, backups |
@@ -327,6 +328,12 @@ Drive API with your session.
 Thumbnails are made once in the browser and kept in its cache, so Drive serves each photo in full only when you open
 it. The icon is original artwork in `worker/photos-icons/` (`icon.svg` is the source). The page source is
 `worker/photos.html`; `tools/build-tasks-notes.mjs` embeds it and the icons into `WORKER.js`.
+
+## Android app
+
+`android/` is a native Android email app for Google Play: Jetpack Compose and Material 3 Expressive screens on top of Ltt.rs's JMAP data layer, with Twake Mail-style extras (signatures, vacation responder, folders, safe HTML). It signs in to Mailflare with the password and 2-step code through `/api/auth/device`, which gives it a revocable device key, and works with any other JMAP server too. Details, building and releasing: `android/README.md`.
+
+One server-side improvement helps it and every other JMAP client: set `APP_URL=https://mail.williamsfyi.com` in Mailflare's environment, so its JMAP session stops announcing `https://0.0.0.0:3000/…` (the app works around this itself).
 
 ## Clock
 

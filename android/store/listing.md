@@ -1,0 +1,66 @@
+# Google Play listing — Mailflare
+
+**App name** (30 max): Mailflare – JMAP Email
+
+**Short description** (80 max):
+Fast, private email for Mailflare and any JMAP mail server. Your mail, your server.
+
+**Full description:**
+
+Mailflare is a modern email app for people who run their own mail, or use a provider that speaks JMAP, the fast open standard for email.
+
+Sign in with your email and password. For Mailflare servers, 2-step verification is built in, and the app gets its own key that you can see and revoke from Mailflare's Settings → Devices. It also works with Fastmail, Stalwart, Cyrus, Apache James and other JMAP servers.
+
+What you get
+• A clean, colourful inbox in Material 3 Expressive, with dynamic colour and dark theme
+• Conversations grouped together, stars, unread counts and folders
+• Swipe to archive or delete, with Undo, and swipe actions you choose
+• Search across your mail
+• Compose, reply, reply all and forward, with attachments, drafts and Undo send
+• Contact suggestions as you type
+• Rich HTML email shown safely: no scripts, and images from the web stay hidden until you allow them (per message or per sender)
+• Notifications with Archive, Delete and Mark read buttons
+• Several accounts, switch from the menu
+• Signatures and the name people see, per address
+• Vacation auto-reply (on servers that support it)
+• Create, rename and delete folders
+• Works offline: read cached mail, and changes you make sync when you're back online
+• Share files and links into a new email; opens mailto: links
+
+Private by design
+• No ads, no tracking, no analytics
+• The app talks only to your mail server. There is no Mailflare cloud in between
+• Your password is sent only to your server, once, and is never stored for Mailflare sign-ins
+
+Open source under the GNU GPL v3. Built on Ltt.rs by Daniel Gultsch.
+
+**Category:** Communication · **Tags:** Email
+**Contact email:** (your support address)
+**Privacy policy URL:** https://github.com/supchris86/mailflare/blob/main/android/PRIVACY.md
+
+## Graphics (in this folder)
+
+| Asset | File |
+| --- | --- |
+| App icon, 512×512 | `icon-512.png` |
+| Feature graphic, 1024×500 | `feature-graphic-1024x500.png` |
+| Phone screenshots, 1080×1920 | `screenshots/1-inbox.png` … `7-inbox-dark.png` |
+
+## Data safety answers
+
+| Question | Answer |
+| --- | --- |
+| Does the app collect or share user data? | Collects: Emails and email account (needed for the app to work). Shared: no. |
+| Is data encrypted in transit? | Yes (HTTPS only). |
+| Can users ask for data to be deleted? | Yes: signing out deletes it from the phone; mail lives on the user's own server. |
+| Data types | Personal info → Email address; Messages → Emails. Purpose: App functionality. Not sold, not used for ads. |
+
+The data goes only between the phone and the user's own mail server. Google counts that as "collected" because the app handles it, but no developer server receives it.
+
+## Content rating
+
+Questionnaire: an email client; users can exchange content with others ("Users can interact"). No other flags.
+
+## Target audience
+
+18+ (general audience; not designed for children).

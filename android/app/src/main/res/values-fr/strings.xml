@@ -1,0 +1,204 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="search_hint">Chercher dans les courriels</string>
+    <string name="could_not_store_account_credentials">Impossible de stocker les identifiants du compte</string>
+    <string name="compose_cc">CC</string>
+    <string name="draft">Brouillon</string>
+    <string name="select_sender">Sélectionner un expéditeur.</string>
+    <string name="the_address_x_is_invalid">Quelque chose ne va pas avec l’adresse &lt;%s&gt;</string>
+    <string name="add_at_least_one_recipient">Ajoutez un destinataire.</string>
+    <string name="ok">OK</string>
+    <string name="compose_from">De</string>
+    <string name="compose_subject">Sujet</string>
+    <string name="compose_compose_email">Rédiger un courriel</string>
+    <string name="compose_to">À</string>
+    <string name="schedule_send">Planifier l’envoi</string>
+    <string name="discard">Abandonner</string>
+    <string name="send">Envoyer</string>
+    <string name="attach_file">Joindre un fichier</string>
+    <string name="compose">Rédiger</string>
+    <string name="unable_to_fetch_session">Impossible de récupérer la session : %s</string>
+    <string name="no_network_connection">Connectez-vous à Internet</string>
+    <string name="unknown_host">Impossible de résoudre %s</string>
+    <string name="unable_to_verify_service_identity">Impossible de vérifier l’identité</string>
+    <string name="unable_to_establish_secure_connection">Impossible d’établir une connexion sécurisée</string>
+    <string name="timeout_reached">Délai de connexion au service de courriel expiré</string>
+    <string name="unable_to_connect">Impossible de se connecter au service de courriel</string>
+    <string name="invalid_session_resource">Il n’y a aucun service de courriel valide à cette adresse</string>
+    <string name="endpoint_not_found">Aucun service de courriel à cette adresse</string>
+    <string name="enter_a_secure_url">Entrez une URL sécurisée</string>
+    <string name="enter_a_valid_url">Entrez une URL de connexion valide</string>
+    <string name="enter_your_connection_url">Entrez votre URL de connexion</string>
+    <string name="information_required">Infos requises</string>
+    <string name="wrong_password">Mot de passe erroné. Veuillez réessayer.</string>
+    <string name="enter_a_password">Entrez un mot de passe</string>
+    <string name="enter_your_password">Entrez votre mot de passe</string>
+    <string name="welcome">Bienvenue</string>
+    <string name="enter_a_valid_email_address">Entrez une adresse courriel valide</string>
+    <string name="enter_an_email_address">Entrez une adresse courriel</string>
+    <string name="next">Suivant</string>
+    <string name="sign_in_instruction">avec votre adresse courriel.</string>
+    <string name="email_address">Adresse courriel</string>
+    <string name="sign_in">Se connecter</string>
+    <string name="deleted">Supprimé</string>
+    <plurals name="n_deleted">
+        <item quantity="one">%d supprimé</item>
+        <item quantity="many">%d supprimés</item>
+    </plurals>
+    <string name="undo">Annuler</string>
+    <plurals name="n_archived">
+        <item quantity="one">%d archivé</item>
+        <item quantity="many">%d archivés</item>
+    </plurals>
+    <plurals name="n_removed_from_x">
+        <item quantity="one">%d enlevé de %s</item>
+        <item quantity="many">%d enlevés de %s</item>
+    </plurals>
+    <string name="mark_not_important">Marquer comme non important</string>
+    <string name="remove_label">Enlever l’étiquette</string>
+    <string name="remove_label_x">Enlever l’étiquette %s</string>
+    <plurals name="n_moved_to_inbox">
+        <item quantity="one">%d déplacé vers la boîte de réception</item>
+        <item quantity="many">%d déplacés vers la boîte de réception</item>
+    </plurals>
+    <string name="move_to_inbox">Déplacer vers la boîte de réception</string>
+    <string name="to_x">à %s</string>
+    <string name="search">Chercher</string>
+    <string name="add_flag">Marquer</string>
+    <string name="remove_flag">Enlever le marqueur</string>
+    <string name="mark_important">Marquer comme important</string>
+    <string name="delete">Supprimer</string>
+    <string name="mark_read">Marquer comme lu</string>
+    <string name="mark_unread">Marquer comme non lu</string>
+    <string name="archive">Archiver</string>
+    <string name="apply_changes">Appliquer les changements</string>
+    <string name="label_as">Étiqueter comme</string>
+    <string name="change_labels">Changer les étiquettes</string>
+    <string name="cancel">Annuler</string>
+    <string name="confirm">Confirmer</string>
+    <string name="assign_role_detailed_explanation">Mailflare a besoin d’une étiquette (boîte aux lettres) avec le rôle de %1$s pour fonctionner correctement. Si vous ne souhaitez pas utiliser l’étiquette appelée %2$s à cette fin, vous pouvez appuyer sur Annuler et utiliser votre ordinateur ou votre client Web pour créer une étiquette différente avec le rôle %1$s.</string>
+    <string name="assign_role_question">Vous avez déjà une étiquette appelée %1$s. Souhaitez-vous lui assigner le rôle de %2$s \?</string>
+    <string name="reassign_role_question">Vous avez déjà une étiquette appelée %1$s avec le rôle de %2$s. Souhaitez-vous lui réassigner le rôle de %3$s \?</string>
+    <string name="assign_role">Assigner le rôle</string>
+    <string name="reassign_role">Réassigner le rôle</string>
+    <string name="enter_a_label_name">Saisissez un nouveau nom d’étiquette</string>
+    <string name="create">Créer</string>
+    <string name="new_label">Nouvelle étiquette</string>
+    <string name="reserved_mailbox_name">Choisissez un nom qui n’est pas réservé.</string>
+    <string name="no_name_specified">Aucun nom spécifié. Réessayez.</string>
+    <string name="add_another_account">Ajouter un autre compte</string>
+    <string name="manage_accounts">Gérer les comptes</string>
+    <string name="role_name_flagged">Favoris</string>
+    <string name="session_resource_help_dialog_message">Mailflare utilise un protocole JMAP relativement nouveau pour synchroniser les courriels, mais il se peut que votre fournisseur de messagerie ne le prenne pas encore en charge.
+\n
+\nContactez votre fournisseur et renseignez-vous sur JMAP et l’URL de connexion JMAP.
+\n
+\nSur un serveur correctement configuré, Mailflare découvrira automatiquement l’URL de connexion.</string>
+    <string name="session_resource_help_dialog_title">Qu’est-ce qu’une URL de connexion \?</string>
+    <string name="role_name_subscribed">Abonnements</string>
+    <string name="role_name_junk">Indésirables</string>
+    <string name="role_name_trash">Corbeille</string>
+    <string name="role_name_important">Important</string>
+    <string name="role_name_drafts">Brouillons</string>
+    <string name="role_name_archive">Archives</string>
+    <string name="role_name_all">Tous les courriels</string>
+    <string name="role_name_sent">Envoyés</string>
+    <string name="role_name_inbox">Boîte de réception</string>
+    <string name="foreground_service">Service de premier plan</string>
+    <string name="foreground_service_notification_text">Mailflare continue de fonctionner pour notifier l’arrivée d’un courriel</string>
+    <plurals name="x_new_emails">
+        <item quantity="one">%d nouveau courriel</item>
+        <item quantity="many">%d nouveaux courriels</item>
+    </plurals>
+    <string name="notification_channel_name_email">Courriel</string>
+    <string name="accounts">Comptes</string>
+    <string name="view_emails">Afficher les courriels</string>
+    <string name="remove_account_dialog_message">La retrait de ce compte supprime tous ses messages et autres données associées sur l’appareil.</string>
+    <string name="remove_account_dialog_title">Retirer le compte \?</string>
+    <string name="end_to_end_encryption">Chiffrement de bout en bout</string>
+    <string name="vacation_response">Réponse d’absence</string>
+    <string name="manage_labels">Gérer les étiquettes</string>
+    <string name="identities">Identités</string>
+    <string name="remove_account">Retirer le compte</string>
+    <string name="account">Compte</string>
+    <string name="no_application_to_open_x">Aucune application n’a pu afficher %s. Essayez plutôt de télécharger la pièce jointe.</string>
+    <string name="attachments">Pièces jointes</string>
+    <plurals name="x_emails_will_permanently_deleted">
+        <item quantity="one">%d courriel sera définitivement supprimé.</item>
+        <item quantity="many">%d courriels seront définitivement supprimés.</item>
+    </plurals>
+    <plurals name="x_emails_in_trash">
+        <item quantity="one">Il y a actuellement %d courriel dans la corbeille.</item>
+        <item quantity="many">Il y a actuellement %d courriels dans la corbeille.</item>
+    </plurals>
+    <string name="empty">Vide</string>
+    <string name="empty_trash_dialog_title">Vider la corbeille \?</string>
+    <string name="empty_trash">Vider la corbeille</string>
+    <string name="combined_size_of_attachments_exceeds_the_limit_of_x">La taille combinée de toutes les pièces jointes dépasse la limite de %s</string>
+    <string name="attachment_is_not_cached">La pièce jointe n’est pas mise en cache</string>
+    <string name="upload_complete">Téléversement terminé</string>
+    <string name="the_file_exceeds_the_limit_of_x">Le fichier dépasse la limite de %s</string>
+    <string name="download_complete">Téléchargement terminé</string>
+    <string name="attachment_download_failed_status_code_x">Impossible de télécharger la pièce jointe. (code d’état HTTP %d)</string>
+    <string name="could_not_cache_attachment">Impossible de mettre en cache la pièce jointe</string>
+    <string name="encrypted">Chiffré</string>
+    <string name="transfer_secret_key">Transférer la clé secrète</string>
+    <string name="autocrypt_no_preference_description">À la demande. Vous et vos contacts pourrez activer explicitement le chiffrement pour les courriels individuels.</string>
+    <string name="autocrypt_mutual_description">Vous souhaitez recevoir des courriels chiffrés. Le chiffrement de bout en bout sera utilisé par défaut pour tous les contacts qui souhaitent également recevoir des courriels chiffrés.</string>
+    <string name="could_not_configure_autocrypt">Impossible de configurer Autocrypt</string>
+    <string name="encryption_provider_can_not_create_secret_key">Le fournisseur de chiffrement de cet appareil est incapable de créer votre clé secrète.</string>
+    <string name="send_as_cleartext">Envoyer en clair</string>
+    <string name="encryption_is_not_available_for_those_recipients">L’option d’envoi d’un courriel chiffré n’est pas disponible pour ces destinataires.</string>
+    <string name="encrypted_email">(courriel chiffré)</string>
+    <string name="no_body">(pas de corps)</string>
+    <string name="no_subject">(sans objet)</string>
+    <string name="autocrypt_export_explained_hint_one">Pour transférer votre clé secrète à un autre appareil, Mailflare crée un message de configuration. Il contient votre clé secrète protégée par un code de configuration.</string>
+    <string name="autocrypt_export_explained_hint_four">Vous devrez utiliser ce code de configuration sur votre autre appareil pour importer votre clé secrète. Conservez ce code de configuration dans un endroit sûr.</string>
+    <string name="could_not_store_setup_message">Impossible de stocker le message de configuration</string>
+    <string name="done">Terminé</string>
+    <string name="view_email">Voir le courriel</string>
+    <string name="import_secret_key">Importer la clé secrète</string>
+    <string name="skip">Ignorer</string>
+    <string name="autocrypt_export_explained_hint_done">Le message de configuration a été créé. Vous pouvez maintenant lancer le processus d’importation sur votre autre appareil.</string>
+    <string name="wrong_setup_code">Code de configuration erroné. Réessayez !</string>
+    <string name="import_private_key_help_dialog_title">Message de configuration d’Autocrypt détecté</string>
+    <string name="show_account_selector">Afficher le sélecteur de compte</string>
+    <string name="hide_account_selector">Masquer le sélecteur de compte</string>
+    <string name="reply_all">Répondre à tous</string>
+    <string name="forward_email">Transférer le courriel</string>
+    <string name="edit_draft">Modifier le brouillon</string>
+    <string name="download_attachment">Télécharger la pièce jointe</string>
+    <string name="more_options">Plus d’options</string>
+    <string name="show_helper_dialog">Afficher le dialogue d’aide</string>
+    <string name="reply">Répondre</string>
+    <string name="remove_attachment">Retirer la pièce jointe</string>
+    <plurals name="could_not_decrypt_x_emails">
+        <item quantity="one">Impossible de déchiffrer %d courriel</item>
+        <item quantity="many">Impossible de déchiffrer %d courriels</item>
+    </plurals>
+    <plurals name="could_not_download_x_encrypted_emails">
+        <item quantity="one">Impossible de télécharger %d courriel chiffré</item>
+        <item quantity="many">Impossible de télécharger %d courriels chiffrés</item>
+    </plurals>
+    <string name="could_not_determine_metadata_of_attachment">Impossible de déterminer le type, la taille et le nom de la pièce jointe que vous essayez d’ajouter.</string>
+    <string name="autocrypt_export_explained_hint_three">Dans l’étape suivante, Mailflare créera un code de configuration sécurisé. Vous devrez écrire ce code et le conserver dans un endroit sûr.</string>
+    <string name="cleartext">Texte en clair</string>
+    <string name="autocrypt_enable_description">Activez la prise en charge du chiffrement de bout en bout. Votre clé publique sera jointe aux courriels sortants. Ceci permet à vos contacts de vous envoyer des courriels chiffrés.</string>
+    <string name="autocrypt_encryption_preference">Préférence de chiffrement</string>
+    <string name="enter_your_setup_code">Saisissez le code de configuration pour importer votre clé secrète ou passez cette étape si vous souhaitez que Mailflare génère une nouvelle clé secrète sur cet appareil.</string>
+    <string name="autocrypt_export_explained_hint_two">Le message de configuration est un courriel ordinaire étiqueté comme Envoyé. D’autres applications pourront le récupérer à partir de là et importer votre clé secrète.</string>
+    <string name="encryption_options">Options de chiffrement</string>
+    <string name="import_private_key_help_dialog_message">Mailflare a détecté un message de configuration d’Autocrypt créé par l’une des autres applications que vous utilisez. En important la clé secrète de ce message, vous pouvez commencer à utiliser Autocrypt ici dans Mailflare aussi !
+\n
+\nVeuillez entrer votre code d’installation.
+\n
+\nSi vous ne vous souvenez pas de votre code d’installation, vous pouvez sauter cette étape et Mailflare va générer une nouvelle clé secrète sur cet appareil.</string>
+    <string name="lttrs_lacks_permissions_to_add_attachment">Mailflare n’a pas les autorisations nécessaires pour ajouter cette pièce jointe.</string>
+    <plurals name="incorrect_secret_key">
+        <item quantity="one">Vous n’avez pas la bonne clé secrète pour déchiffrer %d courriel.</item>
+        <item quantity="many">Vous n’avez pas la bonne clé secrète pour déchiffrer %d courriels.</item>
+    </plurals>
+    <string name="decrypt_email">Déchiffrer le courriel</string>
+    <string name="attachment_download_failed">Impossible de télécharger la pièce jointe</string>
+    <string name="email_not_cached">Le courriel contenant cette pièce jointe n’est pas mis en cache.</string>
+</resources>

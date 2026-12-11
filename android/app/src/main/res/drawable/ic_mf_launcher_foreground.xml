@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mailflare launcher mark, centred in the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="30" android:translateY="29" android:scaleX="2" android:scaleY="2">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M3,7.5C3,6.67 3.67,6 4.5,6H8.2C8.1,6.4 8.05,6.8 8.05,7.2C8.05,8.1 8.3,8.95 8.75,9.7L12,11.75L19.5,7.1V7.5V17.5C19.5,18.33 18.83,19 18,19H4.5C3.67,19 3,18.33 3,17.5V7.5ZM4.5,8.2V17.5H18V9.25L12,13L4.5,8.2Z"/>
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M12.2,1.5C12.2,1.5 15.6,3.9 15.6,7C15.6,8.9 14.1,10.3 12.3,10.3C10.5,10.3 9.2,8.95 9.2,7.25C9.2,5.9 9.95,4.85 10.75,4.15C10.7,5.3 11.3,6.1 12.05,6.1C12.85,6.1 13.2,5.4 13.05,4.5C12.9,3.4 12.2,1.5 12.2,1.5Z"/>
+    </group>
+</vector>

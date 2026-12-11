@@ -1,0 +1,32 @@
+# Mailflare for Android — Privacy policy
+
+*Last updated: December 11, 2026*
+
+Mailflare is an email app. It connects your phone directly to the mail server you sign in to (a Mailflare server, or any other JMAP mail server).
+
+## What the app handles
+
+- **Your email address and password** — sent only to the server you sign in to. For Mailflare servers the app exchanges them for a device key and does not keep your password. For other servers, the password or API token you enter is stored on your phone so the app can stay signed in.
+- **Your email** — messages, attachments, folders and contacts are downloaded from your server and kept on your phone so you can read them offline.
+
+## What the app does not do
+
+- No ads, analytics, crash reporting or tracking of any kind.
+- No developer server: nothing about you or your mail is sent to the app's developer or any third party.
+- No selling or sharing of data.
+
+## Notifications
+
+When your server supports JMAP push, the app registers a push address so new mail arrives instantly. Push messages go from your server through Google's push service (or a UnifiedPush distributor you choose) and are encrypted end to end; they contain no message content.
+
+## Images in email
+
+Images hosted on the web are blocked until you choose to show them, because loading them can tell a sender that you opened their email.
+
+## Deleting your data
+
+Sign out of an account in Settings to delete its mail and credentials from your phone. For Mailflare servers, signing out also revokes the app's device key. Uninstalling the app deletes everything it stored. Your mail itself lives on your server.
+
+## Contact
+
+Questions: open an issue at https://github.com/supchris86/mailflare/issues

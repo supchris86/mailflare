@@ -1,0 +1,325 @@
+package com.williamsfyi.mailflare.thread
+
+import android.app.Application
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.outlined.Reply
+import androidx.compose.material.icons.automirrored.outlined.ReplyAll
+import androidx.compose.material.icons.automirrored.outlined.Forward
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.MarkEmailUnread
+import androidx.compose.material.icons.outlined.StarOutline
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalFloatingToolbar
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LoadingIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.livedata.observeAsState
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.williamsfyi.mailflare.data.AppPrefs
+import com.williamsfyi.mailflare.data.HtmlBody
+import com.williamsfyi.mailflare.data.JmapExtras
+import com.williamsfyi.mailflare.data.RemoteImages
+import com.williamsfyi.mailflare.data.Settings
+import com.williamsfyi.mailflare.data.collectAsPagedState
+import com.williamsfyi.mailflare.ui.Avatar
+import com.williamsfyi.mailflare.ui.longDate
+import com.williamsfyi.mailflare.ui.roleName
+import com.williamsfyi.mailflare.ui.shortDate
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import rs.ltt.android.entity.EmailWithBodies
+import rs.ltt.android.entity.From
+import rs.ltt.android.ui.ComposeAction
+import rs.ltt.android.ui.model.LttrsViewModel
+import rs.ltt.android.ui.model.ThreadViewModel
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ThreadScreen(
+    accountId: Long,
+    threadId: String,
+    label: String?,
+    settings: Settings,
+    onBack: () -> Unit,
+    onCompose: (ComposeAction, String) -> Unit,
+) {
+    val app = LocalContext.current.applicationContext as Application
+    val vm: ThreadViewModel = viewModel(key = "t-$accountId-$threadId", factory = ThreadViewModel.Factory(app, accountId, threadId, label))
+    val lttrs: LttrsViewModel = viewModel(key = "lttrs-$accountId", factory = LttrsViewModel.Factory(app, accountId))
+    val extras = remember(accountId) { JmapExtras(app, accountId) }
+    val emails = vm.emails.collectAsPagedState()
+    val subject by vm.subjectWithImportance.observeAsState()
+    val flagged by vm.flagged.observeAsState(false)
+    val labels by vm.labels.observeAsState(emptyList())
+    val menu by vm.menuConfiguration.observeAsState()
+    val seen by vm.seenEvent.observeAsState()
+    val viewIntent by vm.viewIntentEvent.observeAsState()
+    val downloadError by vm.downloadErrorEvent.observeAsState()
+    val expanded = remember(threadId) { mutableStateMapOf<String, Boolean>() }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
+    // Opening an unread conversation marks it read, and the unread messages start open.
+    LaunchedEffect(seen) {
+        val e = seen ?: return@LaunchedEffect
+        if (e.isConsumable) {
+            val s = e.consume()
+            if (s.isUnread) lttrs.markRead(listOf(threadId))
+            s.expandedPositions.forEach { expanded[it.emailId] = true }
+        }
+    }
+    LaunchedEffect(viewIntent) { viewIntent?.takeIf { it.isConsumable }?.consume()?.let { (context as? android.app.Activity)?.let(it::launch) } }
+    LaunchedEffect(downloadError) { downloadError?.takeIf { it.isConsumable }?.consume()?.let { snackbar.showSnackbar(it) } }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
+        topBar = {
+            TopAppBar(
+                title = {},
+                scrollBehavior = scroll,
+                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                actions = {
+                    val m = menu
+                    if (m?.archive == true) IconButton(onClick = { lttrs.archive(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.Archive, "Archive") }
+                    if (m?.moveToInbox == true) IconButton(onClick = { lttrs.moveToInbox(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.Inbox, "Move to Inbox") }
+                    if (m?.moveToTrash != false) IconButton(onClick = { lttrs.moveToTrash(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.Delete, "Delete") }
+                    IconButton(onClick = { lttrs.markUnread(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.MarkEmailUnread, "Mark unread") }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbar) },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 112.dp)) {
+                item(key = "subject") {
+                    Column(Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
+                        Row(verticalAlignment = Alignment.Top) {
+                            Text(
+                                subject?.subject?.ifBlank { null } ?: "(no subject)",
+                                style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f),
+                            )
+                            IconButton(onClick = { lttrs.toggleFlagged(threadId, !flagged) }) {
+                                Icon(if (flagged) Icons.Filled.Star else Icons.Outlined.StarOutline, if (flagged) "Starred" else "Star",
+                                    tint = if (flagged) Color(0xFFF4B400) else MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                        if (labels.isNotEmpty()) {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                labels.forEach { l -> SuggestionChip(onClick = {}, label = { Text(roleName(l.role, l.name)) }) }
+                            }
+                        }
+                    }
+                }
+                items(count = emails.size, key = { i -> emails.peek(i)?.id ?: "p$i" }) { i ->
+                    val email = emails[i]
+                    if (email == null) Box(Modifier.fillMaxWidth().height(72.dp))
+                    else {
+                        val last = i == emails.size - 1
+                        val open = expanded[email.id] ?: last
+                        EmailCard(
+                            email = email, open = open, extras = extras, settings = settings,
+                            onToggle = { expanded[email.id] = !open },
+                            onReply = { onCompose(ComposeAction.REPLY, email.id) },
+                            onReplyAll = { onCompose(ComposeAction.REPLY_ALL, email.id) },
+                            onForward = { onCompose(ComposeAction.FORWARD, email.id) },
+                            onEditDraft = { onCompose(ComposeAction.EDIT_DRAFT, email.id) },
+                            onAttachment = { a -> vm.open(email.id, a) },
+                            onTrustSender = { sender ->
+                                scope.launch { AppPrefs.get(app).update { it.copy(trustedSenders = it.trustedSenders + sender) } }
+                            },
+                        )
+                    }
+                }
+            }
+            // The expressive floating toolbar: reply, reply all and forward on the newest message.
+            val newest = emails.peek(emails.size - 1)
+            if (newest != null && !newest.isDraft) {
+                HorizontalFloatingToolbar(
+                    expanded = true,
+                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 16.dp),
+                ) {
+                    TextButton(onClick = { onCompose(ComposeAction.REPLY, newest.id) }) {
+                        Icon(Icons.AutoMirrored.Outlined.Reply, null); Spacer(Modifier.width(6.dp)); Text("Reply")
+                    }
+                    TextButton(onClick = { onCompose(ComposeAction.REPLY_ALL, newest.id) }) {
+                        Icon(Icons.AutoMirrored.Outlined.ReplyAll, null); Spacer(Modifier.width(6.dp)); Text("Reply all")
+                    }
+                    TextButton(onClick = { onCompose(ComposeAction.FORWARD, newest.id) }) {
+                        Icon(Icons.AutoMirrored.Outlined.Forward, null); Spacer(Modifier.width(6.dp)); Text("Forward")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EmailCard(
+    email: EmailWithBodies,
+    open: Boolean,
+    extras: JmapExtras,
+    settings: Settings,
+    onToggle: () -> Unit,
+    onReply: () -> Unit,
+    onReplyAll: () -> Unit,
+    onForward: () -> Unit,
+    onEditDraft: () -> Unit,
+    onAttachment: (rs.ltt.jmap.common.entity.Attachment) -> Unit,
+    onTrustSender: (String) -> Unit,
+) {
+    val from = email.firstFrom
+    val name = (from as? From.Named)?.name?.ifBlank { null } ?: (from as? From.Named)?.email ?: if (from is From.Draft) "Draft" else "(unknown)"
+    val address = (from as? From.Named)?.email
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = if (open) MaterialTheme.colorScheme.surfaceContainerLow else MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp).animateContentSize(),
+    ) {
+        Column {
+            Row(
+                Modifier.fillMaxWidth().clickable(onClick = onToggle).padding(start = 12.dp, end = 4.dp, top = 12.dp, bottom = if (open) 4.dp else 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Avatar(name, address)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                        Spacer(Modifier.width(8.dp))
+                        Text(shortDate(email.effectiveDate), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Text(
+                        if (open) "to " + email.toAndCc.joinToString(", ").ifEmpty { "me" } else email.preview.preview.orEmpty(),
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                if (open && !email.isDraft) IconButton(onClick = onReply) { Icon(Icons.AutoMirrored.Outlined.Reply, "Reply") }
+            }
+            AnimatedVisibility(open) {
+                Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
+                    Text(longDate(email.effectiveDate), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
+                    Body(email, extras, settings, address, onTrustSender)
+                    val attachments = email.attachments
+                    if (attachments.isNotEmpty()) {
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            attachments.forEach { a ->
+                                AssistChip(
+                                    onClick = { onAttachment(a) },
+                                    label = { Text((a.name ?: "Attachment") + (a.size?.let { "  " + humanSize(it) } ?: ""), maxLines = 1) },
+                                    leadingIcon = { Icon(if (a.type?.startsWith("image/") == true) Icons.Outlined.Image else Icons.Outlined.AttachFile, null) },
+                                )
+                            }
+                        }
+                    }
+                    if (email.isDraft) {
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedButton(onClick = onEditDraft) { Text("Edit draft") }
+                    } else {
+                        Spacer(Modifier.height(8.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onReplyAll) { Icon(Icons.AutoMirrored.Outlined.ReplyAll, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Reply all") }
+                            OutlinedButton(onClick = onForward) { Icon(Icons.AutoMirrored.Outlined.Forward, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Forward") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun Body(email: EmailWithBodies, extras: JmapExtras, settings: Settings, sender: String?, onTrustSender: (String) -> Unit) {
+    val html by produceState<Result<HtmlBody?>?>(null, email.id) { value = runCatching { extras.htmlBody(email.id) } }
+    var allowOnce by remember(email.id) { mutableStateOf(false) }
+    val trusted = sender != null && sender.lowercase() in settings.trustedSenders
+    val allow = settings.remoteImages == RemoteImages.ALWAYS || allowOnce || (trusted && settings.remoteImages != RemoteImages.NEVER)
+    val text = email.textBodies.joinToString("\n\n")
+    when {
+        html == null -> Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(36.dp)) }
+        html?.getOrNull() != null -> {
+            val body = html!!.getOrNull()!!
+            if (body.hasRemoteImages && !allow && settings.remoteImages == RemoteImages.ASK) {
+                Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                    Row(Modifier.padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Images from the web are hidden.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { allowOnce = true }) { Text("Show") }
+                        if (sender != null) TextButton(onClick = { onTrustSender(sender.lowercase()); allowOnce = true }) { Text("Always") }
+                    }
+                }
+            }
+            HtmlView(body, allow, loadInline = { cid ->
+                body.inline[cid]?.let { part -> runCatching { runBlocking { extras.downloadBytes(part) } }.getOrNull() }
+            }, modifier = Modifier.fillMaxWidth())
+        }
+        else -> SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
+    }
+}
+
+private fun humanSize(bytes: Long): String = when {
+    bytes >= 1_000_000 -> "%.1f MB".format(bytes / 1_000_000.0)
+    bytes >= 1_000 -> "${bytes / 1_000} KB"
+    else -> "$bytes B"
+}

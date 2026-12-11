@@ -1,0 +1,168 @@
+import java.util.Properties
+
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
+}
+
+// Release signing comes from keystore.properties (kept out of git) or the environment, never from the repo.
+val signing = Properties().apply {
+    val f = rootProject.file("keystore.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
+}
+fun signingValue(key: String, env: String): String? = signing.getProperty(key) ?: System.getenv(env)?.ifBlank { null }
+
+android {
+    // The data layer comes from Ltt.rs and keeps its package (and its R class); the app id is Mailflare's own.
+    namespace = "rs.ltt.android"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+
+    defaultConfig {
+        applicationId = "com.williamsfyi.mailflare"
+        minSdk = 26
+        targetSdk = 37
+        versionCode = 1
+        versionName = "1.0.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        javaCompileOptions {
+            annotationProcessorOptions {
+                arguments += mapOf("room.schemaLocation" to "$projectDir/schemas")
+            }
+        }
+    }
+
+    signingConfigs {
+        create("release") {
+            val store = signingValue("storeFile", "MAILFLARE_KEYSTORE")
+            if (store != null) {
+                storeFile = rootProject.file(store)
+                storePassword = signingValue("storePassword", "MAILFLARE_KEYSTORE_PASSWORD")
+                keyAlias = signingValue("keyAlias", "MAILFLARE_KEY_ALIAS")
+                keyPassword = signingValue("keyPassword", "MAILFLARE_KEY_PASSWORD")
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            if (signingValue("storeFile", "MAILFLARE_KEYSTORE") != null) signingConfig = signingConfigs.getByName("release")
+        }
+        debug {
+            applicationIdSuffix = ".debug"
+        }
+    }
+
+    compileOptions {
+        isCoreLibraryDesugaringEnabled = true
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        resources {
+            excludes += setOf("META-INF/DEPENDENCIES", "META-INF/versions/9/OSGI-INF/MANIFEST.MF", "META-INF/INDEX.LIST", "META-INF/*.kotlin_module")
+        }
+    }
+
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+        }
+    }
+
+    lint {
+        disable += setOf("MissingTranslation")
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring(libs.desugar)
+
+    // Compose and Material 3 Expressive
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material3.adaptive)
+    implementation(libs.compose.icons)
+    implementation(libs.compose.runtime.livedata)
+    implementation(libs.activity.compose)
+    implementation(libs.navigation.compose)
+    implementation(libs.lifecycle.runtime.compose)
+    implementation(libs.lifecycle.viewmodel.compose)
+    implementation(libs.lifecycle.livedata)
+    implementation(libs.lifecycle.process)
+    implementation(libs.lifecycle.service)
+    implementation(libs.paging.compose)
+    implementation(libs.core.ktx)
+    implementation(libs.core.splashscreen)
+    implementation(libs.datastore)
+    implementation(libs.webkit)
+    implementation(libs.coil.compose)
+    debugImplementation(libs.compose.ui.tooling)
+    debugImplementation(libs.compose.ui.test.manifest)
+
+    // Ltt.rs's data layer
+    implementation(libs.room.runtime)
+    implementation(libs.room.guava)
+    implementation(libs.room.paging)
+    annotationProcessor(libs.room.compiler)
+    implementation(libs.work.runtime)
+    implementation(libs.paging.runtime)
+    implementation(libs.material)
+    implementation(libs.preference)
+    implementation(libs.appcompat)
+    implementation(libs.exifinterface)
+    implementation(libs.tink.webpush)
+    implementation(libs.hsluv)
+    implementation(libs.logback.android)
+    implementation(libs.jmap.mua)
+    implementation(libs.autocrypt.jmap)
+    implementation(libs.guava)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.compose.ui.test.junit4)
+    testImplementation(libs.jmap.mock.server)
+    testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.work.testing)
+}
+
+// Robolectric's Android runtime, downloaded by Gradle (cached, retried) and used offline by the tests.
+val robolectricRuntime: Configuration by configurations.creating
+dependencies {
+    robolectricRuntime("org.robolectric:android-all-instrumented:17-robolectric-16653203-i7")
+}
+val robolectricJars = layout.buildDirectory.dir("robolectric-jars")
+val copyRobolectricJars by tasks.registering(Copy::class) {
+    from(robolectricRuntime)
+    into(robolectricJars)
+}
+tasks.withType<Test>().configureEach {
+    dependsOn(copyRobolectricJars)
+    systemProperty("robolectric.offline", "true")
+    systemProperty("roborazzi.test.record", "true")
+    systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
+    maxHeapSize = "2g"
+    // The JMAP libraries reach the tests twice (plain and Android-transformed); jmap-common reads a
+    // registry from every copy and fails on duplicates, so keep one copy of each jar.
+    doFirst {
+        val all = classpath.files.toList()
+        val plain = all.filter { it.path.contains("/modules-2/") }.map { it.name }.toSet()
+        classpath = files(all.filterNot { it.path.contains("/transforms/") && it.name.startsWith("jmap-") && it.name in plain })
+    }
+}
