@@ -1,0 +1,609 @@
+Setting top to                           : /home/runner/work/mailflare/mailflare/pebble/clock 
+Setting out to                           : /home/runner/work/mailflare/mailflare/pebble/clock/build 
+Checking for program 'webpack'           : /home/runner/.local/share/pebble-sdk/SDKs/current/node_modules/.bin/webpack 
+Found Pebble SDK for gabbro in:          : /home/runner/.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/gabbro 
+Checking for program 'gcc, cc'           : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-gcc 
+Checking for program 'ar'                : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-ar 
+Found Pebble SDK for flint in:           : /home/runner/.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/flint 
+Checking for program 'gcc, cc'           : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-gcc 
+Checking for program 'ar'                : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-ar 
+Found Pebble SDK for emery in:           : /home/runner/.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/emery 
+Checking for program 'gcc, cc'           : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-gcc 
+Checking for program 'ar'                : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-ar 
+Found Pebble SDK for diorite in:         : /home/runner/.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/diorite 
+Checking for program 'gcc, cc'           : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-gcc 
+Checking for program 'ar'                : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-ar 
+Found Pebble SDK for chalk in:           : /home/runner/.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/chalk 
+Checking for program 'gcc, cc'           : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-gcc 
+Checking for program 'ar'                : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-ar 
+Found Pebble SDK for basalt in:          : /home/runner/.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/basalt 
+Checking for program 'gcc, cc'           : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-gcc 
+Checking for program 'ar'                : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-ar 
+Found Pebble SDK for aplite in:          : /home/runner/.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/aplite 
+Checking for program 'gcc, cc'           : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-gcc 
+Checking for program 'ar'                : /home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/arm-none-eabi-ar 
+'configure' finished successfully (0.165s)
+Waf: Entering directory `/home/runner/work/mailflare/mailflare/pebble/clock/build'
+[1/3] Creating message_key_json:  -> build/js/message_keys.json
+[2/3] Creating message_key_definitions:  -> build/src/message_keys.auto.c
+[3/3] Creating message_key_header:  -> build/include/message_keys.auto.h
+[ 4/17] Compiling gabbro | reso: resources/images/menu_icon.png -> build/gabbro/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso
+[ 5/17] Creating gabbro | /home/runner/work/mailflare/mailflare/pebble/clock/build/gabbro/appinfo.auto.c:  -> build/gabbro/appinfo.auto.c
+[ 6/17] Compiling gabbro | subst: ../../../../../.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/common/pebble_app.ld.template -> build/gabbro/pebble_app.ld.auto
+[ 7/17] Compiling gabbro | c: build/src/message_keys.auto.c -> build/src/message_keys.auto.c.51.o
+[ 8/17] Creating gabbro | /home/runner/work/mailflare/mailflare/pebble/clock/build/appinfo.json:  -> build/appinfo.json
+[ 9/17] Compiling gabbro | resource_ball: build/gabbro/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso -> build/gabbro/system_resources.resball
+[10/17] Compiling gabbro | generate_resource_id_definitions: build/gabbro/system_resources.resball -> build/gabbro/src/resource_ids.auto.c
+[11/17] Compiling gabbro | c: build/gabbro/src/resource_ids.auto.c -> build/gabbro/src/resource_ids.auto.c.51.o
+[12/17] Compiling gabbro | generate_pbpack: build/gabbro/system_resources.resball -> build/gabbro/app_resources.pbpack
+[13/17] Compiling gabbro | generate_resource_id_header: build/gabbro/system_resources.resball -> build/gabbro/src/resource_ids.auto.h
+[14/17] Compiling gabbro | c: src/c/main.c -> build/src/c/main.c.51.o
+[15/17] Compiling gabbro | c: build/gabbro/appinfo.auto.c -> build/gabbro/appinfo.auto.c.51.o
+../src/c/main.c:839:12: warning: 's_ll_sel' defined but not used [-Wunused-variable]
+  839 | static int s_ll_sel;                      // the original Pebble's pick lists: the row picked
+      |            ^~~~~~~~
+../src/c/main.c: In function 'sw_draw':
+../src/c/main.c:1497:40: warning: '%d' directive output may be truncated writing between 1 and 11 bytes into a region of size 6 [-Wformat-truncation=]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                        ^~
+../src/c/main.c:1497:35: note: directive argument in the range [-2147483647, 2147483647]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                   ^~~~~~~~
+../src/c/main.c:1497:7: note: 'snprintf' output between 6 and 16 bytes into a destination of size 10
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'alarm_menu':
+../src/c/main.c:1217:38: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 14 [-Wformat-truncation=]
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |                                      ^~   ~~
+In function 'alarm_menu',
+    inlined from 'alarm_menu' at ../src/c/main.c:1207:13:
+../src/c/main.c:1217:3: note: 'snprintf' output between 9 and 36 bytes into a destination of size 22
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1692:41: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 16 [-Wformat-truncation=]
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |                                         ^~   ~~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1692:3: note: 'snprintf' output between 7 and 34 bytes into a destination of size 22
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1695:91: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 16 [-Wformat-truncation=]
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                                                           ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1695:53: note: 'snprintf' output between 7 and 26 bytes into a destination of size 22
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1696:88: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 17 [-Wformat-truncation=]
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                                                        ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1696:51: note: 'snprintf' output between 6 and 25 bytes into a destination of size 22
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[16/17] Linking gabbro | cprogram: build/src/c/main.c.51.o build/gabbro/appinfo.auto.c.51.o build/gabbro/src/resource_ids.auto.c.51.o build/src/message_keys.auto.c.51.o -> build/gabbro/pebble-app.elf
+/home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: /home/runner/work/mailflare/mailflare/pebble/clock/build/gabbro/pebble-app.elf has a LOAD segment with RWX permissions
+
+[17/17] Processing gabbro | memory_usage_report: build/gabbro/pebble-app.elf build/gabbro/app_resources.pbpack
+-------------------------------------------------------
+GABBRO APP MEMORY USAGE
+Total size of resources:        4467 bytes / 256.0KB
+Total footprint in RAM:         35028 bytes / 128.0KB
+Free RAM available (heap):      96044 bytes
+------------------------------------------------------- 
+[18/31] Compiling flint | reso: resources/images/menu_icon.png -> build/flint/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso
+[20/31] Creating flint | /home/runner/work/mailflare/mailflare/pebble/clock/build/flint/appinfo.auto.c:  -> build/flint/appinfo.auto.c
+[21/31] Compiling flint | subst: ../../../../../.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/common/pebble_app.ld.template -> build/flint/pebble_app.ld.auto
+[22/31] Compiling flint | c: build/src/message_keys.auto.c -> build/src/message_keys.auto.c.52.o
+[23/31] Compiling flint | resource_ball: build/flint/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso -> build/flint/system_resources.resball
+[24/31] Compiling flint | generate_resource_id_definitions: build/flint/system_resources.resball -> build/flint/src/resource_ids.auto.c
+[25/31] Compiling flint | c: build/flint/src/resource_ids.auto.c -> build/flint/src/resource_ids.auto.c.52.o
+[26/31] Compiling flint | generate_pbpack: build/flint/system_resources.resball -> build/flint/app_resources.pbpack
+[27/31] Compiling flint | generate_resource_id_header: build/flint/system_resources.resball -> build/flint/src/resource_ids.auto.h
+[28/31] Compiling flint | c: src/c/main.c -> build/src/c/main.c.52.o
+[29/31] Compiling flint | c: build/flint/appinfo.auto.c -> build/flint/appinfo.auto.c.52.o
+../src/c/main.c:839:12: warning: 's_ll_sel' defined but not used [-Wunused-variable]
+  839 | static int s_ll_sel;                      // the original Pebble's pick lists: the row picked
+      |            ^~~~~~~~
+../src/c/main.c: In function 'sw_draw':
+../src/c/main.c:1497:40: warning: '%d' directive output may be truncated writing between 1 and 11 bytes into a region of size 6 [-Wformat-truncation=]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                        ^~
+../src/c/main.c:1497:35: note: directive argument in the range [-2147483647, 2147483647]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                   ^~~~~~~~
+../src/c/main.c:1497:7: note: 'snprintf' output between 6 and 16 bytes into a destination of size 10
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'alarm_menu':
+../src/c/main.c:1217:38: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 14 [-Wformat-truncation=]
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |                                      ^~   ~~
+In function 'alarm_menu',
+    inlined from 'alarm_menu' at ../src/c/main.c:1207:13:
+../src/c/main.c:1217:3: note: 'snprintf' output between 9 and 36 bytes into a destination of size 22
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1692:41: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 16 [-Wformat-truncation=]
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |                                         ^~   ~~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1692:3: note: 'snprintf' output between 7 and 34 bytes into a destination of size 22
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1695:91: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 16 [-Wformat-truncation=]
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                                                           ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1695:53: note: 'snprintf' output between 7 and 26 bytes into a destination of size 22
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1696:88: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 17 [-Wformat-truncation=]
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                                                        ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1696:51: note: 'snprintf' output between 6 and 25 bytes into a destination of size 22
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[30/31] Linking flint | cprogram: build/src/c/main.c.52.o build/flint/appinfo.auto.c.52.o build/flint/src/resource_ids.auto.c.52.o build/src/message_keys.auto.c.52.o -> build/flint/pebble-app.elf
+/home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: /home/runner/work/mailflare/mailflare/pebble/clock/build/flint/pebble-app.elf has a LOAD segment with RWX permissions
+
+[31/31] Processing flint | memory_usage_report: build/flint/pebble-app.elf build/flint/app_resources.pbpack
+-------------------------------------------------------
+FLINT APP MEMORY USAGE
+Total size of resources:        4282 bytes / 256.0KB
+Total footprint in RAM:         34788 bytes / 64.0KB
+Free RAM available (heap):      30748 bytes
+------------------------------------------------------- 
+[32/45] Compiling emery | reso: resources/images/menu_icon.png -> build/emery/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso
+[34/45] Creating emery | /home/runner/work/mailflare/mailflare/pebble/clock/build/emery/appinfo.auto.c:  -> build/emery/appinfo.auto.c
+[35/45] Compiling emery | subst: ../../../../../.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/common/pebble_app.ld.template -> build/emery/pebble_app.ld.auto
+[36/45] Compiling emery | c: build/src/message_keys.auto.c -> build/src/message_keys.auto.c.53.o
+[37/45] Compiling emery | resource_ball: build/emery/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso -> build/emery/system_resources.resball
+[38/45] Compiling emery | generate_resource_id_definitions: build/emery/system_resources.resball -> build/emery/src/resource_ids.auto.c
+[39/45] Compiling emery | generate_pbpack: build/emery/system_resources.resball -> build/emery/app_resources.pbpack
+[40/45] Compiling emery | c: build/emery/src/resource_ids.auto.c -> build/emery/src/resource_ids.auto.c.53.o
+[41/45] Compiling emery | generate_resource_id_header: build/emery/system_resources.resball -> build/emery/src/resource_ids.auto.h
+[42/45] Compiling emery | c: src/c/main.c -> build/src/c/main.c.53.o
+[43/45] Compiling emery | c: build/emery/appinfo.auto.c -> build/emery/appinfo.auto.c.53.o
+../src/c/main.c:839:12: warning: 's_ll_sel' defined but not used [-Wunused-variable]
+  839 | static int s_ll_sel;                      // the original Pebble's pick lists: the row picked
+      |            ^~~~~~~~
+../src/c/main.c: In function 'sw_draw':
+../src/c/main.c:1497:40: warning: '%d' directive output may be truncated writing between 1 and 11 bytes into a region of size 6 [-Wformat-truncation=]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                        ^~
+../src/c/main.c:1497:35: note: directive argument in the range [-2147483647, 2147483647]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                   ^~~~~~~~
+../src/c/main.c:1497:7: note: 'snprintf' output between 6 and 16 bytes into a destination of size 10
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'alarm_menu':
+../src/c/main.c:1217:38: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 14 [-Wformat-truncation=]
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |                                      ^~   ~~
+In function 'alarm_menu',
+    inlined from 'alarm_menu' at ../src/c/main.c:1207:13:
+../src/c/main.c:1217:3: note: 'snprintf' output between 9 and 36 bytes into a destination of size 22
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1692:41: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 16 [-Wformat-truncation=]
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |                                         ^~   ~~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1692:3: note: 'snprintf' output between 7 and 34 bytes into a destination of size 22
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1695:91: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 16 [-Wformat-truncation=]
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                                                           ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1695:53: note: 'snprintf' output between 7 and 26 bytes into a destination of size 22
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1696:88: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 17 [-Wformat-truncation=]
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                                                        ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1696:51: note: 'snprintf' output between 6 and 25 bytes into a destination of size 22
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[44/45] Linking emery | cprogram: build/src/c/main.c.53.o build/emery/appinfo.auto.c.53.o build/emery/src/resource_ids.auto.c.53.o build/src/message_keys.auto.c.53.o -> build/emery/pebble-app.elf
+/home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: /home/runner/work/mailflare/mailflare/pebble/clock/build/emery/pebble-app.elf has a LOAD segment with RWX permissions
+
+[45/45] Processing emery | memory_usage_report: build/emery/pebble-app.elf build/emery/app_resources.pbpack
+-------------------------------------------------------
+EMERY APP MEMORY USAGE
+Total size of resources:        4467 bytes / 256.0KB
+Total footprint in RAM:         35120 bytes / 128.0KB
+Free RAM available (heap):      95952 bytes
+------------------------------------------------------- 
+[46/59] Compiling diorite | reso: resources/images/menu_icon.png -> build/diorite/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso
+[47/59] Creating diorite | /home/runner/work/mailflare/mailflare/pebble/clock/build/diorite/appinfo.auto.c:  -> build/diorite/appinfo.auto.c
+[49/59] Compiling diorite | subst: ../../../../../.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/common/pebble_app.ld.template -> build/diorite/pebble_app.ld.auto
+[50/59] Compiling diorite | c: build/src/message_keys.auto.c -> build/src/message_keys.auto.c.54.o
+[51/59] Compiling diorite | resource_ball: build/diorite/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso -> build/diorite/system_resources.resball
+[52/59] Compiling diorite | generate_resource_id_definitions: build/diorite/system_resources.resball -> build/diorite/src/resource_ids.auto.c
+[53/59] Compiling diorite | c: build/diorite/src/resource_ids.auto.c -> build/diorite/src/resource_ids.auto.c.54.o
+[54/59] Compiling diorite | generate_pbpack: build/diorite/system_resources.resball -> build/diorite/app_resources.pbpack
+[55/59] Compiling diorite | generate_resource_id_header: build/diorite/system_resources.resball -> build/diorite/src/resource_ids.auto.h
+[56/59] Compiling diorite | c: src/c/main.c -> build/src/c/main.c.54.o
+[57/59] Compiling diorite | c: build/diorite/appinfo.auto.c -> build/diorite/appinfo.auto.c.54.o
+../src/c/main.c:839:12: warning: 's_ll_sel' defined but not used [-Wunused-variable]
+  839 | static int s_ll_sel;                      // the original Pebble's pick lists: the row picked
+      |            ^~~~~~~~
+../src/c/main.c: In function 'sw_draw':
+../src/c/main.c:1497:40: warning: '%d' directive output may be truncated writing between 1 and 11 bytes into a region of size 6 [-Wformat-truncation=]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                        ^~
+../src/c/main.c:1497:35: note: directive argument in the range [-2147483647, 2147483647]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                   ^~~~~~~~
+../src/c/main.c:1497:7: note: 'snprintf' output between 6 and 16 bytes into a destination of size 10
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'alarm_menu':
+../src/c/main.c:1217:38: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 14 [-Wformat-truncation=]
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |                                      ^~   ~~
+In function 'alarm_menu',
+    inlined from 'alarm_menu' at ../src/c/main.c:1207:13:
+../src/c/main.c:1217:3: note: 'snprintf' output between 9 and 36 bytes into a destination of size 22
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1692:41: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 16 [-Wformat-truncation=]
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |                                         ^~   ~~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1692:3: note: 'snprintf' output between 7 and 34 bytes into a destination of size 22
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1695:91: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 16 [-Wformat-truncation=]
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                                                           ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1695:53: note: 'snprintf' output between 7 and 26 bytes into a destination of size 22
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1696:88: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 17 [-Wformat-truncation=]
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                                                        ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1696:51: note: 'snprintf' output between 6 and 25 bytes into a destination of size 22
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[58/59] Linking diorite | cprogram: build/src/c/main.c.54.o build/diorite/appinfo.auto.c.54.o build/diorite/src/resource_ids.auto.c.54.o build/src/message_keys.auto.c.54.o -> build/diorite/pebble-app.elf
+/home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: /home/runner/work/mailflare/mailflare/pebble/clock/build/diorite/pebble-app.elf has a LOAD segment with RWX permissions
+
+[59/59] Processing diorite | memory_usage_report: build/diorite/pebble-app.elf build/diorite/app_resources.pbpack
+-------------------------------------------------------
+DIORITE APP MEMORY USAGE
+Total size of resources:        4282 bytes / 256.0KB
+Total footprint in RAM:         34680 bytes / 64.0KB
+Free RAM available (heap):      30856 bytes
+------------------------------------------------------- 
+[60/73] Compiling chalk | reso: resources/images/menu_icon.png -> build/chalk/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso
+[62/73] Creating chalk | /home/runner/work/mailflare/mailflare/pebble/clock/build/chalk/appinfo.auto.c:  -> build/chalk/appinfo.auto.c
+[63/73] Compiling chalk | subst: ../../../../../.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/common/pebble_app.ld.template -> build/chalk/pebble_app.ld.auto
+[64/73] Compiling chalk | c: build/src/message_keys.auto.c -> build/src/message_keys.auto.c.55.o
+[65/73] Compiling chalk | resource_ball: build/chalk/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso -> build/chalk/system_resources.resball
+[66/73] Compiling chalk | generate_resource_id_definitions: build/chalk/system_resources.resball -> build/chalk/src/resource_ids.auto.c
+[67/73] Compiling chalk | generate_pbpack: build/chalk/system_resources.resball -> build/chalk/app_resources.pbpack
+[68/73] Compiling chalk | generate_resource_id_header: build/chalk/system_resources.resball -> build/chalk/src/resource_ids.auto.h
+[69/73] Compiling chalk | c: build/chalk/src/resource_ids.auto.c -> build/chalk/src/resource_ids.auto.c.55.o
+[70/73] Compiling chalk | c: src/c/main.c -> build/src/c/main.c.55.o
+[71/73] Compiling chalk | c: build/chalk/appinfo.auto.c -> build/chalk/appinfo.auto.c.55.o
+../src/c/main.c:839:12: warning: 's_ll_sel' defined but not used [-Wunused-variable]
+  839 | static int s_ll_sel;                      // the original Pebble's pick lists: the row picked
+      |            ^~~~~~~~
+../src/c/main.c: In function 'sw_draw':
+../src/c/main.c:1497:40: warning: '%d' directive output may be truncated writing between 1 and 11 bytes into a region of size 6 [-Wformat-truncation=]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                        ^~
+../src/c/main.c:1497:35: note: directive argument in the range [-2147483647, 2147483647]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                   ^~~~~~~~
+../src/c/main.c:1497:7: note: 'snprintf' output between 6 and 16 bytes into a destination of size 10
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'alarm_menu':
+../src/c/main.c:1217:38: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 14 [-Wformat-truncation=]
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |                                      ^~   ~~
+In function 'alarm_menu',
+    inlined from 'alarm_menu' at ../src/c/main.c:1207:13:
+../src/c/main.c:1217:3: note: 'snprintf' output between 9 and 36 bytes into a destination of size 22
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1692:41: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 16 [-Wformat-truncation=]
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |                                         ^~   ~~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1692:3: note: 'snprintf' output between 7 and 34 bytes into a destination of size 22
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1695:91: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 16 [-Wformat-truncation=]
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                                                           ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1695:53: note: 'snprintf' output between 7 and 26 bytes into a destination of size 22
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1696:88: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 17 [-Wformat-truncation=]
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                                                        ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1696:51: note: 'snprintf' output between 6 and 25 bytes into a destination of size 22
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[72/73] Linking chalk | cprogram: build/src/c/main.c.55.o build/chalk/appinfo.auto.c.55.o build/chalk/src/resource_ids.auto.c.55.o build/src/message_keys.auto.c.55.o -> build/chalk/pebble-app.elf
+/home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: /home/runner/work/mailflare/mailflare/pebble/clock/build/chalk/pebble-app.elf has a LOAD segment with RWX permissions
+
+[73/73] Processing chalk | memory_usage_report: build/chalk/pebble-app.elf build/chalk/app_resources.pbpack
+-------------------------------------------------------
+CHALK APP MEMORY USAGE
+Total size of resources:        4467 bytes / 256.0KB
+Total footprint in RAM:         34920 bytes / 64.0KB
+Free RAM available (heap):      30616 bytes
+------------------------------------------------------- 
+[74/87] Compiling basalt | reso: resources/images/menu_icon.png -> build/basalt/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso
+[75/87] Creating basalt | /home/runner/work/mailflare/mailflare/pebble/clock/build/basalt/appinfo.auto.c:  -> build/basalt/appinfo.auto.c
+[77/87] Compiling basalt | subst: ../../../../../.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/common/pebble_app.ld.template -> build/basalt/pebble_app.ld.auto
+[78/87] Compiling basalt | c: build/src/message_keys.auto.c -> build/src/message_keys.auto.c.56.o
+[79/87] Compiling basalt | resource_ball: build/basalt/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso -> build/basalt/system_resources.resball
+[80/87] Compiling basalt | generate_resource_id_definitions: build/basalt/system_resources.resball -> build/basalt/src/resource_ids.auto.c
+[81/87] Compiling basalt | generate_pbpack: build/basalt/system_resources.resball -> build/basalt/app_resources.pbpack
+[82/87] Compiling basalt | c: build/basalt/src/resource_ids.auto.c -> build/basalt/src/resource_ids.auto.c.56.o
+[83/87] Compiling basalt | generate_resource_id_header: build/basalt/system_resources.resball -> build/basalt/src/resource_ids.auto.h
+[84/87] Compiling basalt | c: src/c/main.c -> build/src/c/main.c.56.o
+[85/87] Compiling basalt | c: build/basalt/appinfo.auto.c -> build/basalt/appinfo.auto.c.56.o
+../src/c/main.c:839:12: warning: 's_ll_sel' defined but not used [-Wunused-variable]
+  839 | static int s_ll_sel;                      // the original Pebble's pick lists: the row picked
+      |            ^~~~~~~~
+../src/c/main.c: In function 'sw_draw':
+../src/c/main.c:1497:40: warning: '%d' directive output may be truncated writing between 1 and 11 bytes into a region of size 6 [-Wformat-truncation=]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                        ^~
+../src/c/main.c:1497:35: note: directive argument in the range [-2147483647, 2147483647]
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |                                   ^~~~~~~~
+../src/c/main.c:1497:7: note: 'snprintf' output between 6 and 16 bytes into a destination of size 10
+ 1497 |       snprintf(name, sizeof name, "Lap %d", num);
+      |       ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'alarm_menu':
+../src/c/main.c:1217:38: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 14 [-Wformat-truncation=]
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |                                      ^~   ~~
+In function 'alarm_menu',
+    inlined from 'alarm_menu' at ../src/c/main.c:1207:13:
+../src/c/main.c:1217:3: note: 'snprintf' output between 9 and 36 bytes into a destination of size 22
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1692:41: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 16 [-Wformat-truncation=]
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |                                         ^~   ~~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1692:3: note: 'snprintf' output between 7 and 34 bytes into a destination of size 22
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1695:91: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 16 [-Wformat-truncation=]
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                                                           ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1695:53: note: 'snprintf' output between 7 and 26 bytes into a destination of size 22
+ 1695 |   if (D.blast) { sleep_words(s, sizeof s, D.blast); snprintf(CH.items[CH.n++], 22, "Last: %s", s); }
+      |                                                     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1696:88: warning: '%s' directive output may be truncated writing up to 19 bytes into a region of size 17 [-Wformat-truncation=]
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                                                        ^~   ~
+In function 'bed_select',
+    inlined from 'bed_select' at ../src/c/main.c:1680:13:
+../src/c/main.c:1696:51: note: 'snprintf' output between 6 and 25 bytes into a destination of size 22
+ 1696 |   if (D.bavg) { sleep_words(s, sizeof s, D.bavg); snprintf(CH.items[CH.n++], 22, "Avg: %s", s); }
+      |                                                   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[86/87] Linking basalt | cprogram: build/src/c/main.c.56.o build/basalt/appinfo.auto.c.56.o build/basalt/src/resource_ids.auto.c.56.o build/src/message_keys.auto.c.56.o -> build/basalt/pebble-app.elf
+/home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: /home/runner/work/mailflare/mailflare/pebble/clock/build/basalt/pebble-app.elf has a LOAD segment with RWX permissions
+
+[87/87] Processing basalt | memory_usage_report: build/basalt/pebble-app.elf build/basalt/app_resources.pbpack
+-------------------------------------------------------
+BASALT APP MEMORY USAGE
+Total size of resources:        4467 bytes / 256.0KB
+Total footprint in RAM:         35012 bytes / 64.0KB
+Free RAM available (heap):      30524 bytes
+------------------------------------------------------- 
+[ 89/101] Compiling aplite | reso: resources/images/menu_icon.png -> build/aplite/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso
+[ 90/101] Creating aplite | /home/runner/work/mailflare/mailflare/pebble/clock/build/aplite/appinfo.auto.c:  -> build/aplite/appinfo.auto.c
+[ 91/101] Compiling aplite | subst: ../../../../../.local/share/pebble-sdk/SDKs/current/sdk-core/pebble/common/pebble_app.ld.template -> build/aplite/pebble_app.ld.auto
+[ 92/101] Compiling aplite | c: build/src/message_keys.auto.c -> build/src/message_keys.auto.c.57.o
+[ 93/101] Compiling aplite | resource_ball: build/aplite/resources/images/menu_icon.png.IMAGE_MENU_ICON.reso -> build/aplite/system_resources.resball
+[ 94/101] Compiling aplite | generate_resource_id_definitions: build/aplite/system_resources.resball -> build/aplite/src/resource_ids.auto.c
+[ 95/101] Compiling aplite | generate_pbpack: build/aplite/system_resources.resball -> build/aplite/app_resources.pbpack
+[ 96/101] Compiling aplite | generate_resource_id_header: build/aplite/system_resources.resball -> build/aplite/src/resource_ids.auto.h
+[ 97/101] Compiling aplite | c: build/aplite/src/resource_ids.auto.c -> build/aplite/src/resource_ids.auto.c.57.o
+[ 98/101] Compiling aplite | c: src/c/main.c -> build/src/c/main.c.57.o
+[ 99/101] Compiling aplite | c: build/aplite/appinfo.auto.c -> build/aplite/appinfo.auto.c.57.o
+../src/c/main.c:1542:16: warning: 'day_angle' defined but not used [-Wunused-function]
+ 1542 | static int32_t day_angle(int h, int m) { return TRIG_MAX_ANGLE * (h * 60 + m) / 1440; }
+      |                ^~~~~~~~~
+../src/c/main.c:1435:13: warning: 'sw_digits' defined but not used [-Wunused-function]
+ 1435 | static void sw_digits(GContext *ctx, GRect r, int32_t ms, GFont big, GFont small, GColor col) {
+      |             ^~~~~~~~~
+../src/c/main.c:1048:13: warning: 'rp_select' defined but not used [-Wunused-function]
+ 1048 | static void rp_select(MenuLayer *m, MenuIndex *i, void *c) { if (!rp_pick(i->row)) menu_layer_reload_data(m); }
+      |             ^~~~~~~~~
+../src/c/main.c:1040:16: warning: 'rp_h' defined but not used [-Wunused-function]
+ 1040 | static int16_t rp_h(MenuLayer *m, MenuIndex *i, void *c) { return i->row == 0 ? 42 : 34; }
+      |                ^~~~
+../src/c/main.c:996:13: warning: 'rp_row' defined but not used [-Wunused-function]
+  996 | static void rp_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
+      |             ^~~~~~
+../src/c/main.c:994:17: warning: 'rp_rows' defined but not used [-Wunused-function]
+  994 | static uint16_t rp_rows(MenuLayer *m, uint16_t s, void *c) { return 12; }
+      |                 ^~~~~~~
+../src/c/main.c:858:13: warning: 'ch_select' defined but not used [-Wunused-function]
+  858 | static void ch_select(MenuLayer *m, MenuIndex *i, void *c) {
+      |             ^~~~~~~~~
+../src/c/main.c:851:13: warning: 'ch_row' defined but not used [-Wunused-function]
+  851 | static void ch_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
+      |             ^~~~~~
+../src/c/main.c:845:13: warning: 'ch_header' defined but not used [-Wunused-function]
+  845 | static void ch_header(GContext *ctx, const Layer *l, uint16_t s, void *c) {
+      |             ^~~~~~~~~
+../src/c/main.c:844:17: warning: 'ch_sections' defined but not used [-Wunused-function]
+  844 | static uint16_t ch_sections(MenuLayer *m, void *c) { return 1; }
+      |                 ^~~~~~~~~~~
+../src/c/main.c:843:16: warning: 'ch_header_h' defined but not used [-Wunused-function]
+  843 | static int16_t ch_header_h(MenuLayer *m, uint16_t s, void *c) { return PBL_IF_ROUND_ELSE(32, 26); }
+      |                ^~~~~~~~~~~
+../src/c/main.c:842:17: warning: 'ch_rows' defined but not used [-Wunused-function]
+  842 | static uint16_t ch_rows(MenuLayer *m, uint16_t s, void *c) { return CH.loading ? 1 : CH.n; }
+      |                 ^~~~~~~
+../src/c/main.c:749:13: warning: 'pill' defined but not used [-Wunused-function]
+  749 | static void pill(GContext *ctx, GRect r, const char *s, GColor bg, GColor fg) {
+      |             ^~~~
+../src/c/main.c:286:13: warning: 'badge' defined but not used [-Wunused-function]
+  286 | static void badge(GContext *ctx, GPoint c, int r, Pic p, GColor col, bool sel) {
+      |             ^~~~~
+../src/c/main.c:260:13: warning: 'arrow' defined but not used [-Wunused-function]
+  260 | static void arrow(GContext *ctx, GPoint c, int s, bool up, GColor col) {
+      |             ^~~~~
+../src/c/main.c:251:13: warning: 'icon_reset' defined but not used [-Wunused-function]
+  251 | static void icon_reset(GContext *ctx, GPoint c, int s, GColor col) {
+      |             ^~~~~~~~~~
+../src/c/main.c:244:13: warning: 'icon_flag' defined but not used [-Wunused-function]
+  244 | static void icon_flag(GContext *ctx, GPoint c, int s, GColor col) {
+      |             ^~~~~~~~~
+../src/c/main.c:238:13: warning: 'icon_x' defined but not used [-Wunused-function]
+  238 | static void icon_x(GContext *ctx, GPoint c, int s, GColor col) {
+      |             ^~~~~~
+../src/c/main.c:234:13: warning: 'icon_stop' defined but not used [-Wunused-function]
+  234 | static void icon_stop(GContext *ctx, GPoint c, int s, GColor col) {
+      |             ^~~~~~~~~
+../src/c/main.c:229:13: warning: 'icon_pause' defined but not used [-Wunused-function]
+  229 | static void icon_pause(GContext *ctx, GPoint c, int s, GColor col) {
+      |             ^~~~~~~~~~
+../src/c/main.c:225:13: warning: 'icon_play' defined but not used [-Wunused-function]
+  225 | static void icon_play(GContext *ctx, GPoint c, int s, GColor col) {
+      |             ^~~~~~~~~
+../src/c/main.c:195:13: warning: 'icon_sun' defined but not used [-Wunused-function]
+  195 | static void icon_sun(GContext *ctx, GPoint c, int s, GColor col) {
+      |             ^~~~~~~~
+../src/c/main.c:109:12: warning: 'text_w' defined but not used [-Wunused-function]
+  109 | static int text_w(const char *s, GFont f) {
+      |            ^~~~~~
+../src/c/main.c: In function 'sw_draw':
+../src/c/main.c:1467:45: warning: ':' directive output may be truncated writing 1 byte into a region of size between 0 and 14 [-Wformat-truncation=]
+ 1467 |     snprintf(row, sizeof row, "Lap %d   %02d:%02d.%02d\n", k == 0 ? D.laps_total + 1 : D.laps_total - k + 1, (int)(q / 60), (int)(q % 60), (int)((ms / 10) % 100));
+      |                                             ^
+../src/c/main.c:1467:31: note: directive argument in the range [-59, 59]
+ 1467 |     snprintf(row, sizeof row, "Lap %d   %02d:%02d.%02d\n", k == 0 ? D.laps_total + 1 : D.laps_total - k + 1, (int)(q / 60), (int)(q % 60), (int)((ms / 10) % 100));
+      |                               ^~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c:1467:31: note: directive argument in the range [-99, 99]
+../src/c/main.c:1467:5: note: 'snprintf' output between 18 and 34 bytes into a destination of size 24
+ 1467 |     snprintf(row, sizeof row, "Lap %d   %02d:%02d.%02d\n", k == 0 ? D.laps_total + 1 : D.laps_total - k + 1, (int)(q / 60), (int)(q % 60), (int)((ms / 10) % 100));
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'll_draw':
+../src/c/main.c:1071:100: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 26 [-Wformat-truncation=]
+ 1071 |   else if (r == 0) { char w[28]; repeat_words(w, sizeof w, RP.mask, true); snprintf(buf, n, "Done: %s", w); }
+      |                                                                                                    ^~   ~
+In function 'll_text',
+    inlined from 'll_draw' at ../src/c/main.c:1091:5:
+../src/c/main.c:1071:76: note: 'snprintf' output between 7 and 34 bytes into a destination of size 32
+ 1071 |   else if (r == 0) { char w[28]; repeat_words(w, sizeof w, RP.mask, true); snprintf(buf, n, "Done: %s", w); }
+      |                                                                            ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'bed_select':
+../src/c/main.c:1692:41: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 16 [-Wformat-truncation=]
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |                                         ^~   ~~
+../src/c/main.c:1692:3: note: 'snprintf' output between 7 and 34 bytes into a destination of size 22
+ 1692 |   snprintf(CH.items[CH.n++], 22, "Days: %s", rw);
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'alarm_menu':
+../src/c/main.c:1217:38: warning: '%s' directive output may be truncated writing up to 27 bytes into a region of size 14 [-Wformat-truncation=]
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |                                      ^~   ~~
+../src/c/main.c:1217:3: note: 'snprintf' output between 9 and 36 bytes into a destination of size 22
+ 1217 |   snprintf(CH.items[n], 22, "Repeat: %s", rw); s_act_map[n++] = 2;
+      |   ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+../src/c/main.c: In function 'mn_row':
+../src/c/main.c:1858:32: warning: '%s' directive output may be truncated writing up to 123 bytes into a region of size 64 [-Wformat-truncation=]
+ 1858 |     snprintf(sub, sizeof sub, "%s", s_status == 1 ? "Open this app's Settings on your phone and sign in with Mailflare." : s_status_text[0] ? s_status_text : "Getting your clock...");
+      |                                ^~
+In function 'hero',
+    inlined from 'mn_row' at ../src/c/main.c:1923:22:
+../src/c/main.c:1858:5: note: 'snprintf' output between 1 and 124 bytes into a destination of size 64
+ 1858 |     snprintf(sub, sizeof sub, "%s", s_status == 1 ? "Open this app's Settings on your phone and sign in with Mailflare." : s_status_text[0] ? s_status_text : "Getting your clock...");
+      |     ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+[100/101] Linking aplite | cprogram: build/src/c/main.c.57.o build/aplite/appinfo.auto.c.57.o build/aplite/src/resource_ids.auto.c.57.o build/src/message_keys.auto.c.57.o -> build/aplite/pebble-app.elf
+/home/runner/.local/share/pebble-sdk/SDKs/4.44/toolchain/arm-none-eabi/bin/../lib/gcc/arm-none-eabi/14.2.1/../../../../arm-none-eabi/bin/ld: warning: /home/runner/work/mailflare/mailflare/pebble/clock/build/aplite/pebble-app.elf has a LOAD segment with RWX permissions
+
+[101/101] Processing aplite | memory_usage_report: build/aplite/pebble-app.elf build/aplite/app_resources.pbpack
+-------------------------------------------------------
+APLITE APP MEMORY USAGE
+Total size of resources:        4299 bytes / 128.0KB
+Total footprint in RAM:         21268 bytes / 24.0KB
+Free RAM available (heap):      3308 bytes
+------------------------------------------------------- 
+package.json declares no usesPermissions: on the phone, this app's JavaScript can't make network requests and has to ask for anything else it uses, such as location. Declare them, or set '"manifestVersion": 1' to keep the old behaviour.
+[102/117] Compiling gabbro | /home/runner/work/mailflare/mailflare/pebble/clock/build/gabbro/pebble-app.raw.bin: build/gabbro/pebble-app.elf -> build/gabbro/pebble-app.raw.bin
+[103/117] Compiling flint | /home/runner/work/mailflare/mailflare/pebble/clock/build/flint/pebble-app.raw.bin: build/flint/pebble-app.elf -> build/flint/pebble-app.raw.bin
+[104/117] Compiling emery | /home/runner/work/mailflare/mailflare/pebble/clock/build/emery/pebble-app.raw.bin: build/emery/pebble-app.elf -> build/emery/pebble-app.raw.bin
+[105/117] Compiling diorite | /home/runner/work/mailflare/mailflare/pebble/clock/build/diorite/pebble-app.raw.bin: build/diorite/pebble-app.elf -> build/diorite/pebble-app.raw.bin
+[106/117] Compiling chalk | /home/runner/work/mailflare/mailflare/pebble/clock/build/chalk/pebble-app.raw.bin: build/chalk/pebble-app.elf -> build/chalk/pebble-app.raw.bin
+[107/117] Compiling basalt | /home/runner/work/mailflare/mailflare/pebble/clock/build/basalt/pebble-app.raw.bin: build/basalt/pebble-app.elf -> build/basalt/pebble-app.raw.bin
+[108/117] Compiling aplite | /home/runner/work/mailflare/mailflare/pebble/clock/build/aplite/pebble-app.raw.bin: build/aplite/pebble-app.elf -> build/aplite/pebble-app.raw.bin
+[109/117] Processing merge_js: src/pkjs/index.js -> build/pebble-js-app.js build/pebble-js-app.js.map
+[110/117] Processing gabbro | inject-metadata: build/gabbro/pebble-app.raw.bin build/gabbro/pebble-app.elf build/gabbro/app_resources.pbpack -> build/gabbro/pebble-app.bin
+[111/117] Processing flint | inject-metadata: build/flint/pebble-app.raw.bin build/flint/pebble-app.elf build/flint/app_resources.pbpack -> build/flint/pebble-app.bin
+[112/117] Processing emery | inject-metadata: build/emery/pebble-app.raw.bin build/emery/pebble-app.elf build/emery/app_resources.pbpack -> build/emery/pebble-app.bin
+[113/117] Processing diorite | inject-metadata: build/diorite/pebble-app.raw.bin build/diorite/pebble-app.elf build/diorite/app_resources.pbpack -> build/diorite/pebble-app.bin
+[114/117] Processing chalk | inject-metadata: build/chalk/pebble-app.raw.bin build/chalk/pebble-app.elf build/chalk/app_resources.pbpack -> build/chalk/pebble-app.bin
+[115/117] Processing basalt | inject-metadata: build/basalt/pebble-app.raw.bin build/basalt/pebble-app.elf build/basalt/app_resources.pbpack -> build/basalt/pebble-app.bin
+[116/117] Processing aplite | inject-metadata: build/aplite/pebble-app.raw.bin build/aplite/pebble-app.elf build/aplite/app_resources.pbpack -> build/aplite/pebble-app.bin
+[117/117] Compiling app_bundle: build/appinfo.json -> build/clock.pbw
+Waf: Leaving directory `/home/runner/work/mailflare/mailflare/pebble/clock/build'
+'build' finished successfully (8.704s)

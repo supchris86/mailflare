@@ -1,0 +1,113 @@
+[00:34:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:42] main.c:2082> demo main only: 28344 bytes free
+[00:34:42] main.c:2092> demo screen 1: 27600 bytes free
+[00:34:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:51] main.c:2082> demo main only: 28344 bytes free
+[00:34:51] main.c:2092> demo screen 2: 27992 bytes free
+[00:34:58] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:58] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:58] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:58] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:58] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:58] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:34:58] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:01] main.c:2082> demo main only: 28344 bytes free
+[00:35:01] main.c:2092> demo screen 3: 27992 bytes free
+[00:35:07] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:07] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:07] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:07] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:07] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:07] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:07] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:07] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:10] main.c:2082> demo main only: 28344 bytes free
+[00:35:10] main.c:2092> demo screen 4: 27992 bytes free
+[00:35:18] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:18] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:18] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:18] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:18] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:18] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:18] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:18] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:18] main.c:2082> demo main only: 28344 bytes free
+[00:35:18] main.c:2092> demo screen 5: 27992 bytes free
+[00:35:27] main.c:2082> demo main only: 28344 bytes free
+[00:35:27] main.c:2092> demo screen 6: 27600 bytes free
+[00:35:28] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:28] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:28] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:28] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:28] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:28] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:28] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:37] main.c:2082> demo main only: 28344 bytes free
+[00:35:37] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:37] main.c:2092> demo screen 7: 27992 bytes free
+[00:35:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:38] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+[00:35:48] pkjs> [PHONESIM] [WARNING] Exception decoding QemuInboundPacket.footer
+Exception in thread PebbleConnection:
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/threading.py", line 1075, in _bootstrap_inner
+    self.run()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/threading.py", line 1012, in run
+    self._target(*self._args, **self._kwargs)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/libpebble2/communication/__init__.py", line 89, in run_sync
+    self.pump_reader()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/libpebble2/communication/__init__.py", line 74, in pump_reader
+    origin, message = self.transport.read_packet()
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/libpebble2/communication/transports/websocket/__init__.py", line 63, in read_packet
+    opcode, message = self.ws.recv_data()
+                      ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/websocket/_core.py", line 457, in recv_data
+    opcode, frame = self.recv_data_frame(control_frame)
+                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/websocket/_core.py", line 478, in recv_data_frame
+    frame = self.recv_frame()
+            ^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/websocket/_core.py", line 515, in recv_frame
+    return self.frame_buffer.recv_frame()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/websocket/_abnf.py", line 377, in recv_frame
+    self.recv_header()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/websocket/_abnf.py", line 331, in recv_header
+    header = self.recv_strict(2)
+             ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/websocket/_abnf.py", line 420, in recv_strict
+    bytes_ = self.recv(min(16384, shortage))
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/websocket/_core.py", line 645, in _recv
+    return recv(self.sock, bufsize)
+           ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/websocket/_socket.py", line 143, in recv
+    raise WebSocketConnectionClosedException("Connection to remote host was lost.")
+websocket._exceptions.WebSocketConnectionClosedException: Connection to remote host was lost.
+Disconnected.
