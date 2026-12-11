@@ -24,9 +24,12 @@ jobs:
         with:
           distribution: temurin
           java-version: "21"
-      - uses: android-actions/setup-android@v3
-      - name: Install Android 17 (API 37.2)
-        run: sdkmanager "platforms;android-37.2" "build-tools;37.0.0"
+      - name: Install Android 17 (API 37.2) into the runner's Android SDK
+        run: |
+          SDKM=$(ls -d "$ANDROID_HOME"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -1)
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+          echo "sdk.dir=$ANDROID_HOME" > local.properties
       - uses: gradle/actions/setup-gradle@v4
       - name: Tests (sign-in, server fix, end-to-end with a mock JMAP server) and screenshots
         run: ./gradlew :app:testDebugUnitTest
