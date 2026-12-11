@@ -29,6 +29,8 @@ def build(ctx):
         # CK_DEMO=1 pebble build: a made-up clock built in, touring the screens (for screenshots)
         if os.environ.get('CK_DEMO'):
             ctx.env.append_value('DEFINES', 'CK_DEMO')
+            if os.environ.get('CK_TEST'):
+                ctx.env.append_value('DEFINES', 'CK_TEST')
         # The original Pebble (aplite) has 24 KB for the whole app: build it as small as the compiler can.
         if platform == 'aplite':
             ctx.env.append_value('CFLAGS', ['-Oz', '-fno-inline-functions', '-fno-inline-small-functions'])

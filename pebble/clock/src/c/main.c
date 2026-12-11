@@ -836,6 +836,7 @@ static void then(uint8_t kind, void *cb, int a, int b, int c) {
   app_timer_register(120, nx_run, NULL);
 }
 #define CH_MAX PBL_IF_BW_ELSE(LITE_CH, 30)
+static int s_ll_sel;                      // the original Pebble's pick lists: the row picked
 static struct { char title[24]; char items[CH_MAX][22]; int n; ChoiceCb cb; GColor col; bool loading; } CH;
 
 static uint16_t ch_rows(MenuLayer *m, uint16_t s, void *c) { return CH.loading ? 1 : CH.n; }
@@ -863,11 +864,16 @@ static void choice_open(const char *title, GColor col, ChoiceCb cb) {
   ensure(SC_CH);
   copy(CH.title, title, sizeof CH.title);
   CH.col = col; CH.cb = cb;
+#ifdef LITE
+  s_ll_sel = 0;
+  layer_mark_dirty(SC[SC_CH].l);
+#else
 #ifdef PBL_COLOR
   menu_layer_set_highlight_colors(s_ch_m, col, GColorWhite);
 #endif
   menu_layer_reload_data(s_ch_m);
   menu_layer_set_selected_index(s_ch_m, MenuIndex(0, 0), MenuRowAlignCenter, false);
+#endif
   open_scr(SC_CH);
 }
 
@@ -1032,23 +1038,79 @@ static void rp_row(GContext *ctx, const Layer *l, MenuIndex *i, void *c) {
 }
 #endif
 static int16_t rp_h(MenuLayer *m, MenuIndex *i, void *c) { return i->row == 0 ? 42 : 34; }
-static void rp_select(MenuLayer *m, MenuIndex *i, void *c) {
-  int r = i->row;
-  if (r == 0) { window_stack_remove(s_rep_w, false); then(1, RP.cb, RP.mask, 0, 0); return; }
+// Row 0 is Done; 1-7 tick a day; 8-11 pick a set. Returns true once Done is chosen.
+static bool rp_pick(int r) {
+  if (r == 0) { window_stack_remove(s_rep_w, false); then(1, RP.cb, RP.mask, 0, 0); return true; }
   if (r <= 7) RP.mask ^= 1 << (r - 1);
   else RP.mask = (uint8_t[]){ 0x7f, 0x3e, 0x41, 0 }[r - 8];
-  menu_layer_reload_data(m);
+  return false;
 }
+static void rp_select(MenuLayer *m, MenuIndex *i, void *c) { if (!rp_pick(i->row)) menu_layer_reload_data(m); }
 static void repeat_open(uint8_t mask, GColor col, MaskCb cb) {
   ensure(SC_REP);
   RP.mask = mask; RP.cb = cb; RP.col = col;
+#ifdef LITE
+  s_ll_sel = 0;
+  layer_mark_dirty(SC[SC_REP].l);
+#else
 #ifdef PBL_COLOR
   menu_layer_set_highlight_colors(s_rep_m, col, GColorWhite);
 #endif
   menu_layer_set_selected_index(s_rep_m, MenuIndex(0, 0), MenuRowAlignCenter, false);
   menu_layer_reload_data(s_rep_m);
+#endif
   open_scr(SC_REP);
 }
+
+#ifdef LITE
+// The original Pebble's pick lists (an alarm's options, the repeat days) are drawn here on a plain layer: a
+// MenuLayer needs about 750 bytes, more than is left once the main list and the alarms are open.
+static void ll_text(int id, int r, char *buf, size_t n) {
+  static const char *sets[] = { "Every day", "Weekdays", "Weekends", "Never" };
+  if (id == SC_CH) copy(buf, CH.loading ? "Loading..." : CH.items[r], n);
+  else if (r == 0) { char w[28]; repeat_words(w, sizeof w, RP.mask, true); snprintf(buf, n, "Done: %s", w); }
+  else if (r <= 7) snprintf(buf, n, "%s %s", (RP.mask & (1 << (r - 1))) ? "[x]" : "[  ]", DAYS[r - 1]);
+  else copy(buf, sets[r - 8], n);
+}
+static int ll_rows(int id) { return id == SC_CH ? (CH.loading ? 1 : CH.n) : 12; }
+static int ll_id(void) { return window_stack_get_top_window() == s_rep_w ? SC_REP : SC_CH; }
+static void ll_draw(Layer *l, GContext *ctx) {
+  int id = l == SC[SC_REP].l ? SC_REP : SC_CH;
+  GRect b = layer_get_bounds(l);
+  graphics_context_set_fill_color(ctx, GColorWhite);
+  graphics_fill_rect(ctx, b, 0, GCornerNone);
+  int top = header(ctx, b, GColorBlack, id == SC_CH ? CH.title : "Repeat"), rh = 28;
+  int n = ll_rows(id), vis = (b.size.h - top) / rh, first = s_ll_sel - vis / 2;
+  if (first > n - vis) first = n - vis;
+  if (first < 0) first = 0;
+  char buf[32];
+  for (int k = 0; k < vis && first + k < n; k++) {
+    int r = first + k, y = top + k * rh;
+    bool sel = r == s_ll_sel;
+    if (sel) { graphics_context_set_fill_color(ctx, GColorBlack); graphics_fill_rect(ctx, GRect(0, y, b.size.w, rh), 0, GCornerNone); }
+    ll_text(id, r, buf, sizeof buf);
+    text(ctx, buf, F18B, GRect(6, y + 1, b.size.w - 12, 24), GTextAlignmentLeft, sel ? GColorWhite : GColorBlack);
+  }
+}
+static void ll_move(int d) {
+  int id = ll_id(), n = ll_rows(id);
+  s_ll_sel = (s_ll_sel + d + n) % n;
+  layer_mark_dirty(SC[id].l);
+}
+static void ll_up(ClickRecognizerRef r, void *c) { ll_move(-1); }
+static void ll_down(ClickRecognizerRef r, void *c) { ll_move(1); }
+static void ll_select(ClickRecognizerRef r, void *c) {
+  if (ll_id() == SC_REP) { if (!rp_pick(s_ll_sel)) layer_mark_dirty(SC[SC_REP].l); return; }
+  if (CH.loading || !CH.n) return;
+  window_stack_remove(s_ch_w, false);
+  then(1, CH.cb, s_ll_sel, 0, 0);
+}
+static void ll_clicks(void *c) {
+  window_single_repeating_click_subscribe(BUTTON_ID_UP, 150, ll_up);
+  window_single_repeating_click_subscribe(BUTTON_ID_DOWN, 150, ll_down);
+  window_single_click_subscribe(BUTTON_ID_SELECT, ll_select);
+}
+#endif
 
 // ---------------------------------------------------------------------------------------------------------------
 // Alarms
@@ -1974,7 +2036,9 @@ static void inbox(DictionaryIterator *it, void *ctx) {
         if (!nl) break;
         p = nl + 1;
       }
+#ifndef LITE
       if (on_stack(s_ch_w)) menu_layer_reload_data(s_ch_m);
+#endif
     }
 #endif
     else if (kind == 6) { forget_all(); refresh_all(); }
@@ -2068,8 +2132,12 @@ static void tick(struct tm *t, TimeUnits u) {
 // What each list does (kept as tables: smaller than filling them in at run time).
 static const MenuLayerCallbacks LIST_ALARMS = {.get_num_sections = one_section, .get_num_rows = al_rows, .get_cell_height = al_h, .get_header_height = al_header_h, .draw_header = al_header, .draw_row = al_row, .select_click = al_select, .select_long_click = al_long};
 static const MenuLayerCallbacks LIST_WORLD = {.get_num_sections = one_section, .get_num_rows = wc_rows, .get_cell_height = wc_h, .get_header_height = al_header_h, .draw_header = wc_header, .draw_row = wc_row, .select_click = wc_select};
+#ifndef LITE
 static const MenuLayerCallbacks LIST_CHOICE = {.get_num_sections = ch_sections, .get_num_rows = ch_rows, .get_header_height = ch_header_h, .draw_header = ch_header, .draw_row = ch_row, .select_click = ch_select};
+#endif
+#ifndef LITE
 static const MenuLayerCallbacks LIST_REPEAT = {.get_num_rows = rp_rows, .get_cell_height = rp_h, .draw_row = rp_row, .select_click = rp_select};
+#endif
 static const MenuLayerCallbacks LIST_MAIN = {.get_num_rows = mn_rows, .get_cell_height = mn_h, .draw_row = mn_row, .select_click = mn_select};
 
 // A closed screen is freed a moment later, once its own button handler has finished.
@@ -2096,12 +2164,17 @@ static void ensure(int id) {
     case SC_WORLD:
       sc->m = make_menu(w, &LIST_WORLD, COL_WORLD);
       break;
+#ifdef LITE
+    case SC_CH:
+    case SC_REP: sc->l = make_layer(w, ll_draw); window_set_click_config_provider(w, ll_clicks); break;
+#else
     case SC_CH:
       sc->m = make_menu(w, &LIST_CHOICE, COL_ALARM);
       break;
     case SC_REP:
       sc->m = make_menu(w, &LIST_REPEAT, COL_ALARM);
       break;
+#endif
     case SC_TIMER: sc->l = make_layer(w, timer_draw); window_set_click_config_provider(w, timer_clicks); break;
     case SC_SW: sc->l = make_layer(w, sw_draw); window_set_click_config_provider(w, sw_clicks); break;
     case SC_BED: sc->l = make_layer(w, bed_draw); window_set_click_config_provider(w, bed_clicks); break;
@@ -2130,7 +2203,9 @@ static void init(void) {
   APP_LOG(APP_LOG_LEVEL_INFO, "demo start: %d bytes free", (int)heap_bytes_free());
   demo_load();
   window_stack_push(s_main_w, false);
+#ifndef CK_TEST
   app_timer_register(10000, demo_next, NULL);
+#endif
 #else
   load_saved();
   window_stack_push(s_main_w, false);
