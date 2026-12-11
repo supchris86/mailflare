@@ -130,15 +130,16 @@ function mailflareBase(env) {
 }
 
 /**
- * ntfy carries the Pebble's three buttons (Archive, Delete, Mark Read). Emails must always buzz, and watches skip
- * silent notifications, so ntfy never goes below normal priority (3). NTFY_PRIORITY can raise it to 4 (high) or
- * 5 (urgent); lower or invalid values are ignored.
+ * ntfy carries the Pebble's three buttons (Archive, Delete, Mark Read). New mail goes out as urgent (5), so a phone
+ * that is asleep shows it at once. NTFY_PRIORITY can set it to 3 (normal) or 4 (high) instead; it never goes below
+ * normal, because watches skip silent notifications. Other values are ignored.
  */
-const DEFAULT_NTFY_PRIORITY = 3;
+const DEFAULT_NTFY_PRIORITY = 5;
+const MIN_NTFY_PRIORITY = 3;
 
 function ntfyPriority(env) {
   const n = Number.parseInt(env.NTFY_PRIORITY || "", 10);
-  return Number.isInteger(n) && n >= DEFAULT_NTFY_PRIORITY && n <= 5 ? n : DEFAULT_NTFY_PRIORITY;
+  return Number.isInteger(n) && n >= MIN_NTFY_PRIORITY && n <= 5 ? n : DEFAULT_NTFY_PRIORITY;
 }
 
 function ntfyBase(env) {
@@ -3678,7 +3679,7 @@ function chromeFirst(env, address) {
   return String(env.CHROME_FIRST || "").toLowerCase().split(",").map((s) => s.trim()).filter(Boolean).includes(String(address).toLowerCase());
 }
 
-const MAIL_NOTIFY_HOLD_MS = 60 * 1000;       // how long ntfy waits for a Chrome device to say it showed the email
+const MAIL_NOTIFY_HOLD_MS = 15 * 1000;       // how long ntfy waits for a Chrome device to say it showed the email
 const MAIL_NOTIFY_SEEN_MS = 10 * 60 * 1000;  // a "shown" report is remembered this long (it can arrive before the hold)
 // How long a new email's id, sender, subject and preview are kept, so a notification's buttons find their email
 // however long ago it came (as long as the ntfy buttons work), and the most kept per person.
@@ -3686,7 +3687,7 @@ const MAIL_RECENT_MS = BUTTON_TTL_SECONDS * 1000;
 const MAIL_RECENT_MAX = 1000;
 
 /**
- * One per person. Holds a mail notification's ntfy copy for a minute and sends it only if no Chrome device reported
+ * One per person. Holds a mail notification's ntfy copy for 15 seconds and sends it only if no Chrome device reported
  * showing that email in the meantime, so Chrome is the main channel and ntfy the fallback.
  */
 export class MailNotify {

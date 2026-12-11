@@ -41,7 +41,7 @@ Workers → `mailflare-email-relay` → Settings → Variables and Secrets.
 | `MAILFLARE_URL` | Text | Mailflare's address, starting `https://` | |
 | `NTFY_URL` | Text | ntfy server, starting `https://` | |
 | `NTFY_TOPIC` | Text | `mail-chris` | |
-| `NTFY_PRIORITY` | Text | Optional. Leave unset for normal (3, buzzes); 4 or 5 for more urgency. Values below 3 are ignored | |
+| `NTFY_PRIORITY` | Text | Optional. Leave unset for urgent (5, the default for new mail); 3 (normal) or 4 (high) to tone it down. Values below 3 are ignored | |
 | `ACTION_SECRET` | Secret | new value from `tools/new-secrets.mjs` | Check with a test email |
 | `SYNC_SECRET` | Secret | new value from `tools/new-secrets.mjs` | |
 | `PINS_SECRET` | Secret | new value from `tools/new-secrets.mjs` | ✅ Set (`/timeline-pins` answers 401, not 503) |

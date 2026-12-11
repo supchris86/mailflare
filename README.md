@@ -58,9 +58,9 @@ signature that expires after 30 days; the shared secret never leaves the Worker.
 | `/pwa-seen` | mail.williamsfyi.com | POST | Mailflare login; the service worker reports a new-mail notification reached Chrome, so its ntfy fallback isn't sent |
 
 **Chrome first, ntfy as the fallback (mail).** For the people in `CHROME_FIRST`, a new email's ntfy notification is
-held for a minute by the `MailNotify` Durable Object (binding `MAIL_NOTIFY`). If any of their Chrome devices shows
+held for 15 seconds by the `MailNotify` Durable Object (binding `MAIL_NOTIFY`). If any of their Chrome devices shows
 the notification (or has Mailflare open on screen), the service worker reports it through `/pwa-seen` and the ntfy copy
-is never sent; otherwise it goes out after the minute. Everyone else keeps instant ntfy notifications.
+is never sent; otherwise it goes out after the 15 seconds. Everyone else keeps instant ntfy notifications.
 | anything else | mail.williamsfyi.com | any | Mailflare's login; Worker injects the gesture script |
 | `/mail-action` | actions.williamsfyi.com | POST | Per-message signature |
 | `/open` | actions.williamsfyi.com | GET | Per-message signature; fixed redirect |
@@ -108,7 +108,7 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `MAIL_QUEUE` | binding | KV namespace holding mail Mailflare couldn't take yet |
 | `NTFY_URL` | plain | ntfy server (https only) |
 | `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
-| `NTFY_PRIORITY` | plain | Optional: 4 (high) or 5 (urgent). Never below 3 (normal, buzzes, the Pebble shows it); lower values are ignored |
+| `NTFY_PRIORITY` | plain | Optional. New mail is urgent (5) unless this sets 3 (normal) or 4 (high); never below 3, so it always buzzes and the Pebble shows it |
 | `WORKER_ORIGIN` | plain | Where notification buttons point, e.g. `https://actions.williamsfyi.com` |
 | `ACCESS_TEAM_DOMAIN` | plain | Optional fallback: `<team>.cloudflareaccess.com` |
 | `ACCESS_AUD` | plain | Optional fallback: AUD tag of an Access app, if one is ever used |
@@ -159,8 +159,8 @@ first. ntfy stays as the always-buzzing backup that carries the Pebble's three b
 
 Every new email produces two notifications:
 
-- **ntfy** at normal priority (3), so it buzzes and the Pebble shows it with **Archive**, **Delete** and **Mark Read**.
-  It never goes below 3; set `NTFY_PRIORITY` to 4 or 5 for more urgency.
+- **ntfy** at urgent priority (5), so it shows at once even on a sleeping phone and the Pebble shows it with **Archive**,
+  **Delete** and **Mark Read**. `NTFY_PRIORITY` can lower it to 4 or 3, never below 3.
 - **Mailflare's own push** (Settings → Inbox → Notifications, after `VAPID_*` keys are set on Mailflare's server), with
   **Archive** and **Delete** buttons added by the Worker through a small patch in front of Mailflare's `/sw.js`.
   Chrome allows two buttons; tapping the notification opens the email, which marks it read.

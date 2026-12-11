@@ -49,7 +49,7 @@ enabled = true
 # MAILFLARE_URL = "https://williamsfyi.com"
 # NTFY_URL = "https://ntfy.YOUR-DOMAIN"          # your ntfy server on the VPS (https only)
 # NTFY_TOPIC = "mail-chris"
-# NTFY_PRIORITY = "4"                            # 4 high or 5 urgent; never below 3 (normal, the default)
+# NTFY_PRIORITY = "4"                            # new mail is 5 (urgent) by default; 3 normal or 4 high; never below 3
 # WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
 # ACCESS_TEAM_DOMAIN and ACCESS_AUD are optional (only if Cloudflare Access is ever put back).
 
