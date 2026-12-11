@@ -49,10 +49,10 @@ public class WebPushMessageEncryption {
         public final byte[] privateKey;
         public final byte[] authenticationSecret;
 
-        public KeyMaterial(byte[] publicKey, byte[] privateKey, byte[] auth) {
+        public KeyMaterial(byte[] publicKey, byte[] privateKey, byte[] authenticationSecret) {
             this.publicKey = publicKey;
             this.privateKey = privateKey;
-            this.authenticationSecret = auth;
+            this.authenticationSecret = java.util.Objects.requireNonNull(authenticationSecret);
         }
 
         public String encodedPublicKey() {
