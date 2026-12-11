@@ -148,6 +148,20 @@ class EndToEndTest {
         shoot("4-folders")
     }
 
+    @Test fun unreadFilterShowsOnlyUnreadMail() {
+        compose.setContent {
+            PostTheme(dynamicColor = false) {
+                HomeScreen(accountId, brand, onOpenThread = { _, _ -> }, onCompose = {}, onSwitchAccount = {}, onAddAccount = {}, onSettings = {})
+            }
+        }
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Filter")).performClick()
+        compose.onNode(hasText("Unread")).performClick()
+        // Read mail (the bookshop order) leaves the list; unread mail (Leo's quote) stays.
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Re: Kitchen renovation quote")).fetchSemanticsNodes().isNotEmpty() }
+    }
+
     @Test fun conversation() {
         compose.setContent {
             PostTheme(dynamicColor = false) {

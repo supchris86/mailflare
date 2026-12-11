@@ -32,7 +32,7 @@ class DemoMailServer : MockMailServer(0) {
     fun add(
         from: EmailAddress, subject: String, text: String, minutesAgo: Long,
         unread: Boolean = false, starred: Boolean = false, thread: String? = null,
-        role: Role = Role.INBOX, html: String? = null, to: EmailAddress = me, live: Boolean = false,
+        role: Role = Role.INBOX, html: String? = null, to: EmailAddress = me, live: Boolean = false, keywords: List<String> = emptyList(),
     ): Email {
         n++
         val id = "demo-$n"
@@ -50,6 +50,7 @@ class DemoMailServer : MockMailServer(0) {
             .size(2048L + text.length)
         if (!unread) b.keyword("\$seen", true)
         if (starred) b.keyword("\$flagged", true)
+        keywords.forEach { b.keyword(it, true) }
         if (html != null) {
             val htmlPart = EmailBodyPart.builder().partId("h$n").type("text/html").charset("utf-8").build()
             b.htmlBody(htmlPart).bodyValue("h$n", EmailBodyValue.builder().value(html).build())
@@ -92,13 +93,13 @@ class DemoMailServer : MockMailServer(0) {
             html = "<html><body><img src=\"https://cornerbooks.example/logo.png\" alt=\"Corner Bookshop\"><h2>Good news: your order #20481 is on its way.</h2><ul><li>The Overstory</li><li>A Field Guide to Getting Lost</li></ul><p>Expected delivery: <b>Monday</b>.</p></body></html>")
         add(ana, "Photos from Lisbon",
             "Finally sorted through the trip photos! My favourite is the one at the miradouro at sunset. Shared album link is in the next message.\n\nMiss you all,\nAna",
-            minutesAgo = 180, starred = true)
+            minutesAgo = 180, starred = true, keywords = listOf("\$answered"))
         add(dev, "Design review notes",
             "Here are the notes from today's review:\n\n• Move search to the top bar\n• Bigger touch targets in the list\n• Try the new expressive buttons on the compose screen\n\nLet's sync on Thursday.\n\nPriya",
             minutesAgo = 300, unread = true)
         add(city, "Winter reading challenge starts Monday",
             "Join the Riverside Library winter reading challenge: read five books by February and earn a tote bag. Sign up at the front desk or online.",
-            minutesAgo = 26 * 60)
+            minutesAgo = 26 * 60, keywords = listOf("\$forwarded"))
         add(bank, "Your December statement is ready",
             "Your statement for December is ready to view. Amount due: see your account. Payment is collected automatically on the 28th.",
             minutesAgo = 2 * 24 * 60)

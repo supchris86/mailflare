@@ -21,6 +21,8 @@ public abstract class EmailPreview extends EmailWithKeywords
     public Instant receivedAt;
     public OffsetDateTime sentAt;
     public EncryptionStatus encryptionStatus;
+    // Post: the paper clip in the list.
+    public Boolean hasAttachment;
 
     @Relation(
             entity = EmailEmailAddressEntity.class,

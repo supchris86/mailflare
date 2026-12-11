@@ -112,6 +112,7 @@ import rs.ltt.android.ui.model.AbstractQueryViewModel
 import rs.ltt.android.ui.model.KeywordQueryViewModel
 import rs.ltt.android.ui.model.LttrsViewModel
 import rs.ltt.android.ui.model.MailboxQueryViewModel
+import rs.ltt.android.ui.model.FilteredQueryViewModel
 import rs.ltt.android.ui.model.SearchQueryViewModel
 import rs.ltt.jmap.common.entity.Role
 import rs.ltt.jmap.mua.util.KeywordLabel
@@ -152,8 +153,18 @@ fun HomeScreen(
     BackHandler(enabled = selection.isNotEmpty()) { selection.clear() }
     BackHandler(enabled = selection.isEmpty() && view != MailView.Inbox) { view = MailView.Inbox }
 
+    // Sterna-style quick filters and sort, for folders. They combine; the server filters and sorts.
+    var filters by rememberSaveable(accountId, view, stateSaver = ListFiltersSaver) { mutableStateOf(ListFilters()) }
+
     val query: AbstractQueryViewModel = when (val v = view) {
-        is MailView.Mailbox -> viewModel<MailboxQueryViewModel>(key = "mb-$accountId-${v.id}", factory = MailboxQueryViewModel.Factory(app, accountId, v.id))
+        is MailView.Mailbox -> if (filters.isDefault) {
+            viewModel<MailboxQueryViewModel>(key = "mb-$accountId-${v.id}", factory = MailboxQueryViewModel.Factory(app, accountId, v.id))
+        } else {
+            viewModel<FilteredQueryViewModel>(
+                key = "f-$accountId-${v.id}-$filters",
+                factory = FilteredQueryViewModel.Factory(app, accountId, v.id, filters.unread, filters.starred, filters.attachments, filters.sort),
+            )
+        }
         is MailView.Keyword -> viewModel<KeywordQueryViewModel>(key = "kw-$accountId-${v.label.keyword}", factory = KeywordQueryViewModel.Factory(app, accountId, v.label))
         is MailView.Search -> viewModel<SearchQueryViewModel>(key = "s-$accountId-${v.term}", factory = SearchQueryViewModel.Factory(app, accountId, SearchSuggestion.userInput(v.term)))
     }
@@ -208,7 +219,6 @@ fun HomeScreen(
         },
     ) {
         val listState = rememberLazyListState()
-        val expandedFab by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
         Scaffold(
             topBar = {
                 if (selection.isNotEmpty()) {
@@ -229,19 +239,31 @@ fun HomeScreen(
                         mailboxes = mailboxes,
                     )
                 } else {
-                    SearchPill(
-                        title = if (view == MailView.Inbox) "Search in mail" else "Search in ${view.title.lowercase().replaceFirstChar { it.uppercase() }}",
-                        account = account,
-                        onMenu = { scope.launch { drawer.open() } },
-                        onSearch = { searching = true },
-                        onAccount = { scope.launch { drawer.open() } },
-                    )
+                    Column {
+                        InboxTopBar(
+                            title = view.title, account = account, accounts = accounts,
+                            filters = filters, filterable = view is MailView.Mailbox,
+                            onFilters = { filters = it },
+                            onMenu = { scope.launch { drawer.open() } },
+                            onSearch = { searching = true },
+                            onSwitchAccount = onSwitchAccount, onAddAccount = onAddAccount,
+                            onRefresh = { query.onRefresh() },
+                            onMarkAllRead = {
+                                val ids = query.threadOverviewItems.value?.mapNotNull { it?.threadId }.orEmpty()
+                                if (ids.isNotEmpty()) lttrs.markRead(ids)
+                            },
+                            onSettings = onSettings,
+                        )
+                        if (view is MailView.Mailbox && !filters.isDefault) FilterChips(filters) { filters = it }
+                    }
                 }
             },
             floatingActionButton = {
                 if (selection.isEmpty()) {
                     ExtendedFloatingActionButton(
-                        onClick = onCompose, expanded = expandedFab,
+                        onClick = onCompose,
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
                         icon = { Icon(Icons.Outlined.Edit, null) }, text = { Text("Compose") },
                     )
                 }
@@ -310,11 +332,6 @@ private fun ThreadList(
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item(key = "header") {
                     Column {
-                        Text(
-                            view.title, style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 24.dp, top = 8.dp, bottom = 4.dp),
-                        )
                         emptyAction?.let { action ->
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(20.dp),

@@ -29,6 +29,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.foundation.shape.CircleShape
@@ -45,24 +46,31 @@ import java.time.format.FormatStyle
 import java.util.Locale
 import rs.ltt.jmap.common.entity.Role
 
-private val avatarColors = listOf(
-    Color(0xFFE8710A), Color(0xFF1A73E8), Color(0xFF188038), Color(0xFFA142F4), Color(0xFFD93025),
-    Color(0xFF12B5CB), Color(0xFFE52592), Color(0xFF9334E6), Color(0xFF5F6368), Color(0xFFF9AB00),
+// Calm, muted avatar colours (like Sterna's): sea greens, slate blues, a dusty rose.
+private val avatarLight = listOf(
+    Color(0xFF6F8F8A), Color(0xFFC48F86), Color(0xFF3F7279), Color(0xFF245E68), Color(0xFF16495A),
+    Color(0xFF22332F), Color(0xFF4E6762), Color(0xFF8A7F9E), Color(0xFF5E7C94), Color(0xFFA88A5C),
+)
+private val avatarDark = listOf(
+    Color(0xFF5F8A83), Color(0xFFC26B5A), Color(0xFF8DB4C1), Color(0xFF9CC4CE), Color(0xFFAED8E4),
+    Color(0xFFB4D6CE), Color(0xFF93B3AC), Color(0xFFB7ADCC), Color(0xFF9FB9CF), Color(0xFFD4BC8F),
 )
 
-/** A coloured initial, the colour fixed per address (like Gmail). */
+/** A coloured initial, the colour fixed per address. The letter is dark or light, whichever reads. */
 @Composable
 fun Avatar(name: String?, key: String?, size: Dp = 40.dp, shape: Shape = CircleShape, modifier: Modifier = Modifier) {
     val label = (name?.trim()?.takeIf { it.isNotEmpty() } ?: key ?: "?")
     val initial = label.firstOrNull { it.isLetterOrDigit() }?.uppercaseChar()?.toString() ?: "?"
-    val color = avatarColors[Math.floorMod((key ?: label).lowercase().hashCode(), avatarColors.size)]
+    val palette = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) avatarDark else avatarLight
+    val color = palette[Math.floorMod((key ?: label).lowercase().hashCode(), palette.size)]
+    val ink = if (color.luminance() > 0.33f) Color(0xFF101A1C) else Color.White
     Box(modifier.size(size).clip(shape).background(color), contentAlignment = Alignment.Center) {
-        Text(initial, color = Color.White, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.45f).sp)
+        Text(initial, color = ink, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.42f).sp)
     }
 }
 
 private val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)
-private val dayFormat get() = DateTimeFormatter.ofPattern("MMM d", Locale.getDefault())
+private val dayFormat get() = DateTimeFormatter.ofPattern("d MMM", Locale.getDefault())
 private val fullFormat = DateTimeFormatter.ofLocalizedDate(FormatStyle.SHORT)
 
 /** Gmail-style list dates: the time today, the day this year, the full date before that. */
