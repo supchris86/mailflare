@@ -101,8 +101,8 @@
 <p class="muted">Post does not collect your location, phone contacts, photos, device identifiers, advertising ID or usage statistics.</p>
 
 <h2>Notifications</h2>
-<p>To tell you about new mail instantly, Post keeps a connection open from your phone to your own mail server. Nothing passes through the developer or a third party. Android shows a quiet ongoing notification while this connection is on, and you can switch it off per account in Settings → Notifications.</p>
-<p>If your mail server supports JMAP push instead, Post can register a push address with it. Those messages travel from your server through Google's push service (Firebase Cloud Messaging) or a UnifiedPush app you choose. They are encrypted end to end and carry no email content.</p>
+<p>To tell you about new mail instantly, Post keeps a connection open from your phone to your own mail server. This connection goes straight to your server, not through the developer or any third party. Android shows a quiet ongoing notification while this connection is on, and you can switch it off per account in Settings → Notifications.</p>
+<p>Only if your mail server supports JMAP push does Post use a push service instead: it registers a push address with your server, and those wake-up messages travel from your server through Google's push service (Firebase Cloud Messaging) or a UnifiedPush app you choose. They are encrypted end to end and carry no email content.</p>
 
 <h2>Images in email</h2>
 <p>Pictures stored on the web are blocked until you choose to show them, because loading them can tell a sender when you opened their email and roughly where you are. You can allow images for senders you trust.</p>
