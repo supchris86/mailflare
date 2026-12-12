@@ -434,6 +434,10 @@ const QUEUE_BATCH = 10;                    // emails retried per cron run
 // The cron job runs every minute, but KV's free tier allows ~1,000 lists a day: a small flag (one cheap read) says
 // whether anything is waiting, so the queue is only listed while it holds mail.
 const QUEUE_FLAG = "queue:pending";
+// An email Mailflare keeps refusing while it is otherwise up is moved aside ("parked") after this many tries, so it
+// can't hold up the mail queued behind it. Parked mail stays in MAIL_QUEUE for QUEUE_TTL_SECONDS; see /__mail-queue.
+const QUEUE_PARKED_PREFIX = "parked:";
+const QUEUE_PARK_AFTER = 5;
 
 /** Reads Mailflare's reply, refusing anything that isn't JSON (a web page means MAILFLARE_URL points elsewhere). */
 async function mailflareJson(response, what) {
@@ -468,7 +472,12 @@ async function deliverToMailflare(env, base, raw, from, to, headers) {
   let response = await post(headers);
   if (response.status === 431 || response.status === 494) response = await post("{}");
   if (response.status === 413) return TOO_LARGE;
-  if (!response.ok) throw new Error("Mailflare answered " + response.status);
+  if (!response.ok) {
+    const err = new Error("Mailflare answered " + response.status);
+    err.status = response.status;
+    try { err.detail = (await response.text()).slice(0, 160).replace(/\s+/g, " "); } catch (e) {}
+    throw err;
+  }
   return mailflareJson(response, "Inbound mail");
 }
 
@@ -517,10 +526,12 @@ async function retryQueuedMail(env) {
     return;
   }
   const base = mailflareBase(env);
+  let up = null; // whether Mailflare itself answers; checked only once something fails
   for (const key of keys) {
     const meta = key.metadata || {};
+    let raw = null;
     try {
-      const raw = await env.MAIL_QUEUE.get(key.name, "arrayBuffer");
+      raw = await env.MAIL_QUEUE.get(key.name, "arrayBuffer");
       if (!raw) continue; // expired between list and get
       const headers = (await env.MAIL_QUEUE.get(key.name + ":headers")) || "{}";
       const decision = await deliverToMailflare(env, base, raw, meta.from, meta.to, headers);
@@ -538,11 +549,113 @@ async function retryQueuedMail(env) {
         await sendNtfyNotification({ from: meta.from, to: meta.to, headers: new Headers(parsed) }, env, base);
       }
     } catch (err) {
-      // Still down: try again next minute. Stop this run so a dead Mailflare isn't hit ten times a minute.
-      console.error("Queued email for " + meta.to + " (waiting since " + key.name.slice(QUEUE_PREFIX.length, QUEUE_PREFIX.length + 19) + "Z) still can't be delivered:", err);
-      return;
+      if (up === null) up = await mailflareAnswers(base);
+      if (!up) {
+        // Mailflare is down: try again next minute. Stop this run so a dead Mailflare isn't hit ten times a minute.
+        console.error("Queued email for " + meta.to + " (waiting since " + key.name.slice(QUEUE_PREFIX.length, QUEUE_PREFIX.length + 19) + "Z) still can't be delivered:", err);
+        return;
+      }
+      // Mailflare is up, so it's this email: note why, move on to the next, and park it after a few tries.
+      await noteQueueFailure(env, key.name, raw, meta, err);
     }
   }
+}
+
+/** True when Mailflare itself is answering (its sign-in check replies with JSON), whatever it thinks of one email. */
+async function mailflareAnswers(base) {
+  try {
+    const res = await fetch(base + "/api/auth/me", { headers: { Accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(10000) });
+    return (res.status === 200 || res.status === 401) && (res.headers.get("Content-Type") || "").includes("json");
+  } catch (e) {
+    return false;
+  }
+}
+
+/** Records why a queued email failed; after QUEUE_PARK_AFTER tries, moves it from "mail:" to "parked:". */
+async function noteQueueFailure(env, name, raw, meta, err) {
+  const tries = (Number(meta.tries) || 0) + 1;
+  const reason = (String((err && err.message) || err) + (err && err.detail ? " — " + err.detail : "")).slice(0, 200);
+  console.error("Queued email for " + meta.to + " failed (try " + tries + " of " + QUEUE_PARK_AFTER + "): " + reason);
+  try {
+    if (!raw) raw = await env.MAIL_QUEUE.get(name, "arrayBuffer");
+    if (!raw) return;
+    const metadata = { from: meta.from, to: meta.to, tries, lastError: reason, lastTry: new Date().toISOString() };
+    if (tries < QUEUE_PARK_AFTER) {
+      await env.MAIL_QUEUE.put(name, raw, { expirationTtl: QUEUE_TTL_SECONDS, metadata });
+      return;
+    }
+    const parked = QUEUE_PARKED_PREFIX + name.slice(QUEUE_PREFIX.length);
+    const headers = await env.MAIL_QUEUE.get(name + ":headers");
+    await env.MAIL_QUEUE.put(parked, raw, { expirationTtl: QUEUE_TTL_SECONDS, metadata });
+    if (headers) await env.MAIL_QUEUE.put(parked + ":headers", headers, { expirationTtl: QUEUE_TTL_SECONDS });
+    await env.MAIL_QUEUE.delete(name);
+    await env.MAIL_QUEUE.delete(name + ":headers");
+    console.error("Parked a queued email for " + meta.to + " after " + tries + " tries; see /__mail-queue");
+  } catch (e) {
+    console.error("Couldn't record a queued email's failure:", e);
+  }
+}
+
+/**
+ * mail.williamsfyi.com/__mail-queue (Chris's Mailflare sign-in only): what the retry queue holds, without any mail
+ * content. GET lists waiting and parked mail with recipient, times, tries and Mailflare's last answer.
+ * POST ?do=run retries now; POST ?do=unpark moves parked mail back into the queue (after the cause is fixed).
+ */
+async function handleMailQueueAdmin(request, env, url) {
+  const user = await verifyAppUser(request, env);
+  if (!user || user !== FAMILY[0].address) return deny();
+  if (!env.MAIL_QUEUE) return json({ error: "MAIL_QUEUE is not bound" }, 503);
+  if (request.method === "POST") {
+    if (request.headers.get("Origin") !== APP_ORIGIN) return forbidden();
+    if ((request.headers.get("Sec-Fetch-Site") || "same-origin") !== "same-origin") return forbidden();
+    const action = url.searchParams.get("do");
+    if (action === "unpark") {
+      let moved = 0;
+      const list = await env.MAIL_QUEUE.list({ prefix: QUEUE_PARKED_PREFIX, limit: 1000 });
+      for (const k of list.keys) {
+        if (k.name.endsWith(":headers")) continue;
+        const raw = await env.MAIL_QUEUE.get(k.name, "arrayBuffer");
+        if (!raw) continue;
+        const name = QUEUE_PREFIX + k.name.slice(QUEUE_PARKED_PREFIX.length);
+        const headers = await env.MAIL_QUEUE.get(k.name + ":headers");
+        const meta = k.metadata || {};
+        await env.MAIL_QUEUE.put(name, raw, { expirationTtl: QUEUE_TTL_SECONDS, metadata: { from: meta.from, to: meta.to, tries: 0 } });
+        if (headers) await env.MAIL_QUEUE.put(name + ":headers", headers, { expirationTtl: QUEUE_TTL_SECONDS });
+        await env.MAIL_QUEUE.delete(k.name);
+        await env.MAIL_QUEUE.delete(k.name + ":headers");
+        moved++;
+      }
+      if (moved) await env.MAIL_QUEUE.put(QUEUE_FLAG, String(Date.now()), { expirationTtl: QUEUE_TTL_SECONDS });
+      return json({ ok: true, unparked: moved });
+    }
+    if (action === "run") {
+      await env.MAIL_QUEUE.put(QUEUE_FLAG, String(Date.now()), { expirationTtl: QUEUE_TTL_SECONDS });
+      await retryQueuedMail(env);
+    } else {
+      return badRequest();
+    }
+  } else if (request.method !== "GET") {
+    return methodNotAllowed("GET, POST");
+  }
+  const describe = async (prefix) => {
+    const out = [];
+    let cursor;
+    do {
+      const page = await env.MAIL_QUEUE.list({ prefix, limit: 1000, cursor });
+      for (const k of page.keys) {
+        if (k.name.endsWith(":headers")) continue;
+        const m = k.metadata || {};
+        out.push({ queuedAt: k.name.slice(prefix.length, prefix.length + 24), to: m.to || null, tries: m.tries || 0, lastTry: m.lastTry || null, lastError: m.lastError || null });
+      }
+      cursor = page.list_complete ? null : page.cursor;
+    } while (cursor && out.length < 5000);
+    return out;
+  };
+  const waiting = await describe(QUEUE_PREFIX);
+  const parked = await describe(QUEUE_PARKED_PREFIX);
+  const byRecipient = {};
+  for (const e of waiting) byRecipient[e.to || "?"] = (byRecipient[e.to || "?"] || 0) + 1;
+  return json({ waiting: waiting.length, parked: parked.length, waitingByRecipient: byRecipient, flag: await env.MAIL_QUEUE.get(QUEUE_FLAG), oldestWaiting: waiting.slice(0, 15), parkedMail: parked.slice(0, 50) });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -656,6 +769,7 @@ export default {
 // ---------------------------------------------------------------------------------------------
 
 async function handleAppHost(request, env, url) {
+  if (url.pathname === "/__mail-queue") return handleMailQueueAdmin(request, env, url);
   if (url.pathname === "/pwa-seen") {
     const user = await verifyAppUser(request, env);
     if (!user) return deny();
