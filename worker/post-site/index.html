@@ -135,6 +135,15 @@
     .shots img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 20px; border: 1px solid var(--border); background: var(--card); }
     .shots figcaption { margin-top: 10px; font-size: 13px; color: var(--text-quiet); text-align: center; }
 
+    .steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; counter-reset: step; }
+    @media (min-width: 1024px) { .steps { grid-template-columns: repeat(3, 1fr); } }
+    .steps li { counter-increment: step; background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+    .steps li::before { content: counter(step); width: 32px; height: 32px; border-radius: 999px; background: var(--primary); color: #fff; display: grid; place-items: center; font-weight: 600; font-size: 15px; }
+    .steps h3 { margin: 4px 0 0; font-size: 16px; font-weight: 600; color: var(--text-strong); }
+    .steps p { margin: 0; font-size: 14px; line-height: 22px; color: var(--text-body); }
+    .steps .btn { align-self: flex-start; margin-top: auto; }
+    .fine { margin: 20px 0 0; font-size: 14px; line-height: 22px; color: var(--text-quiet); max-width: 52rem; }
+    .fine a, .steps a.inline { color: var(--link); }
     .closing { text-align: center; padding: 56px 24px; border-radius: var(--radius-card); background: var(--card); border: 1px solid var(--border); }
     .closing h2 { margin: 0 0 12px; font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-strong); }
     .closing p { margin: 0 auto; max-width: 36rem; color: var(--text-body); }
@@ -159,8 +168,9 @@
           <a href="#why-jmap">Why JMAP</a>
           <a href="#features">Features</a>
           <a href="#privacy">Privacy</a>
+          <a href="#beta">Beta</a>
         </div>
-        <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">Get Post</a>
+        <a class="btn btn-primary" href="#beta">Join the beta</a>
       </nav>
     </div>
   </header>
@@ -175,9 +185,9 @@
         <h1>Fast, private email for your own server.</h1>
         <p class="lede">Post is an Android email client built for JMAP first. No ads, no tracking, no analytics, and instant new-mail alerts straight from your mail server, without needing Google's push service.</p>
         <div class="cta">
-          <a class="btn btn-primary btn-pill" href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.6 2.2a1.5 1.5 0 0 0-.6 1.2v17.2c0 .5.2.9.6 1.2l9.5-9.8-9.5-9.8Zm10.8 11.1-2.3-2.3L4.9 21.9c.3.1.7.1 1-.1l9.5-5.4Zm4.2-2.4-2.9-1.6-2.6 2.7 2.6 2.7 2.9-1.6c.8-.5.8-1.7 0-2.2ZM5.9 2.2c-.3-.2-.7-.2-1-.1l8.2 10.9 2.3-2.3-9.5-8.5Z"/></svg>
-            Get it on Google Play
+          <a class="btn btn-primary btn-pill" href="#beta">
+            Join the beta
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
           </a>
           <a class="btn btn-secondary btn-pill" href="#features">
             See what it does
@@ -360,12 +370,36 @@
       </div>
     </section>
 
+    <section class="wrap block" id="beta">
+      <p class="eyebrow section">Beta on Google Play</p>
+      <h2 class="section-title">Help test Post.</h2>
+      <p class="section-lede">Post is in a closed beta on Google Play before its public release. Anyone with an Android phone and a Google account can join. It takes about a minute.</p>
+      <ol class="steps">
+        <li>
+          <h3>Join the tester group</h3>
+          <p>Open the Post beta group and select <b>Join group</b>, signed in with the Google account you use on your phone.</p>
+          <a class="btn btn-secondary" href="https://groups.google.com/g/post-beta" rel="noopener noreferrer">Open the beta group</a>
+        </li>
+        <li>
+          <h3>Become a tester</h3>
+          <p>With the same Google account, open the testing page and select <b>Become a tester</b>. It can take a few minutes after joining the group to work.</p>
+          <a class="btn btn-secondary" href="https://play.google.com/apps/testing/com.post.email" rel="noopener noreferrer">Open the testing page</a>
+        </li>
+        <li>
+          <h3>Install Post</h3>
+          <p>Install Post from Google Play on your phone and sign in with your email. Please keep it installed for at least 14 days, so Post can go public.</p>
+          <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">Get it on Google Play</a>
+        </li>
+      </ol>
+      <p class="fine">You'll need an email account on a JMAP server, such as Fastmail, Stalwart or Mailflare. Post doesn't support IMAP accounts like Gmail or Outlook yet. Found a problem? Use <b>Send feedback</b> on Post's Google Play page. Joining the group shares your Google account's name and email with the developer, through Google Groups, so you can be added to the test; you can leave the group at any time.</p>
+    </section>
+
     <section class="wrap block">
       <div class="closing">
         <h2>Your server. Your mail. Your phone.</h2>
-        <p>Post is free, with no ads and no in-app purchases.</p>
+        <p>Post is free, with no ads and no in-app purchases. It's in beta on Google Play now.</p>
         <div class="cta">
-          <a class="btn btn-primary btn-pill" href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">Get it on Google Play</a>
+          <a class="btn btn-primary btn-pill" href="#beta">Join the beta</a>
           <a class="btn btn-secondary btn-pill" href="/privacy">Privacy policy</a>
         </div>
       </div>
@@ -377,7 +411,7 @@
       <span>Post · Built on Ltt.rs by Daniel Gultsch · Notifications modelled on Sterna Mail</span>
       <nav aria-label="Footer">
         <a href="/privacy">Privacy policy</a>
-        <a href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">Google Play</a>
+        <a href="#beta">Join the beta</a>
         <a href="https://williamsfyi.com/" rel="noopener noreferrer">williamsfyi.com</a>
       </nav>
     </div>
