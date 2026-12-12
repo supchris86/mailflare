@@ -105,11 +105,25 @@ function embedPostSite(worker) {
   return worker.slice(0, lineEnd + 1) + "const POST_SITE = " + JSON.stringify(files) + ";\n" + worker.slice(b);
 }
 
+// Post's icons for mail.williamsfyi.com, from worker/mail-icons/.
+function embedMailIcons(worker) {
+  const dir = join(root, "worker", "mail-icons");
+  const icons = {};
+  for (const f of readdirSync(dir).sort()) if (f.endsWith(".png")) icons[f] = readFileSync(join(dir, f)).toString("base64");
+  const start = "// <mail-icons>", end = "// </mail-icons>";
+  const a = worker.indexOf(start), b = worker.indexOf(end);
+  if (a < 0 || b < a) throw new Error("mail-icons markers not found in WORKER.js");
+  const lineEnd = worker.indexOf("\n", a);
+  console.log("Embedded " + Object.keys(icons).length + " Post icons into WORKER.js");
+  return worker.slice(0, lineEnd + 1) + "const MAIL_ICONS = " + JSON.stringify(icons) + ";\n" + worker.slice(b);
+}
+
 let worker = readFileSync(workerPath, "utf8");
 worker = embedAppIcons(worker);
 worker = embedEarthSite(worker);
 worker = embedPostPrivacy(worker);
 worker = embedPostSite(worker);
+worker = embedMailIcons(worker);
 worker = embedContactsAddon(worker);
 worker = embed(worker, "tasks-notes.html", "tasks-notes-icons", "tasks-notes-html", "TASKS_NOTES_HTML", "TASKS_NOTES_ICONS");
 worker = embed(worker, "clock.html", "clock-icons", "clock-html", "CLOCK_HTML", "CLOCK_ICONS");
