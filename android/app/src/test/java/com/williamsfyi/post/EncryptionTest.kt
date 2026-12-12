@@ -58,10 +58,12 @@ class EncryptionTest {
     private lateinit var server: MockWebServer
     private lateinit var demo: DemoMailServer
     private var accountId = 0L
+    // Work runs off the main thread here, as on a phone (it uses the database); stopped after each test.
+    private val work = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     @Before fun setUp() {
         app = ApplicationProvider.getApplicationContext()
-        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setMinimumLoggingLevel(Log.WARN).setExecutor(java.util.concurrent.Executors.newSingleThreadExecutor()).build())
+        WorkManagerTestInitHelper.initializeTestWorkManager(app, Configuration.Builder().setMinimumLoggingLevel(Log.WARN).setExecutor(work).build())
         demo = DemoMailServer()
         server = MockWebServer().apply { dispatcher = demo; start() }
         accountId = runBlocking(Dispatchers.IO) {
@@ -78,6 +80,9 @@ class EncryptionTest {
     }
 
     @After fun tearDown() {
+        // Leave nothing running for the tests that follow in this JVM.
+        runCatching { androidx.work.WorkManager.getInstance(app).cancelAllWork().result.get() }
+        work.shutdownNow()
         Encryption.setSupportForTest(accountId, null)
         runBlocking(Dispatchers.IO) { MainRepository(app).removeAccountAsync(accountId).await() }
         server.shutdown()
