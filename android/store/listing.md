@@ -24,7 +24,8 @@ What you get
 • Several accounts, switch from the menu
 • Signatures and the name people see, per address
 • Vacation auto-reply (on servers that support it)
-• Create, rename and delete folders
+• Labels: add them to conversations, browse by label, and see them on each email (several per email on servers that allow it, like Fastmail and Stalwart; one on Mailflare)
+• Create, rename and delete labels
 • Works offline: read cached mail, and changes you make sync when you're back online
 • Share files and links into a new email; opens mailto: links
 

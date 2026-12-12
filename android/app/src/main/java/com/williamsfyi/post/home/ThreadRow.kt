@@ -103,6 +103,7 @@ fun ThreadRow(
     onToggleSelect: () -> Unit,
     onToggleStar: () -> Unit,
     onSwipe: (SwipeAction) -> Unit,
+    labels: List<String> = emptyList(),
 ) {
     val unread = !item.everyHasSeenKeyword()
     val state = rememberSwipeToDismissBoxState(
@@ -196,6 +197,9 @@ fun ThreadRow(
                         )
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Labels, like Gmail: up to two, then "+n".
+                        labels.take(2).forEach { LabelTag(it); Spacer(Modifier.width(4.dp)) }
+                        if (labels.size > 2) { LabelTag("+${labels.size - 2}"); Spacer(Modifier.width(4.dp)) }
                         val preview = item.preview
                         if (preview.isEncrypted) Icon(Icons.Outlined.Lock, "Encrypted", Modifier.size(14.dp).padding(end = 2.dp), tint = muted)
                         Text(

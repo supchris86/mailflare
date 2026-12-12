@@ -27,12 +27,16 @@ class DemoMailServer : MockMailServer(0) {
 
     fun roles(): List<Role?> = mailboxes.values.map { it.role }
 
+    /** The mailboxes an email is in now, on the server. */
+    fun mailboxIdsOf(emailId: String): Set<String> = emails[emailId]!!.mailboxIds.filterValues { it }.keys
+
     private fun person(name: String, email: String): EmailAddress = EmailAddress.builder().name(name).email(email).build()
 
     fun add(
         from: EmailAddress, subject: String, text: String, minutesAgo: Long,
         unread: Boolean = false, starred: Boolean = false, thread: String? = null,
         role: Role = Role.INBOX, html: String? = null, to: EmailAddress = me, live: Boolean = false, keywords: List<String> = emptyList(),
+        labels: List<String> = emptyList(),
     ): Email {
         n++
         val id = "demo-$n"
@@ -40,6 +44,7 @@ class DemoMailServer : MockMailServer(0) {
         val b = Email.builder()
             .id(id).threadId(thread ?: "thread-$n").blobId("blob-$n")
             .mailboxId(mailboxId(role), true)
+            .also { e -> labels.forEach { e.mailboxId(it, true) } }
             .receivedAt(now.minus(minutesAgo, ChronoUnit.MINUTES))
             .sentAt(now.minus(minutesAgo, ChronoUnit.MINUTES).atOffset(ZoneOffset.UTC))
             .from(from).to(to).subject(subject)
@@ -71,7 +76,15 @@ class DemoMailServer : MockMailServer(0) {
         return email
     }
 
+    /** Labels: mailboxes without a role. */
+    val family = "label-family"
+    val receipts = "label-receipts"
+
     init {
+        // The mock server has no Sent mailbox of its own; the sent reply below needs one.
+        if (mailboxes.values.none { it.role == Role.SENT }) mailboxes["mb-sent"] = MailboxInfo("mb-sent", "Sent", Role.SENT)
+        mailboxes[family] = MailboxInfo(family, "Family", null)
+        mailboxes[receipts] = MailboxInfo(receipts, "Receipts", null)
         val maya = person("Maya Okafor", "maya.okafor@example.org")
         val leo = person("Leo Hartmann", "leo@hartmann.example")
         val bookshop = person("Corner Bookshop", "orders@cornerbooks.example")
@@ -93,7 +106,7 @@ class DemoMailServer : MockMailServer(0) {
             html = "<html><body><img src=\"https://cornerbooks.example/logo.png\" alt=\"Corner Bookshop\"><h2>Good news: your order #20481 is on its way.</h2><ul><li>The Overstory</li><li>A Field Guide to Getting Lost</li></ul><p>Expected delivery: <b>Monday</b>.</p></body></html>")
         add(ana, "Photos from Lisbon",
             "Finally sorted through the trip photos! My favourite is the one at the miradouro at sunset. Shared album link is in the next message.\n\nMiss you all,\nAna",
-            minutesAgo = 180, starred = true, keywords = listOf("\$answered"))
+            minutesAgo = 180, starred = true, keywords = listOf("\$answered"), labels = listOf(family))
         add(dev, "Design review notes",
             "Here are the notes from today's review:\n\n• Move search to the top bar\n• Bigger touch targets in the list\n• Try the new expressive buttons on the compose screen\n\nLet's sync on Thursday.\n\nPriya",
             minutesAgo = 300, unread = true)

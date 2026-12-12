@@ -23,6 +23,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Reply
 import androidx.compose.material.icons.automirrored.outlined.ReplyAll
@@ -117,6 +118,8 @@ fun ThreadScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val scroll = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    var labelling by remember { mutableStateOf(false) }
+    val allMailboxes by remember(accountId) { rs.ltt.android.repository.LttrsRepository(app, accountId).mailboxes }.observeAsState(emptyList())
 
     // Opening an unread conversation marks it read, and the unread messages start open.
     LaunchedEffect(seen) {
@@ -130,6 +133,13 @@ fun ThreadScreen(
     LaunchedEffect(viewIntent) { viewIntent?.takeIf { it.isConsumable }?.consume()?.let { (context as? android.app.Activity)?.let(it::launch) } }
     LaunchedEffect(downloadError) { downloadError?.takeIf { it.isConsumable }?.consume()?.let { snackbar.showSnackbar(it) } }
 
+    if (labelling) {
+        com.williamsfyi.post.home.LabelSheet(
+            accountId = accountId, threadIds = listOf(threadId), mailboxes = allMailboxes,
+            onDismiss = { labelling = false },
+            onDone = { message -> labelling = false; if (message.isNotEmpty()) scope.launch { snackbar.showSnackbar(message) } },
+        )
+    }
     Scaffold(
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
@@ -143,6 +153,7 @@ fun ThreadScreen(
                     if (m?.moveToInbox == true) IconButton(onClick = { lttrs.moveToInbox(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.Inbox, "Move to Inbox") }
                     if (m?.moveToTrash != false) IconButton(onClick = { lttrs.moveToTrash(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.Delete, "Delete") }
                     IconButton(onClick = { lttrs.markUnread(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.MarkEmailUnread, "Mark unread") }
+                    IconButton(onClick = { labelling = true }) { Icon(Icons.AutoMirrored.Outlined.Label, "Labels") }
                 },
             )
         },

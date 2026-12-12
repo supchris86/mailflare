@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Close
@@ -170,6 +171,8 @@ fun HomeScreen(
     }
 
     val repo = remember(accountId) { LttrsRepository(app, accountId) }
+    var labelling by remember(accountId) { mutableStateOf<List<String>?>(null) }
+    var newLabel by remember(accountId) { mutableStateOf(false) }
     val mailboxes by repo.mailboxes.observeAsState(emptyList())
     val accounts by remember { MainRepository(app).accountNames }.observeAsState(emptyList())
     val account = accounts.firstOrNull { it.id == accountId }
@@ -215,6 +218,7 @@ fun HomeScreen(
                 onSwitchAccount = { id -> scope.launch { drawer.close() }; onSwitchAccount(id) },
                 onAddAccount = { scope.launch { drawer.close() }; onAddAccount() },
                 onSettings = { scope.launch { drawer.close() }; onSettings() },
+                onNewLabel = { scope.launch { drawer.close() }; newLabel = true },
             )
         },
     ) {
@@ -236,6 +240,7 @@ fun HomeScreen(
                             scope.launch { snackbar.showSnackbar("Moved to ${roleName(target.role, target.name)}") }
                             selection.clear()
                         },
+                        onLabel = { labelling = selection.toList() },
                         mailboxes = mailboxes,
                     )
                 } else {
@@ -277,8 +282,25 @@ fun HomeScreen(
                 onStar = { id, on -> lttrs.toggleFlagged(id, on) },
                 onSwipe = { id, action -> act(listOf(id), action) },
                 onEmpty = { action -> lttrs.executeEmptyMailboxAction(action) },
+                labelNames = remember(mailboxes) { mailboxes.filter { it.isLabel() && it.id != null }.associate { it.id!! to (it.name ?: "") } },
             )
         }
+    }
+
+    labelling?.let { ids ->
+        LabelSheet(
+            accountId = accountId, threadIds = ids, mailboxes = mailboxes,
+            onDismiss = { labelling = null },
+            onDone = { message -> labelling = null; selection.clear(); if (message.isNotEmpty()) scope.launch { snackbar.showSnackbar(message) } },
+        )
+    }
+    if (newLabel) {
+        NewLabelDialog(
+            accountId = accountId,
+            onDismiss = { newLabel = false },
+            onCreated = { name -> newLabel = false; scope.launch { snackbar.showSnackbar("Made the label $name") } },
+            onError = { message -> scope.launch { snackbar.showSnackbar(message) } },
+        )
     }
 
     if (searching) {
@@ -309,6 +331,7 @@ private fun ThreadList(
     onStar: (String, Boolean) -> Unit,
     onSwipe: (String, SwipeAction) -> Unit,
     onEmpty: (rs.ltt.android.ui.EmptyMailboxAction) -> Unit,
+    labelNames: Map<String, String> = emptyMap(),
 ) {
     val items = query.threadOverviewItems.collectAsPagedState()
     val refreshing by query.isRefreshing.observeAsState(false)
@@ -366,6 +389,8 @@ private fun ThreadList(
                             onToggleSelect = { if (item.threadId in selection) selection.remove(item.threadId) else selection.add(item.threadId) },
                             onToggleStar = { onStar(item.threadId, !item.showAsFlagged()) },
                             onSwipe = { a -> onSwipe(item.threadId, a) },
+                            // The labels on the conversation, leaving out the one being viewed.
+                            labels = item.mailboxIds.mapNotNull { id -> labelNames[id]?.takeIf { id != (view as? MailView.Mailbox)?.id } }.sorted(),
                         )
                     }
                 }
@@ -396,7 +421,7 @@ private fun SearchPill(title: String, account: AccountName?, onMenu: () -> Unit,
 private fun SelectionBar(
     count: Int, role: Role?, mailboxes: List<MailboxOverviewItem>,
     onClose: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onRead: () -> Unit,
-    onUnread: () -> Unit, onStar: () -> Unit, onMove: (MailboxOverviewItem) -> Unit,
+    onUnread: () -> Unit, onStar: () -> Unit, onMove: (MailboxOverviewItem) -> Unit, onLabel: () -> Unit,
 ) {
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
@@ -412,6 +437,7 @@ private fun SelectionBar(
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Mark unread") }, leadingIcon = { Icon(Icons.Outlined.MarkEmailUnread, null) }, onClick = { menu = false; onUnread() })
                 DropdownMenuItem(text = { Text("Add star") }, leadingIcon = { Icon(Icons.Outlined.StarOutline, null) }, onClick = { menu = false; onStar() })
+                DropdownMenuItem(text = { Text("Labels") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, onClick = { menu = false; onLabel() })
                 DropdownMenuItem(text = { Text("Move to") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) }, onClick = { menu = false; moving = true })
             }
         },
@@ -420,7 +446,7 @@ private fun SelectionBar(
         ModalBottomSheet(onDismissRequest = { moving = false }) {
             Text("Move to", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp))
             Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
-                mailboxes.filter { it.role != Role.DRAFTS && it.role != Role.SENT && it.role != Role.IMPORTANT }.forEach { mb ->
+                mailboxes.filter { it.role != null && it.role != Role.DRAFTS && it.role != Role.SENT && it.role != Role.IMPORTANT }.forEach { mb ->
                     ListItem(
                         headlineContent = { Text(roleName(mb.role, mb.name)) },
                         leadingContent = { Icon(roleIcon(mb.role), null) },
@@ -436,6 +462,7 @@ private fun SelectionBar(
 private fun MailDrawer(
     account: AccountName?, accounts: List<AccountName>, mailboxes: List<MailboxOverviewItem>, current: MailView,
     onSelect: (MailView) -> Unit, onSwitchAccount: (Long) -> Unit, onAddAccount: () -> Unit, onSettings: () -> Unit,
+    onNewLabel: () -> Unit,
 ) {
     var showAccounts by remember { mutableStateOf(false) }
     ModalDrawerSheet(modifier = Modifier.width(304.dp)) {
@@ -470,7 +497,14 @@ private fun MailDrawer(
             }
             Spacer(Modifier.height(8.dp))
             val labels = remember(mailboxes) { rs.ltt.jmap.mua.util.LabelUtil.fillUpAndSort(mailboxes) }
-            labels.forEach { label -> DrawerLabel(label, current, onSelect) }
+            // Inbox, Starred, Sent… first, then the account's own labels under a heading, like Gmail.
+            labels.filter { it.role != null || it !is MailboxOverviewItem }.forEach { label -> DrawerLabel(label, current, onSelect) }
+            Text(
+                "Labels", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
+            )
+            labels.filter { it.role == null && it is MailboxOverviewItem }.forEach { label -> DrawerLabel(label, current, onSelect) }
+            NavigationDrawerItem(label = { Text("New label") }, icon = { Icon(Icons.Outlined.Add, null) }, selected = false, onClick = onNewLabel)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             NavigationDrawerItem(label = { Text("Settings") }, icon = { Icon(Icons.Outlined.Settings, null) }, selected = false, onClick = onSettings)
             Spacer(Modifier.height(16.dp))
@@ -494,7 +528,7 @@ private fun DrawerLabel(label: LabelWithCount, current: MailView, onSelect: (Mai
     val count = label.count ?: 0
     NavigationDrawerItem(
         label = { Text(target.title) },
-        icon = { Icon(roleIcon(label.role), null) },
+        icon = { Icon(if (label.role == null && label is MailboxOverviewItem) Icons.AutoMirrored.Outlined.Label else roleIcon(label.role), null) },
         badge = { if (count > 0) Text(if (count > 999) "999+" else "$count", fontWeight = FontWeight.Bold) },
         selected = selected, onClick = { onSelect(target) },
         colors = NavigationDrawerItemDefaults.colors(),

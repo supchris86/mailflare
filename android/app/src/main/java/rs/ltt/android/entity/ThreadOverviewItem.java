@@ -177,7 +177,7 @@ public class ThreadOverviewItem {
         return orderedList;
     }
 
-    private Set<String> getMailboxIds() {
+    public Set<String> getMailboxIds() {
         ImmutableSet.Builder<String> builder = ImmutableSet.builder();
         for (EmailPreviewWithMailboxes email : emails) {
             builder.addAll(email.mailboxes);

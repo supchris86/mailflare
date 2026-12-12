@@ -60,6 +60,18 @@ public class MailboxRepository extends AbstractRepository {
             final Collection<String> threadIds,
             final List<IdentifiableMailboxWithRoleAndName> add,
             final List<IdentifiableMailboxWithRoleAndName> remove) {
+        return modifyLabels(threadIds, add, remove, false);
+    }
+
+    /**
+     * {@code exclusive}: the server keeps each email in one mailbox, so the label replaces where it is, and only the
+     * emails in the mailboxes being changed are touched (see ModifyLabelsWorker).
+     */
+    public List<UUID> modifyLabels(
+            final Collection<String> threadIds,
+            final List<IdentifiableMailboxWithRoleAndName> add,
+            final List<IdentifiableMailboxWithRoleAndName> remove,
+            final boolean exclusive) {
         if (add.size() == 0 && remove.size() == 0) {
             return Collections.emptyList();
         }
@@ -71,7 +83,7 @@ public class MailboxRepository extends AbstractRepository {
                                                 .setConstraints(CONNECTED_CONSTRAINT)
                                                 .setInputData(
                                                         ModifyLabelsWorker.data(
-                                                                accountId, threadId, add, remove))
+                                                                accountId, threadId, add, remove, exclusive))
                                                 .build())
                         .collect(Collectors.toList());
         IO_EXECUTOR.execute(

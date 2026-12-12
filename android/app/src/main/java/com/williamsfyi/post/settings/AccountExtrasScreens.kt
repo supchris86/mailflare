@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Delete
@@ -204,7 +205,7 @@ fun VacationScreen(accountId: Long, onBack: () -> Unit) {
     }
 }
 
-// Folders: create, rename and delete (Mailbox/set).
+// Labels: create, rename and delete (Mailbox/set; a label is a mailbox without a role).
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -216,15 +217,15 @@ fun FoldersScreen(accountId: Long, onBack: () -> Unit) {
     var deleting by remember { mutableStateOf<Pair<String, String>?>(null) }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    SubScreen("Folders", onBack, snackbar, fab = {
-        ExtendedFloatingActionButton(onClick = { dialog = null to "" }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New folder") })
+    SubScreen("Labels", onBack, snackbar, fab = {
+        ExtendedFloatingActionButton(onClick = { dialog = null to "" }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New label") })
     }) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            boxes.sortedWith(compareBy({ it.role == null }, { it.sortOrder ?: 0 }, { it.name })).forEach { mb ->
+            boxes.filter { it.role == null }.sortedWith(compareBy({ it.sortOrder ?: 0 }, { it.name?.lowercase() })).forEach { mb ->
                 ListItem(
                     headlineContent = { Text(roleName(mb.role, mb.name)) },
                     supportingContent = { Text("${mb.totalEmails ?: 0} messages") },
-                    leadingContent = { Icon(roleIcon(mb.role), null) },
+                    leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, null) },
                     trailingContent = {
                         if (mb.role == null) Row {
                             IconButton(onClick = { dialog = mb.id to mb.name }) { Icon(Icons.Outlined.Edit, "Rename ${mb.name}") }
@@ -240,14 +241,14 @@ fun FoldersScreen(accountId: Long, onBack: () -> Unit) {
         var name by remember(id) { mutableStateOf(start) }
         AlertDialog(
             onDismissRequest = { dialog = null },
-            title = { Text(if (id == null) "New folder" else "Rename folder") },
+            title = { Text(if (id == null) "New label" else "Rename label") },
             text = { OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true) },
             confirmButton = {
                 TextButton(enabled = name.isNotBlank(), onClick = {
                     dialog = null
                     scope.launch {
                         runCatching { if (id == null) extras.createFolder(name.trim(), null) else extras.renameFolder(id, name.trim()) }
-                            .onFailure { snackbar.showSnackbar(it.message ?: "Couldn't save the folder") }
+                            .onFailure { snackbar.showSnackbar(it.message ?: "Couldn't save the label") }
                     }
                 }) { Text("Save") }
             },
@@ -258,7 +259,7 @@ fun FoldersScreen(accountId: Long, onBack: () -> Unit) {
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("Delete “$name”?") },
-            text = { Text("Only empty folders can be deleted. Move its mail somewhere else first.") },
+            text = { Text("Only empty labels can be deleted. Remove it from its conversations first.") },
             confirmButton = {
                 TextButton(onClick = {
                     deleting = null

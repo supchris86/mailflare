@@ -7,6 +7,7 @@ import rs.ltt.jmap.common.entity.EmailBodyPart
 import rs.ltt.jmap.common.entity.Identity
 import rs.ltt.jmap.common.entity.Mailbox
 import rs.ltt.jmap.common.entity.VacationResponse
+import rs.ltt.jmap.common.entity.capability.MailAccountCapability
 import rs.ltt.jmap.common.entity.capability.VacationResponseCapability
 import rs.ltt.jmap.common.method.call.email.GetEmailMethodCall
 import rs.ltt.jmap.common.method.call.identity.GetIdentityMethodCall
@@ -31,6 +32,16 @@ data class HtmlBody(val html: String, val inline: Map<String, EmailBodyPart>, va
  * auto-reply, signatures, and creating, renaming and deleting folders.
  */
 class JmapExtras(private val app: Application, val accountId: Long) {
+
+    companion object {
+        private val labelModes = java.util.concurrent.ConcurrentHashMap<Long, Boolean>()
+
+        /** Tests: act as if the account's server allowed several labels per email, or one. */
+        @androidx.annotation.VisibleForTesting
+        fun setLabelModeForTest(accountId: Long, several: Boolean?) {
+            if (several == null) labelModes.remove(accountId) else labelModes[accountId] = several
+        }
+    }
 
     private suspend fun mua(): Mua = MuaAccess(app, accountId).mua.await()
 
@@ -103,6 +114,21 @@ class JmapExtras(private val app: Application, val accountId: Long) {
         val res = m.jmapClient.call(call).await().getMain(SetIdentityMethodResponse::class.java)
         res.notUpdated?.get(id)?.let { throw IllegalStateException(it.description ?: "Not saved") }
         m.refreshIdentities().await()
+    }
+
+    // Labels
+
+    /**
+     * Whether an email can carry several labels and stay in the Inbox (RFC 8621 maxMailboxesPerEmail null or > 1).
+     * Mailflare allows one, so a label there files the conversation under it. Cached per account.
+     */
+    suspend fun allowsSeveralLabels(): Boolean {
+        labelModes[accountId]?.let { return it }
+        val m = mua()
+        val max = runCatching {
+            m.jmapClient.session.await().getAccountCapability(m.accountId, MailAccountCapability::class.java)?.maxMailboxesPerEmail
+        }.getOrNull()
+        return (max == null || max > 1).also { labelModes[accountId] = it }
     }
 
     // Folders

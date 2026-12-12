@@ -16,6 +16,7 @@ import androidx.compose.material.icons.automirrored.outlined.Logout
 import androidx.compose.material.icons.outlined.BeachAccess
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Folder
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -111,8 +112,8 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Outlined.Draw, null) }, modifier = Modifier.clickable { onOpen("signatures") })
             ListItem(headlineContent = { Text("Vacation responder") }, supportingContent = { Text("Automatic replies while you're away") },
                 leadingContent = { Icon(Icons.Outlined.BeachAccess, null) }, modifier = Modifier.clickable { onOpen("vacation") })
-            ListItem(headlineContent = { Text("Folders") }, supportingContent = { Text("Create, rename and delete folders") },
-                leadingContent = { Icon(Icons.Outlined.Folder, null) }, modifier = Modifier.clickable { onOpen("folders") })
+            ListItem(headlineContent = { Text("Labels") }, supportingContent = { Text("Create, rename and delete labels") },
+                leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, modifier = Modifier.clickable { onOpen("folders") })
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Section("General")

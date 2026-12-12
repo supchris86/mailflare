@@ -31,15 +31,20 @@ public class ModifyLabelsWorker extends AbstractMailboxModificationWorker {
 
     private static final String ADD_KEY = "add";
     private static final String REMOVE_KEY = "remove";
+    // Servers that allow one mailbox per email (Mailflare): a label replaces the email's place, so only emails that
+    // sit in the mailboxes being changed are touched. A sent reply in the conversation stays in Sent.
+    private static final String EXCLUSIVE_KEY = "exclusive";
 
     private final List<IdentifiableMailboxWithRoleAndName> add;
     private final List<IdentifiableMailboxWithRoleAndName> remove;
+    private final boolean exclusive;
 
     public ModifyLabelsWorker(@NonNull Context context, @NonNull WorkerParameters workerParams) {
         super(context, workerParams);
         final Data data = workerParams.getInputData();
         this.add = catchException(() -> of(data.getByteArray(ADD_KEY)));
         this.remove = catchException(() -> of(data.getByteArray(REMOVE_KEY)));
+        this.exclusive = data.getBoolean(EXCLUSIVE_KEY, false);
     }
 
     private static List<IdentifiableMailboxWithRoleAndName> of(final byte[] bytes)
@@ -104,12 +109,67 @@ public class ModifyLabelsWorker extends AbstractMailboxModificationWorker {
             String threadId,
             List<IdentifiableMailboxWithRoleAndName> add,
             List<IdentifiableMailboxWithRoleAndName> remove) {
+        return data(account, threadId, add, remove, false);
+    }
+
+    public static Data data(
+            Long account,
+            String threadId,
+            List<IdentifiableMailboxWithRoleAndName> add,
+            List<IdentifiableMailboxWithRoleAndName> remove,
+            boolean exclusive) {
         return new Data.Builder()
                 .putLong(ACCOUNT_KEY, account)
                 .putString(THREAD_ID_KEY, threadId)
                 .putByteArray(ADD_KEY, catchException(() -> of(add)))
                 .putByteArray(REMOVE_KEY, catchException(() -> of(remove)))
+                .putBoolean(EXCLUSIVE_KEY, exclusive)
                 .build();
+    }
+
+    /**
+     * One mailbox per email (Mailflare): each email that sits only in the mailboxes being changed gets exactly one,
+     * the first of {@code add}. Done as one Email/set, because removing the Inbox through the library archives the
+     * email as well, and two mailboxes would be refused. A sent reply in the conversation stays in Sent.
+     */
+    private ListenableFuture<Boolean> replaceMailbox(final List<EmailWithMailboxes> emails) {
+        final IdentifiableMailboxWithRoleAndName target = add.isEmpty() ? null : add.get(0);
+        if (target == null || target.getId() == null) {
+            return com.google.common.util.concurrent.Futures.immediateFuture(false);
+        }
+        final java.util.Set<String> movable = new java.util.HashSet<>();
+        movable.add(target.getId());
+        for (final IdentifiableMailboxWithRoleAndName m : remove) if (m.getId() != null) movable.add(m.getId());
+        final java.util.Map<String, java.util.Map<String, Object>> patches = new java.util.HashMap<>();
+        for (final EmailWithMailboxes e : emails) {
+            if (e.mailboxIds.isEmpty() || !movable.containsAll(e.mailboxIds)) continue;
+            if (e.mailboxIds.size() == 1 && e.mailboxIds.contains(target.getId())) continue;
+            patches.put(e.id, java.util.Collections.singletonMap("mailboxIds", java.util.Collections.singletonMap(target.getId(), true)));
+        }
+        LOGGER.info("Filing {} of {} emails in thread {} under {}", patches.size(), emails.size(), threadId, target.getName());
+        if (patches.isEmpty()) {
+            return com.google.common.util.concurrent.Futures.immediateFuture(false);
+        }
+        final rs.ltt.jmap.mua.Mua mua = getMua();
+        final rs.ltt.jmap.common.method.call.email.SetEmailMethodCall call =
+                rs.ltt.jmap.common.method.call.email.SetEmailMethodCall.builder()
+                        .accountId(mua.getAccountId())
+                        .update(patches)
+                        .build();
+        return com.google.common.util.concurrent.Futures.transformAsync(
+                mua.getJmapClient().call(call),
+                responses -> {
+                    final rs.ltt.jmap.common.method.response.email.SetEmailMethodResponse response =
+                            responses.getMain(rs.ltt.jmap.common.method.response.email.SetEmailMethodResponse.class);
+                    if (response.getNotUpdated() != null && !response.getNotUpdated().isEmpty()) {
+                        final rs.ltt.jmap.common.entity.SetError error = response.getNotUpdated().values().iterator().next();
+                        throw new IllegalStateException(
+                                "The server didn't file the emails: " + (error.getDescription() != null ? error.getDescription() : String.valueOf(error.getType())));
+                    }
+                    return com.google.common.util.concurrent.Futures.transform(
+                            mua.refresh(), status -> true, com.google.common.util.concurrent.MoreExecutors.directExecutor());
+                },
+                com.google.common.util.concurrent.MoreExecutors.directExecutor());
     }
 
     @Override
@@ -126,6 +186,9 @@ public class ModifyLabelsWorker extends AbstractMailboxModificationWorker {
                             .collect(Collectors.toList()),
                     emails.size(),
                     threadId);
+        }
+        if (exclusive) {
+            return replaceMailbox(emails);
         }
         return getMua().modifyLabels(emails, add, remove);
     }
