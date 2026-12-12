@@ -158,6 +158,9 @@ tasks.withType<Test>().configureEach {
     systemProperty("roborazzi.test.record", "true")
     systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
     maxHeapSize = "2g"
+    // Each test class in its own JVM: Ltt.rs keeps app-wide singletons (Mua and database caches, a
+    // shared executor) that one class's removed accounts and stopped servers must not leave to the next.
+    forkEvery = 1
     // A failing test's full message in the log, so CI failures can be read without the report.
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     // The JMAP libraries reach the tests twice (plain and Android-transformed); jmap-common reads a
