@@ -256,7 +256,12 @@ class EndToEndTest {
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Filter")).performClick()
         compose.onNode(hasText("Unread")).performClick()
         // Read mail (the bookshop order) leaves the list; unread mail (Leo's quote) stays.
-        compose.waitUntil(30_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isEmpty() }
+        runCatching { compose.waitUntil(30_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isEmpty() } }
+            .onFailure {
+                val shown = compose.onAllNodes(androidx.compose.ui.test.hasAnyDescendant(hasText("", substring = true)) or hasText("", substring = true), useUnmergedTree = true)
+                    .fetchSemanticsNodes().flatMap { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().map { it.text } }.distinct()
+                throw AssertionError("The read message stayed after choosing Unread. On screen: $shown", it)
+            }
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Re: Kitchen renovation quote")).fetchSemanticsNodes().isNotEmpty() }
     }
 

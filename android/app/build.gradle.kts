@@ -158,6 +158,8 @@ tasks.withType<Test>().configureEach {
     systemProperty("roborazzi.test.record", "true")
     systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
     maxHeapSize = "2g"
+    // A failing test's full message in the log, so CI failures can be read without the report.
+    testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
     // The JMAP libraries reach the tests twice (plain and Android-transformed); jmap-common reads a
     // registry from every copy and fails on duplicates, so keep one copy of each jar.
     doFirst {
