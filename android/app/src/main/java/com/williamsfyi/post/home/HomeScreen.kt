@@ -349,7 +349,8 @@ private fun ThreadList(
             val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
             val size = currentSize
             // The list has a header row before the conversations.
-            Triple(size > 0 && last >= size - 2, size, currentPaging)
+            // Only once scrolled: a short list that fits on screen has nothing more to fetch.
+            Triple(size > 0 && listState.canScrollBackward && last >= size - 2, size, currentPaging)
         }.collect { (atEnd, size, busy) ->
             if (!atEnd || busy) return@collect
             if (size != triedAt) { triedAt = size; tries = 0 }

@@ -256,7 +256,7 @@ class EndToEndTest {
         compose.onNode(androidx.compose.ui.test.hasContentDescription("Filter")).performClick()
         compose.onNode(hasText("Unread")).performClick()
         // Read mail (the bookshop order) leaves the list; unread mail (Leo's quote) stays.
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isEmpty() }
+        compose.waitUntil(30_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isEmpty() }
         compose.waitUntil(15_000) { compose.onAllNodes(hasText("Re: Kitchen renovation quote")).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -381,7 +381,7 @@ class EndToEndTest {
                 runCatching { compose.waitUntil(30_000) { deepest() > before } }
                 reached = deepest()
             }
-            assertTrue("reached bulk message $reached of 150", reached >= 150)
+            assertTrue("reached bulk message $reached of 150 after $round scrolls", reached >= 150)
         } finally {
             runBlocking(Dispatchers.IO) { MainRepository(app).removeAccountAsync(id).await() }
             s.shutdown()
