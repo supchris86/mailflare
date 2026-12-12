@@ -2248,6 +2248,12 @@ function fixInternalLocation(headers) {
   if (location && INTERNAL_ORIGIN_RE.test(location)) headers.set("Location", location.replace(INTERNAL_ORIGIN_RE, APP_ORIGIN));
 }
 
+/**
+ * Mailflare's own pages may use the camera, microphone and screen sharing (Calls on Cloudflare RealtimeKit runs at
+ * mail.williamsfyi.com/calls/…), but nothing embedded in them may. The Worker's own pages keep SECURITY_HEADERS.
+ */
+const PROXIED_PERMISSIONS_POLICY = "camera=(self), microphone=(self), display-capture=(self), geolocation=(), payment=(), usb=(), interest-cohort=()";
+
 function hardenProxied(response) {
   const res = new Response(response.body, response);
   fixInternalLocation(res.headers);
@@ -2256,7 +2262,7 @@ function hardenProxied(response) {
   res.headers.set("X-Content-Type-Options", "nosniff");
   res.headers.set("X-Frame-Options", "DENY");
   res.headers.set("Referrer-Policy", "same-origin");
-  res.headers.set("Permissions-Policy", SECURITY_HEADERS["Permissions-Policy"]);
+  res.headers.set("Permissions-Policy", PROXIED_PERMISSIONS_POLICY);
   res.headers.set("Cross-Origin-Opener-Policy", "same-origin");
   return res;
 }
