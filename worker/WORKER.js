@@ -49,7 +49,7 @@ const CLOCK_SKEW_SECONDS = 60;
 const SESSION_COOKIE = "ep_session"; // Mailflare's login cookie
 const SESSION_RE = /^[A-Za-z0-9._~+\/=-]{16,512}$/;
 const SESSION_CACHE_MS = 60 * 1000; // re-ask Mailflare at most once a minute per session
-const SESSION_CHECK_TIMEOUT_MS = 5000;
+const SESSION_CHECK_TIMEOUT_MS = 10000; // Mailflare can take a few seconds to answer while it is busy
 const SESSION_GRACE_MS = 30 * 60 * 1000; // a confirmed session survives a slow or failed check for this long
 
 const EMAIL_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
