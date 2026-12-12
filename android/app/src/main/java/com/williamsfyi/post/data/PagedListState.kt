@@ -29,7 +29,16 @@ class PagedListState<T : Any>(val list: PagedList<T>?, val version: Int) {
 @Suppress("DEPRECATION")
 @Composable
 fun <T : Any> LiveData<PagedList<T>>.collectAsPagedState(): PagedListState<T> {
-    val list by observeAsState()
+    // Tied to this LiveData: when the list being shown changes (another filter, folder or search),
+    // the previous list's rows go at once instead of staying until the new one has loaded.
+    val source = this
+    var list by androidx.compose.runtime.remember(source) { androidx.compose.runtime.mutableStateOf(source.value) }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(source, owner) {
+        val observer = androidx.lifecycle.Observer<PagedList<T>> { list = it }
+        source.observe(owner, observer)
+        onDispose { source.removeObserver(observer) }
+    }
     var version by remember { mutableIntStateOf(0) }
     DisposableEffect(list) {
         val l = list
