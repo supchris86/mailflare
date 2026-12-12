@@ -26,6 +26,7 @@ What you get
 • Vacation auto-reply (on servers that support it)
 • Labels: add them to conversations, browse by label, and see them on each email (several per email on servers that allow it, like Fastmail and Stalwart; one on Mailflare)
 • Create, rename and delete labels
+• End-to-end encryption with Autocrypt (OpenPGP): encrypt to people who share their key, read encrypted mail, and back up your key to your mailbox (on servers that keep mail as written, like Fastmail and Stalwart; not yet on Mailflare)
 • Works offline: read cached mail, and changes you make sync when you're back online
 • Share files and links into a new email; opens mailto: links
 

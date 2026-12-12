@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.AttachFile
@@ -27,6 +28,8 @@ import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.ExpandLess
 import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.LockOpen
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -49,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -100,6 +104,17 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
     val identities by vm.identities.observeAsState(emptyList())
     val attachments by vm.attachments.observeAsState(emptyList())
     val errors by vm.errorMessage.observeAsState()
+    val encryptionOptions by vm.encryptionOptions.observeAsState()
+    val encryptionSupport by produceState<com.williamsfyi.post.data.Encryption.Support?>(null, currentAccountId) {
+        value = runCatching { com.williamsfyi.post.data.Encryption(app, currentAccountId).support() }.getOrNull()
+    }
+    // Where the server can't carry encrypted mail, never try: send in the clear, as the rest of Mailflare does.
+    LaunchedEffect(encryptionSupport) {
+        if (encryptionSupport == com.williamsfyi.post.data.Encryption.Support.MAILFLARE) vm.setUserEncryptionChoice(ComposeViewModel.UserEncryptionChoice.CLEARTEXT)
+    }
+    val canEncrypt = encryptionSupport == com.williamsfyi.post.data.Encryption.Support.SUPPORTED
+    val encrypted = canEncrypt && encryptionOptions?.encrypted() == true
+    val keysKnown = encryptionOptions != null && encryptionOptions?.decision != rs.ltt.autocrypt.client.Decision.DISABLE
     var showCc by remember { mutableStateOf(!cc.isNullOrBlank()) }
     var identityIndex by remember { mutableStateOf(vm.selectedIdentityPosition ?: 0) }
     val snackbar = remember { SnackbarHostState() }
@@ -125,6 +140,9 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
             identities.isEmpty() -> return
             recipients.isEmpty() -> { kotlinx.coroutines.MainScope().launchSnack(snackbar, "Add at least one recipient") }
             bad != null -> { kotlinx.coroutines.MainScope().launchSnack(snackbar, "${bad.email} isn't a valid address") }
+            canEncrypt && vm.hasImpossibleEncryptionChoice() -> {
+                kotlinx.coroutines.MainScope().launchSnack(snackbar, "Can't encrypt: not every recipient has shared a key. Turn encryption off to send.")
+            }
             else -> { UndoSend.schedule(vm, undoSeconds); onClose(null) }
         }
     }
@@ -136,6 +154,17 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                 title = { Text(when (args.action) { ComposeAction.REPLY, ComposeAction.REPLY_ALL -> "Reply"; ComposeAction.FORWARD -> "Forward"; else -> "Compose" }) },
                 navigationIcon = { IconButton(onClick = { close() }) { Icon(Icons.Outlined.Close, "Close and save draft") } },
                 actions = {
+                    if (canEncrypt) IconButton(onClick = {
+                        when {
+                            encrypted -> vm.setUserEncryptionChoice(ComposeViewModel.UserEncryptionChoice.CLEARTEXT)
+                            keysKnown -> vm.setUserEncryptionChoice(ComposeViewModel.UserEncryptionChoice.ENCRYPTED)
+                            else -> kotlinx.coroutines.MainScope().launchSnack(snackbar, "To encrypt, every recipient needs to have sent you mail from an app that shares keys (Autocrypt).")
+                        }
+                    }) {
+                        if (encrypted) Icon(Icons.Outlined.Lock, "Encrypted. Turn encryption off", tint = MaterialTheme.colorScheme.primary)
+                        else Icon(Icons.Outlined.LockOpen, if (keysKnown) "Not encrypted. Turn encryption on" else "Encryption unavailable for these recipients",
+                            tint = if (keysKnown) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f))
+                    }
                     IconButton(onClick = { pick.launch("*/*") }) { Icon(Icons.Outlined.AttachFile, "Attach files") }
                     IconButton(onClick = { send() }) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = MaterialTheme.colorScheme.primary) }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
@@ -200,6 +229,14 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
             }
             TextField(subject.orEmpty(), { vm.subject.value = it }, colors = plain, placeholder = { Text("Subject") }, modifier = Modifier.fillMaxWidth())
             HorizontalDivider()
+            if (encrypted) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Outlined.Lock, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(8.dp))
+                    Text("End-to-end encrypted. The subject line is not.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+                }
+                HorizontalDivider()
+            }
             if (attachments.isNotEmpty()) {
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     attachments.forEach { a ->

@@ -56,6 +56,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.williamsfyi.post.data.JmapExtras
 import com.williamsfyi.post.ui.EmptyState
 import com.williamsfyi.post.ui.roleIcon
@@ -291,3 +294,128 @@ fun AboutScreen(onBack: () -> Unit) {
 
 /** Post's privacy policy, also linked from the Play Store listing. */
 const val PRIVACY_POLICY_URL = "https://williamsfyi.com/post/privacy"
+
+// Encryption: Autocrypt (OpenPGP) end to end, with the key backed up to the mailbox.
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun EncryptionScreen(accountId: Long, onBack: () -> Unit) {
+    val app = LocalContext.current.applicationContext as Application
+    val encryption = remember(accountId) { com.williamsfyi.post.data.Encryption(app, accountId) }
+    val vm: rs.ltt.android.ui.model.AutocryptViewModel = androidx.lifecycle.viewmodel.compose.viewModel(
+        key = "autocrypt-$accountId", factory = rs.ltt.android.ui.model.AutocryptViewModel.Factory(app, accountId),
+    )
+    val enabled by vm.isAutocryptEnabled.observeAsState()
+    val preference by vm.encryptionPreference.observeAsState()
+    val error by vm.errorMessage.observeAsState()
+    var support by remember { mutableStateOf<com.williamsfyi.post.data.Encryption.Support?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    var shownCode by remember { mutableStateOf<String?>(null) }
+    var restoring by remember { mutableStateOf<String?>(null) }
+    val snackbar = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    LaunchedEffect(Unit) { support = encryption.support() }
+    LaunchedEffect(error) { error?.takeIf { it.isConsumable }?.consume()?.let { snackbar.showSnackbar(it) } }
+    SubScreen("Encryption", onBack, snackbar) {
+        when (support) {
+            null -> Loading()
+            com.williamsfyi.post.data.Encryption.Support.MAILFLARE -> EmptyState(
+                Icons.Outlined.Lock, "Not available on Mailflare yet",
+                "End-to-end encryption needs the server to send your mail exactly as Post writes it and to pass on the " +
+                    "key details in incoming mail. Mailflare doesn't do either yet, so Post leaves encryption off for this account. " +
+                    "Your mail is still protected on the way to and from your server.",
+            )
+            else -> Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+                ListItem(
+                    headlineContent = { Text("End-to-end encryption") },
+                    supportingContent = { Text("Share your key with the people you write to, and encrypt mail to anyone who has shared theirs. Only you and them can read it.") },
+                    trailingContent = { Switch(enabled == true, { vm.setAutocryptEnabled(it) }) },
+                )
+                ListItem(
+                    headlineContent = { Text("Encrypt by default") },
+                    supportingContent = { Text("Tell others you prefer encrypted mail. When both sides prefer it, new mail is encrypted automatically.") },
+                    trailingContent = {
+                        Switch(preference == rs.ltt.autocrypt.client.header.EncryptionPreference.MUTUAL, {
+                            vm.setEncryptionPreference(if (it) rs.ltt.autocrypt.client.header.EncryptionPreference.MUTUAL else rs.ltt.autocrypt.client.header.EncryptionPreference.NO_PREFERENCE)
+                        }, enabled = enabled == true)
+                    },
+                )
+                Text("Your key", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.padding(start = 16.dp, top = 20.dp, bottom = 4.dp))
+                Text(
+                    "Your secret key lives on this phone. Back it up to read encrypted mail on another device or after reinstalling Post.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+                Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(enabled = !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            runCatching { encryption.backUp() }
+                                .onSuccess { shownCode = it }
+                                .onFailure { snackbar.showSnackbar(it.message ?: "Couldn't save the backup") }
+                            busy = false
+                        }
+                    }) { Text("Back up key") }
+                    OutlinedButton(enabled = !busy, onClick = {
+                        scope.launch {
+                            busy = true
+                            runCatching { encryption.findBackup() }
+                                .onSuccess { if (it == null) snackbar.showSnackbar("No key backup found in your mailbox") else restoring = it }
+                                .onFailure { snackbar.showSnackbar(it.message ?: "Couldn't look for a backup") }
+                            busy = false
+                        }
+                    }) { Text("Restore from backup") }
+                }
+                if (busy) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(36.dp)) }
+            }
+        }
+    }
+    shownCode?.let { code ->
+        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+        AlertDialog(
+            onDismissRequest = {},
+            title = { Text("Write down this setup code") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Your key is saved in your mailbox as \"Autocrypt Setup Message\", locked with this code. You'll need it to restore the key. Post can't show it again.")
+                    androidx.compose.foundation.text.selection.SelectionContainer {
+                        Text(com.williamsfyi.post.data.Encryption.formatSetupCode(code), style = MaterialTheme.typography.titleMedium,
+                            fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace, modifier = Modifier.semantics { contentDescription = "Setup code" })
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { shownCode = null }) { Text("I've written it down") } },
+            dismissButton = { TextButton(onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(com.williamsfyi.post.data.Encryption.formatSetupCode(code))) }) { Text("Copy") } },
+        )
+    }
+    restoring?.let { message ->
+        var typed by remember { mutableStateOf("") }
+        val parsed = com.williamsfyi.post.data.Encryption.parseSetupCode(typed)
+        AlertDialog(
+            onDismissRequest = { restoring = null },
+            title = { Text("Restore your key") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Found a key backup in your mailbox. Enter the 36-digit setup code shown when it was made. This replaces the key on this phone.")
+                    OutlinedTextField(typed, { typed = it }, label = { Text("Setup code") },
+                        keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Number),
+                        supportingText = { Text("${typed.count(Char::isDigit)} of 36 digits") }, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                TextButton(enabled = parsed != null, onClick = {
+                    restoring = null
+                    scope.launch {
+                        busy = true
+                        runCatching { encryption.restore(message, parsed!!) }
+                            .onSuccess { snackbar.showSnackbar("Key restored") }
+                            .onFailure { snackbar.showSnackbar("That code didn't unlock the backup") }
+                        busy = false
+                    }
+                }) { Text("Restore") }
+            },
+            dismissButton = { TextButton(onClick = { restoring = null }) { Text("Cancel") } },
+        )
+    }
+}

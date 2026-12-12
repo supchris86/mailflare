@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MarkEmailUnread
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AssistChip
@@ -132,6 +133,12 @@ fun ThreadScreen(
     }
     LaunchedEffect(viewIntent) { viewIntent?.takeIf { it.isConsumable }?.consume()?.let { (context as? android.app.Activity)?.let(it::launch) } }
     LaunchedEffect(downloadError) { downloadError?.takeIf { it.isConsumable }?.consume()?.let { snackbar.showSnackbar(it) } }
+    // Encrypted messages are decrypted on this phone, in the background, while the conversation is open.
+    val decryptionFailures by vm.decryptionFailures.observeAsState()
+    LaunchedEffect(decryptionFailures) {
+        val failed = decryptionFailures?.takeIf { it.isConsumable }?.consume() ?: return@LaunchedEffect
+        if (failed.isNotEmpty()) snackbar.showSnackbar(if (failed.size == 1) "Couldn't decrypt a message" else "Couldn't decrypt ${failed.size} messages")
+    }
 
     if (labelling) {
         com.williamsfyi.post.home.LabelSheet(
@@ -194,6 +201,7 @@ fun ThreadScreen(
                             onForward = { onCompose(ComposeAction.FORWARD, email.id) },
                             onEditDraft = { onCompose(ComposeAction.EDIT_DRAFT, email.id) },
                             onAttachment = { a -> vm.open(email.id, a) },
+                            onRetryDecrypt = { vm.decryptEmail(email.id) },
                             onTrustSender = { sender ->
                                 scope.launch { AppPrefs.get(app).update { it.copy(trustedSenders = it.trustedSenders + sender) } }
                             },
@@ -237,6 +245,7 @@ private fun EmailCard(
     onEditDraft: () -> Unit,
     onAttachment: (rs.ltt.jmap.common.entity.Attachment) -> Unit,
     onTrustSender: (String) -> Unit,
+    onRetryDecrypt: () -> Unit = {},
 ) {
     val from = email.firstFrom
     val name = (from as? From.Named)?.name?.ifBlank { null } ?: (from as? From.Named)?.email ?: if (from is From.Draft) "Draft" else "(unknown)"
@@ -270,7 +279,10 @@ private fun EmailCard(
             AnimatedVisibility(open) {
                 Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
                     Text(longDate(email.effectiveDate), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
-                    Body(email, extras, settings, address, onTrustSender)
+                    when (email.encryptionStatus) {
+                        rs.ltt.android.entity.EncryptionStatus.CLEARTEXT -> Body(email, extras, settings, address, onTrustSender)
+                        else -> EncryptedBody(email, settings, onRetryDecrypt)
+                    }
                     val attachments = email.attachments
                     if (attachments.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
@@ -295,6 +307,43 @@ private fun EmailCard(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/** A message sent end-to-end encrypted: decrypting, decrypted, or not decryptable with this phone's key. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun EncryptedBody(email: EmailWithBodies, settings: Settings, onRetry: () -> Unit) {
+    val status = email.encryptionStatus
+    Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Outlined.Lock, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(6.dp))
+        Text("End-to-end encrypted", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+    }
+    when (status) {
+        rs.ltt.android.entity.EncryptionStatus.ENCRYPTED ->
+            Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) { LoadingIndicator(Modifier.size(36.dp)) }
+        rs.ltt.android.entity.EncryptionStatus.FAILED -> Surface(
+            shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.errorContainer, modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
+                Text("This message was encrypted to a key this phone doesn't have. If you made a key backup on another device, restore it in Settings → Encryption.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+                TextButton(onClick = onRetry, modifier = Modifier.align(Alignment.End)) { Text("Try again") }
+            }
+        }
+        else -> {
+            // Decrypted on this phone: the plain text, or the HTML part with web images blocked unless allowed.
+            val html = email.bodyPartEntities.orEmpty()
+                .filter { it.bodyPartType == rs.ltt.android.entity.EmailBodyPartType.TEXT_BODY && it.type?.startsWith("text/html", ignoreCase = true) == true }
+                .mapNotNull { part -> email.bodyValueEntities.orEmpty().firstOrNull { it.partId == part.partId }?.value }
+                .joinToString("\n")
+            if (html.isNotBlank()) {
+                HtmlView(com.williamsfyi.post.data.HtmlBody(html, emptyMap(), false), settings.remoteImages == RemoteImages.ALWAYS, loadInline = { null }, modifier = Modifier.fillMaxWidth())
+            } else {
+                SelectionContainer { Text(email.textBodies.joinToString("\n\n"), style = MaterialTheme.typography.bodyLarge) }
             }
         }
     }

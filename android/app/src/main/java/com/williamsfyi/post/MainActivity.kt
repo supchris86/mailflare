@@ -199,6 +199,7 @@ private fun MailNav(
         composable("signatures") { SignaturesScreen(accountId) { nav.popBackStack() } }
         composable("vacation") { VacationScreen(accountId) { nav.popBackStack() } }
         composable("folders") { FoldersScreen(accountId) { nav.popBackStack() } }
+        composable("encryption") { com.williamsfyi.post.settings.EncryptionScreen(accountId) { nav.popBackStack() } }
         composable("about") { AboutScreen { nav.popBackStack() } }
         composable("notifications") { com.williamsfyi.post.settings.NotificationsScreen { nav.popBackStack() } }
     }

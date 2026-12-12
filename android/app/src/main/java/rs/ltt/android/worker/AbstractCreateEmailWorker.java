@@ -166,12 +166,54 @@ public abstract class AbstractCreateEmailWorker extends AbstractMuaWorker {
                     BodyPartTuple.of(
                             AttachmentUtil.toAnonymousEmailBodyPart(attachment), inputStream));
         }
-        final Upload upload =
+        // Encrypt to a file first, then upload it. The library's encryptAndUpload streams through a
+        // pipe that the upload can start reading before the encrypting side is connected ("Pipe
+        // not connected"), and a pipe can't be read again if the HTTP client retries the upload.
+        final java.io.File encrypted =
+                java.io.File.createTempFile("encrypted", ".asc", getApplicationContext().getCacheDir());
+        try {
+            try (final java.io.FileOutputStream out = new java.io.FileOutputStream(encrypted)) {
                 autocryptPlugin
-                        .encryptAndUpload(addresses, ImmutableList.copyOf(bodyPartTuples), null)
+                        .getAutocryptClient()
+                        .encrypt(addresses, ImmutableList.copyOf(bodyPartTuples), out)
                         .get();
-        final Email.EmailBuilder emailBuilder = getEmailBuilder(identity);
-        return EncryptedBodyPart.insertEncryptedBlob(emailBuilder, upload).build();
+            }
+            final Upload upload = getMua().upload(new EncryptedFile(encrypted), null).get();
+            final Email.EmailBuilder emailBuilder = getEmailBuilder(identity);
+            return EncryptedBodyPart.insertEncryptedBlob(emailBuilder, upload).build();
+        } finally {
+            if (!encrypted.delete()) {
+                encrypted.deleteOnExit();
+            }
+        }
+    }
+
+    /** An encrypted message on disk, uploaded as application/octet-stream; reopened on each try. */
+    private static final class EncryptedFile implements rs.ltt.jmap.client.blob.Uploadable {
+        private final java.io.File file;
+
+        private EncryptedFile(final java.io.File file) {
+            this.file = file;
+        }
+
+        @Override
+        public InputStream getInputStream() {
+            try {
+                return new java.io.FileInputStream(file);
+            } catch (final java.io.FileNotFoundException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        @Override
+        public com.google.common.net.MediaType getMediaType() {
+            return com.google.common.net.MediaType.OCTET_STREAM;
+        }
+
+        @Override
+        public long getContentLength() {
+            return file.length();
+        }
     }
 
     private Email.EmailBuilder getEmailBuilder(final IdentityWithNameAndEmail identity) {

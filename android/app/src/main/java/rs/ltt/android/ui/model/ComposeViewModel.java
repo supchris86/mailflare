@@ -158,10 +158,15 @@ public class ComposeViewModel extends AbstractAttachmentViewModel {
         // placeholder liveData that triggers when the selected identity is changed
         final LiveData<List<EmailAddress>> recipientsIdentity =
                 Transformations.map(selectedIdentityPosition, input -> Collections.emptyList());
+        // ...and when the identities arrive: recipients filled in before then (a mailto: link, a
+        // share) were judged without an account, and so could never be encrypted.
+        final LiveData<List<EmailAddress>> identitiesLoaded =
+                Transformations.map(identities, input -> Collections.emptyList());
 
         final MergedListsLiveData<EmailAddress> recipients =
                 new MergedListsLiveData<>(
-                        ImmutableList.of(recipientsTo, recipientsCC, recipientsIdentity));
+                        ImmutableList.of(
+                                recipientsTo, recipientsCC, recipientsIdentity, identitiesLoaded));
 
         final LiveData<Decision> autocryptDecision =
                 Transformations.switchMap(

@@ -30,6 +30,16 @@ class DemoMailServer : MockMailServer(0) {
     /** The mailboxes an email is in now, on the server. */
     fun mailboxIdsOf(emailId: String): Set<String> = emails[emailId]!!.mailboxIds.filterValues { it }.keys
 
+    fun emailIds(): Set<String> = emails.keys.toSet()
+
+    fun threadIdOf(emailId: String): String = emails[emailId]!!.threadId
+
+    /** Sent end-to-end encrypted: a multipart/encrypted body (RFC 3156), as Autocrypt clients send. */
+    fun isEncrypted(emailId: String): Boolean = emails[emailId]!!.bodyStructure?.type.equals("multipart/encrypted", ignoreCase = true)
+
+    /** Everything the server keeps about the message, as text: for checking what it can read. */
+    fun rawText(emailId: String): String = emails[emailId]!!.toString()
+
     private fun person(name: String, email: String): EmailAddress = EmailAddress.builder().name(name).email(email).build()
 
     fun add(
