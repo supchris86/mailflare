@@ -30,6 +30,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
@@ -341,6 +342,46 @@ class EndToEndTest {
             MainRepository(app).removeAccountAsync(id).await()
         }
         s.shutdown()
+    }
+
+    @Test fun scrollingFarDownLoadsTheRows() {
+        // A big inbox (like a real one with thousands of messages): far down the list, rows must fill in.
+        val d = DemoMailServer()
+        val sender = rs.ltt.jmap.common.entity.EmailAddress.builder().name("Bulk Sender").email("bulk@example.com").build()
+        for (n in 1..150) d.add(sender, "Bulk message %03d".format(n), "Body of bulk message $n", minutesAgo = 2000L + n)
+        val s = MockWebServer().apply { dispatcher = d; start() }
+        val id = runBlocking(Dispatchers.IO) { signInTo(s, d).also { sync(it) } }
+        try {
+            compose.setContent {
+                PostTheme(dynamicColor = false) {
+                    HomeScreen(id, brand, onOpenThread = { _, _ -> }, onCompose = {}, onSwitchAccount = {}, onAddAccount = {}, onSettings = {})
+                }
+            }
+            compose.waitUntil(15_000) { compose.onAllNodes(hasText("Bulk message 001")).fetchSemanticsNodes().isNotEmpty() }
+            // Scroll to the bottom again and again, like a person reading down: each time Post fetches the next page,
+            // and the rows it shows must be real emails, not blank placeholders.
+            val list = androidx.compose.ui.test.hasScrollToIndexAction()
+            fun rows() = compose.onNode(list).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.CollectionInfo].rowCount
+            fun deepest(): Int = compose.onAllNodes(hasText("Bulk message", substring = true)).fetchSemanticsNodes().maxOfOrNull { n ->
+                val t = n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }?.joinToString() ?: ""
+                Regex("Bulk message (\\d+)").find(t)?.groupValues?.get(1)?.toInt() ?: 0
+            } ?: 0
+            var reached = 0
+            repeat(12) {
+                if (reached >= 150) return@repeat
+                // New mail arrives between pages. Servers with one account-wide state, like Mailflare, then
+                // answer the next page with a new state, and every later row sits one position further down.
+                d.add(sender, "Fresh message $it", "Arrived while scrolling", minutesAgo = 1, live = true)
+                compose.onNode(list).performScrollToIndex(rows() - 1)
+                val before = reached
+                compose.waitUntil(30_000) { deepest() > before }
+                reached = deepest()
+            }
+            assertTrue("reached bulk message $reached of 150", reached >= 150)
+        } finally {
+            runBlocking(Dispatchers.IO) { MainRepository(app).removeAccountAsync(id).await() }
+            s.shutdown()
+        }
     }
 
     @Test fun htmlBodiesAndSignaturesComeOverJmap() = runBlocking(Dispatchers.IO) {

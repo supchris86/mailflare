@@ -112,52 +112,50 @@ public abstract class QueryDao extends AbstractEntityDao {
         insert(QueryItemEntity.of(queryId, queryResult.items, 0));
     }
 
+    @Query("select threadId from query_item where queryId=:queryId")
+    abstract List<String> getThreadIds(Long queryId);
+
     @Transaction
     public void add(String queryString, String afterEmailId, QueryResult queryResult) {
 
         final QueryEntity queryEntity = get(queryString);
 
-        // TODO not having a state is fine; we still want to be able to page
-        // TODO compare queryEntity.state only when it is not null
-        if (queryEntity == null || queryEntity.state == null) {
+        if (queryEntity == null) {
             throw new CacheConflictException(
-                    "Unable to append items to Query. Cached query state is unknown");
+                    "Unable to append items to Query. The query is no longer cached");
         }
-
-        if (!queryEntity.state.equals(queryResult.queryState.getState())) {
-            throw new CacheConflictException(
-                    "Unable to append to Query. Cached query state did not meet our expectations");
-        }
-
-        TypedState<Email> emailState = queryResult.objectState;
-        throwOnCacheConflict(Email.class, emailState);
 
         final QueryItem lastQueryItem = getLastQueryItem(queryEntity.id);
 
-        if (!lastQueryItem.emailId.equals(afterEmailId)) {
+        if (lastQueryItem == null || !lastQueryItem.emailId.equals(afterEmailId)) {
             throw new CacheConflictException(
                     String.format(
                             "Current last email id in cache (%s) doesn't match afterId (%s) from"
                                     + " request",
-                            lastQueryItem.emailId, afterEmailId));
+                            lastQueryItem == null ? null : lastQueryItem.emailId, afterEmailId));
         }
 
-        // queryResult.position seems unreliable when retrieving the empty page after the last
-        // available item (at least when testing with Stalwart). Instead of doing our sanity check
-        // here we just return early and do nothing
         if (queryResult.items.length == 0) {
             return;
         }
 
-        if (lastQueryItem.position != queryResult.position - 1) {
-            throw new CorruptCacheException(
-                    String.format(
-                            "Unexpected QueryPage. Cache ends with position %d. Page starts at"
-                                    + " position %d",
-                            lastQueryItem.position, queryResult.position));
+        // The page was asked for with the last cached email as its anchor, so it continues the
+        // list we show even when the server's state moved on in between. Servers that keep one
+        // state for the whole account (Mailflare) change it with every new or read email, and
+        // insisting on an exact match there means the second page almost never arrives. The
+        // stored state is left alone, so the next refresh still picks up whatever changed;
+        // conversations already in the list are skipped instead of shown twice.
+        final java.util.Set<String> present = new java.util.HashSet<>(getThreadIds(queryEntity.id));
+        final java.util.List<QueryItemEntity> append = new java.util.ArrayList<>();
+        long position = lastQueryItem.position;
+        for (final rs.ltt.jmap.mua.util.QueryResultItem item : queryResult.items) {
+            if (present.add(item.getThreadId())) {
+                append.add(QueryItemEntity.of(queryEntity.id, ++position, item));
+            }
         }
-
-        insert(QueryItemEntity.of(queryEntity.id, queryResult.items, queryResult.position));
+        if (!append.isEmpty()) {
+            insert(append);
+        }
     }
 
     @Query("select * from `query` where queryString=:queryString")
