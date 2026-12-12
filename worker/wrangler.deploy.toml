@@ -29,7 +29,9 @@ routes = [
   { pattern = "contacts.williamsfyi.com", custom_domain = true },
   { pattern = "earth.williamsfyi.com", custom_domain = true },
   # Post (Android app) privacy policy. Only this path; the rest of williamsfyi.com is untouched.
-  { pattern = "williamsfyi.com/post/privacy*", zone_name = "williamsfyi.com" }
+  { pattern = "williamsfyi.com/post/privacy*", zone_name = "williamsfyi.com" },
+  # Post (Android app) home page.
+  { pattern = "post.williamsfyi.com", custom_domain = true }
 ]
 
 [triggers]

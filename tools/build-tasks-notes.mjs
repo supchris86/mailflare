@@ -89,10 +89,27 @@ function embedPostPrivacy(worker) {
   return worker.slice(0, lineEnd + 1) + "const POST_PRIVACY_HTML = " + JSON.stringify(html) + ";\n" + worker.slice(b);
 }
 
+// Post's home page (post.williamsfyi.com), from worker/post-site/.
+function embedPostSite(worker) {
+  const dir = join(root, "worker", "post-site");
+  const files = {};
+  for (const f of readdirSync(dir).sort()) {
+    const data = readFileSync(join(dir, f));
+    files[f] = /\.(png|webp|woff2)$/.test(f) ? { b64: data.toString("base64") } : { text: data.toString("utf8") };
+  }
+  const start = "// <post-site>", end = "// </post-site>";
+  const a = worker.indexOf(start), b = worker.indexOf(end);
+  if (a < 0 || b < a) throw new Error("post-site markers not found in WORKER.js");
+  const lineEnd = worker.indexOf("\n", a);
+  console.log("Embedded the Post site (" + Object.keys(files).length + " files) into WORKER.js");
+  return worker.slice(0, lineEnd + 1) + "const POST_SITE = " + JSON.stringify(files) + ";\n" + worker.slice(b);
+}
+
 let worker = readFileSync(workerPath, "utf8");
 worker = embedAppIcons(worker);
 worker = embedEarthSite(worker);
 worker = embedPostPrivacy(worker);
+worker = embedPostSite(worker);
 worker = embedContactsAddon(worker);
 worker = embed(worker, "tasks-notes.html", "tasks-notes-icons", "tasks-notes-html", "TASKS_NOTES_HTML", "TASKS_NOTES_ICONS");
 worker = embed(worker, "clock.html", "clock-icons", "clock-html", "CLOCK_HTML", "CLOCK_ICONS");

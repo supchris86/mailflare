@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Post · JMAP email for Android</title>
+  <meta name="description" content="Post is a fast, private Android email client built for JMAP. No ads, no tracking, no analytics, and instant push straight from your own mail server.">
+  <meta name="theme-color" content="#202124" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f6f8fc" media="(prefers-color-scheme: light)">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="/icon.png">
+  <link rel="apple-touch-icon" href="/icon.png">
+  <link rel="preload" href="/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    /* Geist (SIL Open Font License), self-hosted: the same file Mailflare serves. */
+    @font-face {
+      font-family: "Geist";
+      src: url("/geist-latin.woff2") format("woff2");
+      font-weight: 100 900;
+      font-style: normal;
+      font-display: swap;
+      unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    }
+    /* Design tokens from Mailflare's own stylesheet, so Post's page matches mail.williamsfyi.com. Dark is the default. */
+    :root {
+      --background: #202124; --card: #292a2d; --muted: #303134; --accent-surface: #383a3e;
+      --canvas-hover: #35363a; --border: #3c4043; --foreground: #e8eaed; --text-strong: #ffffff;
+      --text-body: #bdc1c6; --text-quiet: #9aa0a6; --primary: #155dfc; --primary-hover: #1447e6;
+      --link: #8ab4f8; --badge-bg: #2c3d57; --badge-text: #90c5ff; --eyebrow: #bedbff; --nav-active: #33486a;
+      --ok: #81c995; --no: #f28b82;
+      --radius-control: 12px; --radius-card: 24px;
+      --font: "Geist", "Geist Fallback", system-ui, -apple-system, "Segoe UI", sans-serif;
+      color-scheme: dark;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --background: #f6f8fc; --card: #ffffff; --muted: #eef3fb; --accent-surface: #eaf1fb;
+        --canvas-hover: #f2f6fc; --border: #dadce0; --foreground: #202124; --text-strong: #0a0a0a;
+        --text-body: #5f6368; --text-quiet: #6b6b6b; --link: #0b57d0; --badge-bg: #dbeafe;
+        --badge-text: #1447e6; --eyebrow: #1447e6; --nav-active: #d3e3fd; --ok: #188038; --no: #c5221f;
+        color-scheme: light;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--background); color: var(--foreground); font-family: var(--font);
+      font-size: 16px; line-height: 24px; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;
+      min-height: 100vh; display: flex; flex-direction: column;
+    }
+    a { color: inherit; text-decoration: none; }
+    svg { flex-shrink: 0; }
+    .wrap { width: 100%; max-width: 80rem; margin: 0 auto; padding: 0 16px; }
+    @media (min-width: 640px) { .wrap { padding: 0 24px; } }
+    @media (min-width: 1024px) { .wrap { padding: 0 32px; } }
+
+    header { position: sticky; top: 0; z-index: 10; background: color-mix(in srgb, var(--background) 88%, transparent); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+    header .wrap { height: 64px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 600; letter-spacing: -0.01em; }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; }
+    .nav { display: flex; align-items: center; gap: 8px; }
+    .nav .links { display: none; gap: 4px; margin-right: 8px; }
+    @media (min-width: 900px) { .nav .links { display: flex; } }
+    .nav .links a { padding: 8px 12px; border-radius: 999px; font-size: 14px; color: var(--text-body); }
+    .nav .links a:hover { background: var(--canvas-hover); color: var(--foreground); }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; cursor: pointer;
+      font: 500 14px/20px var(--font); padding: 8px 24px; min-height: 40px;
+      border-radius: var(--radius-control); border: 1px solid transparent;
+      transition: background-color .15s, border-color .15s, color .15s;
+    }
+    .btn:focus-visible, a:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: var(--card); color: var(--foreground); border-color: var(--border); }
+    .btn-secondary:hover { background: var(--canvas-hover); }
+    .btn-pill { border-radius: 999px; min-height: 48px; }
+
+    main { flex: 1; }
+    .hero { display: grid; gap: 48px; align-items: center; padding-top: 40px; padding-bottom: 72px; }
+    @media (min-width: 1024px) { .hero { grid-template-columns: 1.2fr 1fr; padding-top: 56px; padding-bottom: 96px; } }
+    .eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 24px; font-size: 14px; line-height: 20px; font-weight: 500; color: var(--eyebrow); }
+    h1 { margin: 0; max-width: 13ch; color: var(--text-strong); font-size: 48px; line-height: .98; font-weight: 600; letter-spacing: -0.025em; }
+    @media (min-width: 640px) { h1 { font-size: 60px; } }
+    @media (min-width: 1024px) { h1 { font-size: 72px; } }
+    .lede { margin: 24px 0 0; max-width: 36rem; font-size: 18px; line-height: 32px; color: var(--text-body); }
+    .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
+    .badge { flex-shrink: 0; font-size: 12px; font-weight: 600; line-height: 18px; padding: 3px 10px; border-radius: 8px; background: var(--badge-bg); color: var(--badge-text); }
+
+    /* Phone with Post's real inbox */
+    .phones { position: relative; display: flex; justify-content: center; }
+    .phone {
+      width: min(300px, 78vw); aspect-ratio: 9 / 16; border-radius: 36px; padding: 10px;
+      background: var(--card); border: 1px solid var(--border);
+      box-shadow: 0 30px 80px -30px rgba(21, 93, 252, .45);
+    }
+    .phone img, .phone picture { display: block; width: 100%; height: 100%; border-radius: 26px; object-fit: cover; }
+    .phone.back { position: absolute; transform: translate(42%, 7%) rotate(6deg) scale(.86); opacity: .9; z-index: 0; display: none; }
+    @media (min-width: 640px) { .phone.back { display: block; } }
+    .phone.front { position: relative; z-index: 1; }
+    @media (min-width: 640px) { .phone.front { transform: translateX(-14%); } }
+
+    section.block { padding-bottom: 96px; }
+    .section-title { margin: 0 0 8px; font-size: 28px; line-height: 34px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-strong); }
+    .section-lede { margin: 0 0 32px; color: var(--text-body); max-width: 44rem; }
+    .eyebrow.section { margin-bottom: 8px; }
+    .grid { display: grid; gap: 16px; }
+    @media (min-width: 640px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (min-width: 1024px) { .grid.three { grid-template-columns: repeat(3, 1fr); } .grid.four { grid-template-columns: repeat(4, 1fr); } }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 10px; }
+    a.card:hover { background: var(--canvas-hover); }
+    .card .icon { width: 40px; height: 40px; border-radius: 12px; background: var(--accent-surface); color: var(--link); display: grid; place-items: center; }
+    .card h3 { margin: 6px 0 0; font-size: 16px; font-weight: 600; color: var(--text-strong); }
+    .card p { margin: 0; font-size: 14px; line-height: 22px; color: var(--text-body); }
+    .card ul { margin: 0; padding: 0 0 0 18px; font-size: 14px; line-height: 22px; color: var(--text-body); }
+    .card li + li { margin-top: 4px; }
+
+    .split { display: grid; gap: 16px; }
+    @media (min-width: 1024px) { .split { grid-template-columns: 1fr 1fr; } }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius-card); padding: 28px; }
+    .panel h3 { margin: 0 0 12px; font-size: 18px; font-weight: 600; color: var(--text-strong); }
+    .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+    .checks li { display: flex; gap: 12px; color: var(--text-body); font-size: 15px; line-height: 24px; }
+    .checks li svg { margin-top: 3px; }
+    .checks.yes svg { color: var(--ok); }
+    .checks.no svg { color: var(--no); }
+    .checks b { color: var(--foreground); font-weight: 600; }
+    .note { margin: 16px 0 0; font-size: 14px; line-height: 22px; color: var(--text-quiet); }
+
+    .shots { display: flex; gap: 16px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 4px 4px 16px; }
+    .shots figure { margin: 0; flex: 0 0 auto; width: min(220px, 62vw); scroll-snap-align: start; }
+    .shots img { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 20px; border: 1px solid var(--border); background: var(--card); }
+    .shots figcaption { margin-top: 10px; font-size: 13px; color: var(--text-quiet); text-align: center; }
+
+    .closing { text-align: center; padding: 56px 24px; border-radius: var(--radius-card); background: var(--card); border: 1px solid var(--border); }
+    .closing h2 { margin: 0 0 12px; font-size: 32px; line-height: 38px; font-weight: 600; letter-spacing: -0.02em; color: var(--text-strong); }
+    .closing p { margin: 0 auto; max-width: 36rem; color: var(--text-body); }
+    .closing .cta { justify-content: center; }
+
+    footer { border-top: 1px solid var(--border); }
+    footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 24px; justify-content: space-between; padding-top: 24px; padding-bottom: 32px; font-size: 14px; color: var(--text-quiet); }
+    footer nav { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+    footer a:hover { color: var(--foreground); }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="Post home">
+        <img src="/icon.png" width="32" height="32" alt="">
+        <span>Post</span>
+      </a>
+      <nav class="nav" aria-label="Main">
+        <div class="links">
+          <a href="#why-jmap">Why JMAP</a>
+          <a href="#features">Features</a>
+          <a href="#privacy">Privacy</a>
+        </div>
+        <a class="btn btn-primary" href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">Get Post</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <section class="wrap hero">
+      <div>
+        <p class="eyebrow">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></svg>
+          Email for Android, built around JMAP
+        </p>
+        <h1>Fast, private email for your own server.</h1>
+        <p class="lede">Post is an Android email client built for JMAP first. No ads, no tracking, no analytics, and instant new-mail alerts straight from your mail server, without needing Google's push service.</p>
+        <div class="cta">
+          <a class="btn btn-primary btn-pill" href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4.6 2.2a1.5 1.5 0 0 0-.6 1.2v17.2c0 .5.2.9.6 1.2l9.5-9.8-9.5-9.8Zm10.8 11.1-2.3-2.3L4.9 21.9c.3.1.7.1 1-.1l9.5-5.4Zm4.2-2.4-2.9-1.6-2.6 2.7 2.6 2.7 2.9-1.6c.8-.5.8-1.7 0-2.2ZM5.9 2.2c-.3-.2-.7-.2-1-.1l8.2 10.9 2.3-2.3-9.5-8.5Z"/></svg>
+            Get it on Google Play
+          </a>
+          <a class="btn btn-secondary btn-pill" href="#features">
+            See what it does
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          </a>
+        </div>
+        <div class="pills" aria-label="At a glance">
+          <span class="badge">JMAP first</span>
+          <span class="badge">No ads</span>
+          <span class="badge">No tracking</span>
+          <span class="badge">Material 3</span>
+          <span class="badge">Android 8+</span>
+        </div>
+      </div>
+      <div class="phones" aria-hidden="true">
+        <div class="phone back"><img src="/conversation.webp" width="540" height="960" alt="" loading="lazy"></div>
+        <div class="phone front">
+          <picture>
+            <source srcset="/inbox-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="/inbox.webp" width="540" height="960" alt="">
+          </picture>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap block" id="short">
+      <p class="eyebrow section">The short version</p>
+      <h2 class="section-title">A modern client for a modern protocol.</h2>
+      <p class="section-lede">Servers like Stalwart, Fastmail and Mailflare speak JMAP, but most phone apps still only speak IMAP. Post was made for JMAP from the start.</p>
+      <div class="grid three">
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg></span>
+          <h3>Fast</h3>
+          <p>JMAP sends only what changed, in batches, over plain HTTPS. Less waiting, less battery and less mobile data than polling an IMAP server.</p>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></svg></span>
+          <h3>Instant</h3>
+          <p>New mail shows up the moment it lands, over a direct connection to your own server. No Google push service needed.</p>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></svg></span>
+          <h3>Private</h3>
+          <p>No ads, tracking, analytics or telemetry. The only server Post talks to is the mail server you sign in to.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap block" id="why-jmap">
+      <p class="eyebrow section">Why JMAP first?</p>
+      <h2 class="section-title">Built for the protocol your server already speaks.</h2>
+      <p class="section-lede">IMAP was designed for desktop computers on always-on connections. JMAP was designed for phones and the web.</p>
+      <div class="split">
+        <div class="panel">
+          <h3>What JMAP gives you in Post</h3>
+          <ul class="checks yes">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Faster syncing.</b> Post asks for changes since it last checked and gets them in one round trip, so it uses less battery and mobile data.</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Push without Google.</b> Post keeps one JMAP EventSource connection open to your server and hears about new mail straight away.</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Real threads and labels.</b> Conversations, keywords and folders come straight from the server, the same as in your webmail.</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Easy setup.</b> Enter your email and password; Post finds your server through <code>/.well-known/jmap</code>.</span></li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Works with</h3>
+          <ul class="checks yes">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Stalwart, Fastmail, Cyrus, Apache James</b> and other servers that support JMAP for mail.</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span><b>Mailflare,</b> with its two-step sign-in built in. Post gets its own device key that you can see and revoke from Mailflare's settings.</span></li>
+          </ul>
+          <p class="note">Post speaks JMAP only. It doesn't connect to IMAP or POP servers.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap block" id="features">
+      <p class="eyebrow section">What works today</p>
+      <h2 class="section-title">Ready to use every day.</h2>
+      <p class="section-lede">Post 1.0 covers everything you need to read, sort and send mail on your phone.</p>
+      <div class="grid three">
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
+          <h3>Simple sign-in</h3>
+          <ul>
+            <li>Email and password, with the server found automatically</li>
+            <li>Or enter your server's address yourself</li>
+            <li>Two-step verification for Mailflare servers</li>
+            <li>Several accounts, switched from the top bar</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg></span>
+          <h3>A dense, tidy inbox</h3>
+          <ul>
+            <li>Conversation threading, stars and unread counts</li>
+            <li>Quick filters (unread, starred, has attachment) and sorting</li>
+            <li>Search across your mail</li>
+            <li>Select several emails to act on them at once</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8h-1.5a2.5 2.5 0 0 0 0 5H18"/><path d="M6 8h1.5a2.5 2.5 0 0 1 0 5H6"/><path d="M2 12h20"/></svg></span>
+          <h3>Triage with a swipe</h3>
+          <ul>
+            <li>Swipe to archive or delete, with Undo</li>
+            <li>Choose what each swipe direction does</li>
+            <li>Archive, star, and mark read or unread</li>
+            <li>Create, rename and delete folders</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></span>
+          <h3>Compose</h3>
+          <ul>
+            <li>Reply, reply all and forward, with quoting</li>
+            <li>Attachments, drafts and Undo send</li>
+            <li>Contact suggestions as you type</li>
+            <li>Signatures and the name people see, per address</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></svg></span>
+          <h3>Notifications</h3>
+          <ul>
+            <li>Instant, or a battery saver that checks every 15 minutes</li>
+            <li>One notification per conversation, a sound per account</li>
+            <li>Reply, Archive, Delete or Mark read from the notification</li>
+            <li>Quiet hours</li>
+          </ul>
+        </div>
+        <div class="card">
+          <span class="icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></svg></span>
+          <h3>Works offline, syncs back</h3>
+          <ul>
+            <li>Read cached mail with no connection</li>
+            <li>Changes you make sync when you're back online</li>
+            <li>Vacation auto-reply on servers that support it</li>
+            <li>Share files into a new email; opens mailto: links</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap block" id="screens">
+      <p class="eyebrow section">Screenshots</p>
+      <h2 class="section-title">Material 3, light and dark.</h2>
+      <p class="section-lede">Dynamic colour follows your wallpaper on Android 12 and later.</p>
+      <div class="shots">
+        <figure><img src="/inbox.webp" width="540" height="960" alt="Post's inbox in light mode, with threaded conversations, stars and unread emails" loading="lazy"><figcaption>Inbox</figcaption></figure>
+        <figure><img src="/conversation.webp" width="540" height="960" alt="A conversation open in Post" loading="lazy"><figcaption>Conversation</figcaption></figure>
+        <figure><img src="/reply.webp" width="540" height="960" alt="Replying to an email in Post" loading="lazy"><figcaption>Reply</figcaption></figure>
+        <figure><img src="/notifications.webp" width="540" height="960" alt="Post's notification settings: instant or battery saver, quick actions and quiet hours" loading="lazy"><figcaption>Notifications</figcaption></figure>
+        <figure><img src="/folders.webp" width="540" height="960" alt="Managing folders in Post" loading="lazy"><figcaption>Folders</figcaption></figure>
+        <figure><img src="/inbox-dark.webp" width="540" height="960" alt="Post's inbox in dark mode" loading="lazy"><figcaption>Dark theme</figcaption></figure>
+      </div>
+    </section>
+
+    <section class="wrap block" id="privacy">
+      <p class="eyebrow section">Privacy is the point</p>
+      <h2 class="section-title">Nothing phones home.</h2>
+      <p class="section-lede">There are no telemetry SDKs and no relay servers. The only server Post talks to is the mail server you set up.</p>
+      <div class="split">
+        <div class="panel">
+          <h3>What Post does</h3>
+          <ul class="checks yes">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Connects only to your mail server, over HTTPS</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Blocks images from the web until you allow them, per message or per sender, so senders can't tell when you've read their email</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Shows HTML email with scripts turned off</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Keeps your mail in its private app storage, and deletes it when you sign out</span></li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>What Post never does</h3>
+          <ul class="checks no">
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Show ads, or use analytics, crash reporting or tracking</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Send your mail, contacts or password to us or to any other company</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Keep your password for Mailflare sign-ins. It's swapped for a device key you can revoke</span></li>
+            <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg><span>Sell or share your data, or use it to train AI</span></li>
+          </ul>
+          <p class="note">If your server supports JMAP push, Post can also wake up through UnifiedPush or Google's push service. Those messages are encrypted and carry no email content. <a href="/privacy" style="color: var(--link)">Read the privacy policy</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap block">
+      <div class="closing">
+        <h2>Your server. Your mail. Your phone.</h2>
+        <p>Post is free, with no ads and no in-app purchases.</p>
+        <div class="cta">
+          <a class="btn btn-primary btn-pill" href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">Get it on Google Play</a>
+          <a class="btn btn-secondary btn-pill" href="/privacy">Privacy policy</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>Post · Built on Ltt.rs by Daniel Gultsch · Notifications modelled on Sterna Mail</span>
+      <nav aria-label="Footer">
+        <a href="/privacy">Privacy policy</a>
+        <a href="https://play.google.com/store/apps/details?id=com.post.email" rel="noopener noreferrer">Google Play</a>
+        <a href="https://williamsfyi.com/" rel="noopener noreferrer">williamsfyi.com</a>
+      </nav>
+    </div>
+  </footer>
+</body>
+</html>
