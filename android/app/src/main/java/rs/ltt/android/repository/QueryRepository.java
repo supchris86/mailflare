@@ -140,6 +140,20 @@ public class QueryRepository extends AbstractMuaRepository {
         }
     }
 
+    /**
+     * Asks for the page after the last cached conversation again. Paging only asks once per list,
+     * so a page that failed (or arrived during a refresh) would otherwise never be asked for.
+     */
+    public void loadMore(final EmailQuery emailQuery) {
+        IO_EXECUTOR.execute(
+                () -> {
+                    final String last = database.queryDao().getLastEmailId(emailQuery.asHash());
+                    if (last != null) {
+                        requestNextPage(emailQuery, last);
+                    }
+                });
+    }
+
     private void requestNextPage(final EmailQuery emailQuery, String afterEmailId) {
         final String queryString = emailQuery.asHash();
         synchronized (this) {

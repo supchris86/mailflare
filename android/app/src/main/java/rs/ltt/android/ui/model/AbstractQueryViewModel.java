@@ -142,6 +142,13 @@ public abstract class AbstractQueryViewModel extends AndroidViewModel {
         return new MutableLiveData<>(null);
     }
 
+    public void loadMore() {
+        final EmailQuery emailQuery = getQuery().getValue();
+        if (emailQuery != null) {
+            queryRepository.loadMore(emailQuery);
+        }
+    }
+
     public void onRefresh() {
         final EmailQuery emailQuery = getQuery().getValue();
         if (emailQuery != null) {

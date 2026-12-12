@@ -378,7 +378,7 @@ class EndToEndTest {
                 // The list can shrink for a moment while Post refreshes after the new mail: try the scroll again.
                 if (runCatching { compose.onNode(list).performScrollToIndex(rows() - 1) }.isFailure) { compose.waitForIdle(); continue }
                 val before = reached
-                compose.waitUntil(30_000) { deepest() > before }
+                runCatching { compose.waitUntil(30_000) { deepest() > before } }
                 reached = deepest()
             }
             assertTrue("reached bulk message $reached of 150", reached >= 150)

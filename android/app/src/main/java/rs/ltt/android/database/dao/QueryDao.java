@@ -63,6 +63,12 @@ public abstract class QueryDao extends AbstractEntityDao {
                     + " limit 1")
     abstract QueryItem getLastQueryItem(Long queryId);
 
+    @Query(
+            "select query_item.emailId from `query` join query_item on `query`.id ="
+                    + " query_item.queryId where queryString=:queryString order by position desc"
+                    + " limit 1")
+    public abstract String getLastEmailId(String queryString);
+
     @Query("select count(id) from query_item where queryId=:queryId")
     abstract int getItemCount(Long queryId);
 

@@ -337,6 +337,27 @@ private fun ThreadList(
     val refreshing by query.isRefreshing.observeAsState(false)
     val paging by query.isRunningPagingRequest.observeAsState(false)
     val emptyAction by query.emptyMailboxAction.observeAsState()
+    // At the bottom with nothing loading: ask for the next page again. Paging asks only once per list,
+    // so a page that failed or arrived mid-refresh would otherwise leave the end of the list stuck.
+    // A few tries per list length, so the true end of a mailbox doesn't keep asking.
+    val currentPaging by androidx.compose.runtime.rememberUpdatedState(paging || refreshing)
+    val currentSize by androidx.compose.runtime.rememberUpdatedState(items.size)
+    LaunchedEffect(query, listState) {
+        var triedAt = -1
+        var tries = 0
+        androidx.compose.runtime.snapshotFlow {
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val size = currentSize
+            // The list has a header row before the conversations.
+            Triple(size > 0 && last >= size - 2, size, currentPaging)
+        }.collect { (atEnd, size, busy) ->
+            if (!atEnd || busy) return@collect
+            if (size != triedAt) { triedAt = size; tries = 0 }
+            if (tries >= 3) return@collect
+            kotlinx.coroutines.delay(1500)
+            if (!currentPaging && currentSize == size) { tries++; query.loadMore() }
+        }
+    }
     val state = rememberPullToRefreshState()
     PullToRefreshBox(
         isRefreshing = refreshing, onRefresh = { query.onRefresh() }, state = state,
