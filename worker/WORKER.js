@@ -2064,29 +2064,60 @@ async function proxyApp(request) {
  */
 const SETTINGS_LINK_SCRIPT = `<script>(function () {
   var HREF = "https://" + ${JSON.stringify(SECTION_APPS.contacts.host)} + ${JSON.stringify(SECTION_APPS.contacts.start)} + "?settings=1";
-  // Adds a link after the given one, copying the look of a link that isn't the page you're on.
-  function addLink(after, links, href, text, mark) {
+  // Outline icons (24px) for the two links, drawn at the size of Mailflare's own settings icons.
+  var ICONS = {
+    contacts: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    watches: '<circle cx="12" cy="12" r="6"/><polyline points="12 10 12 12 13 13"/><path d="m16.13 7.66-.81-4.05a2 2 0 0 0-2-1.61h-2.68a2 2 0 0 0-2 1.61l-.78 4.05"/><path d="m7.88 16.36.8 4a2 2 0 0 0 2 1.61h2.72a2 2 0 0 0 2-1.61l.81-4.05"/>'
+  };
+  function isCurrent(a) {
+    return a.hasAttribute("aria-current") || a.getAttribute("href") === location.pathname + location.search;
+  }
+  // Adds a link after the given one, copying the look of a Settings link that isn't the one open.
+  function addLink(after, links, href, text, mark, icon) {
     var a = after.cloneNode(true);
     a.setAttribute("href", href);
     a.setAttribute(mark, "");
     a.removeAttribute("aria-current");
-    // Style it like a link that isn't the page you're on, so it never looks selected.
     var plain = after;
-    for (var j = 0; j < links.length; j++) if (links[j].getAttribute("href") !== location.pathname && !links[j].hasAttribute("aria-current")) { plain = links[j]; break; }
+    for (var j = 0; j < links.length; j++) if (!isCurrent(links[j])) { plain = links[j]; break; }
     a.className = plain.className;
-    var label = a; while (label.firstElementChild && label.children.length === 1) label = label.firstElementChild;
-    label.textContent = text;
+    // Mailflare 0.5.8+: an icon then the label. Swap the icon and put our label in the last text.
+    var svg = a.querySelector("svg");
+    if (svg) {
+      var ns = "http://www.w3.org/2000/svg", own = document.createElementNS(ns, "svg");
+      own.setAttribute("viewBox", "0 0 24 24"); own.setAttribute("fill", "none"); own.setAttribute("stroke", "currentColor");
+      own.setAttribute("stroke-width", "2"); own.setAttribute("stroke-linecap", "round"); own.setAttribute("stroke-linejoin", "round");
+      own.setAttribute("aria-hidden", "true"); own.setAttribute("class", svg.getAttribute("class") || "h-4 w-4 shrink-0");
+      own.innerHTML = ICONS[icon];
+      svg.parentNode.replaceChild(own, svg);
+    }
+    var walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT), node, last = null;
+    while ((node = walker.nextNode())) if (node.nodeValue.trim()) last = node;
+    if (last) {
+      walker = document.createTreeWalker(a, NodeFilter.SHOW_TEXT);
+      var all = []; while ((node = walker.nextNode())) all.push(node);
+      all.forEach(function (t) { if (t !== last && t.nodeValue.trim()) t.nodeValue = ""; });
+      last.nodeValue = text;
+    } else {
+      a.appendChild(document.createTextNode(text));
+    }
     after.parentNode.insertBefore(a, after.nextSibling);
     return a;
   }
   function add() {
-    if (location.pathname.indexOf("/settings") !== 0 || document.querySelector("[data-mf-contacts-settings]")) return;
-    var links = document.querySelectorAll("a[href^='/settings/']");
+    if (document.querySelector("[data-mf-contacts-settings]")) return;
+    // Mailflare 0.5.8+ opens Settings in a window with ?settings=… links; older versions had /settings/… pages.
+    var links = document.querySelectorAll("[role=dialog] nav a[href*='settings='], a[href^='/settings/']");
+    if (!links.length) return;
     var after = null;
-    for (var i = 0; i < links.length; i++) if (/rules/i.test(links[i].getAttribute("href")) || /rules/i.test(links[i].textContent)) after = links[i];
+    for (var i = 0; i < links.length; i++) {
+      var h = (links[i].getAttribute("href") || "").split("#")[0];
+      var q = h.indexOf("?") >= 0 ? new URLSearchParams(h.slice(h.indexOf("?") + 1)).get("settings") : null;
+      if (q === "rules" || h === "/settings/rules" || links[i].textContent.trim().toLowerCase() === "rules") after = links[i];
+    }
     if (!after) return;
-    var contacts = addLink(after, links, HREF, "Contacts", "data-mf-contacts-settings");
-    addLink(contacts, links, "/watches", "Watches", "data-mf-watches-settings");
+    var contacts = addLink(after, links, HREF, "Contacts", "data-mf-contacts-settings", "contacts");
+    addLink(contacts, links, "/watches", "Watches", "data-mf-watches-settings", "watches");
   }
   new MutationObserver(add).observe(document.documentElement, { childList: true, subtree: true });
   add();
