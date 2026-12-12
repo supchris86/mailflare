@@ -263,11 +263,13 @@ public class EmailNotification extends AbstractNotification {
         final AvatarDrawable avatar = AvatarDrawable.of(context, from);
         final String subject = getSubject(email);
         final Preview preview = email.getPreview();
+        // Some servers send raw HTML as the preview (<!DOCTYPE html> …); show only the readable text.
+        final String previewText = com.williamsfyi.post.ui.PreviewText.clean(preview.getPreview());
         final String bigText;
-        if (Strings.isNullOrEmpty(preview.getPreview())) {
+        if (Strings.isNullOrEmpty(previewText)) {
             bigText = subject;
         } else {
-            bigText = String.format("%s\n%s", subject, preview.getPreview());
+            bigText = String.format("%s\n%s", subject, previewText);
         }
         final NotificationCompat.BigTextStyle bigTextStyle =
                 new NotificationCompat.BigTextStyle().bigText(bigText);

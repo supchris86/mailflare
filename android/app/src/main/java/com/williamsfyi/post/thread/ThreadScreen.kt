@@ -260,7 +260,7 @@ private fun EmailCard(
                         Text(shortDate(email.effectiveDate), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Text(
-                        if (open) "to " + email.toAndCc.joinToString(", ").ifEmpty { "me" } else email.preview.preview.orEmpty(),
+                        if (open) "to " + email.toAndCc.joinToString(", ").ifEmpty { "me" } else com.williamsfyi.post.ui.PreviewText.clean(email.preview.preview),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )

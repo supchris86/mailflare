@@ -203,7 +203,7 @@ fun ThreadRow(
                         val preview = item.preview
                         if (preview.isEncrypted) Icon(Icons.Outlined.Lock, "Encrypted", Modifier.size(14.dp).padding(end = 2.dp), tint = muted)
                         Text(
-                            if (preview.isEncrypted) "Encrypted message" else preview.preview.orEmpty().replace(Regex("\\s+"), " "),
+                            if (preview.isEncrypted) "Encrypted message" else com.williamsfyi.post.ui.PreviewText.clean(preview.preview),
                             fontSize = 14.sp, lineHeight = 19.sp, color = muted,
                             maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
                         )
