@@ -2124,8 +2124,19 @@ const SETTINGS_LINK_SCRIPT = `<script>(function () {
 })();</script>`;
 
 /** Keep Mailflare's own CSP (the injected script relies on its 'unsafe-inline'); tighten the rest. */
+/**
+ * Mailflare in Docker builds some redirects from the address it listens on (0.0.0.0:3000), not the public one,
+ * e.g. /.well-known/jmap → https://0.0.0.0:3000/jmap/session. Point those back at the public origin.
+ */
+const INTERNAL_ORIGIN_RE = /^https?:\/\/(0\.0\.0\.0|127\.0\.0\.1|localhost|\[::\]|\[::1\])(:\d+)?(?=\/|$)/i;
+function fixInternalLocation(headers) {
+  const location = headers.get("Location");
+  if (location && INTERNAL_ORIGIN_RE.test(location)) headers.set("Location", location.replace(INTERNAL_ORIGIN_RE, APP_ORIGIN));
+}
+
 function hardenProxied(response) {
   const res = new Response(response.body, response);
+  fixInternalLocation(res.headers);
   res.headers.delete("X-Powered-By");
   res.headers.set("Strict-Transport-Security", SECURITY_HEADERS["Strict-Transport-Security"]);
   res.headers.set("X-Content-Type-Options", "nosniff");
