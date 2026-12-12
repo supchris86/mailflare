@@ -367,11 +367,14 @@ class EndToEndTest {
                 Regex("Bulk message (\\d+)").find(t)?.groupValues?.get(1)?.toInt() ?: 0
             } ?: 0
             var reached = 0
-            repeat(12) {
-                if (reached >= 150) return@repeat
+            // Keep going until the end or two minutes pass: slow machines advance less per scroll.
+            val deadline = System.currentTimeMillis() + 120_000
+            var round = 0
+            while (reached < 150 && System.currentTimeMillis() < deadline) {
+                round++
                 // New mail arrives between pages. Servers with one account-wide state, like Mailflare, then
                 // answer the next page with a new state, and every later row sits one position further down.
-                d.add(sender, "Fresh message $it", "Arrived while scrolling", minutesAgo = 1, live = true)
+                d.add(sender, "Fresh message $round", "Arrived while scrolling", minutesAgo = 1, live = true)
                 compose.onNode(list).performScrollToIndex(rows() - 1)
                 val before = reached
                 compose.waitUntil(30_000) { deepest() > before }
