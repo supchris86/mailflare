@@ -375,7 +375,8 @@ class EndToEndTest {
                 // New mail arrives between pages. Servers with one account-wide state, like Mailflare, then
                 // answer the next page with a new state, and every later row sits one position further down.
                 d.add(sender, "Fresh message $round", "Arrived while scrolling", minutesAgo = 1, live = true)
-                compose.onNode(list).performScrollToIndex(rows() - 1)
+                // The list can shrink for a moment while Post refreshes after the new mail: try the scroll again.
+                if (runCatching { compose.onNode(list).performScrollToIndex(rows() - 1) }.isFailure) { compose.waitForIdle(); continue }
                 val before = reached
                 compose.waitUntil(30_000) { deepest() > before }
                 reached = deepest()
