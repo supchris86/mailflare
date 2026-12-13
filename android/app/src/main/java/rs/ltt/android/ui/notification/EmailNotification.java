@@ -175,7 +175,7 @@ public class EmailNotification extends AbstractNotification {
         final NotificationManager notificationManager =
                 context.getSystemService(NotificationManager.class);
         notificationManager.cancel(tag.toString(), ID);
-        if (getActiveTags(context).isEmpty()) {
+        if (getActiveTags(context).stream().noneMatch(t -> t.accountId.equals(tag.getAccountId()))) {
             notificationManager.cancel(notificationTagSummary(tag.getAccountId()), SUMMARY_ID);
         }
     }
@@ -186,8 +186,13 @@ public class EmailNotification extends AbstractNotification {
                 context.getSystemService(NotificationManager.class);
         final List<Tag> tags =
                 emailIds.stream().map(id -> new Tag(accountId, id)).collect(Collectors.toList());
-        final List<Tag> activeTags = getActiveTags(context);
+        // This account's notifications only: the summary goes when none of them is left.
+        final List<Tag> activeTags =
+                getActiveTags(context).stream()
+                        .filter(tag -> tag.accountId.equals(accountId))
+                        .collect(Collectors.toList());
         if (activeTags.isEmpty()) {
+            notificationManager.cancel(notificationTagSummary(accountId), SUMMARY_ID);
             return null;
         }
         int dismissed = 0;
@@ -454,6 +459,21 @@ public class EmailNotification extends AbstractNotification {
                     ImmutableList.builder();
             final ImmutableList.Builder<String> dismissedNotificationBuilder =
                     ImmutableList.builder();
+            // Post shows one notification per conversation, tagged with its newest new email; the
+            // conversation's other new emails have none of their own. A conversation whose
+            // notification is up counts as notified: only a newer email in it is "added" (and
+            // replaces the notification). Otherwise every refresh would post those other emails
+            // again, as extra notifications that read mail never clears from the badge.
+            final java.util.Map<String, java.time.Instant> notifiedThreads =
+                    new java.util.HashMap<>();
+            for (final EmailWithBodiesAndSubject email : emails) {
+                if (activeEmailNotifications.contains(email.getId()) && !KeywordUtil.seen(email)) {
+                    notifiedThreads.merge(
+                            email.threadId,
+                            email.getEffectiveDate(),
+                            (a, b) -> a.isAfter(b) ? a : b);
+                }
+            }
             for (final EmailWithBodiesAndSubject email : emails) {
                 // TODO Take keyword overwrite into account
                 if (KeywordUtil.seen(email)) {
@@ -462,7 +482,9 @@ public class EmailNotification extends AbstractNotification {
                     }
                 } else {
                     allNotificationBuilder.add(email);
-                    if (!activeEmailNotifications.contains(email.getId())) {
+                    final java.time.Instant shown = notifiedThreads.get(email.threadId);
+                    if (!activeEmailNotifications.contains(email.getId())
+                            && (shown == null || email.getEffectiveDate().isAfter(shown))) {
                         addedNotificationBuilder.add(email);
                     }
                 }

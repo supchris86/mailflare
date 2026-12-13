@@ -52,8 +52,18 @@ import rs.ltt.android.repository.MailboxRepository
 import rs.ltt.jmap.common.entity.IdentifiableMailboxWithRoleAndName
 import rs.ltt.jmap.common.entity.Role
 
-/** A label: a mailbox without a role (a folder, on servers that keep one per email). */
-fun MailboxOverviewItem.isLabel(): Boolean = role == null
+/**
+ * Mailboxes that hold the system mailboxes: Mailflare lists one per address ("Dom <dom@…>"), with
+ * Inbox, Sent, Trash and the rest inside it. It has no role, but it is the address, not a label,
+ * and its count is all unread mail at that address, Trash included.
+ */
+fun List<MailboxOverviewItem>.containerIds(): Set<String> = mapNotNullTo(HashSet()) { if (it.role != null) it.parentId else null }
+
+/** A label: a mailbox without a role (a folder, on servers that keep one per email) that isn't a container. */
+fun MailboxOverviewItem.isLabel(containers: Set<String>): Boolean = role == null && id !in containers
+
+/** The account's labels, without Mailflare's per-address containers. */
+fun List<MailboxOverviewItem>.labelsOnly(): List<MailboxOverviewItem> = containerIds().let { c -> filter { it.isLabel(c) } }
 
 /** Whether this account's server lets a conversation carry several labels; null while it is being asked. */
 @Composable
@@ -95,7 +105,7 @@ fun LabelSheet(
     val several = rememberSeveralLabels(accountId)
     val repo = remember(accountId) { MailboxRepository(app, accountId) }
     val current by remember(threadIds) { repo.getMailboxIdsForThreadsLiveData(threadIds.toTypedArray()) }.observeAsState()
-    val labels = remember(mailboxes) { mailboxes.filter { it.isLabel() }.sortedBy { it.name?.lowercase() } }
+    val labels = remember(mailboxes) { mailboxes.labelsOnly().sortedBy { it.name?.lowercase() } }
     val inbox = mailboxes.firstOrNull { it.role == Role.INBOX }
     val checked = remember(threadIds) { mutableStateListOf<String>() }
     var single by remember(threadIds) { mutableStateOf<String?>(null) }
@@ -130,7 +140,8 @@ fun LabelSheet(
             val chosen = labels.firstOrNull { it.id == single }
             val currentLabel = labels.firstOrNull { it.id in ids }
             if (chosen?.id == currentLabel?.id) { onDone(""); return }
-            val movable = mailboxes.filter { it.id in ids && (it.isLabel() || it.role == Role.INBOX || it.role == Role.ARCHIVE) }
+            val containers = mailboxes.containerIds()
+            val movable = mailboxes.filter { it.id in ids && (it.isLabel(containers) || it.role == Role.INBOX || it.role == Role.ARCHIVE) }
             val target: IdentifiableMailboxWithRoleAndName = chosen ?: inbox ?: run { onDone(""); return }
             repo.modifyLabels(threadIds, listOf(target), movable.filter { it.id != target.id }, true)
             onDone(if (chosen != null) "Labelled ${chosen.name}" else "Label removed")

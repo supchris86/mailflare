@@ -282,7 +282,7 @@ fun HomeScreen(
                 onStar = { id, on -> lttrs.toggleFlagged(id, on) },
                 onSwipe = { id, action -> act(listOf(id), action) },
                 onEmpty = { action -> lttrs.executeEmptyMailboxAction(action) },
-                labelNames = remember(mailboxes) { mailboxes.filter { it.isLabel() && it.id != null }.associate { it.id!! to (it.name ?: "") } },
+                labelNames = remember(mailboxes) { mailboxes.labelsOnly().filter { it.id != null }.associate { it.id!! to (it.name ?: "") } },
             )
         }
     }
@@ -520,12 +520,14 @@ private fun MailDrawer(
             Spacer(Modifier.height(8.dp))
             val labels = remember(mailboxes) { rs.ltt.jmap.mua.util.LabelUtil.fillUpAndSort(mailboxes) }
             // Inbox, Starred, Sent… first, then the account's own labels under a heading, like Gmail.
+            // Mailflare's per-address mailbox holds Inbox, Sent… itself: it is the account, not a label.
+            val containers = remember(mailboxes) { mailboxes.containerIds() }
             labels.filter { it.role != null || it !is MailboxOverviewItem }.forEach { label -> DrawerLabel(label, current, onSelect) }
             Text(
                 "Labels", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
             )
-            labels.filter { it.role == null && it is MailboxOverviewItem }.forEach { label -> DrawerLabel(label, current, onSelect) }
+            labels.filter { it is MailboxOverviewItem && it.isLabel(containers) }.forEach { label -> DrawerLabel(label, current, onSelect) }
             NavigationDrawerItem(label = { Text("New label") }, icon = { Icon(Icons.Outlined.Add, null) }, selected = false, onClick = onNewLabel)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             NavigationDrawerItem(label = { Text("Settings") }, icon = { Icon(Icons.Outlined.Settings, null) }, selected = false, onClick = onSettings)

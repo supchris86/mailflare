@@ -60,6 +60,7 @@ import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.williamsfyi.post.data.JmapExtras
+import com.williamsfyi.post.home.labelsOnly
 import com.williamsfyi.post.ui.EmptyState
 import com.williamsfyi.post.ui.roleIcon
 import com.williamsfyi.post.ui.roleName
@@ -224,7 +225,7 @@ fun FoldersScreen(accountId: Long, onBack: () -> Unit) {
         ExtendedFloatingActionButton(onClick = { dialog = null to "" }, icon = { Icon(Icons.Outlined.Add, null) }, text = { Text("New label") })
     }) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            boxes.filter { it.role == null }.sortedWith(compareBy({ it.sortOrder ?: 0 }, { it.name?.lowercase() })).forEach { mb ->
+            boxes.labelsOnly().sortedWith(compareBy({ it.sortOrder ?: 0 }, { it.name?.lowercase() })).forEach { mb ->
                 ListItem(
                     headlineContent = { Text(roleName(mb.role, mb.name)) },
                     supportingContent = { Text("${mb.totalEmails ?: 0} messages") },
