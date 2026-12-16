@@ -924,7 +924,174 @@ async function handleAppHost(request, env, url) {
  * Mailflare session over in an encrypted, 60-second, state-bound form post. Mailflare's API is reached through a
  * narrow proxy (/api/*, fonts, the logo); nothing else of Mailflare is served on these hosts.
  */
-const TN_SW = `"use strict";
+/** On-device caching for every app's service worker (Mail, Calendar, Drive, Contacts, Tasks & Notes, Clock, Photos). */
+const CACHE_SW = String.raw`/* Mailflare Worker: on-device caching for Post's web apps (Mail, Calendar, Drive, Contacts, Tasks & Notes, Clock, Photos).
+ *  - App code (hashed scripts and styles): kept until a new version replaces it, served from the phone.
+ *  - Icons, fonts and other files: served from the phone, refreshed in the background.
+ *  - Attachments, images in mail, Drive files, avatars: kept on the phone (up to 600 MB, oldest dropped first).
+ *  - Pages and mail data: fresh from the server when it answers within 1.5 s; otherwise (slow or offline) the
+ *    last copy is shown at once and the fresh one replaces it when it arrives.
+ * Everything private is wiped when someone signs in or out, or the server says the session is gone. */
+(function () {
+  var V = "v1";
+  var STATIC = "mfc-static-" + V, PAGES = "mfc-pages-" + V, DATA = "mfc-data-" + V, MEDIA = "mfc-media-" + V;
+  var PRIVATE = [PAGES, DATA, MEDIA];
+  var ALL = [STATIC, PAGES, DATA, MEDIA];
+  var WAIT_MS = 1500;
+  var MAX_ENTRIES = {}; MAX_ENTRIES[STATIC] = 800; MAX_ENTRIES[PAGES] = 80; MAX_ENTRIES[DATA] = 600; MAX_ENTRIES[MEDIA] = 3000;
+  var MAX_ITEM_BYTES = 50 * 1024 * 1024;
+  var MEDIA_BUDGET = 600 * 1024 * 1024;
+  var SIZE = "x-mfc-size", AT = "x-mfc-at";
+  var puts = {};
+
+  function kind(req, url) {
+    if (req.method !== "GET" || url.origin !== self.location.origin) return null;
+    if (req.headers.has("range")) return null;
+    var p = url.pathname, accept = req.headers.get("accept") || "";
+    if (accept.indexOf("text/event-stream") >= 0) return null;
+    if (/(^|\/)sw\.js$/.test(p) || p.indexOf("/__") === 0) return null;
+    if (/\/(realtime|events|stream|sse|ws|websocket|poll)(\/|$)/.test(p)) return null;
+    if (/^\/api\/(auth|push|agent|calls|mcp|setup|admin|export|backups|import|seed|webhooks|uploads|queues)(\/|$)/.test(p)) return null;
+    if (/\/(send-status|original|status)$/.test(p)) return null;
+    if (p.indexOf("/_next/static/") === 0) return "static";
+    if (/^\/api\/messages\/[^/]+\/attachments\/[^/]+$/.test(p) || /^\/api\/drive\/attachments\/[^/]+\/content$/.test(p) ||
+        p === "/api/remote-images" || p.indexOf("/api/i/") === 0) return "media";
+    // A Drive file shown as a picture (Photos, Drive) rarely changes: from the phone, refreshed behind. Read by a script
+    // (a note's text, a document), it may have just been saved: fresh when the server is quick.
+    if (/^\/api\/drive\/items\/[^/]+\/content$/.test(p)) return accept.indexOf("image/") === 0 ? "media-fresh" : "data";
+    if (/\/avatar(\/|$)/.test(p) || /\/(thumb|thumbnail|preview)s?(\/|$)/.test(p)) return "media-fresh";
+    if (p.indexOf("/api/") === 0 || p.indexOf("/clock/api/") === 0) return "data";
+    if (req.mode === "navigate") return p === "/login" || p.indexOf("/login/") === 0 ? null : "page";
+    if (req.headers.get("rsc") === "1" || url.searchParams.has("_rsc")) return "data";
+    if (p.indexOf("/locales/") === 0 || /\.(png|jpe?g|gif|webp|avif|svg|ico|woff2?|ttf|otf|css|js|webmanifest)$/.test(p)) return "asset";
+    return null;
+  }
+
+  function keep(res) { return res && res.status === 200 && !res.redirected && res.type === "basic"; }
+
+  function wipePrivate() {
+    return Promise.all(PRIVATE.map(function (n) { return caches.delete(n); })).catch(function () {});
+  }
+
+  // Stores a copy, stamped with its size and time so the oldest can be dropped when a cache is over its limit.
+  function store(name, req, res) {
+    return res.clone().blob().then(function (blob) {
+      if (blob.size > MAX_ITEM_BYTES) return;
+      var headers = new Headers(res.headers);
+      headers.set(SIZE, String(blob.size)); headers.set(AT, String(Date.now()));
+      return caches.open(name).then(function (c) {
+        return c.delete(req).then(function () { return c.put(req, new Response(blob, { status: res.status, statusText: res.statusText, headers: headers })); })
+          .then(function () { puts[name] = (puts[name] || 0) + 1; if (puts[name] % 25 === 1) return trim(name, c); });
+      });
+    }).catch(function () {});
+  }
+
+  function trim(name, c) {
+    return c.keys().then(function (keys) {
+      var drop = Math.max(0, keys.length - MAX_ENTRIES[name]);
+      var jobs = keys.slice(0, drop).map(function (k) { return c.delete(k); });
+      if (name !== MEDIA) return Promise.all(jobs);
+      var rest = keys.slice(drop);
+      return Promise.all(rest.map(function (k) { return c.match(k).then(function (r) { return Number(r && r.headers.get(SIZE)) || 0; }); }))
+        .then(function (sizes) {
+          var total = sizes.reduce(function (a, b) { return a + b; }, 0);
+          for (var i = 0; i < rest.length && total > MEDIA_BUDGET; i++) { total -= sizes[i]; jobs.push(c.delete(rest[i])); }
+          return Promise.all(jobs);
+        });
+    }).catch(function () {});
+  }
+
+  function fromCache(name, req) {
+    return caches.open(name).then(function (c) { return c.match(req); }).catch(function () { return undefined; });
+  }
+
+  function cacheFirst(name, req, net) {
+    return fromCache(name, req).then(function (hit) {
+      if (hit) return hit;
+      return net().then(function (res) { if (keep(res)) store(name, req, res); return res; });
+    });
+  }
+
+  function staleWhileRevalidate(event, name, req, net) {
+    return fromCache(name, req).then(function (hit) {
+      var fresh = net().then(function (res) { if (keep(res)) return store(name, req, res).then(function () { return res; }); return res; });
+      if (hit) { event.waitUntil(fresh.catch(function () {})); return hit; }
+      return fresh;
+    });
+  }
+
+  function tell(path) {
+    return self.clients.matchAll({ type: "window" }).then(function (list) {
+      list.forEach(function (c) { c.postMessage({ type: "mfc-fresh", path: path }); });
+    });
+  }
+
+  // Fresh from the server if it answers quickly; otherwise the last copy, then a "fresh" message once the new one is in.
+  function quickNetwork(event, name, req, url, net) {
+    var cached = fromCache(name, req);
+    return new Promise(function (resolve) {
+      var served = null, settled = false;
+      function give(res, staleCopy) { if (settled) return; settled = true; served = staleCopy || null; resolve(res); }
+      var timer = setTimeout(function () { cached.then(function (hit) { if (hit) give(hit.clone(), hit); }); }, WAIT_MS);
+      var work = net().then(function (res) {
+        clearTimeout(timer);
+        if (res.status === 401 || (res.redirected && /\/login(\/|$|\?)/.test(res.url))) { give(res); return wipePrivate(); }
+        if (!keep(res)) { give(res); return; }
+        var copy = res.clone();
+        give(res);
+        return store(name, req, copy).then(function () {
+          if (!served || name !== DATA) return;
+          return Promise.all([served.text(), copy.clone().text()]).then(function (t) { if (t[0] !== t[1]) return tell(url.pathname); });
+        });
+      }, function () {
+        clearTimeout(timer);
+        return cached.then(function (hit) {
+          if (hit) return give(hit);
+          if (req.mode === "navigate") return caches.match("/offline.html").then(function (o) { give(o ? new Response(o.body, { status: 200, headers: o.headers }) : Response.error()); });
+          give(Response.error());
+        });
+      });
+      event.waitUntil(work.catch(function () {}));
+    });
+  }
+
+  self.addEventListener("fetch", function (event) {
+    var req = event.request, url;
+    try { url = new URL(req.url); } catch (e) { return; }
+    if (req.method !== "GET" && url.origin === self.location.origin && /^\/api\/auth\/(login|logout|signout|sign-out|mfa|passkey)/.test(url.pathname)) {
+      event.waitUntil(wipePrivate());
+      return;
+    }
+    var k = kind(req, url);
+    if (!k) return;
+    var net = function () {
+      if (req.mode === "navigate" && event.preloadResponse) return event.preloadResponse.then(function (r) { return r || fetch(req); });
+      return fetch(req);
+    };
+    var answer =
+      k === "static" ? cacheFirst(STATIC, req, net) :
+      k === "media" ? cacheFirst(MEDIA, req, net) :
+      k === "media-fresh" ? staleWhileRevalidate(event, MEDIA, req, net) :
+      k === "asset" ? staleWhileRevalidate(event, STATIC, req, net) :
+      quickNetwork(event, k === "page" ? PAGES : DATA, req, url, net);
+    event.respondWith(answer.catch(function () { return fetch(req); }));
+    // The app's own fetch handler (Mailflare's offline page) must not answer the same request a second time.
+    event.stopImmediatePropagation();
+  });
+
+  self.addEventListener("activate", function (event) {
+    event.waitUntil(caches.keys().then(function (names) {
+      return Promise.all(names.filter(function (n) { return n.indexOf("mfc-") === 0 && ALL.indexOf(n) < 0; }).map(function (n) { return caches.delete(n); }));
+    }).catch(function () {}));
+  });
+
+  self.addEventListener("message", function (event) {
+    if (event.data && event.data.type === "mfc-wipe") event.waitUntil(wipePrivate());
+  });
+})();
+`;
+
+const TN_SW = CACHE_SW + `"use strict";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("notificationclick", (event) => {
@@ -1593,7 +1760,7 @@ async function proxySectionPage(request, url, key, user) {
       .on('link[rel="apple-touch-icon"]', { element(el) { el.setAttribute("href", "/apple-touch-icon.png"); } })
       .on('meta[name="apple-mobile-web-app-title"]', { element(el) { el.setAttribute("content", app.name); } })
       .on("title", { element(el) { el.setInnerContent(app.name); } })
-      .on("body", { element(el) { el.append(PWA_SCRIPT + (key === "contacts" ? contactsAddon(user) : ""), { html: true }); } })
+      .on("body", { element(el) { el.append(PWA_SCRIPT + CACHE_PAGE_SCRIPT + (key === "contacts" ? contactsAddon(user) : ""), { html: true }); } })
       .transform(out);
   }
   return hardenProxied(out);
@@ -1813,7 +1980,7 @@ async function proxyServiceWorker(request) {
   if (!response.ok || !/javascript/i.test(type)) return hardenProxied(response);
 
   const original = await response.text();
-  const res = new Response(SW_PATCH + "\n" + original, { status: 200, headers: response.headers });
+  const res = new Response(CACHE_SW + "\n" + SW_PATCH + "\n" + original, { status: 200, headers: response.headers });
   res.headers.delete("Content-Length");
   res.headers.delete("ETag");
   res.headers.set("Cache-Control", "no-cache");
@@ -2223,6 +2390,23 @@ async function pwaState(request, env, user) {
  * archived or deleted) when Mailflare opens, every 30 s while it's on screen, when it's left, and just after any
  * change Mailflare makes to mail.
  */
+/**
+ * On Mailflare's pages: asks the browser to keep the cached mail and files (not clear them when space runs low), and
+ * refreshes the lists when the service worker showed a saved copy and the server's newer one has just come in.
+ */
+const CACHE_PAGE_SCRIPT = `<script>(function () {
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(function (p) { if (!p) navigator.storage.persist(); }).catch(function () {}); } catch (e) {}
+  if (!("serviceWorker" in navigator)) return;
+  var t = 0;
+  navigator.serviceWorker.addEventListener("message", function (e) {
+    var d = e.data;
+    var path = (d && d.path) || "";
+    if (!d || d.type !== "mfc-fresh" || !["messages", "mailboxes", "folders", "labels"].some(function (n) { return path.indexOf("/api/" + n) === 0; })) return;
+    clearTimeout(t);
+    t = setTimeout(function () { window.dispatchEvent(new Event("mailflare:messages-changed")); }, 300);
+  });
+})();</script>`;
+
 const NOTIFY_SYNC_SCRIPT = `<script>(function () {
   if (!("serviceWorker" in navigator)) return;
   var last = 0;
@@ -2263,7 +2447,7 @@ async function proxyApp(request) {
   const transformed = new HTMLRewriter()
     // Send the Access cookie with the manifest request, so the browser can read the dark manifest.
     .on('link[rel="manifest"]', { element(el) { el.setAttribute("crossorigin", "use-credentials"); } })
-    .on("body", { element(el) { el.append(PWA_SCRIPT + SETTINGS_LINK_SCRIPT + NOTIFY_SYNC_SCRIPT, { html: true }); } })
+    .on("body", { element(el) { el.append(PWA_SCRIPT + SETTINGS_LINK_SCRIPT + NOTIFY_SYNC_SCRIPT + CACHE_PAGE_SCRIPT, { html: true }); } })
     .transform(response);
   return hardenProxied(transformed);
 }
@@ -3696,7 +3880,7 @@ const CLOCK_MANIFEST = {
  * Clock's own service worker (scope /clock): shows alarms and timers as native notifications with Snooze and Stop,
  * which work on the lock screen and on a Pebble paired with the phone. Separate from Mailflare's /sw.js on purpose.
  */
-const CLOCK_SW = `"use strict";
+const CLOCK_SW = CACHE_SW + `"use strict";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 async function tellPages(msg) { for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) c.postMessage(msg); }
