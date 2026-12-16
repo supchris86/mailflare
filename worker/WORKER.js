@@ -543,6 +543,7 @@ async function retryQueuedMail(env) {
         console.warn("A queued email for " + meta.to + " has a forwarding rule; forwarding only works on live delivery");
       }
       console.log("Delivered a queued email for " + meta.to);
+      if (decision.action === "store") await notifyPost(env, meta.to, "high");
       if (decision.action === "store" && ntfyBase(env)) {
         let parsed = {};
         try { parsed = JSON.parse(headers); } catch (e) {}
@@ -709,6 +710,7 @@ export default {
       }
     }
 
+    if (decision.action === "store") ctx.waitUntil(notifyPost(env, message.to, "high"));
     if (decision.action === "store" && ntfyBase(env)) {
       ctx.waitUntil(sendNtfyNotification(message, env, base));
     }
@@ -768,8 +770,63 @@ export default {
 // mail.williamsfyi.com: proxy, /load-more, /pwa-action
 // ---------------------------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------------------------
+// Post (Android) push through Google (FCM): registration, and the wake-ups on new mail and changes
+// ---------------------------------------------------------------------------------------------
+
+const POST_PUSH_PATH = "/__post-push";
+const POST_PUSH_MAX_DEVICES = 10;
+const POST_PUSH_TTL_S = 24 * 3600; // a phone that's off for a day still hears about it when it's back
+
+/** The family member a Post device key belongs to, checked with Mailflare itself; null if it isn't one. */
+async function postPushAccount(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!/^Bearer [A-Za-z0-9._~+\/=-]{16,512}$/.test(auth)) return null;
+  try {
+    const res = await fetch(mailflareBase(env) + "/jmap/session", { headers: { Authorization: auth, Accept: "application/json" } });
+    if (!res.ok) return null;
+    const session = await res.json();
+    const route = getFamilyRoute(env, session && session.username);
+    const accountId = session && session.primaryAccounts && session.primaryAccounts["urn:ietf:params:jmap:mail"];
+    return route && accountId ? { route, accountId: String(accountId) } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** GET /__post-push/key: the VAPID key Post registers with. POST /__post-push: register. DELETE: unregister. */
+async function handlePostPush(request, env, url) {
+  if (!env.MAIL_NOTIFY) return json({ error: "Push needs the MAIL_NOTIFY binding" }, 503);
+  const who = await postPushAccount(request, env);
+  if (!who) return deny();
+  const stub = env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(who.route.address));
+  const call = (op, body) => stub.fetch("https://mail-notify/" + op, { method: "POST", body: JSON.stringify(body || {}) });
+  if (url.pathname === POST_PUSH_PATH + "/key" && request.method === "GET") return call("post-key");
+  if (url.pathname !== POST_PUSH_PATH) return notFound();
+  const length = Number(request.headers.get("Content-Length") || "0");
+  if (length > 4096) return json({ error: "Payload too large" }, 413);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return badRequest();
+  if (request.method === "POST") return call("post-sub-put", { endpoint: body.endpoint, keys: body.keys, deviceClientId: body.deviceClientId, accountId: who.accountId });
+  if (request.method === "DELETE") return call("post-sub-del", { endpoint: body.endpoint, deviceClientId: body.deviceClientId });
+  return methodNotAllowed("GET, POST, DELETE");
+}
+
+/** Wakes the recipient's Post phones: "high" for new mail, "normal" for a change (read, archived, deleted). */
+async function notifyPost(env, recipient, urgency) {
+  const route = getFamilyRoute(env, recipient);
+  if (!route || !env.MAIL_NOTIFY) return;
+  try {
+    await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address))
+      .fetch("https://mail-notify/post-push", { method: "POST", body: JSON.stringify({ urgency, address: route.address }) });
+  } catch (err) {
+    console.error("Post push failed:", err && err.message);
+  }
+}
+
 async function handleAppHost(request, env, url) {
   if (url.pathname === "/__mail-queue") return handleMailQueueAdmin(request, env, url);
+  if (url.pathname === POST_PUSH_PATH || url.pathname === POST_PUSH_PATH + "/key") return handlePostPush(request, env, url);
   if (url.pathname === "/pwa-seen") {
     const user = await verifyAppUser(request, env);
     if (!user) return deny();
@@ -2397,6 +2454,7 @@ async function handleMailflareSync(request, env, url) {
     ["archive", "junk", "spam"].some((w) => targetFolder.includes(w));
 
   if (shouldDelete || shouldClear) await syncNotification(env, route.topic, emailId, shouldDelete);
+  if (shouldDelete || shouldClear) await notifyPost(env, route.address, "normal");
   return json({ ok: true });
 }
 
@@ -2750,7 +2808,7 @@ async function earthCallback(request, env, url) {
  */
 const SITE_HOST = "williamsfyi.com";
 // <post-privacy>
-const POST_PRIVACY_HTML = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Privacy Policy · Post</title>\n<meta name=\"description\" content=\"How Post, the email app for Android, handles your data.\">\n<meta name=\"theme-color\" content=\"#fff8f5\" media=\"(prefers-color-scheme: light)\">\n<meta name=\"theme-color\" content=\"#1a1110\" media=\"(prefers-color-scheme: dark)\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<style>\n  :root {\n    --bg: #fff8f5; --card: #ffffff; --ink: #231917; --sub: #5f4a44; --line: #ecdcd6;\n    --brand: #c4451a; --brand2: #f5813b; --ok: #1f7a3d; --no: #b3261e; --chip: #fde3d8;\n    --sans: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif;\n  }\n  @media (prefers-color-scheme: dark) {\n    :root { --bg: #1a1110; --card: #251a18; --ink: #f1dfda; --sub: #c4aaa2; --line: #3a2b28;\n      --brand: #ffb59a; --brand2: #f5813b; --ok: #7bd894; --no: #ffb4ab; --chip: #3f2a22; }\n  }\n  * { box-sizing: border-box; }\n  html { background: var(--bg); }\n  body { margin: 0; color: var(--ink); font: 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }\n  a { color: var(--brand); text-underline-offset: 3px; }\n  .wrap { max-width: 760px; margin: 0 auto; padding: 0 22px; }\n  header { display: flex; align-items: center; gap: 14px; padding: 28px 0 8px; }\n  .logo { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;\n    background: linear-gradient(160deg, var(--brand2), #b3330c); box-shadow: 0 6px 18px #b3330c40; }\n  .logo svg { width: 30px; height: 30px; }\n  .name { font-weight: 800; font-size: 24px; letter-spacing: -.01em; line-height: 1; }\n  .name small { display: block; font-weight: 500; font-size: 14px; color: var(--sub); margin-top: 4px; letter-spacing: 0; }\n  h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.08; letter-spacing: -.02em; margin: 34px 0 12px; }\n  .lede { font-size: 19px; color: var(--sub); margin: 0 0 10px; }\n  .updated { display: inline-block; font-size: 14px; font-weight: 600; color: var(--brand); background: var(--chip);\n    border-radius: 999px; padding: 4px 12px; margin: 6px 0 26px; }\n  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 18px; }\n  @media (max-width: 620px) { .summary { grid-template-columns: 1fr; } }\n  .box { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; }\n  .box h3 { margin: 0 0 8px; font-size: 16px; }\n  .box ul { margin: 0; padding: 0; list-style: none; }\n  .box li { padding-left: 26px; position: relative; margin: 6px 0; font-size: 15.5px; line-height: 1.5; }\n  .box li::before { position: absolute; left: 0; top: 0; font-weight: 800; }\n  .yes li::before { content: \"\\2713\"; color: var(--ok); }\n  .no li::before { content: \"\\2715\"; color: var(--no); }\n  h2 { font-size: 23px; letter-spacing: -.01em; margin: 40px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); }\n  p, li { color: var(--ink); }\n  .muted { color: var(--sub); }\n  table { width: 100%; border-collapse: collapse; font-size: 15.5px; margin: 8px 0; }\n  th, td { text-align: left; vertical-align: top; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); }\n  th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--sub); }\n  footer { margin: 48px 0 40px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--sub); }\n</style>\n</head>\n<body>\n<div class=\"wrap\">\n<header>\n  <div class=\"logo\" aria-hidden=\"true\">\n    <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\">\n      <rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"2.5\"/><path d=\"M3.5 6.5l8.5 6.5 8.5-6.5\"/>\n    </svg>\n  </div>\n  <div class=\"name\">Post<small>Email for Android</small></div>\n</header>\n\n<main>\n<h1>Privacy Policy</h1>\n<p class=\"lede\">Post is an email app. It connects your phone straight to the mail server you sign in to. The developer runs no server for the app and never sees your mail, your contacts or your password.</p>\n<span class=\"updated\">Effective December 11, 2026</span>\n\n<div class=\"summary\">\n  <div class=\"box yes\">\n    <h3>What Post does</h3>\n    <ul>\n      <li>Talks only to the mail server you choose, over an encrypted (HTTPS) connection</li>\n      <li>Keeps a copy of your mail on your phone so you can read it offline</li>\n      <li>Deletes everything for an account when you sign out</li>\n    </ul>\n  </div>\n  <div class=\"box no\">\n    <h3>What Post never does</h3>\n    <ul>\n      <li>Send your data to the developer or any company</li>\n      <li>Show ads, use analytics, crash reporting or tracking</li>\n      <li>Sell, share or use your data to train AI</li>\n    </ul>\n  </div>\n</div>\n\n<h2>Who this applies to</h2>\n<p>This policy covers the Post app for Android (package <code>com.post.email</code>), published on Google Play by Chris Williams (\"we\"). Post is a client for JMAP mail servers, including Mailflare servers. Your mail is held by whoever runs the mail server you sign in to, under that provider's own privacy policy.</p>\n\n<h2>Data Post handles</h2>\n<table>\n  <tr><th>Data</th><th>Why</th><th>Where it goes</th></tr>\n  <tr><td>Email address, password and two-step code</td><td>To sign you in</td><td>Sent only to your mail server. For Mailflare servers, Post swaps them for a device key and does not keep your password. For other servers, the password or access token you enter is stored on your phone so Post can stay signed in.</td></tr>\n  <tr><td>Email messages, attachments, folders and labels</td><td>To show, search, send and organize your mail</td><td>Downloaded from and sent to your mail server. A copy is stored on your phone.</td></tr>\n  <tr><td>Names and email addresses of people you write to</td><td>To fill in addresses as you type</td><td>Read from your mail on your server. A copy is stored on your phone.</td></tr>\n  <tr><td>Files you attach</td><td>To send them with an email</td><td>Read only when you pick them, then sent to your mail server.</td></tr>\n  <tr><td>App settings (theme, notifications, signatures, swipe actions)</td><td>To remember your choices</td><td>Stored on your phone. Signatures and vacation replies you set are saved on your mail server.</td></tr>\n</table>\n<p class=\"muted\">Post does not collect your location, phone contacts, photos, device identifiers, advertising ID or usage statistics.</p>\n\n<h2>Notifications</h2>\n<p>To tell you about new mail instantly, Post keeps a connection open from your phone to your own mail server. This connection goes straight to your server, not through the developer or any third party. Android shows a quiet ongoing notification while this connection is on, and you can switch it off per account in Settings → Notifications.</p>\n<p>Only if your mail server supports JMAP push does Post use a push service instead: it registers a push address with your server, and those wake-up messages travel from your server through Google's push service (Firebase Cloud Messaging) or a UnifiedPush app you choose. They are encrypted end to end and carry no email content.</p>\n\n<h2>Images in email</h2>\n<p>Pictures stored on the web are blocked until you choose to show them, because loading them can tell a sender when you opened their email and roughly where you are. You can allow images for senders you trust.</p>\n\n<h2>Sharing</h2>\n<p>We do not sell, rent or share any data. The only parties that ever receive your data are the ones you choose: your mail server, the people you email, and (for push) the push service described above. We do not use your data for advertising or to train artificial intelligence.</p>\n\n<h2>Security</h2>\n<p>Post connects to mail servers only over HTTPS. Stored mail and sign-in details stay in Post's private app storage, which other apps cannot read. Android's backup is turned off for this data.</p>\n\n<h2>Keeping and deleting your data</h2>\n<p>Data stays on your phone until you sign out of an account or uninstall Post. Signing out deletes that account's mail, settings and sign-in details from your phone, and for Mailflare servers also cancels the app's device key. Uninstalling deletes everything Post stored. To delete mail from your server, delete it in Post or ask your mail provider. Because we hold no data about you, there is nothing for us to delete on our side.</p>\n\n<h2>Children</h2>\n<p>Post is not directed at children under 13 and we do not knowingly collect data from them.</p>\n\n<h2>Changes</h2>\n<p>If this policy changes, the new version will be posted on this page with a new effective date. Changes that affect how your data is handled will also be noted in the app's release notes.</p>\n\n<h2>Contact</h2>\n<p>Questions about this policy or Post: open an issue at <a href=\"https://github.com/supchris86/mailflare/issues\">github.com/supchris86/mailflare/issues</a>.</p>\n</main>\n\n<footer>Post · <a href=\"https://williamsfyi.com/\">williamsfyi.com</a></footer>\n</div>\n</body>\n</html>\n";
+const POST_PRIVACY_HTML = "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>Privacy Policy · Post</title>\n<meta name=\"description\" content=\"How Post, the email app for Android, handles your data.\">\n<meta name=\"theme-color\" content=\"#fff8f5\" media=\"(prefers-color-scheme: light)\">\n<meta name=\"theme-color\" content=\"#1a1110\" media=\"(prefers-color-scheme: dark)\">\n<meta name=\"referrer\" content=\"no-referrer\">\n<style>\n  :root {\n    --bg: #fff8f5; --card: #ffffff; --ink: #231917; --sub: #5f4a44; --line: #ecdcd6;\n    --brand: #c4451a; --brand2: #f5813b; --ok: #1f7a3d; --no: #b3261e; --chip: #fde3d8;\n    --sans: ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", Arial, sans-serif;\n  }\n  @media (prefers-color-scheme: dark) {\n    :root { --bg: #1a1110; --card: #251a18; --ink: #f1dfda; --sub: #c4aaa2; --line: #3a2b28;\n      --brand: #ffb59a; --brand2: #f5813b; --ok: #7bd894; --no: #ffb4ab; --chip: #3f2a22; }\n  }\n  * { box-sizing: border-box; }\n  html { background: var(--bg); }\n  body { margin: 0; color: var(--ink); font: 17px/1.65 var(--sans); -webkit-font-smoothing: antialiased; }\n  a { color: var(--brand); text-underline-offset: 3px; }\n  .wrap { max-width: 760px; margin: 0 auto; padding: 0 22px; }\n  header { display: flex; align-items: center; gap: 14px; padding: 28px 0 8px; }\n  .logo { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center;\n    background: linear-gradient(160deg, var(--brand2), #b3330c); box-shadow: 0 6px 18px #b3330c40; }\n  .logo svg { width: 30px; height: 30px; }\n  .name { font-weight: 800; font-size: 24px; letter-spacing: -.01em; line-height: 1; }\n  .name small { display: block; font-weight: 500; font-size: 14px; color: var(--sub); margin-top: 4px; letter-spacing: 0; }\n  h1 { font-size: clamp(32px, 6vw, 46px); line-height: 1.08; letter-spacing: -.02em; margin: 34px 0 12px; }\n  .lede { font-size: 19px; color: var(--sub); margin: 0 0 10px; }\n  .updated { display: inline-block; font-size: 14px; font-weight: 600; color: var(--brand); background: var(--chip);\n    border-radius: 999px; padding: 4px 12px; margin: 6px 0 26px; }\n  .summary { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin: 0 0 18px; }\n  @media (max-width: 620px) { .summary { grid-template-columns: 1fr; } }\n  .box { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: 18px 20px; }\n  .box h3 { margin: 0 0 8px; font-size: 16px; }\n  .box ul { margin: 0; padding: 0; list-style: none; }\n  .box li { padding-left: 26px; position: relative; margin: 6px 0; font-size: 15.5px; line-height: 1.5; }\n  .box li::before { position: absolute; left: 0; top: 0; font-weight: 800; }\n  .yes li::before { content: \"\\2713\"; color: var(--ok); }\n  .no li::before { content: \"\\2715\"; color: var(--no); }\n  h2 { font-size: 23px; letter-spacing: -.01em; margin: 40px 0 8px; padding-top: 18px; border-top: 1px solid var(--line); }\n  p, li { color: var(--ink); }\n  .muted { color: var(--sub); }\n  table { width: 100%; border-collapse: collapse; font-size: 15.5px; margin: 8px 0; }\n  th, td { text-align: left; vertical-align: top; padding: 10px 10px 10px 0; border-bottom: 1px solid var(--line); }\n  th { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--sub); }\n  footer { margin: 48px 0 40px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 14px; color: var(--sub); }\n</style>\n</head>\n<body>\n<div class=\"wrap\">\n<header>\n  <div class=\"logo\" aria-hidden=\"true\">\n    <svg viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"1.8\" stroke-linejoin=\"round\" stroke-linecap=\"round\">\n      <rect x=\"2.5\" y=\"5\" width=\"19\" height=\"14\" rx=\"2.5\"/><path d=\"M3.5 6.5l8.5 6.5 8.5-6.5\"/>\n    </svg>\n  </div>\n  <div class=\"name\">Post<small>Email for Android</small></div>\n</header>\n\n<main>\n<h1>Privacy Policy</h1>\n<p class=\"lede\">Post is an email app. It connects your phone straight to the mail server you sign in to. The developer runs no server for the app and never sees your mail, your contacts or your password.</p>\n<span class=\"updated\">Effective December 13, 2026</span>\n\n<div class=\"summary\">\n  <div class=\"box yes\">\n    <h3>What Post does</h3>\n    <ul>\n      <li>Talks only to the mail server you choose, over an encrypted (HTTPS) connection</li>\n      <li>Keeps a copy of your mail on your phone so you can read it offline</li>\n      <li>Deletes everything for an account when you sign out</li>\n    </ul>\n  </div>\n  <div class=\"box no\">\n    <h3>What Post never does</h3>\n    <ul>\n      <li>Send your data to the developer or any company</li>\n      <li>Show ads, use analytics, crash reporting or tracking</li>\n      <li>Sell, share or use your data to train AI</li>\n    </ul>\n  </div>\n</div>\n\n<h2>Who this applies to</h2>\n<p>This policy covers the Post app for Android (package <code>com.post.email</code>), published on Google Play by Chris Williams (\"we\"). Post is a client for JMAP mail servers, including Mailflare servers. Your mail is held by whoever runs the mail server you sign in to, under that provider's own privacy policy.</p>\n\n<h2>Data Post handles</h2>\n<table>\n  <tr><th>Data</th><th>Why</th><th>Where it goes</th></tr>\n  <tr><td>Email address, password and two-step code</td><td>To sign you in</td><td>Sent only to your mail server. For Mailflare servers, Post swaps them for a device key and does not keep your password. For other servers, the password or access token you enter is stored on your phone so Post can stay signed in.</td></tr>\n  <tr><td>Email messages, attachments, folders and labels</td><td>To show, search, send and organize your mail</td><td>Downloaded from and sent to your mail server. A copy is stored on your phone.</td></tr>\n  <tr><td>Names and email addresses of people you write to</td><td>To fill in addresses as you type</td><td>Read from your mail on your server. A copy is stored on your phone.</td></tr>\n  <tr><td>Files you attach</td><td>To send them with an email</td><td>Read only when you pick them, then sent to your mail server.</td></tr>\n  <tr><td>App settings (theme, notifications, signatures, swipe actions)</td><td>To remember your choices</td><td>Stored on your phone. Signatures and vacation replies you set are saved on your mail server.</td></tr>\n</table>\n<p class=\"muted\">Post does not collect your location, phone contacts, photos, device identifiers, advertising ID or usage statistics.</p>\n\n<h2>Notifications</h2>\n<p>You choose, per account in Settings → Notifications, how Post hears about new mail:</p>\n<ul>\n  <li><strong>Push</strong> (the default on phones with Google Play services, where your mail service supports it): when mail arrives, your mail service sends your phone a wake-up through Google's push service (Firebase Cloud Messaging). The wake-up is encrypted for your phone and carries no email content: no sender, subject or text. Post then fetches the new mail straight from your server. If your server supports JMAP push, it sends these wake-ups itself; for williamsfyi.com accounts they come from the service that receives your mail.</li>\n  <li><strong>Always connected</strong>: Post keeps a connection open from your phone straight to your own mail server, with no Google or other third party involved. Android shows a quiet ongoing notification while it is on.</li>\n  <li><strong>Every 15 minutes</strong>: Post checks your server on a schedule, with nothing kept open.</li>\n</ul>\n<p>If you use a UnifiedPush app instead of Google Play services, wake-ups from servers that support JMAP push travel through that app, encrypted the same way.</p>\n\n<h2>Images in email</h2>\n<p>Pictures stored on the web are blocked until you choose to show them, because loading them can tell a sender when you opened their email and roughly where you are. You can allow images for senders you trust.</p>\n\n<h2>Sharing</h2>\n<p>We do not sell, rent or share any data. The only parties that ever receive your data are the ones you choose: your mail server, the people you email, and (for push) the push service described above. We do not use your data for advertising or to train artificial intelligence.</p>\n\n<h2>Security</h2>\n<p>Post connects to mail servers only over HTTPS. Stored mail and sign-in details stay in Post's private app storage, which other apps cannot read. Android's backup is turned off for this data.</p>\n\n<h2>Keeping and deleting your data</h2>\n<p>Data stays on your phone until you sign out of an account or uninstall Post. Signing out deletes that account's mail, settings and sign-in details from your phone, and for Mailflare servers also cancels the app's device key. Uninstalling deletes everything Post stored. To delete mail from your server, delete it in Post or ask your mail provider. Because we hold no data about you, there is nothing for us to delete on our side.</p>\n\n<h2>Children</h2>\n<p>Post is not directed at children under 13 and we do not knowingly collect data from them.</p>\n\n<h2>Changes</h2>\n<p>If this policy changes, the new version will be posted on this page with a new effective date. Changes that affect how your data is handled will also be noted in the app's release notes.</p>\n\n<h2>Contact</h2>\n<p>Questions about this policy or Post: open an issue at <a href=\"https://github.com/supchris86/mailflare/issues\">github.com/supchris86/mailflare/issues</a>.</p>\n</main>\n\n<footer>Post · <a href=\"https://williamsfyi.com/\">williamsfyi.com</a></footer>\n</div>\n</body>\n</html>\n";
 // </post-privacy>
 function handlePostPrivacy(request, url) {
   if (request.method !== "GET" && request.method !== "HEAD") return methodNotAllowed("GET");
@@ -3988,6 +4046,34 @@ export class MailNotify {
       for (let i = 0; i < old.length; i += 128) await this.state.storage.delete(old.slice(i, i + 128));
       return json({ ok: true });
     }
+    // Post (the Android app): Google push (FCM) wake-ups. Each phone registers a Web Push endpoint made with this
+    // person's VAPID key; a push carries only a JMAP StateChange, encrypted for the phone, and Post fetches the rest.
+    if (op === "post-key") return json({ publicKey: (await this.postVapid()).publicKey });
+    if (op === "post-sub-put") {
+      const sub = { endpoint: String(body.endpoint || ""), keys: body.keys || {}, accountId: String(body.accountId || ""), device: String(body.deviceClientId || "") };
+      if (!validPushSubscription(sub) || !/^[A-Za-z0-9_-]{1,255}$/.test(sub.accountId) || !/^[0-9a-f-]{36}$/i.test(sub.device)) return badRequest();
+      const subs = ((await this.state.storage.get("post-subs")) || []).filter((s) => s.endpoint !== sub.endpoint && s.device !== sub.device);
+      subs.unshift({ ...sub, at: now });
+      await this.state.storage.put("post-subs", subs.slice(0, POST_PUSH_MAX_DEVICES));
+      return json({ ok: true });
+    }
+    if (op === "post-sub-del") {
+      const device = String(body.deviceClientId || ""), endpoint = String(body.endpoint || "");
+      const subs = ((await this.state.storage.get("post-subs")) || []).filter((s) => s.device !== device && s.endpoint !== endpoint);
+      await this.state.storage.put("post-subs", subs);
+      return json({ ok: true });
+    }
+    if (op === "post-push") {
+      const subs = (await this.state.storage.get("post-subs")) || [];
+      if (!subs.length) return json({ ok: true, sent: 0 });
+      const vapid = await this.postVapid(), urgency = body.urgency === "normal" ? "normal" : "high";
+      const results = await Promise.all(subs.map((s) => sendWebPush(s,
+        JSON.stringify({ "@type": "StateChange", changed: { [s.accountId]: { Email: String(now) } } }),
+        vapid, "mailto:" + (body.address || "postmaster@williamsfyi.com"), urgency, POST_PUSH_TTL_S)));
+      const kept = subs.filter((s, i) => results[i] !== "gone");
+      if (kept.length !== subs.length) await this.state.storage.put("post-subs", kept);
+      return json({ ok: true, sent: results.filter((r) => r === "ok").length });
+    }
     const id = String(body.emailId || "");
     if (!EMAIL_ID_RE.test(id)) return badRequest();
     if (op === "seen") {
@@ -4004,6 +4090,12 @@ export class MailNotify {
       return json({ ok: true, held: true });
     }
     return notFound();
+  }
+
+  async postVapid() {
+    let vapid = await this.state.storage.get("post-vapid");
+    if (!vapid) { vapid = await makeVapidKeys(); await this.state.storage.put("post-vapid", vapid); }
+    return vapid;
   }
 
   async prefs() {

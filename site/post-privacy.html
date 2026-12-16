@@ -65,7 +65,7 @@
 <main>
 <h1>Privacy Policy</h1>
 <p class="lede">Post is an email app. It connects your phone straight to the mail server you sign in to. The developer runs no server for the app and never sees your mail, your contacts or your password.</p>
-<span class="updated">Effective December 11, 2026</span>
+<span class="updated">Effective December 13, 2026</span>
 
 <div class="summary">
   <div class="box yes">
@@ -101,8 +101,13 @@
 <p class="muted">Post does not collect your location, phone contacts, photos, device identifiers, advertising ID or usage statistics.</p>
 
 <h2>Notifications</h2>
-<p>To tell you about new mail instantly, Post keeps a connection open from your phone to your own mail server. This connection goes straight to your server, not through the developer or any third party. Android shows a quiet ongoing notification while this connection is on, and you can switch it off per account in Settings → Notifications.</p>
-<p>Only if your mail server supports JMAP push does Post use a push service instead: it registers a push address with your server, and those wake-up messages travel from your server through Google's push service (Firebase Cloud Messaging) or a UnifiedPush app you choose. They are encrypted end to end and carry no email content.</p>
+<p>You choose, per account in Settings → Notifications, how Post hears about new mail:</p>
+<ul>
+  <li><strong>Push</strong> (the default on phones with Google Play services, where your mail service supports it): when mail arrives, your mail service sends your phone a wake-up through Google's push service (Firebase Cloud Messaging). The wake-up is encrypted for your phone and carries no email content: no sender, subject or text. Post then fetches the new mail straight from your server. If your server supports JMAP push, it sends these wake-ups itself; for williamsfyi.com accounts they come from the service that receives your mail.</li>
+  <li><strong>Always connected</strong>: Post keeps a connection open from your phone straight to your own mail server, with no Google or other third party involved. Android shows a quiet ongoing notification while it is on.</li>
+  <li><strong>Every 15 minutes</strong>: Post checks your server on a schedule, with nothing kept open.</li>
+</ul>
+<p>If you use a UnifiedPush app instead of Google Play services, wake-ups from servers that support JMAP push travel through that app, encrypted the same way.</p>
 
 <h2>Images in email</h2>
 <p>Pictures stored on the web are blocked until you choose to show them, because loading them can tell a sender when you opened their email and roughly where you are. You can allow images for senders you trust.</p>

@@ -38,7 +38,7 @@ import rs.ltt.jmap.client.event.PushService
 import rs.ltt.jmap.client.event.State
 
 /** What the Notifications screen shows for each account. */
-enum class LinkState { CONNECTING, CONNECTED, WAITING, PUSH, PERIODIC, OFF }
+enum class LinkState { CONNECTING, CONNECTED, WAITING, PUSH, GOOGLE, PERIODIC, OFF }
 
 /**
  * Instant mail with no Google, the way Sterna does it: a foreground service that keeps one JMAP
@@ -46,8 +46,9 @@ enum class LinkState { CONNECTING, CONNECTED, WAITING, PUSH, PERIODIC, OFF }
  * which posts the notifications. Declared `specialUse`, not `dataSync` (Android 15+ budgets and
  * then stops dataSync services).
  *
- * Accounts whose server confirmed a JMAP push subscription don't need it (the server pushes),
- * and accounts set to battery saver are checked every 15 minutes instead. Every account also keeps
+ * Accounts on Google push (see GooglePush) or whose server confirmed a JMAP push subscription
+ * don't need it (they're woken), and accounts set to battery saver are checked every 15 minutes
+ * instead. Every account also keeps
  * the 15-minute check as a safety net, so mail still arrives if a connection dies quietly.
  */
 class InstantMailService : Service() {
@@ -110,9 +111,14 @@ class InstantMailService : Service() {
             runCatching { rs.ltt.android.ui.notification.EmailNotification.createChannel(this, a) }
             // The safety net, for every account.
             runCatching { PushManager(this).scheduleRecurringMainQueryWorkers(a.id).await() }
+            val on = NotifySettings.notificationsOn(this, a.id)
+            val delivery = NotifySettings.delivery(this, a.id)
+            // Google push only when chosen: otherwise this phone stops being woken through Google.
+            if (!on || delivery != Delivery.GOOGLE_PUSH) runCatching { GooglePush.remove(this, a) }
             when {
-                !NotifySettings.notificationsOn(this, a.id) -> states[a.id] = LinkState.OFF
-                NotifySettings.batterySaver(this, a.id) -> states[a.id] = LinkState.PERIODIC
+                !on -> states[a.id] = LinkState.OFF
+                delivery == Delivery.BATTERY_SAVER -> states[a.id] = LinkState.PERIODIC
+                delivery == Delivery.GOOGLE_PUSH && GooglePush.ensure(this, a) -> states[a.id] = LinkState.GOOGLE
                 runCatching { pushDao.hasVerifiedPush(a.credentials.id) }.getOrDefault(false) -> states[a.id] = LinkState.PUSH
                 else -> wanted += a.id
             }

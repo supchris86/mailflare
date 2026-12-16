@@ -58,14 +58,20 @@ public class AutocryptViewModel extends AndroidViewModel {
         this.autocryptEnabled =
                 Transformations.switchMap(
                         accountNameLiveData,
+                        // The account can go (signed out) while this screen is still open.
                         accountName ->
-                                this.autocryptRepository.isAutocryptEnabled(accountName.getName()));
+                                accountName == null
+                                        ? new androidx.lifecycle.MutableLiveData<>()
+                                        : this.autocryptRepository.isAutocryptEnabled(
+                                                accountName.getName()));
         this.encryptionPreference =
                 Transformations.switchMap(
                         accountNameLiveData,
                         accountName ->
-                                this.autocryptRepository.getEncryptionPreference(
-                                        accountName.getName()));
+                                accountName == null
+                                        ? new androidx.lifecycle.MutableLiveData<>()
+                                        : this.autocryptRepository.getEncryptionPreference(
+                                                accountName.getName()));
     }
 
     public LiveData<Boolean> isAutocryptEnabled() {

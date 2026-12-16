@@ -44,6 +44,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -146,7 +148,8 @@ fun NotificationsScreen(onBack: () -> Unit) {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun AccountRow(app: Application, a: AccountName, change: (suspend () -> Unit) -> Unit) {
-    val state by remember(a.id) { NotifySettings.account(app, a.id) }.collectAsState(true to Delivery.INSTANT)
+    val google = remember { NotifySettings.hasGooglePush(app) }
+    val state by remember(a.id) { NotifySettings.account(app, a.id) }.collectAsState(true to (if (google) Delivery.GOOGLE_PUSH else Delivery.INSTANT))
     val (on, delivery) = state
     val link = InstantMailService.states[a.id]
     Column(Modifier.padding(bottom = 8.dp)) {
@@ -157,12 +160,17 @@ private fun AccountRow(app: Application, a: AccountName, change: (suspend () -> 
                     when {
                         !on -> "No notifications"
                         delivery == Delivery.BATTERY_SAVER -> "Battery saver: checks every 15 minutes"
-                        link == LinkState.CONNECTED -> "Instant: connected"
-                        link == LinkState.CONNECTING -> "Instant: connecting…"
-                        link == LinkState.WAITING -> "Instant: reconnecting when the network is back"
-                        link == LinkState.PUSH -> "Instant: your server pushes new mail"
+                        link == LinkState.GOOGLE -> "Google push: woken when mail arrives, no connection kept open"
+                        delivery == Delivery.GOOGLE_PUSH && link == LinkState.PUSH -> "Push: your server wakes Post when mail arrives"
+                        delivery == Delivery.GOOGLE_PUSH && (link == LinkState.CONNECTED || link == LinkState.CONNECTING || link == LinkState.WAITING) ->
+                            "Google push isn't available for this account, so Post stays connected"
+                        delivery == Delivery.GOOGLE_PUSH -> "Google push"
+                        link == LinkState.CONNECTED -> "Always connected: connected"
+                        link == LinkState.CONNECTING -> "Always connected: connecting…"
+                        link == LinkState.WAITING -> "Always connected: reconnecting when the network is back"
+                        link == LinkState.PUSH -> "Your server pushes new mail"
                         link == LinkState.PERIODIC -> "Checks every 15 minutes (no live connection on this server)"
-                        else -> "Instant"
+                        else -> "Always connected"
                     },
                 )
             },
@@ -171,16 +179,25 @@ private fun AccountRow(app: Application, a: AccountName, change: (suspend () -> 
         )
         if (on) {
             Row(Modifier.padding(start = 72.dp), horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                // Google push (FCM, battery-friendly), Always connected (no Google), Battery saver.
+                if (google) ToggleButton(
+                    checked = delivery == Delivery.GOOGLE_PUSH,
+                    onCheckedChange = { change { NotifySettings.setDelivery(app, a.id, Delivery.GOOGLE_PUSH) } },
+                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    modifier = Modifier.semantics { contentDescription = "Google push" },
+                ) { Text("Push") }
                 ToggleButton(
                     checked = delivery == Delivery.INSTANT,
                     onCheckedChange = { change { NotifySettings.setDelivery(app, a.id, Delivery.INSTANT) } },
-                    shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                ) { Icon(Icons.Outlined.Bolt, null, Modifier.padding(end = 6.dp)); Text("Instant") }
+                    shapes = if (google) ButtonGroupDefaults.connectedMiddleButtonShapes() else ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    modifier = Modifier.semantics { contentDescription = "Always connected" },
+                ) { Icon(Icons.Outlined.Bolt, null, Modifier.padding(end = 6.dp)); Text("Connected") }
                 ToggleButton(
                     checked = delivery == Delivery.BATTERY_SAVER,
                     onCheckedChange = { change { NotifySettings.setDelivery(app, a.id, Delivery.BATTERY_SAVER) } },
                     shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                ) { Icon(Icons.Outlined.BatterySaver, null, Modifier.padding(end = 6.dp)); Text("Battery saver") }
+                    modifier = Modifier.semantics { contentDescription = "Battery saver, every 15 minutes" },
+                ) { Text("15 min") }
             }
         }
     }

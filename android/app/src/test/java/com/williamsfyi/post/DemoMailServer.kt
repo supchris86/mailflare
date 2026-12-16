@@ -32,6 +32,9 @@ class DemoMailServer : MockMailServer(0) {
 
     fun emailIds(): Set<String> = emails.keys.toSet()
 
+    /** Subjects of the emails the server holds as unread (no \$seen keyword). */
+    fun unreadSubjects(): List<String> = emails.values.filter { it.keywords?.get("\$seen") != true }.map { it.subject }
+
     fun threadIdOf(emailId: String): String = emails[emailId]!!.threadId
 
     /** Sent end-to-end encrypted: a multipart/encrypted body (RFC 3156), as Autocrypt clients send. */

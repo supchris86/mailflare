@@ -167,6 +167,8 @@ fun SettingsScreen(
                         val origin = prefs.mailflareOrigin(a.id)?.toHttpUrlOrNull()
                         if (origin != null) {
                             val creds = runCatching { AppDatabase.getInstance(app).accountDao().getAccountFuture(a.id).await() }.getOrNull()
+                            // Stop Google push first, while the key still works at the Worker.
+                            creds?.let { runCatching { com.williamsfyi.post.push.GooglePush.remove(app, it) } }
                             creds?.credentials?.let { c -> runCatching { MailflareAuth.revoke(origin, c.password) } }
                         }
                         runCatching { MainRepository(app).removeAccountAsync(a.id).await() }

@@ -247,23 +247,34 @@ class EndToEndTest {
     }
 
     @Test fun unreadFilterShowsOnlyUnreadMail() {
-        compose.setContent {
-            PostTheme(dynamicColor = false) {
-                HomeScreen(accountId, brand, onOpenThread = { _, _ -> }, onCompose = {}, onSwitchAccount = {}, onAddAccount = {}, onSettings = {})
+        // Its own server and account: the shared one's other tests read mail and leave queries cached,
+        // and the mock server doesn't report keyword changes in query changes (Mailflare re-runs queries).
+        val d = DemoMailServer()
+        val s = MockWebServer().apply { dispatcher = d; start() }
+        val id = runBlocking(Dispatchers.IO) { signInTo(s, d).also { sync(it) } }
+        try {
+            compose.setContent {
+                PostTheme(dynamicColor = false) {
+                    HomeScreen(id, brand, onOpenThread = { _, _ -> }, onCompose = {}, onSwitchAccount = {}, onAddAccount = {}, onSettings = {})
+                }
             }
+            compose.waitUntil(15_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(androidx.compose.ui.test.hasContentDescription("Filter")).performClick()
+            compose.onNode(hasText("Unread")).performClick()
+            // Read mail (the bookshop order) leaves the list; unread mail (Leo's quote) stays.
+            runCatching { compose.waitUntil(30_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isEmpty() } }
+                .onFailure {
+                    val shown = compose.onAllNodes(androidx.compose.ui.test.hasAnyDescendant(hasText("", substring = true)) or hasText("", substring = true), useUnmergedTree = true)
+                        .fetchSemanticsNodes().flatMap { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().map { it.text } }.distinct()
+                    throw AssertionError("The read message stayed after choosing Unread. Server's unread: ${d.unreadSubjects()}. On screen: $shown", it)
+                }
+            compose.waitUntil(15_000) { compose.onAllNodes(hasText("Re: Kitchen renovation quote")).fetchSemanticsNodes().isNotEmpty() }
+        } finally {
+            runBlocking(Dispatchers.IO) { MainRepository(app).removeAccountAsync(id).await() }
+            s.shutdown()
         }
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(androidx.compose.ui.test.hasContentDescription("Filter")).performClick()
-        compose.onNode(hasText("Unread")).performClick()
-        // Read mail (the bookshop order) leaves the list; unread mail (Leo's quote) stays.
-        runCatching { compose.waitUntil(30_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isEmpty() } }
-            .onFailure {
-                val shown = compose.onAllNodes(androidx.compose.ui.test.hasAnyDescendant(hasText("", substring = true)) or hasText("", substring = true), useUnmergedTree = true)
-                    .fetchSemanticsNodes().flatMap { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().map { it.text } }.distinct()
-                throw AssertionError("The read message stayed after choosing Unread. On screen: $shown", it)
-            }
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText("Re: Kitchen renovation quote")).fetchSemanticsNodes().isNotEmpty() }
     }
+
 
     @Test fun conversation() {
         compose.setContent {

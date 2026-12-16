@@ -128,6 +128,10 @@ public class AccountWithCredentials {
             this.sessionResource = sessionResource;
         }
 
+        public HttpAuthentication.Scheme getAuthenticationScheme() {
+            return authenticationScheme;
+        }
+
         public String getUsername() {
             return username;
         }

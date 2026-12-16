@@ -23,6 +23,49 @@ public abstract class PushSubscriptionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     abstract void insert(PushSubscriptionEntity pushSubscription);
 
+    /** Marks registrations made with Post's own push relay (the Worker), not a JMAP PushSubscription. */
+    public static final String RELAY = "post-relay";
+
+    /**
+     * Keeps a Google push registration made through the Worker: the endpoint, the keys pushes are
+     * encrypted for, and when to register again. It counts as a confirmed push for the account.
+     */
+    @androidx.room.Transaction
+    public void putRelayRegistration(
+            final AccountWithCredentials.Credentials credentials,
+            final UUID deviceClientId,
+            final String distributor,
+            final HttpUrl url,
+            final WebPushMessageEncryption.KeyMaterial keyMaterial,
+            final Instant renewAt) {
+        deleteRelayRegistrations(credentials.getId());
+        final var entity = new PushSubscriptionEntity();
+        entity.credentialsId = credentials.getId();
+        entity.deviceClientId = deviceClientId;
+        entity.distributor = distributor;
+        entity.pushSubscriptionId = RELAY;
+        entity.verificationCode = RELAY;
+        entity.url = url;
+        entity.keyMaterial = keyMaterial;
+        entity.expires = renewAt;
+        insert(entity);
+    }
+
+    @Query(
+            "DELETE FROM push_subscription WHERE credentialsId=:credentialsId AND"
+                    + " pushSubscriptionId='post-relay'")
+    public abstract void deleteRelayRegistrations(Long credentialsId);
+
+    @Query(
+            "SELECT deviceClientId FROM push_subscription WHERE credentialsId=:credentialsId AND"
+                    + " pushSubscriptionId='post-relay' LIMIT 1")
+    public abstract UUID getRelayDevice(Long credentialsId);
+
+    @Query(
+            "SELECT expires FROM push_subscription WHERE credentialsId=:credentialsId AND"
+                    + " pushSubscriptionId='post-relay' LIMIT 1")
+    public abstract Instant getRelayRenewAt(Long credentialsId);
+
     public void insert(
             final AccountWithCredentials.Credentials credentials,
             final UUID deviceClientId,

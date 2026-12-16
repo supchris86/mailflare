@@ -15,8 +15,11 @@ import kotlinx.coroutines.runBlocking
 /** A button on a mail notification. */
 enum class QuickAction(val label: String) { ARCHIVE("Archive"), DELETE("Delete"), READ("Mark read"), REPLY("Reply") }
 
-/** How an account gets new mail: an always-open connection, or a check every 15 minutes. */
-enum class Delivery { INSTANT, BATTERY_SAVER }
+/**
+ * How an account gets new mail: a wake-up through Google Play services (FCM) when mail arrives, an
+ * always-open connection to the server (no Google), or a check every 15 minutes.
+ */
+enum class Delivery { GOOGLE_PUSH, INSTANT, BATTERY_SAVER }
 
 data class NotificationPrefs(
     val quickActions: List<QuickAction> = listOf(QuickAction.ARCHIVE, QuickAction.DELETE, QuickAction.READ),
@@ -32,7 +35,12 @@ data class NotificationPrefs(
  */
 object NotifySettings {
     private fun on(id: Long) = booleanPreferencesKey("notify_$id")
-    private fun saver(id: Long) = booleanPreferencesKey("battery_saver_$id")
+    private fun saver(id: Long) = booleanPreferencesKey("battery_saver_$id") // before 1.0.8
+    private fun delivery(id: Long) = stringPreferencesKey("delivery_$id")
+
+    /** Whether this phone has Google Play services to receive push through. */
+    @JvmStatic fun hasGooglePush(context: Context): Boolean =
+        runCatching { rs.ltt.android.push.FirebasePushService(context).isAvailable }.getOrDefault(false)
     private val actions = stringPreferencesKey("quick_actions")
     private val quiet = booleanPreferencesKey("quiet_hours")
     private val quietFrom = intPreferencesKey("quiet_from")
@@ -48,23 +56,38 @@ object NotifySettings {
         )
     }
 
-    fun account(context: Context, id: Long): Flow<Pair<Boolean, Delivery>> = AppPrefs.get(context).data.map { p ->
-        (p[on(id)] ?: true) to (if (p[saver(id)] == true) Delivery.BATTERY_SAVER else Delivery.INSTANT)
+    fun account(context: Context, id: Long): Flow<Pair<Boolean, Delivery>> {
+        val google = hasGooglePush(context)
+        return AppPrefs.get(context).data.map { p ->
+            val chosen = p[delivery(id)]?.let { n -> runCatching { Delivery.valueOf(n) }.getOrNull() }
+                ?: if (p[saver(id)] == true) Delivery.BATTERY_SAVER else null
+            // Google push by default where the phone has it; always connected where it doesn't.
+            val d = when {
+                chosen == Delivery.GOOGLE_PUSH && !google -> Delivery.INSTANT
+                chosen != null -> chosen
+                google -> Delivery.GOOGLE_PUSH
+                else -> Delivery.INSTANT
+            }
+            (p[on(id)] ?: true) to d
+        }
     }
 
     suspend fun setNotifications(context: Context, id: Long, enabled: Boolean) = AppPrefs.get(context).edit { it[on(id)] = enabled }
-    suspend fun setDelivery(context: Context, id: Long, d: Delivery) = AppPrefs.get(context).edit { it[saver(id)] = d == Delivery.BATTERY_SAVER }
+    suspend fun setDelivery(context: Context, id: Long, d: Delivery) = AppPrefs.get(context).edit { it[delivery(id)] = d.name; it.remove(saver(id)) }
     suspend fun setQuickActions(context: Context, list: List<QuickAction>) = AppPrefs.get(context).edit { it[actions] = list.take(3).joinToString(",") { a -> a.name } }
     suspend fun setQuietHours(context: Context, enabled: Boolean, from: Int, to: Int) = AppPrefs.get(context).edit {
         it[quiet] = enabled; it[quietFrom] = from; it[quietTo] = to
     }
-    suspend fun forget(context: Context, id: Long) = AppPrefs.get(context).edit { it.remove(on(id)); it.remove(saver(id)) }
+    suspend fun forget(context: Context, id: Long) = AppPrefs.get(context).edit { it.remove(on(id)); it.remove(saver(id)); it.remove(delivery(id)) }
 
     @JvmStatic fun notificationsOn(context: Context, accountId: Long): Boolean =
         runBlocking { account(context, accountId).first().first }
 
     @JvmStatic fun batterySaver(context: Context, accountId: Long): Boolean =
         runBlocking { account(context, accountId).first().second == Delivery.BATTERY_SAVER }
+
+    @JvmStatic fun delivery(context: Context, accountId: Long): Delivery =
+        runBlocking { account(context, accountId).first().second }
 
     /** The quick actions, by name (ARCHIVE, DELETE, READ, REPLY), in the order chosen. */
     @JvmStatic fun quickActions(context: Context): List<String> =

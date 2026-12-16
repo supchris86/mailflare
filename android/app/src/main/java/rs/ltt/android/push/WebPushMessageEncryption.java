@@ -36,12 +36,32 @@ public class WebPushMessageEncryption {
         return hybridDecrypt.decrypt(ciphertext, null);
     }
 
+    /**
+     * Keys in the forms Web Push (RFC 8291) and Tink's decrypter use: the public key as the
+     * 65-byte uncompressed point (what goes out as p256dh), the private key as its raw 32-byte
+     * scalar, and a 16-byte auth secret. (X.509/PKCS#8 encodings and a 12-byte secret, as before,
+     * can't be sent as p256dh/auth or read back by the decrypter.)
+     */
     public static KeyMaterial generateKeyMaterial() throws GeneralSecurityException {
         final var keyPair = EllipticCurves.generateKeyPair(EllipticCurves.CurveType.NIST_P256);
-        final byte[] privateKey = keyPair.getPrivate().getEncoded();
-        final byte[] publicKey = keyPair.getPublic().getEncoded();
-        final byte[] authenticationSecret = seed(12);
+        final var publicKey =
+                EllipticCurves.pointEncode(
+                        EllipticCurves.CurveType.NIST_P256,
+                        EllipticCurves.PointFormatType.UNCOMPRESSED,
+                        ((java.security.interfaces.ECPublicKey) keyPair.getPublic()).getW());
+        final var privateKey =
+                rawScalar(((java.security.interfaces.ECPrivateKey) keyPair.getPrivate()).getS());
+        final byte[] authenticationSecret = seed(16);
         return new KeyMaterial(publicKey, privateKey, authenticationSecret);
+    }
+
+    /** The private scalar as exactly 32 big-endian bytes (BigInteger may add or drop a byte). */
+    private static byte[] rawScalar(final java.math.BigInteger s) {
+        final byte[] bytes = s.toByteArray();
+        final byte[] out = new byte[32];
+        final int copy = Math.min(32, bytes.length);
+        System.arraycopy(bytes, bytes.length - copy, out, 32 - copy, copy);
+        return out;
     }
 
     public static class KeyMaterial {
@@ -56,11 +76,11 @@ public class WebPushMessageEncryption {
         }
 
         public String encodedPublicKey() {
-            return BaseEncoding.base64Url().encode(this.publicKey);
+            return BaseEncoding.base64Url().omitPadding().encode(this.publicKey);
         }
 
         public String encodedAuthenticationSecret() {
-            return BaseEncoding.base64Url().encode(this.authenticationSecret);
+            return BaseEncoding.base64Url().omitPadding().encode(this.authenticationSecret);
         }
 
         public Keys asKeys() {
@@ -72,6 +92,8 @@ public class WebPushMessageEncryption {
     }
 
     private static byte[] seed(final int length) {
-        return SECURE_RANDOM.generateSeed(length);
+        final byte[] bytes = new byte[length];
+        SECURE_RANDOM.nextBytes(bytes);
+        return bytes;
     }
 }
