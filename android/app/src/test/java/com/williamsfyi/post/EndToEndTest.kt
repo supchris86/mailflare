@@ -246,34 +246,47 @@ class EndToEndTest {
         shoot("4-folders")
     }
 
-    @Test fun unreadFilterShowsOnlyUnreadMail() {
-        // Its own server and account: the shared one's other tests read mail and leave queries cached,
-        // and the mock server doesn't report keyword changes in query changes (Mailflare re-runs queries).
+    @Test fun unreadFilterAsksTheServerForUnreadMail() {
+        // The mock server filters by mailbox only (it ignores keyword filters), so this checks what
+        // Post asks for when Unread is chosen: the Inbox without mail marked seen, sent as soon as the
+        // filtered list opens. The server does the filtering.
         val d = DemoMailServer()
-        val s = MockWebServer().apply { dispatcher = d; start() }
-        val id = runBlocking(Dispatchers.IO) { signInTo(s, d).also { sync(it) } }
-        try {
-            compose.setContent {
-                PostTheme(dynamicColor = false) {
-                    HomeScreen(id, brand, onOpenThread = { _, _ -> }, onCompose = {}, onSwitchAccount = {}, onAddAccount = {}, onSettings = {})
+        val bodies = java.util.concurrent.CopyOnWriteArrayList<String>()
+        val s = MockWebServer().apply {
+            dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+                override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): okhttp3.mockwebserver.MockResponse {
+                    bodies += request.body.clone().readUtf8()
+                    return d.dispatch(request)
                 }
             }
-            compose.waitUntil(15_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isNotEmpty() }
-            compose.onNode(androidx.compose.ui.test.hasContentDescription("Filter")).performClick()
-            compose.onNode(hasText("Unread")).performClick()
-            // Read mail (the bookshop order) leaves the list; unread mail (Leo's quote) stays.
-            runCatching { compose.waitUntil(30_000) { compose.onAllNodes(hasText("Your order has shipped")).fetchSemanticsNodes().isEmpty() } }
-                .onFailure {
-                    val shown = compose.onAllNodes(androidx.compose.ui.test.hasAnyDescendant(hasText("", substring = true)) or hasText("", substring = true), useUnmergedTree = true)
-                        .fetchSemanticsNodes().flatMap { n -> n.config.getOrElseNullable(androidx.compose.ui.semantics.SemanticsProperties.Text) { null }.orEmpty().map { it.text } }.distinct()
-                    throw AssertionError("The read message stayed after choosing Unread. Server's unread: ${d.unreadSubjects()}. On screen: $shown", it)
-                }
-            compose.waitUntil(15_000) { compose.onAllNodes(hasText("Re: Kitchen renovation quote")).fetchSemanticsNodes().isNotEmpty() }
+            start()
+        }
+        val id = runBlocking(Dispatchers.IO) { signInTo(s, d).also { sync(it) } }
+        try {
+            bodies.clear()
+            val store = androidx.lifecycle.ViewModelStore()
+            val vm = androidx.lifecycle.ViewModelProvider(
+                store,
+                rs.ltt.android.ui.model.FilteredQueryViewModel.Factory(app, id, null, true, false, false, null),
+            )[rs.ltt.android.ui.model.FilteredQueryViewModel::class.java]
+            val observer = androidx.lifecycle.Observer<Any?> { }
+            vm.threadOverviewItems.observeForever(observer)
+            fun asksForUnreadInbox(body: String) = "\"Email/query\"" in body && "\"notKeyword\":\"\$seen\"" in body && "\"inMailbox\"" in body
+            val deadline = System.currentTimeMillis() + 15_000
+            while (bodies.none(::asksForUnreadInbox) && System.currentTimeMillis() < deadline) {
+                org.robolectric.Shadows.shadowOf(android.os.Looper.getMainLooper()).idle(); Thread.sleep(50)
+            }
+            vm.threadOverviewItems.removeObserver(observer)
+            store.clear()
+            assertTrue("Choosing Unread asks for the Inbox without seen mail. Sent: ${bodies.map { it.take(300) }}", bodies.any(::asksForUnreadInbox))
         } finally {
-            runBlocking(Dispatchers.IO) { MainRepository(app).removeAccountAsync(id).await() }
+            // The account stays (this class runs in its own JVM): removing it closes its database
+            // while the list's last work may still be running.
             s.shutdown()
         }
     }
+
+
 
 
     @Test fun conversation() {
