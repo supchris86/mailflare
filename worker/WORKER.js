@@ -877,6 +877,7 @@ async function handleAppHost(request, env, url) {
   if (url.pathname === "/watches" || url.pathname === "/watches/") return handleWatches(request, env, url);
   if (url.pathname === "/pebble/tasks") return pebbleTasksPage(request, url);
   if (url.pathname === "/pebble/clock") return pebbleTasksPage(request, url, "clock");
+  if (url.pathname === "/pebble/post") return pebbleTasksPage(request, url, "post");
   if (url.pathname.startsWith("/pebble/clock/api/")) return handleClockWatchApi(request, env, url);
   if (url.pathname === "/earth" || url.pathname.startsWith("/earth/")) return handleEarth(request,env, url);
   // The apps moved to their own subdomains; old links and bookmarks follow them.
@@ -1372,8 +1373,13 @@ async function mailPrefs(env, address) {
  * which uses it with Mailflare's API to read and write Tasks & Notes in Mailflare Drive. The token only ever goes
  * to the Pebble app (pebblejs://close) or a local Pebble emulator, never to another site.
  */
-/** The Pebble apps that sign in with Mailflare (settings pages at /pebble/tasks and /pebble/clock). */
+/**
+ * The Pebble apps that sign in with Mailflare (settings pages at /pebble/tasks, /pebble/clock and /pebble/post).
+ * Post signs in like Post for Android: a Mailflare device key (/api/auth/device) that works with JMAP and can be
+ * revoked on its own, and its page also edits the watch's quick replies.
+ */
 const PEBBLE_SIGNIN_APPS = {
+  post: { name: "Post", icon: "/icon-192.png", device: true, replies: true, shows: "Your Pebble shows your inbox: read, archive, delete, star, mark read or unread, reply, reply all and react with emoji. Everything stays in sync with Post everywhere." },
   tasks: { name: "Tasks &amp; Notes", icon: "/tasks-notes/icon-192.png", shows: "Your Pebble shows your Tasks &amp; Notes lists and notes, and stays in sync with Mailflare." },
   clock: { name: "Clock", icon: "/clock/icon-192.png", shows: "Your Pebble shows your alarms, timer, stopwatch, bedtime and world clocks, and stays in sync with Clock." }
 };
@@ -1401,7 +1407,8 @@ h1 { font-size:22px; margin:0 0 6px; font-weight:600; }
 p { margin:0 0 16px; color:var(--sub); }
 label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
 input { width:100%; height:48px; border:1px solid var(--border); border-radius:12px; background:transparent; color:var(--fg); font:inherit; font-size:16px; padding:0 14px; outline:none; }
-input:focus { border-color:var(--primary); box-shadow:0 0 0 1px var(--primary); }
+input:focus, textarea:focus { border-color:var(--primary); box-shadow:0 0 0 1px var(--primary); }
+textarea { width:100%; border:1px solid var(--border); border-radius:12px; background:transparent; color:var(--fg); font:inherit; font-size:16px; padding:10px 14px; outline:none; resize:vertical; }
 button { width:100%; height:48px; margin-top:20px; border:0; border-radius:999px; background:var(--primary); color:#fff; font:inherit; font-size:16px; font-weight:600; cursor:pointer; }
 @media (prefers-color-scheme: dark) { button { color:#202124; } }
 button.quiet { background:transparent; color:var(--primary); border:1px solid var(--border); }
@@ -1417,6 +1424,11 @@ button:disabled { opacity:.6; }
   <h1>Signed in</h1>
   <p>${A.shows}</p>
   <div class="who"><div class="dot" id="initial"></div><div id="email"></div></div>
+  <div id="replies-box" hidden>
+    <label for="replies-in">Quick replies on the watch (one per line)</label>
+    <textarea id="replies-in" rows="7" maxlength="900"></textarea>
+    <button type="button" id="save-replies">Save quick replies</button>
+  </div>
   <button type="button" id="switch" class="quiet">Use another Mailflare account</button>
   <button type="button" id="signout" class="quiet">Sign out on this watch</button>
 </section>
@@ -1435,7 +1447,7 @@ button:disabled { opacity:.6; }
   </form>
   <p class="err" id="err" role="alert"></p>
 </section>
-<p class="note">Your password goes only to Mailflare. The Pebble app keeps a Mailflare session, like a signed-in browser; sign out here to end it.</p>
+<p class="note">${A.device ? "Your password goes only to Mailflare. The watch gets its own Mailflare device key, like Post for Android; sign out here to revoke it." : "Your password goes only to Mailflare. The Pebble app keeps a Mailflare session, like a signed-in browser; sign out here to end it."}</p>
 </main>
 <script nonce="${nonce}">
 (function () {
@@ -1455,6 +1467,17 @@ button:disabled { opacity:.6; }
   show(!!who);
   $("switch").onclick = function () { show(false); $("email-in").focus(); };
   $("signout").onclick = function () { done({ signout: true }); };
+  var DEVICE = ${A.device ? "true" : "false"};
+  if (${A.replies ? "true" : "false"}) {
+    var rh = /replies=([^&]*)/.exec(location.hash), list = [];
+    try { list = rh ? JSON.parse(decodeURIComponent(rh[1])) : []; } catch (e) {}
+    $("replies-box").hidden = false;
+    $("replies-in").value = (Array.isArray(list) ? list : []).join("\\n");
+    $("save-replies").onclick = function () {
+      var lines = $("replies-in").value.split("\\n").map(function (x) { return x.trim().slice(0, 60); }).filter(Boolean).slice(0, 10);
+      done({ replies: lines });
+    };
+  }
   var challenge = null, email = "";
   function fail(text) { $("err").textContent = text; }
   var messages = {
@@ -1468,16 +1491,18 @@ button:disabled { opacity:.6; }
     return fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify(body) })
       .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; }); });
   }
+  function tokenOf(r) { return DEVICE ? r.data.key : r.data.token; }
   function finish(r) {
-    if (!r.ok || !r.data.token) return fail(messages[r.data.code] || r.data.error || "Mailflare didn't sign you in. Try again.");
-    done({ token: r.data.token, email: email });
+    if (!r.ok || !tokenOf(r)) return fail(messages[r.data.code] || r.data.error || "Mailflare didn't sign you in. Try again.");
+    done({ token: tokenOf(r), email: r.data.email || email });
   }
   // The password stays in this page only until sign-in finishes: if Mailflare drops the 2-step challenge (it
   // answers "passkey_expired" for a challenge it no longer has, however it was lost), the page asks for a fresh one
   // and tries the same code once more, instead of sending the person back to the start.
   var password = "", busy = false;
   function login() {
-    return post("/api/auth/login", { email: email, password: password });
+    return DEVICE ? post("/api/auth/device", { email: email, password: password, deviceName: "Post for Pebble" })
+      : post("/api/auth/login", { email: email, password: password });
   }
   function offline() { busy = false; $("go").disabled = $("verify").disabled = false; fail("Couldn't reach Mailflare. Check the connection and try again."); }
   $("f1").onsubmit = function (e) {
@@ -1497,8 +1522,10 @@ button:disabled { opacity:.6; }
     }, offline);
   };
   function verify(code, retried) {
-    return post("/api/auth/mfa/verify", { challengeToken: challenge, code: code }).then(function (r) {
-      if (r.ok && r.data.token) { password = ""; return finish(r); }
+    var req = DEVICE ? post("/api/auth/device", { challengeToken: challenge, code: code, deviceName: "Post for Pebble" })
+      : post("/api/auth/mfa/verify", { challengeToken: challenge, code: code });
+    return req.then(function (r) {
+      if (r.ok && tokenOf(r)) { password = ""; return finish(r); }
       if (r.data.code === "passkey_expired" && !retried) {
         return login().then(function (again) {
           if (again.ok && again.data.mfaRequired && again.data.challengeToken) {

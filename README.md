@@ -24,6 +24,7 @@ the Worker will not serve mail until they are done.
 | `vps/` | Caddy and ntfy config templates for the VPS |
 | `pebble/tasks-notes/` | Tasks & Notes for Pebble: the watch app and its phone sync through Mailflare Drive |
 | `pebble/clock/` | Clock for Pebble: the watch app and its phone sync with the person's ClockStore |
+| `pebble/post/` | Post for Pebble: the inbox on the watch (read, archive, delete, star, read/unread, reply, reply all, emoji reactions) over JMAP |
 | `android/` | **Post**, the Android email app: native JMAP client (Material 3 Expressive) for Mailflare and any JMAP server, with instant notifications like Sterna's; built on Ltt.rs; Play Store assets in `android/store/`. See `android/README.md` |
 | `tools/` | Secret generator, Pebble token maker, pre-commit secret scanner |
 | `SECURITY.md` | Security model, setup checklist, rotation |
@@ -75,7 +76,7 @@ is never sent; otherwise it goes out after the 15 seconds. Everyone else keeps i
 | everything | photos.williamsfyi.com | any | Photos; `/api/*` (Drive) passed to Mailflare like notes |
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
 | `/clock-api`, `/clock-api/pins` | actions.williamsfyi.com | GET, POST | Per-person clock token (from `PINS_SECRET`) |
-| `/pebble/tasks`, `/pebble/clock` | mail.williamsfyi.com | GET | Public sign-in pages for the Tasks & Notes and Clock watch apps (Mailflare's own login and 2-step); the session goes back only to the Pebble app |
+| `/pebble/tasks`, `/pebble/clock`, `/pebble/post` | mail.williamsfyi.com | GET | Public sign-in pages for the Tasks & Notes, Clock and Post watch apps (Mailflare's own login and 2-step); the session (Post: a Mailflare device key) goes back only to the Pebble app. Post's page also edits the watch's quick replies |
 | `/pebble/clock/api/state`, `/pebble/clock/api/action` | mail.williamsfyi.com | GET, PUT, POST | Clock for Pebble: `Authorization: Bearer` Mailflare session, checked with Mailflare's `/api/auth/me` |
 | `/earth`, `/earth/connect`, `/earth/disconnect` | mail.williamsfyi.com | GET, POST | Mailflare login; connect or disconnect Google for the Earth Pebble app, and show the person's Earth link |
 | `/earth/callback` | mail.williamsfyi.com | GET | Google's redirect; signed state + this browser's one-time cookie + PKCE |
@@ -303,6 +304,16 @@ Mailflare's own (email, password, 2-step code) on `mail.williamsfyi.com/pebble/t
 the Pebble app's settings. See [`pebble/tasks-notes/README.md`](pebble/tasks-notes/README.md).
 
 ![Tasks & Notes for Pebble](pebble/tasks-notes/store/banner-720x320.png)
+
+### Post on Pebble
+
+`pebble/post/` is Post for every Pebble: the inbox on the wrist, like Gmail on a Wear OS watch. Read emails, archive,
+delete, star, mark read or unread, reply or reply all (quick replies or voice) and react with hand-drawn emoji (sent
+the way Gmail sends reactions). It signs in like Post for Android, with a Mailflare device key from
+`mail.williamsfyi.com/pebble/post`, and speaks JMAP, so every change happens on the server and shows in Post
+everywhere. See [`pebble/post/README.md`](pebble/post/README.md).
+
+![Post for Pebble](pebble/post/store/banner-720x320.png)
 
 ## Photos
 
