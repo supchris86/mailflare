@@ -37,6 +37,9 @@ object GooglePush {
     private val RENEW_AFTER: Duration = Duration.ofDays(7)
 
     private val http = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+
+    /** Why Firebase couldn't be set up, per account, for Settings → Notifications. */
+    val problems = androidx.compose.runtime.mutableStateMapOf<Long, String>()
     private val json = "application/json".toMediaType()
 
     /** Asks Google Play services for a Web Push endpoint signed for [vapidKey]. Replaced in tests. */
@@ -60,33 +63,46 @@ object GooglePush {
      * push, or the network failed): the caller falls back to keeping a connection open.
      */
     suspend fun ensure(context: Context, account: AccountWithCredentials): Boolean = withContext(Dispatchers.IO) {
-        val origin = relay(context, account) ?: return@withContext false
+        fun fail(why: String): Boolean { problems[account.id] = why; android.util.Log.w("GooglePush", "Account ${account.id}: $why"); return false }
+        val origin = relay(context, account)
+            ?: return@withContext fail("this account isn't signed in to Mailflare with a device key")
         val dao = AppDatabase.getInstance(context).pushSubscriptionDao()
         val credentials = account.credentials
         val renewAt = dao.getRelayRenewAt(credentials.id)
-        if (renewAt != null && renewAt.isAfter(Instant.now())) return@withContext true
-        runCatching {
+        if (renewAt != null && renewAt.isAfter(Instant.now())) { problems.remove(account.id); return@withContext true }
+        try {
             val key = http.newCall(request(account, origin.resolve("$PATH/key")!!).get().build()).execute().use { r ->
-                if (!r.isSuccessful) return@withContext false
+                if (!r.isSuccessful) return@withContext fail("the mail server's push setup answered ${r.code}")
                 JSONObject(r.body?.string().orEmpty()).optString("publicKey")
             }
-            if (key.isBlank()) return@withContext false
+            if (key.isBlank()) return@withContext fail("the mail server gave no push key")
             val vapid = com.google.common.io.BaseEncoding.base64Url().decode(key.trimEnd('='))
             val device = UUID.randomUUID()
-            val endpoint = registrar(context, vapid, device) ?: return@withContext false
+            val endpoint = try {
+                kotlinx.coroutines.withTimeout(30_000) { registrar(context, vapid, device) }
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                return@withContext fail("Google Play services didn't answer")
+            } catch (e: Exception) {
+                return@withContext fail("Google Play services refused: ${(e.cause ?: e).message ?: e.javaClass.simpleName}")
+            } ?: return@withContext fail("Google Play services gave no push address")
             val keys = WebPushMessageEncryption.generateKeyMaterial()
             val body = JSONObject()
                 .put("endpoint", endpoint.toString())
                 .put("deviceClientId", device.toString())
                 .put("keys", JSONObject().put("p256dh", keys.encodedPublicKey()).put("auth", keys.encodedAuthenticationSecret()))
-            val ok = http.newCall(request(account, origin.resolve(PATH)!!).post(body.toString().toRequestBody(json)).build())
-                .execute().use { it.isSuccessful }
-            if (!ok) return@withContext false
+            val code = http.newCall(request(account, origin.resolve(PATH)!!).post(body.toString().toRequestBody(json)).build())
+                .execute().use { it.code }
+            if (code !in 200..299) return@withContext fail("the mail server didn't take the registration ($code)")
             // The phone's previous registration (before a renewal) stops getting pushes.
             dao.getRelayDevice(credentials.id)?.let { old -> unregisterAtRelay(account, origin, old) }
             dao.putRelayRegistration(credentials, device, FirebasePushService.PACKAGE_NAME_GMS, endpoint, keys, Instant.now().plus(RENEW_AFTER))
+            problems.remove(account.id)
             true
-        }.getOrDefault(false)
+        } catch (e: java.io.IOException) {
+            fail("no connection to the mail server (${e.message ?: e.javaClass.simpleName})")
+        } catch (e: Exception) {
+            fail(e.message ?: e.javaClass.simpleName)
+        }
     }
 
     /** Stops Google push for [account] on this phone (another delivery was chosen, or notifications are off). */

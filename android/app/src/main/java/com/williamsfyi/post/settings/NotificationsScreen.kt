@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.williamsfyi.post.push.Delivery
+import com.williamsfyi.post.push.GooglePush
 import com.williamsfyi.post.push.InstantMailService
 import com.williamsfyi.post.push.LinkState
 import com.williamsfyi.post.push.NotificationPrefs
@@ -78,9 +79,10 @@ fun NotificationsScreen(onBack: () -> Unit) {
             Header("Accounts")
             accounts.forEach { a -> AccountRow(app, a) { scope.launch { it(); InstantMailService.start(app) } } }
             Text(
-                "Instant keeps a connection open to your mail server, so mail arrives the moment it lands, with no Google services involved. " +
-                    "Android shows a quiet \"Instant mail is on\" notification for it, which you can hide in Sounds and channels. " +
-                    "Battery saver checks every 15 minutes instead. Servers that push by themselves don't need the connection.",
+                "Firebase works like Gmail: Google's Firebase Cloud Messaging wakes Post when mail arrives, with no connection kept open " +
+                    "and no ongoing notification. The wake-up is encrypted and carries nothing about the email; Post then fetches it from your server. " +
+                    "Connected keeps a connection open to your mail server instead, with no Google services involved; Android shows a quiet ongoing " +
+                    "notification for it, which you can hide in Sounds and channels. 15 min checks every 15 minutes.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
@@ -160,11 +162,11 @@ private fun AccountRow(app: Application, a: AccountName, change: (suspend () -> 
                     when {
                         !on -> "No notifications"
                         delivery == Delivery.BATTERY_SAVER -> "Battery saver: checks every 15 minutes"
-                        link == LinkState.GOOGLE -> "Google push: woken when mail arrives, no connection kept open"
-                        delivery == Delivery.GOOGLE_PUSH && link == LinkState.PUSH -> "Push: your server wakes Post when mail arrives"
+                        link == LinkState.GOOGLE -> "Firebase: new mail arrives through Google, no connection kept open"
+                        delivery == Delivery.GOOGLE_PUSH && link == LinkState.PUSH -> "Your server wakes Post when mail arrives"
                         delivery == Delivery.GOOGLE_PUSH && (link == LinkState.CONNECTED || link == LinkState.CONNECTING || link == LinkState.WAITING) ->
-                            "Google push isn't available for this account, so Post stays connected"
-                        delivery == Delivery.GOOGLE_PUSH -> "Google push"
+                            "Firebase isn't working for this account" + (GooglePush.problems[a.id]?.let { ": $it" } ?: "") + ". Post stays connected meanwhile."
+                        delivery == Delivery.GOOGLE_PUSH -> "Firebase: setting up…"
                         link == LinkState.CONNECTED -> "Always connected: connected"
                         link == LinkState.CONNECTING -> "Always connected: connecting…"
                         link == LinkState.WAITING -> "Always connected: reconnecting when the network is back"
@@ -184,8 +186,8 @@ private fun AccountRow(app: Application, a: AccountName, change: (suspend () -> 
                     checked = delivery == Delivery.GOOGLE_PUSH,
                     onCheckedChange = { change { NotifySettings.setDelivery(app, a.id, Delivery.GOOGLE_PUSH) } },
                     shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-                    modifier = Modifier.semantics { contentDescription = "Google push" },
-                ) { Text("Push") }
+                    modifier = Modifier.semantics { contentDescription = "Firebase" },
+                ) { Text("Firebase") }
                 ToggleButton(
                     checked = delivery == Delivery.INSTANT,
                     onCheckedChange = { change { NotifySettings.setDelivery(app, a.id, Delivery.INSTANT) } },

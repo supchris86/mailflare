@@ -104,25 +104,7 @@ class InstantMailService : Service() {
     /** Opens connections for the accounts that need one and closes the rest. */
     private suspend fun arm() {
         val accounts = runCatching { AppDatabase.getInstance(this).accountDao().accounts.await() }.getOrDefault(emptyList())
-        val pushDao = rs.ltt.android.database.AppDatabase.getInstance(this).pushSubscriptionDao()
-        val wanted = mutableSetOf<Long>()
-        for (a in accounts) {
-            // Each account's own notification channel (its own sound), made before any mail arrives.
-            runCatching { rs.ltt.android.ui.notification.EmailNotification.createChannel(this, a) }
-            // The safety net, for every account.
-            runCatching { PushManager(this).scheduleRecurringMainQueryWorkers(a.id).await() }
-            val on = NotifySettings.notificationsOn(this, a.id)
-            val delivery = NotifySettings.delivery(this, a.id)
-            // Google push only when chosen: otherwise this phone stops being woken through Google.
-            if (!on || delivery != Delivery.GOOGLE_PUSH) runCatching { GooglePush.remove(this, a) }
-            when {
-                !on -> states[a.id] = LinkState.OFF
-                delivery == Delivery.BATTERY_SAVER -> states[a.id] = LinkState.PERIODIC
-                delivery == Delivery.GOOGLE_PUSH && GooglePush.ensure(this, a) -> states[a.id] = LinkState.GOOGLE
-                runCatching { pushDao.hasVerifiedPush(a.credentials.id) }.getOrDefault(false) -> states[a.id] = LinkState.PUSH
-                else -> wanted += a.id
-            }
-        }
+        val wanted = plan(this, accounts)
         // Close what's no longer wanted.
         watched.keys.filter { it !in wanted }.forEach { id ->
             watched.remove(id)?.let { (svc, l) -> svc.removeOnStateChangeListener(l); svc.removeOnConnectionStateListener(l) }
@@ -182,10 +164,50 @@ class InstantMailService : Service() {
         /** Per account, for the Notifications screen. */
         val states = mutableStateMapOf<Long, LinkState>()
 
-        /** (Re)arms delivery. Safe to call often; from the background it may be refused, which is fine. */
+        private val planning = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+        /**
+         * Sets every account's delivery up and returns the accounts that need a connection kept open.
+         * Firebase accounts are woken by Google (like Gmail): no connection, so no ongoing notification.
+         */
+        internal suspend fun plan(context: Context, accounts: List<AccountWithCredentials>): Set<Long> {
+            val pushDao = AppDatabase.getInstance(context).pushSubscriptionDao()
+            val wanted = mutableSetOf<Long>()
+            for (a in accounts) {
+                // Each account's own notification channel (its own sound), made before any mail arrives.
+                runCatching { rs.ltt.android.ui.notification.EmailNotification.createChannel(context, a) }
+                // The safety net, for every account.
+                runCatching { PushManager(context).scheduleRecurringMainQueryWorkers(a.id).await() }
+                val on = NotifySettings.notificationsOn(context, a.id)
+                val delivery = NotifySettings.delivery(context, a.id)
+                // Firebase only when chosen: otherwise this phone stops being woken through Google.
+                if (!on || delivery != Delivery.GOOGLE_PUSH) runCatching { GooglePush.remove(context, a) }
+                when {
+                    !on -> states[a.id] = LinkState.OFF
+                    delivery == Delivery.BATTERY_SAVER -> states[a.id] = LinkState.PERIODIC
+                    delivery == Delivery.GOOGLE_PUSH && GooglePush.ensure(context, a) -> states[a.id] = LinkState.GOOGLE
+                    runCatching { pushDao.hasVerifiedPush(a.credentials.id) }.getOrDefault(false) -> states[a.id] = LinkState.PUSH
+                    else -> wanted += a.id
+                }
+            }
+            return wanted
+        }
+
+        /**
+         * (Re)arms delivery. Safe to call often. The connection service (and its ongoing notification)
+         * only runs when some account needs a connection kept open; otherwise it's stopped.
+         */
         fun start(context: Context) {
-            runCatching { ContextCompat.startForegroundService(context, Intent(context, InstantMailService::class.java)) }
-                .onFailure { Log.w(TAG, "Couldn't start instant mail now", it) }
+            val app = context.applicationContext
+            planning.launch {
+                val accounts = runCatching { AppDatabase.getInstance(app).accountDao().accounts.await() }.getOrDefault(emptyList())
+                if (plan(app, accounts).isEmpty()) {
+                    runCatching { app.stopService(Intent(app, InstantMailService::class.java)) }
+                } else {
+                    runCatching { ContextCompat.startForegroundService(app, Intent(app, InstantMailService::class.java)) }
+                        .onFailure { Log.w(TAG, "Couldn't start instant mail now", it) }
+                }
+            }
         }
 
         /** Refreshes the account's inbox (which posts notifications for new mail). */

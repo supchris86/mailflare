@@ -159,4 +159,14 @@ class GooglePushTest {
         assertFalse(NotifySettings.hasGooglePush(app))
         assertEquals(Delivery.INSTANT, NotifySettings.delivery(app, accountId))
     }
+
+    @Test fun aFailedSetupSaysWhy() {
+        val account = account()
+        GooglePush.registrar = { _, _, _ -> throw IllegalStateException("Firebase error SERVICE_NOT_AVAILABLE") }
+        assertFalse(runBlocking { GooglePush.ensure(app, account) })
+        assertEquals("Google Play services refused: Firebase error SERVICE_NOT_AVAILABLE", GooglePush.problems[accountId])
+        GooglePush.registrar = { _, _, device -> "https://fcm.googleapis.com/fcm/send/token-$device".toHttpUrl() }
+        assertTrue(runBlocking { GooglePush.ensure(app, account) })
+        assertNull("a working setup clears the reason", GooglePush.problems[accountId])
+    }
 }
