@@ -807,7 +807,10 @@ async function handlePostPush(request, env, url) {
   if (length > 4096) return json({ error: "Payload too large" }, 413);
   const body = await request.json().catch(() => null);
   if (!body || typeof body !== "object") return badRequest();
-  if (request.method === "POST") return call("post-sub-put", { endpoint: body.endpoint, keys: body.keys, deviceClientId: body.deviceClientId, accountId: who.accountId });
+  if (request.method === "POST") {
+    if (body.fcmToken && !fcmAccount(env)) return json({ error: "Firebase isn't set up on the Worker (FCM_SERVICE_ACCOUNT)" }, 503);
+    return call("post-sub-put", { endpoint: body.endpoint, fcmToken: body.fcmToken, keys: body.keys, deviceClientId: body.deviceClientId, accountId: who.accountId });
+  }
   if (request.method === "DELETE") return call("post-sub-del", { endpoint: body.endpoint, deviceClientId: body.deviceClientId });
   return methodNotAllowed("GET, POST, DELETE");
 }
@@ -3203,6 +3206,59 @@ async function encryptPush(sub, payload) {
   header.set(salt, 0); new DataView(header.buffer).setUint32(16, 4096); header[20] = asPub.length; header.set(asPub, 21);
   return concatBytes(header, cipher);
 }
+// ----- Firebase Cloud Messaging (HTTP v1), for Post on Android -----
+/** The Firebase service account (the FCM_SERVICE_ACCOUNT secret), or null when it isn't set or isn't valid. */
+function fcmAccount(env) {
+  try {
+    const a = JSON.parse(env.FCM_SERVICE_ACCOUNT || "");
+    return a && a.client_email && a.private_key && a.project_id ? a : null;
+  } catch { return null; }
+}
+function validFcmToken(t) { return typeof t === "string" && /^[A-Za-z0-9_:\-]{20,4096}$/.test(t); }
+let fcmAccess = null; // { token, exp, who } for this isolate; Google's access tokens last an hour
+async function fcmAccessToken(account) {
+  const now = nowSeconds();
+  if (fcmAccess && fcmAccess.who === account.client_email && fcmAccess.exp > now + 60) return fcmAccess.token;
+  const der = Uint8Array.from(atob(account.private_key.replace(/-----[^-]+-----/g, "").replace(/\s+/g, "")), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const head = b64u(enc.encode(JSON.stringify({ alg: "RS256", typ: "JWT" })));
+  const claims = b64u(enc.encode(JSON.stringify({ iss: account.client_email, scope: "https://www.googleapis.com/auth/firebase.messaging", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })));
+  const sig = b64u(await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, enc.encode(head + "." + claims)));
+  const res = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: head + "." + claims + "." + sig })
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok || !data.access_token) throw new Error("Google sign-in for Firebase failed: " + res.status + " " + (data.error || ""));
+  fcmAccess = { token: data.access_token, exp: now + Number(data.expires_in || 3600), who: account.client_email };
+  return fcmAccess.token;
+}
+/**
+ * Sends one Firebase data message to a Post phone: its id for the account (d) and the StateChange encrypted for
+ * its keys (p), so Google carries nothing readable. Returns "ok", "gone" (the token is no longer valid) or "failed".
+ */
+async function sendFcm(env, sub, payload, urgency, ttl) {
+  const account = fcmAccount(env);
+  if (!account) return "failed";
+  try {
+    const res = await fetch("https://fcm.googleapis.com/v1/projects/" + encodeURIComponent(account.project_id) + "/messages:send", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + await fcmAccessToken(account), "Content-Type": "application/json" },
+      body: JSON.stringify({ message: {
+        token: sub.fcm,
+        data: { d: sub.device, p: b64u(await encryptPush(sub, payload)) },
+        android: { priority: urgency === "normal" ? "NORMAL" : "HIGH", ttl: (ttl || 600) + "s" }
+      } })
+    });
+    if (res.ok) return "ok";
+    const text = await res.text().catch(() => "");
+    if (res.status === 404 || /UNREGISTERED|registration-token-not-registered/.test(text)) return "gone";
+    console.error("Firebase push failed:", res.status, text.slice(0, 300));
+    return "failed";
+  } catch (err) { console.error("Firebase push failed:", err && err.message); return "failed"; }
+}
+
 /** Sends one push. Returns "ok", "gone" (the browser dropped the subscription) or "failed". */
 async function sendWebPush(sub, payload, vapid, subject, urgency, ttl) {
   try {
@@ -4046,13 +4102,17 @@ export class MailNotify {
       for (let i = 0; i < old.length; i += 128) await this.state.storage.delete(old.slice(i, i + 128));
       return json({ ok: true });
     }
-    // Post (the Android app): Google push (FCM) wake-ups. Each phone registers a Web Push endpoint made with this
-    // person's VAPID key; a push carries only a JMAP StateChange, encrypted for the phone, and Post fetches the rest.
+    // Post (the Android app): Firebase (FCM) wake-ups. Each phone registers its Firebase token (or, before 1.0.11, a
+    // Web Push endpoint made with this person's VAPID key); a push carries only a JMAP StateChange, encrypted for
+    // the phone, and Post fetches the rest from Mailflare.
     if (op === "post-key") return json({ publicKey: (await this.postVapid()).publicKey });
     if (op === "post-sub-put") {
-      const sub = { endpoint: String(body.endpoint || ""), keys: body.keys || {}, accountId: String(body.accountId || ""), device: String(body.deviceClientId || "") };
-      if (!validPushSubscription(sub) || !/^[A-Za-z0-9_-]{1,255}$/.test(sub.accountId) || !/^[0-9a-f-]{36}$/i.test(sub.device)) return badRequest();
-      const subs = ((await this.state.storage.get("post-subs")) || []).filter((s) => s.endpoint !== sub.endpoint && s.device !== sub.device);
+      const keys = body.keys || {}, accountId = String(body.accountId || ""), device = String(body.deviceClientId || "");
+      const sub = body.fcmToken ? { fcm: body.fcmToken, keys, accountId, device } : { endpoint: String(body.endpoint || ""), keys, accountId, device };
+      const keysOk = (() => { try { return unb64u(keys.p256dh).length === 65 && unb64u(keys.auth).length === 16; } catch { return false; } })();
+      if (!(sub.fcm ? validFcmToken(sub.fcm) && keysOk : validPushSubscription(sub)) || !/^[A-Za-z0-9_-]{1,255}$/.test(accountId) || !/^[0-9a-f-]{36}$/i.test(device)) return badRequest();
+      const subs = ((await this.state.storage.get("post-subs")) || [])
+        .filter((s) => s.device !== sub.device && (sub.fcm ? s.fcm !== sub.fcm : s.endpoint !== sub.endpoint));
       subs.unshift({ ...sub, at: now });
       await this.state.storage.put("post-subs", subs.slice(0, POST_PUSH_MAX_DEVICES));
       return json({ ok: true });
@@ -4067,9 +4127,11 @@ export class MailNotify {
       const subs = (await this.state.storage.get("post-subs")) || [];
       if (!subs.length) return json({ ok: true, sent: 0 });
       const vapid = await this.postVapid(), urgency = body.urgency === "normal" ? "normal" : "high";
-      const results = await Promise.all(subs.map((s) => sendWebPush(s,
-        JSON.stringify({ "@type": "StateChange", changed: { [s.accountId]: { Email: String(now) } } }),
-        vapid, "mailto:" + (body.address || "postmaster@williamsfyi.com"), urgency, POST_PUSH_TTL_S)));
+      const results = await Promise.all(subs.map((s) => {
+        const change = JSON.stringify({ "@type": "StateChange", changed: { [s.accountId]: { Email: String(now) } } });
+        return s.fcm ? sendFcm(this.env, s, change, urgency, POST_PUSH_TTL_S)
+          : sendWebPush(s, change, vapid, "mailto:" + (body.address || "postmaster@williamsfyi.com"), urgency, POST_PUSH_TTL_S);
+      }));
       const kept = subs.filter((s, i) => results[i] !== "gone");
       if (kept.length !== subs.length) await this.state.storage.put("post-subs", kept);
       return json({ ok: true, sent: results.filter((r) => r === "ok").length });

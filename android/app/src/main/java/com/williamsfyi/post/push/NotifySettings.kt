@@ -38,9 +38,10 @@ object NotifySettings {
     private fun saver(id: Long) = booleanPreferencesKey("battery_saver_$id") // before 1.0.8
     private fun delivery(id: Long) = stringPreferencesKey("delivery_$id")
 
-    /** Whether this phone has Google Play services to receive push through. */
+    /** Whether Post was built with Firebase and this phone has Google Play services to receive it through. */
     @JvmStatic fun hasGooglePush(context: Context): Boolean =
-        runCatching { rs.ltt.android.push.FirebasePushService(context).isAvailable }.getOrDefault(false)
+        GooglePush.configured(context) &&
+            runCatching { rs.ltt.android.push.FirebasePushService(context).isAvailable }.getOrDefault(false)
     private val actions = stringPreferencesKey("quick_actions")
     private val quiet = booleanPreferencesKey("quiet_hours")
     private val quietFrom = intPreferencesKey("quiet_from")

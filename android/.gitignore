@@ -6,3 +6,4 @@ keystore.properties
 *.keystore
 .kotlin/
 app/build/
+google-services.json

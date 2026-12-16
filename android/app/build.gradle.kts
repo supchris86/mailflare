@@ -13,6 +13,27 @@ val signing = Properties().apply {
 }
 fun signingValue(key: String, env: String): String? = signing.getProperty(key) ?: System.getenv(env)?.ifBlank { null }
 
+// Firebase Cloud Messaging: the project's google-services.json, kept out of git like the signing key
+// (POST_FIREBASE_CONFIG, or android/google-services.json). Without it Post builds with Firebase off
+// and offers only "Connected" and "15 min" delivery.
+data class FirebaseConfig(val appId: String, val apiKey: String, val projectId: String, val senderId: String)
+val firebase: FirebaseConfig? = run {
+    val f = System.getenv("POST_FIREBASE_CONFIG")?.ifBlank { null }?.let { file(it) } ?: rootProject.file("google-services.json")
+    if (!f.exists()) return@run null
+    @Suppress("UNCHECKED_CAST")
+    val root = groovy.json.JsonSlurper().parse(f) as Map<String, Any?>
+    val info = root["project_info"] as Map<String, Any?>
+    val client = (root["client"] as List<Map<String, Any?>>).first { c ->
+        ((c["client_info"] as Map<String, Any?>)["android_client_info"] as Map<String, Any?>)["package_name"] == "com.post.email"
+    }
+    FirebaseConfig(
+        appId = (client["client_info"] as Map<String, Any?>)["mobilesdk_app_id"] as String,
+        apiKey = ((client["api_key"] as List<Map<String, Any?>>).first())["current_key"] as String,
+        projectId = info["project_id"] as String,
+        senderId = info["project_number"] as String,
+    )
+}
+
 android {
     // The data layer comes from Ltt.rs and keeps its package (and its R class); the app id is Mailflare's own.
     namespace = "rs.ltt.android"
@@ -24,9 +45,17 @@ android {
         applicationId = "com.post.email"
         minSdk = 26
         targetSdk = 37
-        versionCode = 11
-        versionName = "1.0.10"
+        versionCode = 12
+        versionName = "1.0.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "FIREBASE", (firebase != null).toString())
+        firebase?.let {
+            // The same resources the google-services plugin would make; Firebase starts itself from them.
+            resValue("string", "google_app_id", it.appId)
+            resValue("string", "google_api_key", it.apiKey)
+            resValue("string", "gcm_defaultSenderId", it.senderId)
+            resValue("string", "project_id", it.projectId)
+        }
         javaCompileOptions {
             annotationProcessorOptions {
                 arguments += mapOf("room.schemaLocation" to "$projectDir/schemas")
@@ -67,6 +96,7 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+        resValues = true
     }
 
     packaging {
@@ -125,6 +155,7 @@ dependencies {
     implementation(libs.appcompat)
     implementation(libs.exifinterface)
     implementation(libs.tink.webpush)
+    implementation(libs.firebase.messaging)
     implementation(libs.hsluv)
     implementation(libs.logback.android)
     implementation(libs.jmap.mua)

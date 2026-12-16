@@ -61,14 +61,14 @@
             </intent-filter>
         </receiver>
 
-        <receiver
-            android:name=".push.FirebasePushMessageReceiver"
-            android:exported="true"
-            android:permission="com.google.android.c2dm.permission.SEND">
+        <!-- Firebase Cloud Messaging: new-mail wake-ups from the Worker (Google's SDK does the rest). -->
+        <service
+            android:name="com.williamsfyi.post.push.PostMessagingService"
+            android:exported="false">
             <intent-filter>
-                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
             </intent-filter>
-        </receiver>
+        </service>
 
         <receiver
             android:name=".push.UnifiedPushMessageReceiver"

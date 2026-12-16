@@ -1,7 +1,6 @@
 package com.williamsfyi.post
 
 import android.app.Application
-import android.content.Intent
 import android.util.Log
 import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
@@ -17,7 +16,6 @@ import com.williamsfyi.post.push.GooglePush
 import com.williamsfyi.post.push.NotifySettings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -34,7 +32,6 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import rs.ltt.android.database.AppDatabase
-import rs.ltt.android.push.FirebasePushMessageReceiver
 import rs.ltt.android.push.PushManager
 import rs.ltt.android.push.WebPushMessageEncryption
 import rs.ltt.android.repository.MainRepository
@@ -50,6 +47,7 @@ class GooglePushTest {
     private val requests = mutableListOf<RecordedRequest>()
     private val deviceKey = "mfdk_test_device_key_0123456789"
     private var accountId = 0L
+    private var token = "fcm-token-1"
     private val work = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     @Before fun setUp() {
@@ -62,7 +60,6 @@ class GooglePushTest {
                     requests += request
                     if (request.getHeader("Authorization") != "Bearer $deviceKey") return MockResponse().setResponseCode(401)
                     return when (request.path) {
-                        "/__post-push/key" -> MockResponse().setBody("""{"publicKey":"BOr6d0e1Lv0kQ4TvYQ6g2oYxZK4f7GvC3G2p1k8m0q8x3o9VbH7m0d3Rkz1kQm8i7Yx6m0d3Rkz1kQm8i7Yx6m0d3Rk"}""")
                         "/__post-push" -> MockResponse().setBody("""{"ok":true}""")
                         else -> MockResponse().setResponseCode(404)
                     }
@@ -70,7 +67,7 @@ class GooglePushTest {
             }
             start()
         }
-        GooglePush.registrar = { _, _, device -> "https://fcm.googleapis.com/fcm/send/token-$device".toHttpUrl() }
+        GooglePush.tokenSource = { token }
         accountId = runBlocking(Dispatchers.IO) {
             AppDatabase.getInstance(app).accountDao().accounts.await().forEach { MainRepository(app).removeAccountAsync(it.id).await() }
             AppDatabase.getInstance(app).accountDao().insert(
@@ -112,12 +109,12 @@ class GooglePushTest {
         assertEquals(setOf("acct-1"), (message as StateChange).changed.keys)
     }
 
-    @Test fun registeringGivesTheWorkerTheEndpointAndKeysAndCountsAsPush() {
+    @Test fun registeringGivesTheWorkerTheTokenAndKeysAndCountsAsPush() {
         val account = account()
         assertTrue(runBlocking { GooglePush.ensure(app, account) })
         val post = requests.first { it.method == "POST" }
         val body = JSONObject(post.body.readUtf8())
-        assertTrue(body.getString("endpoint").startsWith("https://fcm.googleapis.com/fcm/send/"))
+        assertEquals("fcm-token-1", body.getString("fcmToken"))
         assertEquals(65, BaseEncoding.base64Url().omitPadding().decode(body.getJSONObject("keys").getString("p256dh")).size)
         assertEquals(16, BaseEncoding.base64Url().omitPadding().decode(body.getJSONObject("keys").getString("auth")).size)
         val dao = AppDatabase.getInstance(app).pushSubscriptionDao()
@@ -140,11 +137,12 @@ class GooglePushTest {
         val device = post.getString("deviceClientId")
         val keys = post.getJSONObject("keys")
         val b64 = BaseEncoding.base64Url().omitPadding()
-        // What the Worker sends, encrypted for the phone's keys, as Google Play services hands it over.
+        // What the Worker sends, encrypted for the phone's keys, as Firebase hands it over.
         val sealed = WebPushHybridEncrypt.Builder()
             .withAuthSecret(b64.decode(keys.getString("auth"))).withRecipientPublicKey(b64.decode(keys.getString("p256dh"))).build()
             .encrypt("""{"@type":"StateChange","changed":{"acct-1":{"Email":"1"}}}""".toByteArray(), null)
-        FirebasePushMessageReceiver().onReceive(app, Intent("com.google.android.c2dm.intent.RECEIVE").putExtra("rawData", sealed).putExtra("subtype", "wp:$device"))
+        assertFalse("someone else's message is ignored", GooglePush.deliver(app, mapOf("d" to java.util.UUID.randomUUID().toString(), "p" to b64.encode(sealed))))
+        assertTrue(GooglePush.deliver(app, mapOf("d" to device, "p" to b64.encode(sealed))))
         val wm = WorkManager.getInstance(app)
         val deadline = System.currentTimeMillis() + 10_000
         var infos: List<WorkInfo> = emptyList()
@@ -162,11 +160,24 @@ class GooglePushTest {
 
     @Test fun aFailedSetupSaysWhy() {
         val account = account()
-        GooglePush.registrar = { _, _, _ -> throw IllegalStateException("Firebase error SERVICE_NOT_AVAILABLE") }
+        GooglePush.tokenSource = { throw java.io.IOException("SERVICE_NOT_AVAILABLE") }
         assertFalse(runBlocking { GooglePush.ensure(app, account) })
-        assertEquals("Google Play services refused: Firebase error SERVICE_NOT_AVAILABLE", GooglePush.problems[accountId])
-        GooglePush.registrar = { _, _, device -> "https://fcm.googleapis.com/fcm/send/token-$device".toHttpUrl() }
+        assertEquals("Firebase refused: SERVICE_NOT_AVAILABLE", GooglePush.problems[accountId])
+        GooglePush.tokenSource = { token }
         assertTrue(runBlocking { GooglePush.ensure(app, account) })
         assertNull("a working setup clears the reason", GooglePush.problems[accountId])
+    }
+
+    @Test fun aNewFirebaseTokenRegistersAgain() {
+        val account = account()
+        assertTrue(runBlocking { GooglePush.ensure(app, account) })
+        val first = JSONObject(requests.first { it.method == "POST" }.body.readUtf8()).getString("deviceClientId")
+        token = "fcm-token-2"
+        assertTrue(runBlocking { GooglePush.ensure(app, account) })
+        val posts = requests.filter { it.method == "POST" }
+        assertEquals(2, posts.size)
+        assertEquals("fcm-token-2", JSONObject(posts.last().body.readUtf8()).getString("fcmToken"))
+        val delete = requests.last { it.method == "DELETE" }
+        assertEquals("the old registration is taken back", first, JSONObject(delete.body.readUtf8()).getString("deviceClientId"))
     }
 }

@@ -2,51 +2,74 @@ package com.williamsfyi.post.push
 
 import android.content.Context
 import androidx.annotation.VisibleForTesting
-import com.williamsfyi.post.data.AppPrefs
-import com.williamsfyi.post.data.await
+import com.google.common.io.BaseEncoding
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import com.williamsfyi.post.data.AppPrefs
+import rs.ltt.android.BuildConfig
 import rs.ltt.android.database.AppDatabase
 import rs.ltt.android.entity.AccountWithCredentials
 import rs.ltt.android.push.FirebasePushService
+import rs.ltt.android.push.PushManager
 import rs.ltt.android.push.WebPushMessageEncryption
 
 /**
- * Battery-friendly new-mail delivery through Google Play services (FCM), for Mailflare accounts
- * behind Post's Worker. Post registers with Google using the Worker's VAPID key and gives the
- * Worker the endpoint and the keys to encrypt for. When mail arrives (or is read, archived or
- * deleted elsewhere) the Worker sends an encrypted JMAP StateChange and nothing else; Post then
- * syncs and notifies as usual. Nothing about the email passes through Google.
+ * Battery-friendly new-mail delivery through Firebase Cloud Messaging, the way Gmail gets mail, for
+ * Mailflare accounts behind Post's Worker. Post gets an FCM token from Google's Firebase SDK and
+ * gives the Worker the token, a random id for this phone, and keys to encrypt for. When mail
+ * arrives (or is read, archived or deleted elsewhere) the Worker sends a Firebase data message
+ * holding only an encrypted JMAP StateChange; Post decrypts it, syncs from the mail server and
+ * notifies as usual. Nothing about the email passes through Google.
  *
- * The registration is kept like a confirmed JMAP push subscription, so the existing receiver
- * decrypts and routes it, and InstantMailService doesn't keep a connection open for the account.
+ * The registration is kept like a confirmed JMAP push subscription, so InstantMailService doesn't
+ * keep a connection open for the account.
  */
 object GooglePush {
     private const val PATH = "/__post-push"
     private val RENEW_AFTER: Duration = Duration.ofDays(7)
+    /** Stands in for the push address of a Firebase registration (the token is kept separately). */
+    private val FCM_URL = "https://fcm.googleapis.com/v1/post-relay".toHttpUrl()
 
     private val http = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
+    private val json = "application/json".toMediaType()
 
     /** Why Firebase couldn't be set up, per account, for Settings → Notifications. */
     val problems = androidx.compose.runtime.mutableStateMapOf<Long, String>()
-    private val json = "application/json".toMediaType()
 
-    /** Asks Google Play services for a Web Push endpoint signed for [vapidKey]. Replaced in tests. */
+    /** Whether this copy of Post was built with the Firebase project and Firebase started. */
+    fun configured(context: Context): Boolean =
+        BuildConfig.FIREBASE && runCatching { FirebaseApp.getApps(context).isNotEmpty() }.getOrDefault(false)
+
+    /** This phone's FCM token, from Google's Firebase SDK. Replaced in tests. */
     @VisibleForTesting
-    var registrar: suspend (Context, ByteArray, UUID) -> HttpUrl? = { context, vapidKey, device ->
-        FirebasePushService(context).register(vapidKey, device).await().url.orElse(null)
+    var tokenSource: suspend (Context) -> String? = { context ->
+        if (!configured(context)) null
+        else suspendCancellableCoroutine { cont ->
+            FirebaseMessaging.getInstance().token.addOnCompleteListener { task ->
+                if (task.isSuccessful) cont.resume(task.result)
+                else cont.resumeWithException(task.exception ?: IllegalStateException("no token"))
+            }
+        }
     }
+
+    private fun tokens(context: Context) = context.getSharedPreferences("post_fcm", Context.MODE_PRIVATE)
 
     /** The Worker for this account, or null when it isn't a Mailflare account signed in with a device key. */
     private suspend fun relay(context: Context, account: AccountWithCredentials): HttpUrl? {
@@ -58,44 +81,44 @@ object GooglePush {
         Request.Builder().url(url).header("Authorization", "Bearer " + account.credentials.password)
 
     /**
-     * Makes sure this phone gets Google push for [account], registering or renewing as needed.
-     * False when it can't (not a Mailflare account, no Google Play services, the Worker has no
-     * push, or the network failed): the caller falls back to keeping a connection open.
+     * Makes sure this phone gets Firebase push for [account], registering or renewing as needed
+     * (weekly, or when Firebase hands out a new token). False when it can't (not a Mailflare
+     * account, Firebase unavailable, the Worker refused, or the network failed): the caller falls
+     * back to keeping a connection open.
      */
     suspend fun ensure(context: Context, account: AccountWithCredentials): Boolean = withContext(Dispatchers.IO) {
         fun fail(why: String): Boolean { problems[account.id] = why; android.util.Log.w("GooglePush", "Account ${account.id}: $why"); return false }
         val origin = relay(context, account)
             ?: return@withContext fail("this account isn't signed in to Mailflare with a device key")
+        val token = try {
+            kotlinx.coroutines.withTimeout(30_000) { tokenSource(context) }
+        } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+            return@withContext fail("Google Play services didn't answer")
+        } catch (e: Exception) {
+            return@withContext fail("Firebase refused: ${(e.cause ?: e).message ?: e.javaClass.simpleName}")
+        } ?: return@withContext fail("this copy of Post was built without Firebase")
         val dao = AppDatabase.getInstance(context).pushSubscriptionDao()
         val credentials = account.credentials
         val renewAt = dao.getRelayRenewAt(credentials.id)
-        if (renewAt != null && renewAt.isAfter(Instant.now())) { problems.remove(account.id); return@withContext true }
+        val sameToken = tokens(context).getString("token_${account.id}", null) == token
+        if (sameToken && renewAt != null && renewAt.isAfter(Instant.now())) { problems.remove(account.id); return@withContext true }
         try {
-            val key = http.newCall(request(account, origin.resolve("$PATH/key")!!).get().build()).execute().use { r ->
-                if (!r.isSuccessful) return@withContext fail("the mail server's push setup answered ${r.code}")
-                JSONObject(r.body?.string().orEmpty()).optString("publicKey")
-            }
-            if (key.isBlank()) return@withContext fail("the mail server gave no push key")
-            val vapid = com.google.common.io.BaseEncoding.base64Url().decode(key.trimEnd('='))
-            val device = UUID.randomUUID()
-            val endpoint = try {
-                kotlinx.coroutines.withTimeout(30_000) { registrar(context, vapid, device) }
-            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
-                return@withContext fail("Google Play services didn't answer")
-            } catch (e: Exception) {
-                return@withContext fail("Google Play services refused: ${(e.cause ?: e).message ?: e.javaClass.simpleName}")
-            } ?: return@withContext fail("Google Play services gave no push address")
             val keys = WebPushMessageEncryption.generateKeyMaterial()
+            val device = UUID.randomUUID()
             val body = JSONObject()
-                .put("endpoint", endpoint.toString())
+                .put("fcmToken", token)
                 .put("deviceClientId", device.toString())
                 .put("keys", JSONObject().put("p256dh", keys.encodedPublicKey()).put("auth", keys.encodedAuthenticationSecret()))
-            val code = http.newCall(request(account, origin.resolve(PATH)!!).post(body.toString().toRequestBody(json)).build())
-                .execute().use { it.code }
-            if (code !in 200..299) return@withContext fail("the mail server didn't take the registration ($code)")
-            // The phone's previous registration (before a renewal) stops getting pushes.
+            val (code, answer) = http.newCall(request(account, origin.resolve(PATH)!!).post(body.toString().toRequestBody(json)).build())
+                .execute().use { it.code to it.body?.string().orEmpty() }
+            if (code !in 200..299) {
+                val why = runCatching { JSONObject(answer).optString("error") }.getOrNull()?.ifBlank { null }
+                return@withContext fail("the mail server didn't take the registration ($code${why?.let { ": $it" } ?: ""})")
+            }
+            // The phone's previous registration (before a renewal or a new token) stops getting pushes.
             dao.getRelayDevice(credentials.id)?.let { old -> unregisterAtRelay(account, origin, old) }
-            dao.putRelayRegistration(credentials, device, FirebasePushService.PACKAGE_NAME_GMS, endpoint, keys, Instant.now().plus(RENEW_AFTER))
+            dao.putRelayRegistration(credentials, device, FirebasePushService.PACKAGE_NAME_GMS, FCM_URL, keys, Instant.now().plus(RENEW_AFTER))
+            tokens(context).edit().putString("token_${account.id}", token).apply()
             problems.remove(account.id)
             true
         } catch (e: java.io.IOException) {
@@ -105,9 +128,10 @@ object GooglePush {
         }
     }
 
-    /** Stops Google push for [account] on this phone (another delivery was chosen, or notifications are off). */
+    /** Stops Firebase push for [account] on this phone (another delivery was chosen, or notifications are off). */
     suspend fun remove(context: Context, account: AccountWithCredentials) = withContext(Dispatchers.IO) {
         val dao = AppDatabase.getInstance(context).pushSubscriptionDao()
+        tokens(context).edit().remove("token_${account.id}").apply()
         val device = dao.getRelayDevice(account.credentials.id) ?: return@withContext
         relay(context, account)?.let { origin -> unregisterAtRelay(account, origin, device) }
         dao.deleteRelayRegistrations(account.credentials.id)
@@ -116,5 +140,21 @@ object GooglePush {
     private fun unregisterAtRelay(account: AccountWithCredentials, origin: HttpUrl, device: UUID) {
         val body = JSONObject().put("deviceClientId", device.toString()).toString().toRequestBody(json)
         runCatching { http.newCall(request(account, origin.resolve(PATH)!!).delete(body).build()).execute().close() }
+    }
+
+    /**
+     * A Firebase data message from the Worker: `d` is this phone's id for the account, `p` the
+     * encrypted StateChange (base64url). Decrypts it and starts the sync, like a JMAP push.
+     * Runs on Firebase's background thread. False when the message isn't one of ours.
+     */
+    fun deliver(context: Context, data: Map<String, String>): Boolean {
+        val device = data["d"]?.let { runCatching { UUID.fromString(it) }.getOrNull() } ?: return false
+        val sealed = data["p"]?.let { runCatching { BaseEncoding.base64Url().decode(it.trimEnd('=')) }.getOrNull() } ?: return false
+        val dao = AppDatabase.getInstance(context).pushSubscriptionDao()
+        val subscription = dao.getPushSubscription(device, FirebasePushService.PACKAGE_NAME_GMS).get() ?: return false
+        val keys = dao.getOptionalKeyMaterial(subscription.id).get().orElse(null) ?: return false
+        val message = runCatching { PushManager.deserialize(WebPushMessageEncryption.decrypt(sealed, keys)) }.getOrNull() ?: return false
+        PushManager(context).onMessageReceived(subscription, message)
+        return true
     }
 }

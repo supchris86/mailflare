@@ -61,6 +61,7 @@ jmap-mock-server = { group = "rs.ltt.jmap", name = "jmap-mock-server", version.r
 autocrypt-jmap = { group = "rs.ltt.autocrypt", name = "autocrypt-jmap", version.ref = "autocrypt" }
 guava = { group = "com.google.guava", name = "guava", version.ref = "guava" }
 desugar = { group = "com.android.tools", name = "desugar_jdk_libs", version.ref = "desugar" }
+firebase-messaging = { group = "com.google.firebase", name = "firebase-messaging", version = "26.0.3" }
 tink-webpush = { group = "com.google.crypto.tink", name = "apps-webpush", version = "1.12.1" }
 hsluv = { group = "org.hsluv", name = "hsluv", version = "0.2" }
 logback-android = { group = "com.github.tony19", name = "logback-android", version = "3.0.0" }
