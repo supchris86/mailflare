@@ -36,7 +36,9 @@ jobs:
       - name: Write the Firebase config
         env:
           FIREBASE_JSON: ${{ secrets.POST_FIREBASE_CONFIG_JSON }}
-        run: if [ -n "$FIREBASE_JSON" ]; then printf '%s' "$FIREBASE_JSON" > google-services.json; else echo "::warning::POST_FIREBASE_CONFIG_JSON isn't set: these builds have Firebase push off"; fi
+        run: |
+          if [ -n "$FIREBASE_JSON" ]; then printf '%s' "$FIREBASE_JSON" > google-services.json
+          else echo "::warning::POST_FIREBASE_CONFIG_JSON is not set, so these builds have Firebase push off"; fi
       - name: Tests (sign-in, server fix, end-to-end with a mock JMAP server, calendar sync) and screenshots
         run: ./gradlew :app:testDebugUnitTest :calendar:testDebugUnitTest
       - name: Write the upload key
