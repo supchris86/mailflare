@@ -216,7 +216,7 @@ fun SetupScreen() {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(cfg.webLabel)
                 }
                 val on = remember(tick) { DavAccounts.isEnabled(account) }
-                val active = remember(tick) { ContentResolver.isSyncActive(account, cfg.authority) || ContentResolver.isSyncPending(account, cfg.authority) }
+                val active = remember(tick) { runCatching { ContentResolver.isSyncActive(account, cfg.authority) || ContentResolver.isSyncPending(account, cfg.authority) }.getOrDefault(false) }
                 val status = remember(tick) { SyncStatus.read(context, account) }
                 val line = when {
                     !on -> "Off"
