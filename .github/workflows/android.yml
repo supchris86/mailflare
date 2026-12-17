@@ -1,4 +1,4 @@
-# Post (the Android app): run the tests and build the Play Store bundle on every change under android/.
+# Post (the Android app): run the tests and build the Play Store bundle (plus release and debug APKs) on every change under android/.
 # With the four ANDROID_* secrets set, the bundle is signed with your upload key, ready for Play.
 name: Android app (Post)
 
@@ -44,7 +44,7 @@ jobs:
           POST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           POST_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           POST_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-        run: ./gradlew :app:bundleRelease :app:assembleRelease
+        run: ./gradlew :app:bundleRelease :app:assembleRelease :app:assembleDebug
       - name: Remove the key
         if: always()
         run: rm -f upload.jks
@@ -54,4 +54,5 @@ jobs:
           path: |
             android/app/build/outputs/bundle/release/*.aab
             android/app/build/outputs/apk/release/*.apk
+            android/app/build/outputs/apk/debug/*.apk
             android/app/build/store-screenshots/*.png
