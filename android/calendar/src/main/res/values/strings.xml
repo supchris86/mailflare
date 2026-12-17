@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Post Calendar</string>
+    <!-- The name under the launcher icon; the app is still Post Calendar everywhere else. -->
+    <string name="launcher_label" translatable="false">Calendar</string>
 </resources>

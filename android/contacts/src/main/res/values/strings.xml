@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">Post Contacts</string>
+    <!-- The name under the launcher icon; the app is still Post Contacts everywhere else. -->
+    <string name="launcher_label" translatable="false">Contacts</string>
 </resources>

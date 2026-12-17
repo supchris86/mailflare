@@ -30,6 +30,7 @@
         <activity
             android:name="com.williamsfyi.davsync.SetupActivity"
             android:exported="true"
+            android:label="@string/launcher_label"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
