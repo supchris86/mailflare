@@ -37,14 +37,14 @@
 - **`APP_URL`:** without `APP_URL` set, Mailflare behind a reverse proxy announces its JMAP addresses as `https://0.0.0.0:3000/…`. Post corrects this for itself (requests stay on the server you signed in to, and credentials never go anywhere else; see `SameServerAuthentication`), but other JMAP clients can't. Setting `APP_URL=https://mail.williamsfyi.com` in Mailflare's environment fixes it for all of them.
 - Mailflare allows one folder per message, so **Move to** replaces the folder in a single change.
 
-## Post Calendar (`calendar/`)
+## Post Calendar (`calendar/`) and Post Contacts (`contacts/`)
 
-A second app in this Gradle project (`:calendar`, `com.post.calendar`) that keeps Mailflare's calendar and contacts on the phone, so Post itself stays an email client. It adds an Android account named by the email address (Settings → Accounts → Post Calendar) with a calendar and a contacts sync adapter over CalDAV/CardDAV, signing in with a Mailflare app password ("Calendar and contacts" on). Calendar apps, the Contacts app and the **Pebble app** (Settings → Calendar → Calendars) list what it syncs under that address, with each calendar's colour.
+Two more apps in this Gradle project keep Mailflare's calendar and contacts on the phone, so Post itself stays an email client: **Post Calendar** (`:calendar`, `com.post.calendar`) and **Post Contacts** (`:contacts`, `com.post.contacts`), sharing `:davsync` (the CalDAV/CardDAV client, the iCalendar/vCard line format, the Android account and sync adapter, the Worker's wake-ups and the setup screen). Each adds an Android account named by the email address (Settings → Accounts → Post Calendar / Post Contacts) with one sync adapter, signing in with a Mailflare app password ("Calendar and contacts" on; one password can serve both). Calendar apps and the **Pebble app** (Settings → Calendar → Calendars) list the calendar under that address, with each calendar's colour; the Contacts app shows the contacts.
 
 - **Both ways:** changes made on the phone go up at once, with ETags so an edit made elsewhere in the meantime wins; the server's come down by sync-token (a full listing when the token is forgotten). Edits are made to the server's own copy of each event and card (`dav/RawStore`), so what Post Calendar doesn't show (attachments, video-call links, other alarms, a contact's photo) is kept.
-- **Instant:** a Firebase wake-up from the Worker when the calendar or contacts change in Mailflare; Android also syncs every 30 minutes.
-- **Viewing and editing:** Open Calendar and Contacts open Mailflare's web apps.
-- Needs Mailflare 0.5.8 or later with **Admin → General → Calendar and contacts sync** on. It finds the calendar from the server address (`/.well-known/caldav` → `/dav/`), so it works with other CalDAV/CardDAV servers too (without the instant wake-ups).
+- **Instant:** a Firebase wake-up from the Worker when the calendar or contacts change in Mailflare; Android also syncs every 30 minutes. Each app needs its own Android app (`com.post.calendar`, `com.post.contacts`) in Post's Firebase project.
+- **Viewing and editing:** Open Calendar and Open Contacts open Mailflare's web apps.
+- Needs Mailflare 0.5.8 or later with **Admin → General → Calendar and contacts sync** on. It finds the calendar from the server address (`/.well-known/caldav` → `/dav/`), so they work with other CalDAV/CardDAV servers too (without the instant wake-ups).
 
 ## Building
 

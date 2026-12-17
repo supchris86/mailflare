@@ -1,19 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Post Calendar: Mailflare's calendar and contacts on the phone, two ways, under an Android account named by the
-     email address, so calendar apps, the Contacts app and the Pebble app show them. Viewing and editing happen in
-     Mailflare's Calendar (the web app), which the launcher icon opens once sync is set up. -->
+<!-- Post Calendar: Mailflare's calendar on the phone, two ways, under an Android account named by the email address,
+     so calendar apps and the Pebble app show it. Viewing and editing happen in Mailflare's Calendar (the web app),
+     which its screen opens. The shared sync (account, adapter, screen) is the davsync module. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
-    <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
     <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
     <uses-permission android:name="android.permission.READ_SYNC_STATS" />
-    <!-- Firebase wake-ups from the Worker when the calendar or contacts change in Mailflare. -->
+    <!-- Firebase wake-ups from the Worker when the calendar changes in Mailflare. -->
     <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
 
     <queries>
@@ -21,15 +19,16 @@
     </queries>
 
     <application
+        android:name="com.williamsfyi.calendar.CalendarApp"
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.PostCalendar">
+        android:theme="@style/Theme.PostSync">
 
         <activity
-            android:name="com.williamsfyi.calendar.MainActivity"
+            android:name="com.williamsfyi.davsync.SetupActivity"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
@@ -37,15 +36,10 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Settings → Accounts → Add account → Post Calendar. -->
-            <intent-filter>
-                <action android:name="com.williamsfyi.calendar.SETUP" />
-                <category android:name="android.intent.category.DEFAULT" />
-            </intent-filter>
         </activity>
 
         <service
-            android:name="com.williamsfyi.calendar.dav.DavAuthenticatorService"
+            android:name="com.williamsfyi.davsync.DavAuthenticatorService"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.accounts.AccountAuthenticator" />
@@ -55,7 +49,7 @@
                 android:resource="@xml/dav_authenticator" />
         </service>
         <service
-            android:name="com.williamsfyi.calendar.dav.CalendarSyncService"
+            android:name="com.williamsfyi.davsync.DavSyncService"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.content.SyncAdapter" />
@@ -64,19 +58,9 @@
                 android:name="android.content.SyncAdapter"
                 android:resource="@xml/dav_sync_calendar" />
         </service>
-        <service
-            android:name="com.williamsfyi.calendar.dav.ContactsSyncService"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.content.SyncAdapter" />
-            </intent-filter>
-            <meta-data
-                android:name="android.content.SyncAdapter"
-                android:resource="@xml/dav_sync_contacts" />
-        </service>
 
         <service
-            android:name="com.williamsfyi.calendar.push.CalendarMessagingService"
+            android:name="com.williamsfyi.davsync.DavMessagingService"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.google.firebase.MESSAGING_EVENT" />

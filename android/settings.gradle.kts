@@ -14,4 +14,6 @@ dependencyResolutionManagement {
 }
 rootProject.name = "Post"
 include(":app")
+include(":davsync")
 include(":calendar")
+include(":contacts")

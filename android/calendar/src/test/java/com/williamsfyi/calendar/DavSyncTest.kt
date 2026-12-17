@@ -1,13 +1,10 @@
 package com.williamsfyi.calendar
 
-import com.williamsfyi.calendar.dav.ContactMapping
-import com.williamsfyi.calendar.dav.ContentLines
-import com.williamsfyi.calendar.dav.DavAuthException
-import com.williamsfyi.calendar.dav.DavClient
-import com.williamsfyi.calendar.dav.DavSyncTokenException
-import com.williamsfyi.calendar.dav.EventMapping
-import com.williamsfyi.calendar.dav.ICalTimes
-import com.williamsfyi.calendar.push.CalendarPush
+import com.williamsfyi.davsync.ContentLines
+import com.williamsfyi.davsync.DavAuthException
+import com.williamsfyi.davsync.DavClient
+import com.williamsfyi.davsync.DavPush
+import com.williamsfyi.davsync.DavSyncTokenException
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -151,58 +148,14 @@ class DavSyncTest {
 
     @Test fun newEventsGetGuestsAndAnOrganizer() {
         val e = EventMapping.read(meeting, chicago).single().copy(uid = "new-1", attendees = listOf(
-            com.williamsfyi.calendar.dav.EventAttendee("sarah@example.com", "Sarah", EventMapping.ATTENDEE_INVITED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ATTENDEE),
-            com.williamsfyi.calendar.dav.EventAttendee("chris@example.com", "Chris", EventMapping.ATTENDEE_ACCEPTED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ORGANIZER),
+            EventAttendee("sarah@example.com", "Sarah", EventMapping.ATTENDEE_INVITED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ATTENDEE),
+            EventAttendee("chris@example.com", "Chris", EventMapping.ATTENDEE_ACCEPTED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ORGANIZER),
         ))
         val out = EventMapping.write(e, emptyList(), null, "chris@example.com").replace("\r\n ", "") // unfolded
         assertTrue(out.contains("ORGANIZER:mailto:chris@example.com"))
         assertTrue(out.contains("ATTENDEE;CN=Sarah;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION:mailto:sarah@example.com"))
         assertFalse(out.contains("mailto:chris@example.com\r\n") && out.contains("ATTENDEE;CN=Chris"))
         assertTrue(out.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0"))
-    }
-
-    // ---------------------------------------------------------------------------------------------
-    // vCard
-    // ---------------------------------------------------------------------------------------------
-
-    private val card = """
-        BEGIN:VCARD
-        VERSION:3.0
-        UID:c-1
-        FN:Sarah Williams
-        N:Williams;Sarah;;;
-        EMAIL;TYPE=INTERNET;TYPE=HOME:sarah@example.com
-        item1.TEL:+1 555 0100
-        item1.X-ABLabel:Grandma's
-        TEL;TYPE=CELL:+1 555 0101
-        ADR;TYPE=HOME:;;1 Main St;Kansas City;MO;64105;USA
-        BDAY:1988-04-05
-        PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQ
-        X-SOCIALPROFILE:twitter:sarah
-        END:VCARD
-    """.trimIndent()
-
-    @Test fun readsAndWritesContacts() {
-        val c = ContactMapping.read(card)!!
-        assertEquals("Sarah Williams", c.displayName)
-        assertEquals("Sarah", c.given)
-        assertEquals("Williams", c.family)
-        assertEquals(ContactMapping.EMAIL_HOME, c.emails.single().type)
-        assertEquals("Grandma's", c.phones[0].label)
-        assertEquals(ContactMapping.PHONE_CUSTOM, c.phones[0].type)
-        assertEquals(ContactMapping.PHONE_MOBILE, c.phones[1].type)
-        assertEquals("Kansas City", c.addresses.single().value.city)
-        assertEquals("1988-04-05", c.birthday)
-        assertNotNull(c.photo)
-
-        val out = ContactMapping.write(c.copy(nickname = "Sare", phones = c.phones.drop(1)), card)
-        assertTrue(out.contains("NICKNAME:Sare"))
-        assertTrue("other properties stay", out.contains("X-SOCIALPROFILE:twitter:sarah"))
-        assertTrue("the server's photo stays", out.contains("PHOTO;ENCODING=b;TYPE=JPEG:/9j/4AAQ"))
-        assertFalse("a removed number goes, with its label", out.contains("Grandma"))
-        assertTrue(out.contains("TEL;TYPE=CELL:+1 555 0101"))
-        assertTrue(out.startsWith("BEGIN:VCARD\r\nVERSION:3.0"))
-        assertEquals("--04-05", ContactMapping.birthday("--0405"))
     }
 
     @Test fun contentLinesKeepParametersAndFolding() {
@@ -245,7 +198,7 @@ class DavSyncTest {
                         else ms("""
                         <d:response><d:href>/dav/calendars/u1/default/abc-123.ics</d:href><d:propstat><d:prop><d:getetag>"e2"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
                         <d:response><d:href>/dav/calendars/u1/default/gone.ics</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>""", syncToken = "https://mail.example.com/dav/sync/cal-u1/1/6")
-                    request.method == "REPORT" && body.contains("calendar-multiget") -> ms("""<d:response><d:href>/dav/calendars/u1/default/abc-123.ics</d:href><d:propstat><d:prop><d:getetag>"e2"</d:getetag><c:calendar-data>${com.williamsfyi.calendar.dav.XmlTree.escape(meeting)}</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""")
+                    request.method == "REPORT" && body.contains("calendar-multiget") -> ms("""<d:response><d:href>/dav/calendars/u1/default/abc-123.ics</d:href><d:propstat><d:prop><d:getetag>"e2"</d:getetag><c:calendar-data>${com.williamsfyi.davsync.XmlTree.escape(meeting)}</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""")
                     request.method == "PUT" && request.getHeader("If-None-Match") == "*" -> MockResponse().setResponseCode(201).setHeader("ETag", "\"new\"")
                     request.method == "PUT" && request.getHeader("If-Match") == "\"old\"" -> MockResponse().setResponseCode(412)
                     request.method == "DELETE" -> MockResponse().setResponseCode(204)
@@ -312,7 +265,7 @@ class DavSyncTest {
     }
 
     @Test fun theWorkersCalendarWakeUp() {
-        assertEquals(true to false, CalendarPush.davChange("""{"@type":"PostDavChange","calendar":true,"contacts":false}""".toByteArray()))
-        assertNull(CalendarPush.davChange("""{"@type":"StateChange","changed":{}}""".toByteArray()))
+        assertEquals(true to false, DavPush.davChange("""{"@type":"PostDavChange","calendar":true,"contacts":false}""".toByteArray()))
+        assertNull(DavPush.davChange("""{"@type":"StateChange","changed":{}}""".toByteArray()))
     }
 }

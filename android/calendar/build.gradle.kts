@@ -5,8 +5,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-// Post Calendar: Mailflare's calendar and contacts on the phone (and the Pebble app), kept apart from Post so Post
-// stays an email client. Signing and Firebase come from the same places as Post's (see app/build.gradle.kts).
+// Post Calendar: Mailflare's calendar on the phone (and the Pebble app), kept apart from Post so Post stays an email
+// client. Post Contacts (:contacts) does the same for contacts; both use :davsync. Signing and Firebase come from the same places as Post's (see app/build.gradle.kts).
 val signing = Properties().apply {
     val f = rootProject.file("keystore.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -14,7 +14,7 @@ val signing = Properties().apply {
 fun signingValue(key: String, env: String): String? = signing.getProperty(key) ?: System.getenv(env)?.ifBlank { null }
 
 // Firebase: the same project as Post (post-44351) with an Android app for com.post.calendar added to it. Without
-// that app in google-services.json, Post Calendar builds with Firebase off and syncs on Android's schedule only.
+// that app in google-services.json, Post Calendar builds with Firebase off and syncs every 30 minutes only.
 data class FirebaseConfig(val appId: String, val apiKey: String, val projectId: String, val senderId: String)
 val firebase: FirebaseConfig? = run {
     val f = System.getenv("POST_FIREBASE_CONFIG")?.ifBlank { null }?.let { file(it) } ?: rootProject.file("google-services.json")
@@ -104,16 +104,7 @@ android {
 
 dependencies {
     coreLibraryDesugaring(libs.desugar)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.ui)
-    implementation(libs.compose.material3)
-    implementation(libs.compose.icons)
-    implementation(libs.activity.compose)
-    implementation(libs.lifecycle.runtime.compose)
-    implementation(libs.core.ktx)
-    implementation(libs.okhttp)
-    implementation(libs.firebase.messaging)
-    implementation(libs.tink.webpush)
+    implementation(project(":davsync"))
 
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)

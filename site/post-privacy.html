@@ -109,14 +109,14 @@
 </ul>
 <p>If you use a UnifiedPush app instead of Google Play services, wake-ups from servers that support JMAP push travel through that app, encrypted the same way.</p>
 
-<h2>Post Calendar</h2>
-<p>This policy also covers Post Calendar (package <code>com.post.calendar</code>), the companion app that keeps your mail server's calendar and contacts on your phone. It handles only:</p>
+<h2>Post Calendar and Post Contacts</h2>
+<p>This policy also covers Post Calendar (package <code>com.post.calendar</code>) and Post Contacts (package <code>com.post.contacts</code>), the companion apps that keep your mail server's calendar and contacts on your phone. Each handles only:</p>
 <table>
   <tr><th>Data</th><th>Why</th><th>Where it goes</th></tr>
   <tr><td>Your email address, server address and app password</td><td>To connect to your server's calendar and contacts</td><td>Sent only to your mail server. Kept by Android's account manager on your phone.</td></tr>
-  <tr><td>Calendar events and contacts from your server</td><td>To show them in your phone's calendar and contacts apps (and apps you allow to read them, such as a watch app), and to save changes you make there</td><td>Downloaded from and sent to your mail server. A copy is stored in your phone's calendar and contacts. Disconnecting removes it from the phone; it stays on your server.</td></tr>
+  <tr><td>Calendar events (Post Calendar) or contacts (Post Contacts) from your server</td><td>To show them in your phone's calendar and contacts apps (and apps you allow to read them, such as a watch app), and to save changes you make there</td><td>Downloaded from and sent to your mail server. A copy is stored in your phone's calendar and contacts. Disconnecting removes it from the phone; it stays on your server.</td></tr>
 </table>
-<p>Post Calendar reads the phone's calendar and contacts only to sync the ones it added from your server; it never reads or uploads calendars or contacts that belong to other accounts on your phone. When the calendar or contacts change on a williamsfyi.com server, the service that runs it sends your phone a wake-up through Google's push service (Firebase Cloud Messaging), encrypted for your phone and saying only which of the two changed. It has no ads, analytics or tracking, and we receive none of its data.</p>
+<p>Each app reads the phone's calendar or contacts only to sync the ones it added from your server; neither reads or uploads calendars or contacts that belong to other accounts on your phone. When the calendar or contacts change on a williamsfyi.com server, the service that runs it sends your phone a wake-up through Google's push service (Firebase Cloud Messaging), encrypted for your phone and saying only which of the two changed. They have no ads, analytics or tracking, and we receive none of their data.</p>
 
 <h2>Images in email</h2>
 <p>Pictures stored on the web are blocked until you choose to show them, because loading them can tell a sender when you opened their email and roughly where you are. You can allow images for senders you trust.</p>

@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared by Post Calendar and Post Contacts. Each app declares the activity, account and services in its own manifest. -->
+<manifest />
