@@ -142,6 +142,7 @@ class DavSyncTest {
         assertEquals("Europe/Berlin", ICalTimes.zone("/mozilla.org/20050126_1/Europe/Berlin")?.id)
         assertEquals(-900L, ICalTimes.duration("-PT15M")?.seconds)
         assertEquals(8 * 86400L + 3600, ICalTimes.duration("P1W1DT1H")?.seconds)
+        assertEquals("Android's own form", 3600L, ICalTimes.duration("P3600S")?.seconds)
         assertEquals("-PT15M", ICalTimes.formatDuration(java.time.Duration.ofMinutes(-15)))
         val utc = ICalTimes.parse("20261218T150000Z", null, null)!!
         assertEquals(Instant.parse("2026-12-18T15:00:00Z").toEpochMilli(), utc.millis)

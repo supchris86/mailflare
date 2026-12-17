@@ -54,6 +54,9 @@ class ContactsSync(
         .build()
 
     private val rawUri get() = RawContacts.CONTENT_URI.asSyncAdapter()
+    /** Only this account's contacts (never another account's, such as Google's). */
+    private val mine = "${RawContacts.ACCOUNT_NAME}=? AND ${RawContacts.ACCOUNT_TYPE}=?"
+    private fun mineArgs(vararg more: String) = arrayOf(account.name, account.type, *more)
     private val dataUri get() = Data.CONTENT_URI.asSyncAdapter()
 
     fun sync() {
@@ -126,7 +129,7 @@ class ContactsSync(
     private fun localEtags(book: DavCollection): Map<String, String?> {
         val out = mutableMapOf<String, String?>()
         val prefix = book.url.toString()
-        provider.query(rawUri, arrayOf(RawContacts.SOURCE_ID, RawContacts.SYNC1), "${RawContacts.SOURCE_ID} LIKE ? AND ${RawContacts.DELETED}=0", arrayOf("$prefix%"), null)?.use { c ->
+        provider.query(rawUri, arrayOf(RawContacts.SOURCE_ID, RawContacts.SYNC1), "$mine AND ${RawContacts.SOURCE_ID} LIKE ? AND ${RawContacts.DELETED}=0", mineArgs("$prefix%"), null)?.use { c ->
             while (c.moveToNext()) {
                 val url = c.getString(0)?.toHttpUrlOrNull() ?: continue
                 dav.memberName(book.url, url)?.let { out[it] = c.getString(1) }
@@ -136,12 +139,12 @@ class ContactsSync(
     }
 
     private fun rawId(sourceId: String): Long? =
-        provider.query(rawUri, arrayOf(RawContacts._ID), "${RawContacts.SOURCE_ID}=?", arrayOf(sourceId), null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
+        provider.query(rawUri, arrayOf(RawContacts._ID), "$mine AND ${RawContacts.SOURCE_ID}=?", mineArgs(sourceId), null)?.use { c -> if (c.moveToFirst()) c.getLong(0) else null }
 
     private fun remove(book: DavCollection, names: Collection<String>) {
         for (name in names) {
             val src = sourceId(book, name)
-            provider.delete(rawUri, "${RawContacts.SOURCE_ID}=?", arrayOf(src))
+            provider.delete(rawUri, "$mine AND ${RawContacts.SOURCE_ID}=?", mineArgs(src))
             store.delete(src)
             stats.deleted++
         }
@@ -219,7 +222,7 @@ class ContactsSync(
 
     private fun uploadDeletions(book: DavCollection) {
         val prefix = book.url.toString()
-        provider.query(rawUri, arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC1), "${RawContacts.DELETED}=1", null, null)?.use { c ->
+        provider.query(rawUri, arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC1), "$mine AND ${RawContacts.DELETED}=1", mineArgs(), null)?.use { c ->
             while (c.moveToNext()) {
                 val id = c.getLong(0)
                 val src = c.getString(1)
@@ -239,7 +242,7 @@ class ContactsSync(
         val prefix = book.url.toString()
         val conflicts = mutableSetOf<String>()
         val rows = mutableListOf<Triple<Long, String?, String?>>()
-        provider.query(rawUri, arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC1), "${RawContacts.DIRTY}=1 AND ${RawContacts.DELETED}=0", null, null)?.use { c ->
+        provider.query(rawUri, arrayOf(RawContacts._ID, RawContacts.SOURCE_ID, RawContacts.SYNC1), "$mine AND ${RawContacts.DIRTY}=1 AND ${RawContacts.DELETED}=0", mineArgs(), null)?.use { c ->
             while (c.moveToNext()) rows += Triple(c.getLong(0), c.getString(1), c.getString(2))
         }
         for ((id, src, etag) in rows) {

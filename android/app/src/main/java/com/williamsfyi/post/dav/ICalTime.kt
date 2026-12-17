@@ -100,7 +100,8 @@ object ICalTimes {
     // Durations (RFC 5545 section 3.3.6)
     // ---------------------------------------------------------------------------------------------
 
-    private val DURATION = Regex("""^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$""", RegexOption.IGNORE_CASE)
+    // The T is optional: Android's calendar writes "P3600S".
+    private val DURATION = Regex("""^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$""", RegexOption.IGNORE_CASE)
 
     fun duration(value: String?): Duration? {
         val m = DURATION.matchEntire(value?.trim() ?: return null) ?: return null

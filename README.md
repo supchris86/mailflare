@@ -349,6 +349,8 @@ Notifications work like Sterna Mail's: an always-open JMAP EventSource to Mailfl
 
 One server-side improvement helps it and every other JMAP client: set `APP_URL=https://mail.williamsfyi.com` in Mailflare's environment, so its JMAP session stops announcing `https://0.0.0.0:3000/…` (Post works around this itself).
 
+**Calendar and contacts (Post 1.0.13):** Settings → Calendar and contacts syncs Mailflare's calendar and contacts to the phone both ways over CalDAV/CardDAV, under an Android account named by the mail address. Calendar apps, the Contacts app and the Pebble app (Settings → Calendar → Calendars) then list them under that address. It needs Mailflare's **Admin → General → Calendar and contacts sync** switched on, `TRUST_PROXY` set on the VPS (Caddy is the proxy), and an app password from **Settings → App passwords** with "Calendar and contacts" ticked. The Worker passes `/dav/*` and `/.well-known/caldav|carddav` through on mail.williamsfyi.com (OPTIONS included), and when a change is made on calendar.williamsfyi.com, contacts.williamsfyi.com or Mailflare's calendar/contacts API, it sends that person's Post phones an encrypted Firebase wake-up (`{"@type":"PostDavChange"}`, at most every 5 s per kind) so they sync at once.
+
 ## Clock
 
 `clock.williamsfyi.com` is iOS 10's Clock app in Mailflare's look, with the same header and Assistant as the inbox. It's in
