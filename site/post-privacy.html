@@ -96,10 +96,9 @@
   <tr><td>Email messages, attachments, folders and labels</td><td>To show, search, send and organize your mail</td><td>Downloaded from and sent to your mail server. A copy is stored on your phone.</td></tr>
   <tr><td>Names and email addresses of people you write to</td><td>To fill in addresses as you type</td><td>Read from your mail on your server. A copy is stored on your phone.</td></tr>
   <tr><td>Files you attach</td><td>To send them with an email</td><td>Read only when you pick them, then sent to your mail server.</td></tr>
-  <tr><td>Calendar events and contacts (only if you connect them in Settings → Calendar and contacts)</td><td>To show your server's calendar and contacts in your phone's calendar and contacts apps (and apps you allow to read them, such as a watch app), and to save changes you make there</td><td>Downloaded from and sent to your mail server, using an app password that is sent only to that server and kept by Android's account manager on your phone. A copy is stored in your phone's calendar and contacts. Disconnecting removes it from the phone.</td></tr>
   <tr><td>App settings (theme, notifications, signatures, swipe actions)</td><td>To remember your choices</td><td>Stored on your phone. Signatures and vacation replies you set are saved on your mail server.</td></tr>
 </table>
-<p class="muted">Post does not collect your location, photos, device identifiers, advertising ID or usage statistics. It reads the phone's calendar and contacts only to sync the ones it added from your server, and never reads or uploads calendars or contacts that belong to other accounts on your phone.</p>
+<p class="muted">Post does not collect your location, phone contacts, photos, device identifiers, advertising ID or usage statistics.</p>
 
 <h2>Notifications</h2>
 <p>You choose, per account in Settings → Notifications, how Post hears about new mail:</p>
@@ -108,8 +107,16 @@
   <li><strong>Always connected</strong>: Post keeps a connection open from your phone straight to your own mail server, with no Google or other third party involved. Android shows a quiet ongoing notification while it is on.</li>
   <li><strong>Every 15 minutes</strong>: Post checks your server on a schedule, with nothing kept open.</li>
 </ul>
-<p>If you sync your calendar and contacts on a williamsfyi.com account, a change to them in Mailflare also sends your phone such a wake-up, saying only which of the two changed, so they sync at once.</p>
 <p>If you use a UnifiedPush app instead of Google Play services, wake-ups from servers that support JMAP push travel through that app, encrypted the same way.</p>
+
+<h2>Post Calendar</h2>
+<p>This policy also covers Post Calendar (package <code>com.post.calendar</code>), the companion app that keeps your mail server's calendar and contacts on your phone. It handles only:</p>
+<table>
+  <tr><th>Data</th><th>Why</th><th>Where it goes</th></tr>
+  <tr><td>Your email address, server address and app password</td><td>To connect to your server's calendar and contacts</td><td>Sent only to your mail server. Kept by Android's account manager on your phone.</td></tr>
+  <tr><td>Calendar events and contacts from your server</td><td>To show them in your phone's calendar and contacts apps (and apps you allow to read them, such as a watch app), and to save changes you make there</td><td>Downloaded from and sent to your mail server. A copy is stored in your phone's calendar and contacts. Disconnecting removes it from the phone; it stays on your server.</td></tr>
+</table>
+<p>Post Calendar reads the phone's calendar and contacts only to sync the ones it added from your server; it never reads or uploads calendars or contacts that belong to other accounts on your phone. When the calendar or contacts change on a williamsfyi.com server, the service that runs it sends your phone a wake-up through Google's push service (Firebase Cloud Messaging), encrypted for your phone and saying only which of the two changed. It has no ads, analytics or tracking, and we receive none of its data.</p>
 
 <h2>Images in email</h2>
 <p>Pictures stored on the web are blocked until you choose to show them, because loading them can tell a sender when you opened their email and roughly where you are. You can allow images for senders you trust.</p>

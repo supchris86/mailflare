@@ -37,6 +37,15 @@
 - **`APP_URL`:** without `APP_URL` set, Mailflare behind a reverse proxy announces its JMAP addresses as `https://0.0.0.0:3000/…`. Post corrects this for itself (requests stay on the server you signed in to, and credentials never go anywhere else; see `SameServerAuthentication`), but other JMAP clients can't. Setting `APP_URL=https://mail.williamsfyi.com` in Mailflare's environment fixes it for all of them.
 - Mailflare allows one folder per message, so **Move to** replaces the folder in a single change.
 
+## Post Calendar (`calendar/`)
+
+A second app in this Gradle project (`:calendar`, `com.post.calendar`) that keeps Mailflare's calendar and contacts on the phone, so Post itself stays an email client. It adds an Android account named by the email address (Settings → Accounts → Post Calendar) with a calendar and a contacts sync adapter over CalDAV/CardDAV, signing in with a Mailflare app password ("Calendar and contacts" on). Calendar apps, the Contacts app and the **Pebble app** (Settings → Calendar → Calendars) list what it syncs under that address, with each calendar's colour.
+
+- **Both ways:** changes made on the phone go up at once, with ETags so an edit made elsewhere in the meantime wins; the server's come down by sync-token (a full listing when the token is forgotten). Edits are made to the server's own copy of each event and card (`dav/RawStore`), so what Post Calendar doesn't show (attachments, video-call links, other alarms, a contact's photo) is kept.
+- **Instant:** a Firebase wake-up from the Worker when the calendar or contacts change in Mailflare; Android also syncs every 30 minutes.
+- **Viewing and editing:** Open Calendar and Contacts open Mailflare's web apps.
+- Needs Mailflare 0.5.8 or later with **Admin → General → Calendar and contacts sync** on. It finds the calendar from the server address (`/.well-known/caldav` → `/dav/`), so it works with other CalDAV/CardDAV servers too (without the instant wake-ups).
+
 ## Building
 
 Needs JDK 17+ and the Android SDK with platform `android-37.2` and build-tools 37.0.0.
