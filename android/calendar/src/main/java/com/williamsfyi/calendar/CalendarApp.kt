@@ -16,7 +16,7 @@ class CalendarApp : Application() {
             kind = DavClient.Kind.CALENDAR,
             appName = getString(R.string.app_name),
             noun = "calendar",
-            webPath = "/calendar",
+            webHost = "calendar",
             webLabel = "Open Calendar",
             pushPath = "/__post-calendar-push",
             firebase = BuildConfig.FIREBASE,

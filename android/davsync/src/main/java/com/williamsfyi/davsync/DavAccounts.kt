@@ -26,7 +26,8 @@ class DavApp(
     /** "calendar" or "contacts", for the screen's words. */
     val noun: String,
     /** Mailflare's web app for this, opened from the screen ("/calendar", "/contacts"). */
-    val webPath: String,
+    /** The web app's own host label: "calendar" opens calendar.<your domain>. */
+    val webHost: String,
     val webLabel: String,
     /** The Worker's registration address for wake-ups ("/__post-calendar-push"). */
     val pushPath: String,

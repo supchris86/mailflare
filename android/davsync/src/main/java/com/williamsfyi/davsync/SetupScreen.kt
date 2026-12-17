@@ -205,7 +205,7 @@ fun SetupScreen() {
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                     OutlinedTextField(server, { server = it; serverEdited = true }, label = { Text("Server") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                    OutlinedButton(onClick = { originOf(server)?.let { openWeb(context, it, "/settings/app-passwords") } }) {
+                    OutlinedButton(onClick = { originOf(server)?.let { openWeb(context, it, "mail", "/settings/app-passwords") } }) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Open App passwords")
                     }
                     OutlinedTextField(password, { password = it }, label = { Text("App password") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
@@ -218,7 +218,7 @@ fun SetupScreen() {
                 }
             } else {
                 val origin = DavAccounts.origin(app, account)
-                Button(onClick = { origin?.let { openWeb(context, it, cfg.webPath) } }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Button(onClick = { origin?.let { openWeb(context, it, cfg.webHost, "/") } }, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                     Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text(cfg.webLabel)
                 }
                 val on = remember(tick) { DavAccounts.isEnabled(account) }
@@ -322,8 +322,19 @@ fun originOf(input: String): HttpUrl? {
     return url.newBuilder().encodedPath("/").query(null).fragment(null).build()
 }
 
+/** Mailflare's apps each live on their own host (mail., calendar., contacts., …). */
+private val APP_HOSTS = setOf("mail", "calendar", "contacts", "drive", "notes", "clock", "photos")
+
+/** The https address of Mailflare's [app] host on the same domain as [origin], e.g. calendar.example.com/ from mail.example.com. */
+fun appUrl(origin: HttpUrl, app: String, path: String): HttpUrl? {
+    val host = origin.host
+    val first = host.substringBefore('.')
+    val domain = if (first in APP_HOSTS && host.contains('.')) host.substringAfter('.') else host
+    return "https://$app.$domain".toHttpUrlOrNull()?.resolve(path)
+}
+
 /** Opens one of Mailflare's web apps (the installed one, when Chrome has it, or the browser). */
-private fun openWeb(context: Context, origin: HttpUrl, path: String) {
-    val url = origin.resolve(path) ?: return
+private fun openWeb(context: Context, origin: HttpUrl, app: String, path: String) {
+    val url = appUrl(origin, app, path) ?: return
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url.toString())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }

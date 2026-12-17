@@ -17,7 +17,7 @@ class ContactsApp : Application() {
             kind = DavClient.Kind.CONTACTS,
             appName = getString(R.string.app_name),
             noun = "contacts",
-            webPath = "/contacts",
+            webHost = "contacts",
             webLabel = "Open Contacts",
             pushPath = "/__post-contacts-push",
             firebase = BuildConfig.FIREBASE,
