@@ -7,7 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -29,6 +29,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.lifecycleScope
+import com.williamsfyi.post.security.AppLock
+import com.williamsfyi.post.security.LockScreen
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -59,30 +66,86 @@ import rs.ltt.android.repository.MainRepository
 import rs.ltt.android.ui.ComposeAction
 import rs.ltt.android.ui.Intents
 
-/** Post's single activity: everything is Compose, with navigation between the screens. */
-class MainActivity : ComponentActivity() {
+/**
+ * Post's single activity: everything is Compose, with navigation between the screens. (A FragmentActivity, which
+ * Android's fingerprint and face prompt needs.)
+ */
+class MainActivity : FragmentActivity() {
 
     /** Intents that arrive while running (a notification tapped, a mailto: link, a share). */
     private val incoming = MutableStateFlow<Intent?>(null)
+
+    // App lock (Settings → App lock): Post's screens stay underneath, covered until the person unlocks.
+    private val locked = MutableStateFlow(false)
+    private var lockOn = false
+    private var lockAfterMs = 0L
+    private var hiddenAt = 0L          // when Post went to the background
+    private var asking = false         // Android's prompt is up (it can stop and start this activity itself)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) incoming.value = intent
+        // Read once before the first frame, so no mail shows before the lock does.
+        val start = runBlocking { runCatching { AppPrefs.get(applicationContext).current() }.getOrNull() }
+        lockOn = start?.appLock == true; lockAfterMs = (start?.lockAfterSeconds ?: 0) * 1000L
+        locked.value = lockOn
+        hideFromRecents(lockOn)
+        lifecycleScope.launch {
+            AppPrefs.get(applicationContext).settings.collect { s ->
+                lockOn = s.appLock; lockAfterMs = s.lockAfterSeconds * 1000L
+                hideFromRecents(lockOn)
+                if (!lockOn) locked.value = false
+            }
+        }
         setContent {
             val prefs = remember { AppPrefs.get(applicationContext) }
             val settings by prefs.settings.collectAsState(initial = Settings())
             PostTheme(mode = settings.theme, dynamicColor = settings.dynamicColor) {
+                val isLocked by locked.collectAsState()
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
-                    App(settings, incoming)
+                    Box(Modifier.fillMaxSize()) {
+                        // Underneath the lock: kept, so unlocking returns to the same place; hidden from screen readers.
+                        Box(if (isLocked) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) { App(settings, incoming) }
+                        if (isLocked) LockScreen(onUnlock = { askToUnlock() })
+                    }
                 }
             }
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // Back from the background for long enough (Settings → Lock after): lock again.
+        if (!asking && !AppLock.prompting && lockOn && !locked.value && hiddenAt > 0 && SystemClock.elapsedRealtime() - hiddenAt >= lockAfterMs) locked.value = true
+    }
+
+    override fun onStop() {
+        super.onStop()
+        if (!asking && !AppLock.prompting && !isChangingConfigurations) hiddenAt = SystemClock.elapsedRealtime()
+    }
+
+    private fun askToUnlock() {
+        if (asking || !locked.value) return
+        // No fingerprint, face or screen lock any more (removed from the phone): nothing to ask with, so don't
+        // lock the person out of their own mail.
+        if (AppLock.unavailable(this) != null) { locked.value = false; return }
+        asking = true
+        AppLock.ask(this, "Unlock Post", "Use your fingerprint, face or screen lock") { ok ->
+            asking = false
+            if (ok) locked.value = false
+        }
+    }
+
+    /** With the app lock on, the recent-apps view shows no mail (Android 13 and later). */
+    private fun hideFromRecents(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!hide)
+    }
+
     override fun onResume() {
         super.onResume()
+        if (locked.value) askToUnlock()
         // (Re)arm instant mail while the app is in front, where a foreground service may start.
         com.williamsfyi.post.push.InstantMailService.start(applicationContext)
     }

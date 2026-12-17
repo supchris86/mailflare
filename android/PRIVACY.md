@@ -2,7 +2,7 @@
 
 The published policy is at https://williamsfyi.com/post/privacy (source: `site/post-privacy.html`). This file is a short summary.
 
-*Last updated: December 11, 2026*
+*Last updated: December 17, 2026*
 
 Post is an email app. It connects your phone directly to the mail server you sign in to (a Mailflare server, or any other JMAP mail server).
 
@@ -20,6 +20,14 @@ Post is an email app. It connects your phone directly to the mail server you sig
 ## Notifications
 
 For instant mail, Post keeps a connection open from your phone to your own mail server; nothing passes through anyone else. When your server supports JMAP push instead, the app registers a push address: those messages go from your server through Google's push service (or a UnifiedPush distributor you choose), are encrypted end to end, and contain no message content.
+
+## App lock
+
+If you turn on App lock in Settings, Post asks for your fingerprint, face or screen lock through Android's own prompt before it shows your mail. Post never receives your fingerprint, face or PIN: Android only tells it whether you were confirmed. Nothing about it leaves your phone.
+
+## Starting with the phone
+
+Post asks Android to start it when the phone starts, so new mail keeps arriving after a restart. You can turn this off in Settings → Start when the phone starts.
 
 ## Images in email
 

@@ -45,8 +45,8 @@ android {
         applicationId = "com.post.email"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.0.11"
+        versionCode = 13
+        versionName = "1.0.12"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FIREBASE", (firebase != null).toString())
         firebase?.let {
@@ -153,6 +153,7 @@ dependencies {
     implementation(libs.material)
     implementation(libs.preference)
     implementation(libs.appcompat)
+    implementation(libs.biometric)
     implementation(libs.exifinterface)
     implementation(libs.tink.webpush)
     implementation(libs.firebase.messaging)

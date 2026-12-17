@@ -29,6 +29,12 @@ data class Settings(
     val notifications: Boolean = true,
     val conversationView: Boolean = true,
     val trustedSenders: Set<String> = emptySet(),
+    /** Start Post (instant mail) when the phone finishes starting. */
+    val startAtBoot: Boolean = true,
+    /** Ask for a fingerprint, face or the screen lock to open Post. */
+    val appLock: Boolean = false,
+    /** How long Post can be in the background before it asks again (0: every time). */
+    val lockAfterSeconds: Int = 0,
 )
 
 /** The app's own settings, kept on the phone (DataStore). */
@@ -43,6 +49,9 @@ class AppPrefs(private val context: Context) {
         val notify = booleanPreferencesKey("notifications")
         val conversation = booleanPreferencesKey("conversation_view")
         val trusted = stringSetPreferencesKey("trusted_image_senders")
+        val boot = booleanPreferencesKey("start_at_boot")
+        val lock = booleanPreferencesKey("app_lock")
+        val lockAfter = intPreferencesKey("app_lock_after_seconds")
         fun mailflare(accountId: Long) = stringPreferencesKey("mailflare_origin_$accountId")
         fun keyId(accountId: Long) = stringPreferencesKey("mailflare_key_id_$accountId")
     }
@@ -58,6 +67,9 @@ class AppPrefs(private val context: Context) {
             notifications = p[K.notify] ?: true,
             conversationView = p[K.conversation] ?: true,
             trustedSenders = p[K.trusted] ?: emptySet(),
+            startAtBoot = p[K.boot] ?: true,
+            appLock = p[K.lock] ?: false,
+            lockAfterSeconds = p[K.lockAfter] ?: 0,
         )
     }
 
@@ -79,6 +91,9 @@ class AppPrefs(private val context: Context) {
             p[K.notify] = next.notifications
             p[K.conversation] = next.conversationView
             p[K.trusted] = next.trustedSenders
+            p[K.boot] = next.startAtBoot
+            p[K.lock] = next.appLock
+            p[K.lockAfter] = next.lockAfterSeconds
         }
     }
 

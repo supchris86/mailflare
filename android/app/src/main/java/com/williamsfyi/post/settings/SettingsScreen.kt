@@ -25,6 +25,13 @@ import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Swipe
 import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Undo
+import androidx.compose.material.icons.outlined.Fingerprint
+import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.Timer
+import android.content.Context
+import android.content.ContextWrapper
+import androidx.fragment.app.FragmentActivity
+import com.williamsfyi.post.security.AppLock
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -76,7 +83,9 @@ fun SettingsScreen(
     onAddAccount: () -> Unit,
     onSignedOut: (remaining: Long?) -> Unit,
 ) {
-    val app = LocalContext.current.applicationContext as Application
+    val context = LocalContext.current
+    val app = context.applicationContext as Application
+    var lockProblem by remember { mutableStateOf<String?>(null) }
     val prefs = remember { AppPrefs.get(app) }
     val scope = rememberCoroutineScope()
     val accounts by remember { MainRepository(app).accountNames }.observeAsState(emptyList())
@@ -141,6 +150,33 @@ fun SettingsScreen(
                 modifier = Modifier.clickable { onOpen("notifications") },
             )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Section("Privacy and startup")
+            // App lock: switching it either way asks first, so someone else holding the phone can't turn it off.
+            fun toggleLock(on: Boolean) {
+                AppLock.unavailable(context)?.let { if (on) { lockProblem = it; return } }
+                val activity = context.findActivity()
+                if (activity == null) { set { it.copy(appLock = on) }; return }
+                AppLock.ask(activity, if (on) "Turn on app lock" else "Turn off app lock", "Confirm it's you") { ok -> if (ok) set { it.copy(appLock = on) } }
+            }
+            ListItem(
+                headlineContent = { Text("App lock") },
+                supportingContent = { Text("Ask for your fingerprint, face or screen lock to open Post") },
+                leadingContent = { Icon(Icons.Outlined.Fingerprint, null) },
+                trailingContent = { Switch(settings.appLock, { v -> toggleLock(v) }) },
+                modifier = Modifier.clickable { toggleLock(!settings.appLock) },
+            )
+            if (settings.appLock) {
+                ListItem(headlineContent = { Text("Lock after") }, supportingContent = { Text(lockAfterLabel(settings.lockAfterSeconds)) },
+                    leadingContent = { Icon(Icons.Outlined.Timer, null) }, modifier = Modifier.clickable { choose = "lockafter" })
+            }
+            ListItem(
+                headlineContent = { Text("Start when the phone starts") },
+                supportingContent = { Text("Keeps new mail coming after a restart. When off, Post stays closed until you open it, which can let the phone start a little faster. Firebase push notifications arrive either way; with Always connected, mail waits until you open Post.") },
+                leadingContent = { Icon(Icons.Outlined.PowerSettingsNew, null) },
+                trailingContent = { Switch(settings.startAtBoot, { v -> set { it.copy(startAtBoot = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(startAtBoot = !it.startAtBoot) } },
+            )
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             ListItem(headlineContent = { Text("About Post") }, supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} · licences") },
                 leadingContent = { Icon(Icons.Outlined.Info, null) }, modifier = Modifier.clickable { onOpen("about") })
         }
@@ -151,7 +187,17 @@ fun SettingsScreen(
         "left" -> Choice("Swipe right", SwipeAction.entries, settings.swipeLeft, { it.label() }, { v -> set { it.copy(swipeLeft = v) } }) { choose = null }
         "right" -> Choice("Swipe left", SwipeAction.entries, settings.swipeRight, { it.label() }, { v -> set { it.copy(swipeRight = v) } }) { choose = null }
         "images" -> Choice("Images from the web", RemoteImages.entries, settings.remoteImages, { it.label() }, { v -> set { it.copy(remoteImages = v) } }) { choose = null }
+        "lockafter" -> Choice("Lock after", listOf(0, 60, 300, 900), settings.lockAfterSeconds, { lockAfterLabel(it) }, { v -> set { it.copy(lockAfterSeconds = v) } }) { choose = null }
         "undo" -> Choice("Undo send", listOf(0, 5, 10, 20, 30), settings.undoSendSeconds, { if (it == 0) "Off" else "$it seconds" }, { v -> set { it.copy(undoSendSeconds = v) } }) { choose = null }
+    }
+
+    lockProblem?.let { why ->
+        AlertDialog(
+            onDismissRequest = { lockProblem = null },
+            title = { Text("App lock isn't available") },
+            text = { Text(why) },
+            confirmButton = { TextButton(onClick = { lockProblem = null }) { Text("OK") } },
+        )
     }
 
     signOut?.let { a ->
@@ -217,4 +263,15 @@ fun SwipeAction.label() = when (this) {
 }
 fun RemoteImages.label() = when (this) {
     RemoteImages.ASK -> "Ask before showing"; RemoteImages.ALWAYS -> "Always show"; RemoteImages.NEVER -> "Never show"
+}
+
+fun lockAfterLabel(seconds: Int) = when (seconds) {
+    0 -> "Immediately"; 60 -> "After 1 minute"; else -> "After ${seconds / 60} minutes"
+}
+
+/** The activity behind a Compose context (Android's fingerprint prompt needs it). */
+private fun Context.findActivity(): FragmentActivity? {
+    var c: Context? = this
+    while (c is ContextWrapper) { if (c is FragmentActivity) return c; c = c.baseContext }
+    return null
 }

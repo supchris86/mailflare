@@ -53,6 +53,7 @@ core-splashscreen = { group = "androidx.core", name = "core-splashscreen", versi
 material = { group = "com.google.android.material", name = "material", version.ref = "material" }
 preference = { group = "androidx.preference", name = "preference", version = "1.2.1" }
 appcompat = { group = "androidx.appcompat", name = "appcompat", version = "1.7.1" }
+biometric = { group = "androidx.biometric", name = "biometric", version = "1.1.0" }
 webkit = { group = "androidx.webkit", name = "webkit", version = "1.18.0" }
 datastore = { group = "androidx.datastore", name = "datastore-preferences", version.ref = "datastore" }
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }

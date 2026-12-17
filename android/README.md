@@ -28,7 +28,7 @@
 | Drawer, search | Accounts (switch, add), folders with unread counts, Starred, Settings; search with recent searches |
 | Conversation | Messages as cards, unread ones open; HTML in a locked-down view (no scripts, files or forms; links open in the browser; web images hidden until **Show** or **Always** for that sender); attachments; floating toolbar for Reply, Reply all, Forward |
 | Compose | From (any of your addresses), To with contact suggestions, Cc, attachments, quoted replies, Forward with attachments, drafts saved on close, **Undo send** |
-| Settings | Theme, dynamic colour, swipe actions, web images, Undo send delay, Notifications, signatures, vacation responder, folders, sign out (revokes the Mailflare device key) |
+| Settings | Theme, dynamic colour, swipe actions, web images, Undo send delay, Notifications, signatures, vacation responder, folders, **App lock** (fingerprint, face or screen lock to open Post, after a chosen time away), **Start when the phone starts** (on by default; off keeps Post closed after a restart until it's opened), sign out (revokes the Mailflare device key) |
 | Other | Several accounts, offline reading and queued changes, `mailto:` links, Share → Post |
 
 ### Notes for Mailflare servers
