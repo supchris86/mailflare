@@ -521,6 +521,8 @@ static void show_result(int kind, const char *text, bool pops_message) {
 // ---------------------------------------------------------------------------------------------------------------
 
 static char s_msg_key[KEY_LEN];
+static Layer *s_msg_head;          // (the open message's header; defined with the message window below)
+static uint8_t s_msg_flags;
 
 static void act(uint8_t cmd, const char *key, int arg, const char *text, const char *done_text, bool pops) {
   int i = find_row(key);
@@ -540,6 +542,11 @@ static void act(uint8_t cmd, const char *key, int arg, const char *text, const c
     } else if (cmd == CMD_REPLY || cmd == CMD_REACT) r->flags |= R_ANSWERED;
     save_rows();
     reload_inbox();
+  }
+  // The open message keeps its own flags: star it there and its actions offer Unstar (and its header shows the star).
+  if (cmd == CMD_STAR && strncmp(key, s_msg_key, KEY_LEN) == 0) {
+    s_msg_flags = arg ? (s_msg_flags | R_STAR) : (s_msg_flags & ~R_STAR);
+    if (s_msg_head) layer_mark_dirty(s_msg_head);
   }
   bool sent = s_phone_up && send_cmd(cmd, key, arg, text);
   if (!sent) enqueue(cmd, key, arg, text);
