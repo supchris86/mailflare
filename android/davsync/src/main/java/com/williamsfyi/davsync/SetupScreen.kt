@@ -78,6 +78,12 @@ import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
+/** Post's orange, for phones before Android 12 (later ones use the wallpaper's colours). */
+object PostColors {
+    val light = lightColorScheme(primary = Color(0xFFB3330C), onPrimary = Color.White, primaryContainer = Color(0xFFFFDBCF), onPrimaryContainer = Color(0xFF3A0B00))
+    val dark = darkColorScheme(primary = Color(0xFFFFB59A), onPrimary = Color(0xFF5C1900), primaryContainer = Color(0xFF842400), onPrimaryContainer = Color(0xFFFFDBCF))
+}
+
 /** The app's one screen, in Post's colours (or the wallpaper's on Android 12 and later). */
 class SetupActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -88,8 +94,8 @@ class SetupActivity : ComponentActivity() {
             val context = LocalContext.current
             val colors = when {
                 Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-                dark -> darkColorScheme(primary = Color(0xFFFFB59A))
-                else -> lightColorScheme(primary = Color(0xFFB3330C))
+                dark -> PostColors.dark
+                else -> PostColors.light
             }
             MaterialTheme(colorScheme = colors) { SetupScreen() }
         }
@@ -223,6 +229,7 @@ fun SetupScreen() {
                     active -> "Syncing…"
                     status == null -> "Waiting to sync"
                     status.error != null -> status.error
+                    System.currentTimeMillis() - status.at < 60_000 -> "Synced just now"
                     else -> "Synced " + DateUtils.getRelativeTimeSpanString(status.at, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS)
                 }
                 fun toggle(v: Boolean) {

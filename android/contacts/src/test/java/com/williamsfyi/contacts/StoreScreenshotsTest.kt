@@ -31,8 +31,8 @@ import org.robolectric.annotation.GraphicsMode
 @Config(qualifiers = "w360dp-h640dp-xxhdpi")
 class StoreScreenshotsTest {
     @get:Rule val compose = createComposeRule()
-    private val light = lightColorScheme(primary = Color(0xFFB3330C), secondaryContainer = Color(0xFFFFDBCF))
-    private val dark = darkColorScheme(primary = Color(0xFFFFB59A))
+    private val light = com.williamsfyi.davsync.PostColors.light
+    private val dark = com.williamsfyi.davsync.PostColors.dark
 
     @Before fun noPush() { DavPush.enabled = false }
 
