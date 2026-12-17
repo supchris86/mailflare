@@ -36,6 +36,10 @@ object DavPush {
     private val http = OkHttpClient.Builder().callTimeout(20, TimeUnit.SECONDS).build()
     private val json = "application/json".toMediaType()
 
+    /** Off in tests (screenshots), where there's no Worker to register with. */
+    @VisibleForTesting
+    var enabled = true
+
     private fun prefs(context: Context) = context.getSharedPreferences("dav_push", Context.MODE_PRIVATE)
 
     fun configured(context: Context): Boolean =
@@ -47,6 +51,7 @@ object DavPush {
      * or null when it's registered.
      */
     fun ensure(context: Context, account: Account): String? {
+        if (!enabled) return null
         if (!configured(context)) return "This copy of ${DavApp.config.appName} was built without Firebase"
         val origin = DavAccounts.origin(context, account) ?: return "Not connected"
         val password = AccountManager.get(context).getPassword(account) ?: return "Not connected"

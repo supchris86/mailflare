@@ -3,6 +3,7 @@ import java.util.Properties
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.roborazzi)
 }
 
 // Post Calendar: Mailflare's calendar on the phone (and the Pebble app), kept apart from Post so Post stays an email
@@ -110,6 +111,10 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.okhttp.mockwebserver)
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }
 
 // Robolectric's Android runtime, used offline by the tests (as in app/).
@@ -125,6 +130,7 @@ val copyRobolectricJars = tasks.register<Copy>("copyRobolectricJars") {
 tasks.withType<Test>().configureEach {
     dependsOn(copyRobolectricJars)
     systemProperty("robolectric.offline", "true")
+    systemProperty("roborazzi.test.record", "true")
     systemProperty("robolectric.dependency.dir", robolectricJars.get().asFile.absolutePath)
     maxHeapSize = "2g"
     testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
