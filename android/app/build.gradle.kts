@@ -45,10 +45,12 @@ android {
         applicationId = "com.post.email"
         minSdk = 26
         targetSdk = 37
-        versionCode = 13
-        versionName = "1.0.12"
+        versionCode = 14
+        versionName = "1.0.13"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FIREBASE", (firebase != null).toString())
+        // Calendar and contacts sync: the Android account type (Settings → Accounts → Post), one per build.
+        resValue("string", "dav_account_type", "com.post.email")
         firebase?.let {
             // The same resources the google-services plugin would make; Firebase starts itself from them.
             resValue("string", "google_app_id", it.appId)
@@ -84,6 +86,7 @@ android {
         }
         debug {
             applicationIdSuffix = ".debug"
+            resValue("string", "dav_account_type", "com.post.email.debug")
         }
     }
 

@@ -153,8 +153,27 @@ object GooglePush {
         val dao = AppDatabase.getInstance(context).pushSubscriptionDao()
         val subscription = dao.getPushSubscription(device, FirebasePushService.PACKAGE_NAME_GMS).get() ?: return false
         val keys = dao.getOptionalKeyMaterial(subscription.id).get().orElse(null) ?: return false
-        val message = runCatching { PushManager.deserialize(WebPushMessageEncryption.decrypt(sealed, keys)) }.getOrNull() ?: return false
+        val plain = runCatching { WebPushMessageEncryption.decrypt(sealed, keys) }.getOrNull() ?: return false
+        // The calendar or contacts changed in Mailflare: sync them now (Settings → Calendar and contacts).
+        davChange(plain)?.let { (calendar, contacts) ->
+            com.williamsfyi.post.dav.DavAccounts.onServerChange(context, calendar, contacts)
+            return true
+        }
+        val message = runCatching { PushManager.deserialize(plain) }.getOrNull() ?: return false
         PushManager(context).onMessageReceived(subscription, message)
+        // New mail may be an invitation that put an event on the calendar.
+        runCatching { com.williamsfyi.post.dav.DavAccounts.onMail(context) }
         return true
     }
+
+    /**
+     * The Worker's calendar and contacts wake-up: `{"@type":"PostDavChange","calendar":true,"contacts":false}`,
+     * encrypted like a mail push. Returns (calendar, contacts), or null for any other message.
+     */
+    @VisibleForTesting
+    fun davChange(plain: ByteArray): Pair<Boolean, Boolean>? = runCatching {
+        val o = JSONObject(String(plain, Charsets.UTF_8))
+        if (o.optString("@type") != "PostDavChange") return null
+        o.optBoolean("calendar") to o.optBoolean("contacts")
+    }.getOrNull()
 }

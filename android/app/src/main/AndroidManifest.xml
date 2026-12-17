@@ -16,6 +16,15 @@
     <!-- Lets Google Play services register Post for Firebase push (FCM) and deliver to it. Without
          it Play services ignores the registration and never answers. -->
     <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
+    <!-- Calendar and contacts sync (Settings → Calendar and contacts; off until connected): Mailflare's calendar
+         and contacts on the phone, under the Post address, for every calendar app and the Pebble app's pins. -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SYNC_SETTINGS" />
+    <uses-permission android:name="android.permission.READ_SYNC_STATS" />
 
     <queries>
         <package android:name="com.google.android.gms" />
@@ -85,6 +94,38 @@
                 <action android:name="org.unifiedpush.android.connector.REGISTRATION_FAILED" />
             </intent-filter>
         </receiver>
+
+        <!-- Calendar and contacts sync: the account (Settings → Accounts → Post) and the two sync adapters. -->
+        <service
+            android:name="com.williamsfyi.post.dav.DavAuthenticatorService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.accounts.AccountAuthenticator" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accounts.AccountAuthenticator"
+                android:resource="@xml/dav_authenticator" />
+        </service>
+        <service
+            android:name="com.williamsfyi.post.dav.CalendarSyncService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.content.SyncAdapter" />
+            </intent-filter>
+            <meta-data
+                android:name="android.content.SyncAdapter"
+                android:resource="@xml/dav_sync_calendar" />
+        </service>
+        <service
+            android:name="com.williamsfyi.post.dav.ContactsSyncService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.content.SyncAdapter" />
+            </intent-filter>
+            <meta-data
+                android:name="android.content.SyncAdapter"
+                android:resource="@xml/dav_sync_contacts" />
+        </service>
 
         <receiver
             android:name="com.williamsfyi.post.notify.NotificationActionReceiver"
