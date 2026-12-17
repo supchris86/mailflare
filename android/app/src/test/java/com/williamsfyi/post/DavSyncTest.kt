@@ -153,7 +153,7 @@ class DavSyncTest {
             com.williamsfyi.post.dav.EventAttendee("sarah@example.com", "Sarah", EventMapping.ATTENDEE_INVITED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ATTENDEE),
             com.williamsfyi.post.dav.EventAttendee("chris@example.com", "Chris", EventMapping.ATTENDEE_ACCEPTED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ORGANIZER),
         ))
-        val out = EventMapping.write(e, emptyList(), null, "chris@example.com")
+        val out = EventMapping.write(e, emptyList(), null, "chris@example.com").replace("\r\n ", "") // unfolded
         assertTrue(out.contains("ORGANIZER:mailto:chris@example.com"))
         assertTrue(out.contains("ATTENDEE;CN=Sarah;ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION:mailto:sarah@example.com"))
         assertFalse(out.contains("mailto:chris@example.com\r\n") && out.contains("ATTENDEE;CN=Chris"))

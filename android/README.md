@@ -29,6 +29,7 @@
 | Conversation | Messages as cards, unread ones open; HTML in a locked-down view (no scripts, files or forms; links open in the browser; web images hidden until **Show** or **Always** for that sender); attachments; floating toolbar for Reply, Reply all, Forward |
 | Compose | From (any of your addresses), To with contact suggestions, Cc, attachments, quoted replies, Forward with attachments, drafts saved on close, **Undo send** |
 | Settings | Theme, dynamic colour, swipe actions, web images, Undo send delay, Notifications, signatures, vacation responder, folders, **App lock** (fingerprint, face or screen lock to open Post, after a chosen time away), **Start when the phone starts** (on by default; off keeps Post closed after a restart until it's opened), sign out (revokes the Mailflare device key) |
+| Calendar and contacts | Settings → Calendar and contacts: the server's calendars and address books on the phone, **both ways**, over CalDAV/CardDAV with a Mailflare app password ("Calendar and contacts" ticked). An Android account named by the email address (Settings → Accounts → Post) holds them, so every calendar app, the Contacts app and the **Pebble app** (Settings → Calendar → Calendars) list them under that address, with each calendar's colour. Changes made on the phone go up at once (with ETags, so an edit made elsewhere in the meantime wins); the server's come down by sync-token. A Firebase wake-up from the Worker syncs within seconds when the calendar or contacts change in Mailflare; new mail also checks the calendar (an invitation may have added an event); Android syncs every 30 minutes besides. Properties Post doesn't show (attachments, video-call links, other alarms, a contact's photo) are kept, because edits are made to the server's own copy (`dav/`). |
 | Other | Several accounts, offline reading and queued changes, `mailto:` links, Share → Post |
 
 ### Notes for Mailflare servers
@@ -36,6 +37,7 @@
 - **Instant mail works with Mailflare as it is:** Mailflare's JMAP offers an EventSource, which is what Post keeps open. Android shows a quiet "Instant mail is on" notification for the connection; it can be hidden under Notifications → Sounds and channels.
 - **`APP_URL`:** without `APP_URL` set, Mailflare behind a reverse proxy announces its JMAP addresses as `https://0.0.0.0:3000/…`. Post corrects this for itself (requests stay on the server you signed in to, and credentials never go anywhere else; see `SameServerAuthentication`), but other JMAP clients can't. Setting `APP_URL=https://mail.williamsfyi.com` in Mailflare's environment fixes it for all of them.
 - Mailflare allows one folder per message, so **Move to** replaces the folder in a single change.
+- **Calendar and contacts sync** needs Mailflare 0.5.8 or later with **Admin → General → Calendar and contacts sync** on (and `TRUST_PROXY` set behind Caddy), and an app password made in **Settings → App passwords** with "Calendar and contacts" ticked. Post finds the calendar from the server address (`/.well-known/caldav` → `/dav/`), so it works with other CalDAV/CardDAV servers too.
 
 ## Building
 
