@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import java.time.DayOfWeek
 import java.time.Duration
@@ -40,7 +40,7 @@ object ICalTimes {
     )
     private val OLSON_INSIDE = Regex("""((?:Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)/[A-Za-z0-9_+\-]+(?:/[A-Za-z0-9_+\-]+)?)""")
 
-    /** The zone a TZID names, or null when Post can't tell (the time is then read as the phone's own zone). */
+    /** The zone a TZID names, or null when Post Calendar can't tell (the time is then read as the phone's own zone). */
     fun zone(tzid: String?): ZoneId? {
         if (tzid.isNullOrBlank()) return null
         val t = tzid.trim().trim('"')

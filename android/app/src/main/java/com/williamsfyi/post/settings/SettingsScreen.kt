@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -127,8 +126,6 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, modifier = Modifier.clickable { onOpen("folders") })
             ListItem(headlineContent = { Text("Encryption") }, supportingContent = { Text("End-to-end encrypted mail and your key") },
                 leadingContent = { Icon(Icons.Outlined.Lock, null) }, modifier = Modifier.clickable { onOpen("encryption") })
-            ListItem(headlineContent = { Text("Calendar and contacts") }, supportingContent = { Text("Sync them to this phone, its apps and your Pebble") },
-                leadingContent = { Icon(Icons.Outlined.CalendarMonth, null) }, modifier = Modifier.clickable { onOpen("calendar-contacts") })
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Section("General")
@@ -221,8 +218,6 @@ fun SettingsScreen(
                             creds?.credentials?.let { c -> runCatching { MailflareAuth.revoke(origin, c.password) } }
                         }
                         runCatching { MainRepository(app).removeAccountAsync(a.id).await() }
-                        // Its calendar and contacts leave the phone with it (they stay on the server).
-                        runCatching { com.williamsfyi.post.dav.DavAccounts.disconnect(app, a.id) }
                         prefs.forgetAccount(a.id)
                         com.williamsfyi.post.push.NotifySettings.forget(app, a.id)
                         com.williamsfyi.post.push.InstantMailService.start(app)

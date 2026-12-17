@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import android.accounts.Account
 import android.content.ContentProviderClient
@@ -25,7 +25,7 @@ import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * Two-way sync between the server's address books (CardDAV) and Android's contacts, for one Post
+ * Two-way sync between the server's address books (CardDAV) and Android's contacts, for the Post Calendar
  * account. Each contact's source id is its full address on the server, so several address books
  * can share the account.
  */

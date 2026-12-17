@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import android.util.Xml
 import java.io.StringReader

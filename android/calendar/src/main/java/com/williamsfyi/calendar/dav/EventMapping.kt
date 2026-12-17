@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import java.time.Duration
 import java.time.Instant
@@ -169,18 +169,18 @@ object EventMapping {
     }
 
     // ---------------------------------------------------------------------------------------------
-    // Writing: Android's rows into an iCalendar file, keeping what Post doesn't manage
+    // Writing: Android's rows into an iCalendar file, keeping what Post Calendar doesn't manage
     // ---------------------------------------------------------------------------------------------
 
     /**
      * The iCalendar file for [master] and its changed [exceptions] (cancelled ones become EXDATEs).
-     * [original] is the file as last read from the server: its other properties, alarms Post didn't
+     * [original] is the file as last read from the server: its other properties, alarms Post Calendar didn't
      * import and anything else are kept.
      */
     fun write(master: EventData, exceptions: List<EventData>, original: String?, selfEmail: String?, now: Instant = Instant.now()): String {
         val cal = original?.let { ContentLines.parse(it).firstOrNull { c -> c.name == "VCALENDAR" } } ?: Component("VCALENDAR").apply {
             add("VERSION", "2.0")
-            add("PRODID", "-//Post//Post for Android//EN")
+            add("PRODID", "-//Post//Post Calendar for Android//EN")
             add("CALSCALE", "GREGORIAN")
         }
         val oldEvents = cal.components("VEVENT")
@@ -260,7 +260,7 @@ object EventMapping {
             ACCESS_PRIVATE -> v.set("CLASS", "PRIVATE"); ACCESS_CONFIDENTIAL -> v.set("CLASS", "CONFIDENTIAL"); ACCESS_PUBLIC -> v.set("CLASS", "PUBLIC")
             else -> if (isNew) v.remove("CLASS")
         }
-        // Alarms: the ones Post shows as reminders are replaced by the phone's; any other kind is kept.
+        // Alarms: the ones Post Calendar shows as reminders are replaced by the phone's; any other kind is kept.
         v.children.removeAll { it.name == "VALARM" && reminderMinutes(it) != null }
         for (minutes in e.reminders.distinct().sorted()) {
             v.children += Component("VALARM").apply {

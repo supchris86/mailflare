@@ -21,10 +21,6 @@ Post is an email app. It connects your phone directly to the mail server you sig
 
 For instant mail, Post keeps a connection open from your phone to your own mail server; nothing passes through anyone else. When your server supports JMAP push instead, the app registers a push address: those messages go from your server through Google's push service (or a UnifiedPush distributor you choose), are encrypted end to end, and contain no message content.
 
-## Calendar and contacts
-
-Only if you connect them in Settings → Calendar and contacts: Post copies the calendars and contacts from your mail server onto your phone (Android's own calendar and contacts, so your calendar apps and your Pebble's app can show them) and sends changes you make on the phone back to your server. The app password you enter goes only to your mail server and is kept by Android's account manager on your phone. When the calendar or contacts change on a williamsfyi.com server, the service that runs it sends your phone an encrypted wake-up through Google's push service saying only which of the two changed. Disconnecting (or signing out) removes them from the phone; they stay on your server.
-
 ## App lock
 
 If you turn on App lock in Settings, Post asks for your fingerprint, face or screen lock through Android's own prompt before it shows your mail. Post never receives your fingerprint, face or PIN: Android only tells it whether you were confirmed. Nothing about it leaves your phone.

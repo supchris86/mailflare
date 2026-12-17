@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import android.accounts.Account
 import android.accounts.AccountManager
@@ -7,38 +7,29 @@ import android.content.Context
 import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.ContactsContract
-import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 /**
- * The Android account Post adds for calendar and contacts sync, one per Post mail account, named
- * by its email address. Calendar apps, the Contacts app and the Pebble app group what it syncs
- * under that address. Its password is a Mailflare app password with "Calendar and contacts" ticked.
+ * The Android account Post Calendar adds, named by the email address. Calendar apps, the Contacts
+ * app and the Pebble app group what it syncs under that address. Its password is a Mailflare app
+ * password with "Calendar and contacts" on.
  */
 object DavAccounts {
     const val CALENDAR = CalendarContract.AUTHORITY
     const val CONTACTS = ContactsContract.AUTHORITY
 
-    private const val KEY_POST_ACCOUNT = "post_account_id"
     private const val KEY_ORIGIN = "origin"
     /** How often Android syncs on its own, besides pushes and changes on the phone. */
     private const val PERIODIC_SECONDS = 30L * 60
-    /** A new-mail push also checks the calendar (an invitation may have added an event), at most this often. */
-    private const val MAIL_NUDGE_MS = 3 * 60 * 1000L
-
-    private val lastNudge = ConcurrentHashMap<String, Long>()
-
-    fun type(context: Context): String = context.getString(rs.ltt.android.R.string.dav_account_type)
+    fun type(context: Context): String = context.getString(com.williamsfyi.calendar.R.string.dav_account_type)
 
     fun all(context: Context): List<Account> = AccountManager.get(context).getAccountsByType(type(context)).toList()
 
-    fun forPostAccount(context: Context, postAccountId: Long): Account? {
-        val am = AccountManager.get(context)
-        return all(context).firstOrNull { am.getUserData(it, KEY_POST_ACCOUNT) == postAccountId.toString() }
-    }
+    /** The account this phone syncs (Post Calendar keeps one). */
+    fun current(context: Context): Account? = all(context).firstOrNull()
 
     fun origin(context: Context, account: Account): HttpUrl? = AccountManager.get(context).getUserData(account, KEY_ORIGIN)?.toHttpUrlOrNull()
 
@@ -53,12 +44,12 @@ object DavAccounts {
     }
 
     /** Adds (or updates) the account and turns sync on for what's wanted. */
-    fun connect(context: Context, postAccountId: Long, email: String, origin: HttpUrl, password: String, calendar: Boolean, contacts: Boolean): Account {
+    fun connect(context: Context, email: String, origin: HttpUrl, password: String, calendar: Boolean, contacts: Boolean): Account {
         val am = AccountManager.get(context)
-        // A different Post account under the same address (signed in again): take the existing one over.
-        val account = forPostAccount(context, postAccountId) ?: all(context).firstOrNull { it.name.equals(email, true) } ?: Account(email, type(context))
+        // One account: connecting another address replaces it.
+        all(context).filterNot { it.name.equals(email, true) }.forEach { disconnect(context, it) }
+        val account = all(context).firstOrNull() ?: Account(email.trim(), type(context))
         if (account !in all(context)) am.addAccountExplicitly(account, password, null) else am.setPassword(account, password)
-        am.setUserData(account, KEY_POST_ACCOUNT, postAccountId.toString())
         am.setUserData(account, KEY_ORIGIN, origin.toString())
         setEnabled(context, account, CALENDAR, calendar)
         setEnabled(context, account, CONTACTS, contacts)
@@ -98,8 +89,6 @@ object DavAccounts {
         AccountManager.get(context).removeAccountExplicitly(account)
     }
 
-    fun disconnect(context: Context, postAccountId: Long) { forPostAccount(context, postAccountId)?.let { disconnect(context, it) } }
-
     fun syncNow(context: Context, account: Account) {
         for (authority in listOf(CALENDAR, CONTACTS)) if (isEnabled(account, authority)) request(account, authority, manual = true)
     }
@@ -115,25 +104,13 @@ object DavAccounts {
     }
 
     /**
-     * A push from the Worker: the calendar or contacts changed in Mailflare (the web app, another
-     * phone, the assistant). Syncs what changed right away, on every Post sync account.
+     * A push from the Worker: the calendar or contacts changed in Mailflare (the web app, the
+     * assistant). Syncs what changed right away.
      */
     fun onServerChange(context: Context, calendar: Boolean, contacts: Boolean) {
         for (account in all(context)) {
             if (calendar && isEnabled(account, CALENDAR)) request(account, CALENDAR, manual = true)
             if (contacts && isEnabled(account, CONTACTS)) request(account, CONTACTS, manual = true)
-        }
-    }
-
-    /** New mail came in: an invitation may have added an event, so the calendar syncs too (at most every few minutes). */
-    fun onMail(context: Context) {
-        val now = System.currentTimeMillis()
-        for (account in all(context)) {
-            if (!isEnabled(account, CALENDAR)) continue
-            val last = lastNudge[account.name] ?: 0L
-            if (now - last < MAIL_NUDGE_MS) continue
-            lastNudge[account.name] = now
-            request(account, CALENDAR, manual = true)
         }
     }
 }

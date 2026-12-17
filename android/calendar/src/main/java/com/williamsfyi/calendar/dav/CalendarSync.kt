@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import android.accounts.Account
 import android.content.ContentProviderClient
@@ -16,8 +16,8 @@ import android.util.Log
 import okhttp3.HttpUrl
 
 /**
- * Two-way sync between the server's calendars (CalDAV) and Android's calendar, for one Post account.
- * Each calendar on the server is a calendar under the Post address on the phone, so every calendar
+ * Two-way sync between the server's calendars (CalDAV) and Android's calendar, for the Post Calendar account.
+ * Each calendar on the server is a calendar under the email address on the phone, so every calendar
  * app, and the Pebble app's calendar pins, show it. Local changes go up first (with If-Match, so a
  * change made elsewhere in the meantime wins), then the server's changes come down (sync-collection).
  */
@@ -457,7 +457,7 @@ class CalendarSync(
     }
 }
 
-/** What one sync did, for the sync framework and Post's settings. */
+/** What one sync did, for the sync framework and Post Calendar's screen. */
 class SyncStats {
     var inserted = 0
     var updated = 0

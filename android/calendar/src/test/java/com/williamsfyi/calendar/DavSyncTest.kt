@@ -1,13 +1,13 @@
-package com.williamsfyi.post
+package com.williamsfyi.calendar
 
-import com.williamsfyi.post.dav.ContactMapping
-import com.williamsfyi.post.dav.ContentLines
-import com.williamsfyi.post.dav.DavAuthException
-import com.williamsfyi.post.dav.DavClient
-import com.williamsfyi.post.dav.DavSyncTokenException
-import com.williamsfyi.post.dav.EventMapping
-import com.williamsfyi.post.dav.ICalTimes
-import com.williamsfyi.post.push.GooglePush
+import com.williamsfyi.calendar.dav.ContactMapping
+import com.williamsfyi.calendar.dav.ContentLines
+import com.williamsfyi.calendar.dav.DavAuthException
+import com.williamsfyi.calendar.dav.DavClient
+import com.williamsfyi.calendar.dav.DavSyncTokenException
+import com.williamsfyi.calendar.dav.EventMapping
+import com.williamsfyi.calendar.dav.ICalTimes
+import com.williamsfyi.calendar.push.CalendarPush
 import java.time.Instant
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -27,7 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Calendar and contacts sync (Post 1.0.13): the iCalendar and vCard handling, and the CalDAV/CardDAV
+ * Post Calendar: the iCalendar and vCard handling, and the CalDAV/CardDAV
  * client against a server that answers like Mailflare's /dav (src/lib/dav in Mailflare).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -151,8 +151,8 @@ class DavSyncTest {
 
     @Test fun newEventsGetGuestsAndAnOrganizer() {
         val e = EventMapping.read(meeting, chicago).single().copy(uid = "new-1", attendees = listOf(
-            com.williamsfyi.post.dav.EventAttendee("sarah@example.com", "Sarah", EventMapping.ATTENDEE_INVITED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ATTENDEE),
-            com.williamsfyi.post.dav.EventAttendee("chris@example.com", "Chris", EventMapping.ATTENDEE_ACCEPTED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ORGANIZER),
+            com.williamsfyi.calendar.dav.EventAttendee("sarah@example.com", "Sarah", EventMapping.ATTENDEE_INVITED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ATTENDEE),
+            com.williamsfyi.calendar.dav.EventAttendee("chris@example.com", "Chris", EventMapping.ATTENDEE_ACCEPTED, EventMapping.TYPE_REQUIRED, EventMapping.RELATIONSHIP_ORGANIZER),
         ))
         val out = EventMapping.write(e, emptyList(), null, "chris@example.com").replace("\r\n ", "") // unfolded
         assertTrue(out.contains("ORGANIZER:mailto:chris@example.com"))
@@ -245,7 +245,7 @@ class DavSyncTest {
                         else ms("""
                         <d:response><d:href>/dav/calendars/u1/default/abc-123.ics</d:href><d:propstat><d:prop><d:getetag>"e2"</d:getetag></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>
                         <d:response><d:href>/dav/calendars/u1/default/gone.ics</d:href><d:status>HTTP/1.1 404 Not Found</d:status></d:response>""", syncToken = "https://mail.example.com/dav/sync/cal-u1/1/6")
-                    request.method == "REPORT" && body.contains("calendar-multiget") -> ms("""<d:response><d:href>/dav/calendars/u1/default/abc-123.ics</d:href><d:propstat><d:prop><d:getetag>"e2"</d:getetag><c:calendar-data>${com.williamsfyi.post.dav.XmlTree.escape(meeting)}</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""")
+                    request.method == "REPORT" && body.contains("calendar-multiget") -> ms("""<d:response><d:href>/dav/calendars/u1/default/abc-123.ics</d:href><d:propstat><d:prop><d:getetag>"e2"</d:getetag><c:calendar-data>${com.williamsfyi.calendar.dav.XmlTree.escape(meeting)}</c:calendar-data></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response>""")
                     request.method == "PUT" && request.getHeader("If-None-Match") == "*" -> MockResponse().setResponseCode(201).setHeader("ETag", "\"new\"")
                     request.method == "PUT" && request.getHeader("If-Match") == "\"old\"" -> MockResponse().setResponseCode(412)
                     request.method == "DELETE" -> MockResponse().setResponseCode(204)
@@ -312,7 +312,7 @@ class DavSyncTest {
     }
 
     @Test fun theWorkersCalendarWakeUp() {
-        assertEquals(true to false, GooglePush.davChange("""{"@type":"PostDavChange","calendar":true,"contacts":false}""".toByteArray()))
-        assertNull(GooglePush.davChange("""{"@type":"StateChange","changed":{}}""".toByteArray()))
+        assertEquals(true to false, CalendarPush.davChange("""{"@type":"PostDavChange","calendar":true,"contacts":false}""".toByteArray()))
+        assertNull(CalendarPush.davChange("""{"@type":"StateChange","changed":{}}""".toByteArray()))
     }
 }

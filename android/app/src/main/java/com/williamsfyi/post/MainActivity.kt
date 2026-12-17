@@ -265,7 +265,6 @@ private fun MailNav(
         composable("encryption") { com.williamsfyi.post.settings.EncryptionScreen(accountId) { nav.popBackStack() } }
         composable("about") { AboutScreen { nav.popBackStack() } }
         composable("notifications") { com.williamsfyi.post.settings.NotificationsScreen { nav.popBackStack() } }
-        composable("calendar-contacts") { com.williamsfyi.post.settings.CalendarContactsScreen(accountId) { nav.popBackStack() } }
     }
 }
 
@@ -278,8 +277,6 @@ object SharedUris {
 
 private fun handle(intent: Intent, nav: NavHostController, current: Long, switch: (Long) -> Unit) {
     when (intent.action) {
-        // Settings → Accounts → Add account → Post.
-        com.williamsfyi.post.dav.DavAuthenticatorService.ACTION_OPEN_SYNC_SETTINGS -> nav.navigate("calendar-contacts")
         Intent.ACTION_VIEW, Intent.ACTION_SENDTO -> {
             val data = intent.data
             if (data?.scheme == "mailto") {

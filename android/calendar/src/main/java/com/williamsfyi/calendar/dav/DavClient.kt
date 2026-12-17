@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -10,7 +10,7 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 
-/** A WebDAV answer Post can't use. [code] is the HTTP status (0: no answer). */
+/** A WebDAV answer Post Calendar can't use. [code] is the HTTP status (0: no answer). */
 open class DavException(val code: Int, message: String) : IOException(message)
 
 /** The app password was refused (revoked, or calendar and contacts sync was turned off on the server). */
@@ -52,7 +52,7 @@ class DavClient(
         private val XML = "application/xml; charset=utf-8".toMediaType()
         const val ICS = "text/calendar; charset=utf-8"
         const val VCF = "text/vcard; charset=utf-8"
-        private const val USER_AGENT = "Post (Android) CalDAV/CardDAV"
+        private const val USER_AGENT = "Post Calendar (Android) CalDAV/CardDAV"
 
         fun quoteEtag(etag: String) = if (etag.startsWith("\"") || etag.startsWith("W/")) etag else "\"$etag\""
     }
@@ -75,7 +75,7 @@ class DavClient(
             if (res.code in setOf(301, 302, 303, 307, 308)) {
                 val to = res.header("Location")?.let { url.resolve(it) }
                 res.close()
-                if (to == null || to.host != url.host || (url.isHttps && !to.isHttps)) throw DavException(res.code, "The server sent Post somewhere else")
+                if (to == null || to.host != url.host || (url.isHttps && !to.isHttps)) throw DavException(res.code, "The server sent Post Calendar somewhere else")
                 url = to
                 return@repeat
             }

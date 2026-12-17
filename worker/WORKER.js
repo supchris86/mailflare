@@ -855,9 +855,60 @@ function changesCalendarOrContacts(request, url, section) {
 }
 
 /**
- * Tells the person's Post phones their calendar or contacts changed, so Android syncs them at once (and the Pebble's
- * calendar pins follow). The push is a Firebase data message encrypted for each phone, like a mail wake-up, and holds
- * only which of the two changed.
+ * Post Calendar (the Android app that syncs Mailflare's calendar and contacts to the phone) registers its Firebase
+ * token here, signing in with the same Mailflare app password it syncs with (HTTP Basic). Mailflare itself checks
+ * the password: the Worker asks its CalDAV principal for the account's addresses, and only family mailboxes count.
+ * POST registers, DELETE unregisters.
+ */
+const CALENDAR_PUSH_PATH = "/__post-calendar-push";
+
+async function calendarPushAccount(request, env) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!/^Basic [A-Za-z0-9+\/=]{4,700}$/.test(auth)) return null;
+  const propfind = (path, body) => fetch(mailflareBase(env) + path, {
+    method: "PROPFIND",
+    headers: { Authorization: auth, Depth: "0", "Content-Type": "application/xml; charset=utf-8" },
+    body
+  });
+  try {
+    const first = await propfind("/dav/", '<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>');
+    if (first.status !== 207) return null;
+    const principal = /<(?:\w+:)?current-user-principal[^>]*>\s*<(?:\w+:)?href[^>]*>([^<]+)</.exec(await first.text());
+    if (!principal || !/^\/dav\/principals\/[A-Za-z0-9_-]{1,80}\/$/.test(principal[1].trim())) return null;
+    const res = await propfind(principal[1].trim(), '<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><c:calendar-user-address-set/></d:prop></d:propfind>');
+    if (res.status !== 207) return null;
+    const addresses = [...(await res.text()).matchAll(/mailto:([^<\s]+)/gi)].map((m) => m[1].toLowerCase());
+    for (const a of addresses) {
+      const route = getFamilyRoute(env, a);
+      if (route) return route;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+async function handleCalendarPush(request, env) {
+  if (!env.MAIL_NOTIFY) return json({ error: "Push needs the MAIL_NOTIFY binding" }, 503);
+  if (request.method !== "POST" && request.method !== "DELETE") return methodNotAllowed("POST, DELETE");
+  const route = await calendarPushAccount(request, env);
+  if (!route) return deny();
+  const length = Number(request.headers.get("Content-Length") || "0");
+  if (length > 4096) return json({ error: "Payload too large" }, 413);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return badRequest();
+  const stub = env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address));
+  if (request.method === "DELETE") {
+    return stub.fetch("https://mail-notify/cal-sub-del", { method: "POST", body: JSON.stringify({ deviceClientId: body.deviceClientId }) });
+  }
+  if (!fcmAccount(env)) return json({ error: "Firebase isn't set up on the Worker (FCM_SERVICE_ACCOUNT)" }, 503);
+  return stub.fetch("https://mail-notify/cal-sub-put", { method: "POST", body: JSON.stringify({ fcmToken: body.fcmToken, keys: body.keys, deviceClientId: body.deviceClientId }) });
+}
+
+/**
+ * Tells the person's Post Calendar phones their calendar or contacts changed, so Android syncs them at once (and the
+ * Pebble's calendar pins follow). The push is a Firebase data message encrypted for each phone, like Post's mail
+ * wake-ups, and holds only which of the two changed.
  */
 async function wakePostDav(request, env, url, section) {
   try {
@@ -877,6 +928,7 @@ async function wakePostDav(request, env, url, section) {
 async function handleAppHost(request, env, url) {
   if (url.pathname === "/__mail-queue") return handleMailQueueAdmin(request, env, url);
   if (url.pathname === POST_PUSH_PATH || url.pathname === POST_PUSH_PATH + "/key") return handlePostPush(request, env, url);
+  if (url.pathname === CALENDAR_PUSH_PATH) return handleCalendarPush(request, env);
   if (url.pathname === "/pwa-seen") {
     const user = await verifyAppUser(request, env);
     if (!user) return deny();
@@ -4381,12 +4433,28 @@ export class MailNotify {
       await this.state.storage.put("post-subs", subs);
       return json({ ok: true });
     }
+    // Post Calendar's phones (Firebase only), apart from Post's: they get the calendar and contacts wake-ups.
+    if (op === "cal-sub-put") {
+      const keys = body.keys || {}, device = String(body.deviceClientId || ""), fcm = String(body.fcmToken || "");
+      const keysOk = (() => { try { return unb64u(keys.p256dh).length === 65 && unb64u(keys.auth).length === 16; } catch { return false; } })();
+      if (!validFcmToken(fcm) || !keysOk || !/^[0-9a-f-]{36}$/i.test(device)) return badRequest();
+      const subs = ((await this.state.storage.get("cal-subs")) || []).filter((s) => s.device !== device && s.fcm !== fcm);
+      subs.unshift({ fcm, keys, device, at: now });
+      await this.state.storage.put("cal-subs", subs.slice(0, POST_PUSH_MAX_DEVICES));
+      return json({ ok: true });
+    }
+    if (op === "cal-sub-del") {
+      const device = String(body.deviceClientId || "");
+      await this.state.storage.put("cal-subs", ((await this.state.storage.get("cal-subs")) || []).filter((s) => s.device !== device));
+      return json({ ok: true });
+    }
     if (op === "post-push") {
-      const subs = (await this.state.storage.get("post-subs")) || [];
+      const subsKey = body.dav ? "cal-subs" : "post-subs";
+      const subs = (await this.state.storage.get(subsKey)) || [];
       if (!subs.length) return json({ ok: true, sent: 0 });
       const vapid = await this.postVapid(), urgency = body.urgency === "normal" ? "normal" : "high";
-      // A calendar or contacts change (Post 1.0.13+ syncs them on this): only which of the two changed. Phones before
-      // 1.0.13 can't read it and ignore it. A burst of edits wakes the phones at most every 5 seconds.
+      // A calendar or contacts change goes to Post Calendar's phones (cal-subs): only which of the two changed. A burst
+      // of edits wakes them at most every 5 seconds per kind.
       const dav = body.dav && typeof body.dav === "object" ? { calendar: !!body.dav.calendar, contacts: !!body.dav.contacts } : null;
       if (dav) {
         const kinds = ["calendar", "contacts"].filter((k) => dav[k]);
@@ -4404,7 +4472,7 @@ export class MailNotify {
           : sendWebPush(s, change, vapid, "mailto:" + (body.address || "postmaster@williamsfyi.com"), urgency, POST_PUSH_TTL_S);
       }));
       const kept = subs.filter((s, i) => results[i] !== "gone");
-      if (kept.length !== subs.length) await this.state.storage.put("post-subs", kept);
+      if (kept.length !== subs.length) await this.state.storage.put(subsKey, kept);
       return json({ ok: true, sent: results.filter((r) => r === "ok").length });
     }
     const id = String(body.emailId || "");

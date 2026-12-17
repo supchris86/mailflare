@@ -1,8 +1,8 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 /**
  * iCalendar (RFC 5545) and vCard (RFC 6350/2426) share one text format: content lines
- * `GROUP.NAME;PARAM=value:value`, folded at 75 octets, nested in BEGIN/END blocks. Post reads and
+ * `GROUP.NAME;PARAM=value:value`, folded at 75 octets, nested in BEGIN/END blocks. Post Calendar reads and
  * writes that format here, keeping every line it doesn't understand so nothing is lost on a round trip.
  */
 class Property(

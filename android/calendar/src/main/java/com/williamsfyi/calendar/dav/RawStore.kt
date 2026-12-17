@@ -1,12 +1,12 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import android.content.Context
 import java.io.File
 import java.security.MessageDigest
 
 /**
- * The server's copy of each event and contact, as Post last read or wrote it, kept in Post's own
- * storage. When the phone changes one, Post edits this copy (not a new file), so properties Post
+ * The server's copy of each event and contact, as Post Calendar last read or wrote it, kept in its's own
+ * storage. When the phone changes one, it edits this copy (not a new file), so properties Post Calendar
  * doesn't show (attachments, video-call links, extra alarms, categories) survive the round trip.
  */
 class RawStore(context: Context, account: String) {

@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import android.accounts.AbstractAccountAuthenticator
 import android.accounts.Account
@@ -15,8 +15,8 @@ import android.os.IBinder
 import android.util.Log
 
 /**
- * Lets Post's sync account appear in Settings → Accounts ("Post"). Adding one from there opens
- * Post's Calendar and contacts settings, where the app password is entered.
+ * Lets the sync account appear in Settings → Accounts ("Post Calendar"). Adding one from there
+ * opens Post Calendar, where the app password is entered.
  */
 class DavAuthenticatorService : Service() {
     private val authenticator by lazy { Authenticator(this) }
@@ -24,7 +24,7 @@ class DavAuthenticatorService : Service() {
 
     private class Authenticator(private val context: Context) : AbstractAccountAuthenticator(context) {
         override fun addAccount(response: AccountAuthenticatorResponse?, accountType: String?, authTokenType: String?, requiredFeatures: Array<out String>?, options: Bundle?): Bundle {
-            val intent = Intent(context, com.williamsfyi.post.MainActivity::class.java)
+            val intent = Intent(context, com.williamsfyi.calendar.MainActivity::class.java)
                 .setAction(ACTION_OPEN_SYNC_SETTINGS)
                 .putExtra(AccountManager.KEY_ACCOUNT_AUTHENTICATOR_RESPONSE, response)
             return Bundle().apply { putParcelable(AccountManager.KEY_INTENT, intent) }
@@ -39,7 +39,7 @@ class DavAuthenticatorService : Service() {
     }
 
     companion object {
-        const val ACTION_OPEN_SYNC_SETTINGS = "com.williamsfyi.post.OPEN_CALENDAR_CONTACTS"
+        const val ACTION_OPEN_SYNC_SETTINGS = "com.williamsfyi.calendar.SETUP"
     }
 }
 
@@ -62,11 +62,13 @@ class DavSyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, tr
         val origin = DavAccounts.origin(context, account)
         if (password.isNullOrEmpty() || origin == null) {
             result.stats.numAuthExceptions++
-            SyncStatus.record(context, account, authority, "Connect again in Post → Settings → Calendar and contacts")
+            SyncStatus.record(context, account, authority, "Open Post Calendar and connect again")
             return
         }
         val stats = SyncStats()
         val dav = DavClient(account.name, password)
+        // Keeps this phone registered for the Worker's wake-ups (weekly, or when Firebase gives a new token).
+        runCatching { com.williamsfyi.calendar.push.CalendarPush.ensure(context, account) }
         try {
             if (authority == DavAccounts.CALENDAR) CalendarSync(context, account, provider, dav, origin, stats).sync()
             else ContactsSync(context, account, provider, dav, origin, ContactTokens(context, account), stats).sync()
@@ -85,7 +87,7 @@ class DavSyncAdapter(context: Context) : AbstractThreadedSyncAdapter(context, tr
         } catch (e: SecurityException) {
             // Calendar or contacts permission taken away in Android's settings.
             result.databaseError = true
-            SyncStatus.record(context, account, authority, "Post needs permission to use your ${if (authority == DavAccounts.CALENDAR) "calendar" else "contacts"}")
+            SyncStatus.record(context, account, authority, "Post Calendar needs permission to use your ${if (authority == DavAccounts.CALENDAR) "calendar" else "contacts"}")
         } catch (e: Exception) {
             Log.e("PostDavSync", "Sync of $authority failed", e)
             result.databaseError = true

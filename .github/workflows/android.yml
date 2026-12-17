@@ -1,5 +1,7 @@
-# Post (the Android app): run the tests and build the Play Store bundle (plus release and debug APKs) on every change under android/.
-# With the four ANDROID_* secrets set, the bundle is signed with your upload key, ready for Play.
+# Post and Post Calendar (the Android apps): run the tests and build each app's Play Store bundle (plus release and
+# debug APKs) on every change under android/.
+# With the four ANDROID_* secrets set, the bundles are signed with your upload key, ready for Play. With
+# POST_FIREBASE_CONFIG_JSON (the Firebase project's google-services.json) set, both apps get Firebase push.
 name: Android app (Post)
 
 on:
@@ -31,8 +33,12 @@ jobs:
           "$SDKM" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
           echo "sdk.dir=$ANDROID_HOME" > local.properties
       - uses: gradle/actions/setup-gradle@v4
-      - name: Tests (sign-in, server fix, end-to-end with a mock JMAP server) and screenshots
-        run: ./gradlew :app:testDebugUnitTest
+      - name: Write the Firebase config
+        env:
+          FIREBASE_JSON: ${{ secrets.POST_FIREBASE_CONFIG_JSON }}
+        run: if [ -n "$FIREBASE_JSON" ]; then printf '%s' "$FIREBASE_JSON" > google-services.json; else echo "::warning::POST_FIREBASE_CONFIG_JSON isn't set: these builds have Firebase push off"; fi
+      - name: Tests (sign-in, server fix, end-to-end with a mock JMAP server, calendar sync) and screenshots
+        run: ./gradlew :app:testDebugUnitTest :calendar:testDebugUnitTest
       - name: Write the upload key
         if: env.HAS_KEY == 'true'
         env:
@@ -44,10 +50,10 @@ jobs:
           POST_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}
           POST_KEY_ALIAS: ${{ secrets.ANDROID_UPLOAD_KEY_ALIAS }}
           POST_KEY_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEY_PASSWORD }}
-        run: ./gradlew :app:bundleRelease :app:assembleRelease :app:assembleDebug
+        run: ./gradlew :app:bundleRelease :app:assembleRelease :app:assembleDebug :calendar:bundleRelease :calendar:assembleRelease :calendar:assembleDebug
       - name: Remove the key
         if: always()
-        run: rm -f upload.jks
+        run: rm -f upload.jks google-services.json
       - uses: actions/upload-artifact@v4
         with:
           name: post-android
@@ -56,3 +62,6 @@ jobs:
             android/app/build/outputs/apk/release/*.apk
             android/app/build/outputs/apk/debug/*.apk
             android/app/build/store-screenshots/*.png
+            android/calendar/build/outputs/bundle/release/*.aab
+            android/calendar/build/outputs/apk/release/*.apk
+            android/calendar/build/outputs/apk/debug/*.apk

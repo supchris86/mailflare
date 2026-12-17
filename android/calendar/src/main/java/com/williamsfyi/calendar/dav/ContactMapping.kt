@@ -1,4 +1,4 @@
-package com.williamsfyi.post.dav
+package com.williamsfyi.calendar.dav
 
 import java.time.Instant
 import java.time.ZoneOffset
@@ -12,7 +12,7 @@ data class PostalAddress(
     val street: String?, val poBox: String?, val city: String?, val region: String?, val postcode: String?, val country: String?,
 )
 
-/** One contact as Post moves it between a vCard and Android's contacts. */
+/** One contact as Post Calendar moves it between a vCard and Android's contacts. */
 data class ContactData(
     val uid: String?,
     val displayName: String?,
@@ -43,7 +43,7 @@ object ContactMapping {
     const val POSTAL_CUSTOM = 0; const val POSTAL_HOME = 1; const val POSTAL_WORK = 2; const val POSTAL_OTHER = 3
 
     private val REV = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss'Z'").withZone(ZoneOffset.UTC)
-    /** Properties Post writes itself; everything else on the card is kept as the server had it. */
+    /** Properties Post Calendar writes itself; everything else on the card is kept as the server had it. */
     private val MANAGED = setOf("FN", "N", "NICKNAME", "EMAIL", "TEL", "ADR", "ORG", "TITLE", "NOTE", "BDAY", "URL")
 
     fun read(vcf: String): ContactData? {
@@ -118,7 +118,7 @@ object ContactMapping {
     }.getOrNull()
 
     /**
-     * The vCard for [c]. With the server's [original], Post replaces only the fields it shows (names,
+     * The vCard for [c]. With the server's [original], Post Calendar replaces only the fields it shows (names,
      * phones, emails, addresses, company, note, birthday, websites) and keeps everything else, the
      * server's photo included.
      */

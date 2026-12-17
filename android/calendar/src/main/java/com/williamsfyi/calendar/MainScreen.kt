@@ -1,4 +1,4 @@
-package com.williamsfyi.post.settings
+package com.williamsfyi.calendar
 
 import android.Manifest
 import android.accounts.Account
@@ -24,7 +24,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Contacts
 import androidx.compose.material.icons.outlined.Key
@@ -54,7 +53,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,31 +66,33 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
-import com.williamsfyi.post.dav.DavAccounts
-import com.williamsfyi.post.dav.DavAuthException
-import com.williamsfyi.post.dav.DavException
-import com.williamsfyi.post.dav.SyncStatus
-import com.williamsfyi.post.data.AppPrefs
-import com.williamsfyi.post.signin.MailflareAuth
+import com.williamsfyi.calendar.dav.DavAccounts
+import com.williamsfyi.calendar.dav.DavAuthException
+import com.williamsfyi.calendar.dav.DavException
+import com.williamsfyi.calendar.dav.SyncStatus
+import com.williamsfyi.calendar.push.CalendarPush
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import rs.ltt.android.repository.MainRepository
 
 /**
- * Settings → Calendar and contacts: Mailflare's calendar and contacts on the phone, two ways, under
- * the account's address (so calendar apps, the Contacts app and the Pebble app show them there).
- * Signs in with a Mailflare app password with "Calendar and contacts" ticked.
+ * Post Calendar's one screen. Before it's set up: the server, the email address and a Mailflare app
+ * password with "Calendar and contacts" on. Once it is: Open Calendar (Mailflare's Calendar web
+ * app, where events are viewed and edited), and the sync switches and status.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
+fun MainScreen() {
     val context = LocalContext.current
     val app = context.applicationContext as Application
     val scope = rememberCoroutineScope()
-    val accounts by remember { MainRepository(app).accountNames }.observeAsState(emptyList())
-    val email = accounts.firstOrNull { it.id == accountId }?.name.orEmpty()
     var tick by remember { mutableIntStateOf(0) }
-    val account: Account? = remember(tick, accountId) { DavAccounts.forPostAccount(app, accountId) }
+    val account: Account? = remember(tick) { DavAccounts.current(app) }
+    var email by remember { mutableStateOf("") }
+    var pushProblem by remember { mutableStateOf<String?>(null) }
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     var server by remember { mutableStateOf("") }
@@ -106,9 +106,15 @@ fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
     // A switch turned on that's waiting for Android's permission prompt.
     var pendingEnable by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(accountId) {
-        val origin = AppPrefs.get(app).mailflareOrigin(accountId)
-        if (server.isEmpty()) server = origin?.removeSuffix("/") ?: email.substringAfter('@', "").takeIf { it.isNotEmpty() }?.let { "https://mail.$it" }.orEmpty()
+    // The server, guessed from the address as it's typed (mail.<domain>), until it's edited by hand.
+    var serverEdited by remember { mutableStateOf(false) }
+    LaunchedEffect(email) {
+        if (!serverEdited) server = email.substringAfter('@', "").trim().takeIf { it.contains('.') }?.let { "mail.$it" }.orEmpty()
+    }
+    // Registers for instant wake-ups whenever the screen opens (cheap when already registered).
+    LaunchedEffect(account) {
+        val a = account ?: return@LaunchedEffect
+        pushProblem = withContext(Dispatchers.IO) { runCatching { CalendarPush.ensure(app, a) }.getOrElse { it.message } }
     }
     // Sync runs in the background: refresh the status lines while the screen is open.
     LaunchedEffect(account) { while (account != null) { delay(2000); tick++ } }
@@ -118,16 +124,17 @@ fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
     val contactsPerms = arrayOf(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS)
 
     fun connect() {
-        val origin = MailflareAuth.origin(server)
+        val origin = originOf(server)
         if (origin == null) { problem = "Enter your mail server's address, like mail.example.com."; return }
+        if (!email.contains('@')) { problem = "Enter your email address."; return }
         if (password.isBlank()) { problem = "Paste the app password."; return }
         if (!wantCalendar && !wantContacts) { problem = "Choose the calendar, contacts, or both."; return }
         busy = true; problem = null
         scope.launch {
             try {
-                val (hasCalendar, hasContacts) = DavAccounts.check(origin, email, password)
+                val (hasCalendar, hasContacts) = DavAccounts.check(origin, email.trim(), password)
                 if (wantCalendar && !hasCalendar && !(wantContacts && hasContacts)) throw DavException(404, "The server doesn't offer calendar sync.")
-                DavAccounts.connect(app, accountId, email, origin, password, wantCalendar && hasCalendar && granted(*calendarPerms), wantContacts && hasContacts && granted(*contactsPerms))
+                DavAccounts.connect(app, email.trim(), origin, password, wantCalendar && hasCalendar && granted(*calendarPerms), wantContacts && hasContacts && granted(*contactsPerms))
                 password = ""
                 tick++
             } catch (e: DavAuthException) {
@@ -170,8 +177,8 @@ fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
         modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
         topBar = {
             LargeFlexibleTopAppBar(
-                title = { Text("Calendar and contacts") },
-                navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
+                title = { Text("Post Calendar") },
+                subtitle = { Text(account?.name ?: "Mailflare calendar and contacts") },
                 scrollBehavior = scroll,
             )
         },
@@ -179,7 +186,7 @@ fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
         Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState())) {
             Text(
                 "Your Mailflare calendar and contacts on this phone, kept in sync both ways. They show under " +
-                    (email.ifEmpty { "your address" }) + " in your calendar and contacts apps, and in the Pebble app's calendar.",
+                    (account?.name ?: email.ifEmpty { "your address" }) + " in your calendar and contacts apps, and in the Pebble app's calendar.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
@@ -191,12 +198,14 @@ fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
                             "Your account password won't work for this.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
+                    OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                     OutlinedButton(onClick = {
-                        MailflareAuth.origin(server)?.resolve("/settings/app-passwords")?.let { u -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.toString()))) } }
+                        originOf(server)?.resolve("/settings/app-passwords")?.let { u -> runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u.toString()))) } }
                     }) {
                         Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Open App passwords")
                     }
-                    OutlinedTextField(server, { server = it }, label = { Text("Server") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    OutlinedTextField(server, { server = it; serverEdited = true }, label = { Text("Server") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     OutlinedTextField(password, { password = it }, label = { Text("App password") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
                         visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
@@ -207,17 +216,26 @@ fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
                         Checkbox(wantContacts, { wantContacts = it }); Text("Contacts")
                     }
                     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
-                    Button(onClick = { startConnect() }, enabled = !busy && email.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                    Button(onClick = { startConnect() }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
                         if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Connect")
                     }
                     Spacer(Modifier.height(16.dp))
                 }
             } else {
+                val origin = DavAccounts.origin(app, account)
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = { origin?.let { openWeb(context, it, "/calendar") } }) {
+                        Icon(Icons.Outlined.CalendarMonth, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Open Calendar")
+                    }
+                    OutlinedButton(onClick = { origin?.let { openWeb(context, it, "/contacts") } }) {
+                        Icon(Icons.Outlined.Contacts, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Contacts")
+                    }
+                }
                 Section("Syncing")
                 SyncRow(account, DavAccounts.CALENDAR, "Calendar", Icons.Outlined.CalendarMonth, tick) { on -> toggle(account, DavAccounts.CALENDAR, on) }
                 SyncRow(account, DavAccounts.CONTACTS, "Contacts", Icons.Outlined.Contacts, tick) { on -> toggle(account, DavAccounts.CONTACTS, on) }
                 problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = 16.dp)) }
-                ListItem(headlineContent = { Text("Sync now") }, supportingContent = { Text("Changes also sync on their own as they happen") },
+                ListItem(headlineContent = { Text("Sync now") }, supportingContent = { Text(pushProblem?.let { "Instant sync is off: $it. Changes still sync every 30 minutes." } ?: "Changes also sync on their own as they happen") },
                     leadingContent = { Icon(Icons.Outlined.Sync, null) }, modifier = Modifier.clickable { DavAccounts.syncNow(app, account); tick++ })
                 ListItem(headlineContent = { Text("Change app password") }, supportingContent = { Text("If you revoked the old one in Mailflare") },
                     leadingContent = { Icon(Icons.Outlined.Key, null) }, modifier = Modifier.clickable { newPassword = "" })
@@ -242,7 +260,16 @@ fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
             onDismissRequest = { askDisconnect = false },
             title = { Text("Disconnect calendar and contacts?") },
             text = { Text("The Mailflare calendar and contacts are removed from this phone and its apps. Nothing changes in Mailflare.") },
-            confirmButton = { TextButton(onClick = { askDisconnect = false; DavAccounts.disconnect(app, account); tick++ }) { Text("Disconnect") } },
+            confirmButton = {
+                TextButton(onClick = {
+                    askDisconnect = false
+                    scope.launch {
+                        withContext(Dispatchers.IO) { runCatching { CalendarPush.remove(app, account) } }
+                        DavAccounts.disconnect(app, account)
+                        tick++
+                    }
+                }) { Text("Disconnect") }
+            },
             dismissButton = { TextButton(onClick = { askDisconnect = false }) { Text("Cancel") } },
         )
     }
@@ -265,6 +292,7 @@ fun CalendarContactsScreen(accountId: Long, onBack: () -> Unit) {
                         try {
                             DavAccounts.check(origin, a.name, typed)
                             DavAccounts.setPassword(app, a, typed)
+                            pushProblem = withContext(Dispatchers.IO) { runCatching { CalendarPush.ensure(app, a) }.getOrElse { it.message } }
                             problem = null
                         } catch (e: DavException) {
                             problem = if (e is DavAuthException) "That app password wasn't accepted." else e.message
@@ -303,4 +331,18 @@ private fun SyncRow(account: Account, authority: String, title: String, icon: an
 @Composable
 private fun Section(title: String) {
     Text(title, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(start = 16.dp, top = 12.dp, bottom = 4.dp))
+}
+
+/** The https origin for what was typed as a server ("mail.example.com", a URL), or null. */
+fun originOf(input: String): HttpUrl? {
+    val t = input.trim().trimEnd('/')
+    if (t.isEmpty()) return null
+    val url = (if (t.startsWith("http://") || t.startsWith("https://")) t else "https://$t").toHttpUrlOrNull() ?: return null
+    if (url.scheme != "https") return null
+    return url.newBuilder().encodedPath("/").query(null).fragment(null).build()
+}
+
+/** Opens one of Mailflare's apps (the installed web app, when Chrome has it, or the browser). */
+private fun openWeb(context: android.content.Context, origin: HttpUrl, path: String) {
+    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(origin.resolve(path).toString())).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
 }
