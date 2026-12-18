@@ -2894,7 +2894,9 @@ async function verifyMailflareBearer(request) {
  *   GET  state   → the whole clock, as the Clock page sees it, plus when each alarm, timer and wake-up next rings
  *   PUT  state   → { state, baseRev } like the Clock page saves (only the parts sent change; 409 on a newer copy)
  *   POST action  → { do, id, … } stop, snooze, toggle, add, delete, timer, timer-cancel
- * No cookies are involved (the session travels in the Authorization header), so other sites can't make these requests.
+ *   POST app-push / DELETE app-push → Post Clock (Android) registers or drops its Firebase wake-ups
+ * Post Clock uses the same API with its own Mailflare session. No cookies are involved (the session travels in the
+ * Authorization header), so other sites can't make these requests.
  */
 async function handleClockWatchApi(request, env, url) {
   if (!env.CLOCK) return json({ error: "Clock needs its Durable Object" }, 503);
@@ -2915,6 +2917,11 @@ async function handleClockWatchApi(request, env, url) {
     if (!body || typeof body.do !== "string") return badRequest();
     const res = await call("action", { do: body.do, id: body.id, seconds: body.seconds, time: body.time, label: body.label, repeat: body.repeat });
     return res.ok ? call("watch") : res;
+  }
+  // Post Clock's phones: a Firebase token and RFC 8291 keys made on the phone, so each wake-up is encrypted for it.
+  if (path === "app-push" && (request.method === "POST" || request.method === "DELETE")) {
+    if (!body || typeof body !== "object") return badRequest();
+    return call(request.method === "POST" ? "app-sub-put" : "app-sub-del", { fcmToken: body.fcmToken, keys: body.keys, deviceClientId: body.deviceClientId });
   }
   return notFound();
 }
@@ -3597,7 +3604,7 @@ function clockDefaults() {
 }
 /** What the page sees: everything but the push keys and the list of subscribed browsers. */
 function publicClock(doc) {
-  const { vapid, push, ...rest } = doc;
+  const { vapid, push, apps, appRinging, ...rest } = doc;
   return { ...rest, pushDevices: (push || []).length };
 }
 function cleanTime(t) { return { h: Math.min(23, Math.max(0, Math.floor(Number(t && t.h) || 0))), m: Math.min(59, Math.max(0, Math.floor(Number(t && t.m) || 0))) }; }
@@ -3619,6 +3626,39 @@ export class ClockStore {
     this.doc.rev = (this.doc.rev || 0) + 1;
     await this.state.storage.put("doc", this.doc);
     await this.schedule();
+    await this.appPush();
+  }
+
+  /**
+   * Post Clock (Android) rings by itself from its own copy of the clock. Every change (an edit anywhere, something
+   * starting to ring, Stop or Snooze on any device) wakes its phones with the new revision and what is ringing, so
+   * they ring, stop or update straight away. High priority while anything rings or just stopped.
+   */
+  async appPush() {
+    const doc = this.doc, subs = doc.apps || [];
+    if (!subs.length) return;
+    const ringing = doc.ringing.map((r) => r.key);
+    const urgent = ringing.length > 0 || (doc.appRinging || []).length > 0;
+    doc.appRinging = ringing;
+    const change = JSON.stringify({ "@type": "PostClockChange", rev: doc.rev, ringing });
+    const results = await Promise.all(subs.map((s) => sendFcm(this.env, s, change, urgent ? "high" : "normal", urgent ? 120 : 3600)));
+    if (results.includes("gone")) doc.apps = subs.filter((s, i) => results[i] !== "gone");
+    await this.state.storage.put("doc", doc);
+  }
+
+  async appSub(op, body) {
+    const doc = this.doc, device = String(body.deviceClientId || "");
+    if (!/^[0-9a-f-]{36}$/i.test(device)) return badRequest();
+    const list = (doc.apps || []).filter((s) => s.device !== device);
+    if (op === "app-sub-put") {
+      const keys = body.keys || {}, fcm = String(body.fcmToken || "");
+      const keysOk = (() => { try { return unb64u(keys.p256dh).length === 65 && unb64u(keys.auth).length === 16; } catch { return false; } })();
+      if (!validFcmToken(fcm) || !keysOk) return badRequest();
+      list.unshift({ fcm, keys: { p256dh: keys.p256dh, auth: keys.auth }, device, at: Date.now() });
+    }
+    doc.apps = list.filter((s, i, all) => all.findIndex((x) => x.fcm === s.fcm) === i).slice(0, 10);
+    await this.state.storage.put("doc", doc);
+    return json({ ok: true, phones: doc.apps.length });
   }
 
   async fetch(request) {
@@ -3642,6 +3682,7 @@ export class ClockStore {
       return json({ state, upcoming, offsets, now });
     }
     if (op === "pins") return json(this.pins());
+    if (op === "app-sub-put" || op === "app-sub-del") return this.appSub(op, body);
     if (op === "push-key") return json({ publicKey: (await this.vapid()).publicKey });
     if (op === "push-subscribe") return this.subscribe(body.subscription, body.device, body.origin);
     if (op === "push-unsubscribe") { doc.push = (doc.push || []).filter((x) => x.endpoint !== String(body.endpoint || "")); await this.state.storage.put("doc", doc); return json({ ok: true }); }
@@ -3899,7 +3940,8 @@ export class ClockStore {
   async notify(key, title, message, snooze, priority, alert) {
     const buttons = await this.buttons(key, snooze);
     const delivered = await this.webPush({ type: key === "reminder" ? "reminder" : "ring", key, tag: "clock-" + key, alert: alert || 1, title, body: message, actions: buttons, url: CLOCK_ORIGIN + "/", at: Date.now() }, "high");
-    if (delivered) return;
+    // A phone with Post Clock rings (and reminds) by itself, so ntfy isn't needed as the fallback.
+    if (delivered || (this.doc.apps || []).length) return;
     const env = this.env, ntfy = ntfyBase(env), route = getFamilyRoute(env, this.doc.user);
     if (!ntfy || !route) return;
     const actions = Object.entries(buttons).map(([action, url]) => ({ action: "http", label: action === "snooze" ? "Snooze" : "Stop", url, method: "POST", clear: true }));

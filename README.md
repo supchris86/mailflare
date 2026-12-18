@@ -407,6 +407,17 @@ original Pebble and Pebble Steel the screens are plainer, to fit their memory. S
 
 ![Clock for Pebble](pebble/clock/store/banner-720x320.png)
 
+### Post Clock (Android)
+
+[Post Clock](https://github.com/supchris86/post-clock) is Clock as a native Android app (built on BlackyHawky's
+Clock), signed in with Mailflare and using the same ClockStore through `mail.williamsfyi.com/pebble/clock/api/…`.
+The phone keeps its own copy and rings by itself (even offline) with Clock's alarm screen. It registers a Firebase
+token and RFC 8291 keys at `POST /pebble/clock/api/app-push` (`DELETE` drops it); on every save (an edit anywhere,
+something starting to ring, Stop or Snooze anywhere) the ClockStore sends each phone an encrypted
+`{"@type":"PostClockChange","rev":…,"ringing":[keys]}` (high priority while something rings), so Stop on the web or
+the Pebble quiets the phone and the other way round. While a person has Post Clock, the ClockStore skips the ntfy
+fallback. The Firebase project needs an Android app for `com.post.clock`.
+
 **Icon and sounds.** The clock face is original artwork in `worker/clock-icons/` (a railway-style face; it does not
 copy the Swiss railway clock that iOS 6 used). The tones are generated in the browser, not Apple's sounds.
 
