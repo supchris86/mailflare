@@ -128,6 +128,12 @@ fun SetupScreen() {
     var pushProblem by remember { mutableStateOf<String?>(null) }
     var askDisconnect by remember { mutableStateOf(false) }
     var newPassword by remember { mutableStateOf<String?>(null) }
+    // Signing in with the account password (default), or pasting an app password made by hand.
+    var useAppPassword by remember { mutableStateOf(false) }
+    var editServer by remember { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
+    var step by remember { mutableStateOf<MailflareSignIn.Step?>(null) }
+    var note by remember { mutableStateOf<String?>(null) }
 
     // The server, guessed from the address as it's typed (mail.<domain>), until it's edited by hand.
     LaunchedEffect(email) {
@@ -143,23 +149,52 @@ fun SetupScreen() {
 
     fun granted() = cfg.permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
+    /** Checks an app password against the server's sync and adds the account. */
+    suspend fun finish(origin: HttpUrl, key: String) {
+        try {
+            DavAccounts.check(origin, email.trim(), key)
+            DavAccounts.connect(app, email.trim(), origin, key, enable = granted())
+            password = ""; code = ""; step = null; note = null
+            tick++
+        } catch (e: DavAuthException) {
+            problem = if (e.code == 401) "That app password wasn't accepted. In Mailflare, make sure \"Calendar and contacts\" is on for it."
+                      else "Mailflare refused: ${e.message}. An administrator may need to turn on Calendar and contacts sync (Admin → General)."
+        } catch (e: DavException) {
+            problem = if (e.code == 404) "${cfg.noun.replaceFirstChar { it.uppercase() }} sync isn't on for this server. In Mailflare, an administrator turns it on in Admin → General." else e.message
+        }
+    }
+
     fun connect() {
         val origin = originOf(server)
         if (!email.contains('@')) { problem = "Enter your email address."; return }
-        if (origin == null) { problem = "Enter your mail server's address, like mail.example.com."; return }
-        if (password.isBlank()) { problem = "Paste the app password."; return }
+        if (origin == null) { problem = "Enter your Mailflare server's address, like mail.example.com."; editServer = true; return }
+        if (password.isBlank()) { problem = if (useAppPassword) "Paste the app password." else "Enter your password."; return }
+        val current = step
+        if ((current is MailflareSignIn.Step.NeedsCode || current is MailflareSignIn.Step.NeedsFreshCode) && code.isBlank()) { problem = "Enter the code from your authenticator app."; return }
         busy = true; problem = null
         scope.launch {
             try {
-                DavAccounts.check(origin, email.trim(), password)
-                DavAccounts.connect(app, email.trim(), origin, password, enable = granted())
-                password = ""
-                tick++
-            } catch (e: DavAuthException) {
-                problem = if (e.code == 401) "That app password wasn't accepted. In Mailflare, make sure \"Calendar and contacts\" is on for it (your account password won't work here)."
-                          else "Mailflare refused: ${e.message}. An administrator may need to turn on Calendar and contacts sync (Admin → General)."
-            } catch (e: DavException) {
-                problem = if (e.code == 404) "${cfg.noun.replaceFirstChar { it.uppercase() }} sync isn't on for this server. In Mailflare, an administrator turns it on in Admin → General." else e.message
+                if (useAppPassword) { finish(origin, password.trim()); return@launch }
+                val name = "${cfg.appName} on ${Build.MODEL}"
+                var r: MailflareSignIn.Step = when (current) {
+                    is MailflareSignIn.Step.NeedsCode -> MailflareSignIn.verify(origin, current.challengeToken, code)
+                    is MailflareSignIn.Step.NeedsFreshCode -> MailflareSignIn.createAppPassword(origin, current.token, password, code, name)
+                    else -> MailflareSignIn.signIn(origin, email, password)
+                }
+                if (r is MailflareSignIn.Step.Session) {
+                    r = if (current is MailflareSignIn.Step.NeedsCode) {
+                        // Mailflare takes each code once: the app password needs the authenticator's next one.
+                        MailflareSignIn.Step.NeedsFreshCode(r.token)
+                    } else MailflareSignIn.createAppPassword(origin, r.token, password, null, name)
+                }
+                code = ""
+                when (r) {
+                    is MailflareSignIn.Step.AppPassword -> finish(origin, r.key)
+                    is MailflareSignIn.Step.NeedsCode -> { step = r; note = "Enter the 6-digit code from your authenticator app." }
+                    is MailflareSignIn.Step.NeedsFreshCode -> { step = r; note = "Signed in. To make the app's password, enter the authenticator's next code (it changes every 30 seconds)." }
+                    is MailflareSignIn.Step.Failed -> { problem = r.message; step = null; note = null }
+                    is MailflareSignIn.Step.Session -> {}
+                }
             } finally { busy = false }
         }
     }
@@ -196,23 +231,45 @@ fun SetupScreen() {
 
             if (account == null) {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    val needsCode = step is MailflareSignIn.Step.NeedsCode || step is MailflareSignIn.Step.NeedsFreshCode
                     Text(
-                        "In Mailflare, open Settings → App passwords, create one with \"Calendar and contacts\" on, and paste it here. " +
-                            "Your account password won't work for this. Post Calendar and Post Contacts can share one app password.",
+                        if (useAppPassword) "In Mailflare, open Settings → App passwords, create one with \"Calendar and contacts\" on, and paste it here."
+                        else "Sign in with your Mailflare email and password.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
-                    OutlinedTextField(server, { server = it; serverEdited = true }, label = { Text("Server") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
-                    OutlinedButton(onClick = { originOf(server)?.let { openWeb(context, it, "mail", "/settings/app-passwords") } }) {
-                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Open App passwords")
+                    OutlinedTextField(email, { email = it; step = null; note = null }, label = { Text("Email address") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        enabled = !needsCode, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
+                    if (editServer || useAppPassword) {
+                        OutlinedTextField(server, { server = it; serverEdited = true; step = null }, label = { Text("Server") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                            enabled = !needsCode, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    } else if (server.isNotBlank()) {
+                        androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                            Text("Server: $server", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                            TextButton(onClick = { editServer = true }) { Text("Change") }
+                        }
                     }
-                    OutlinedTextField(password, { password = it }, label = { Text("App password") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
-                        visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    if (useAppPassword) {
+                        OutlinedButton(onClick = { originOf(server)?.let { openWeb(context, it, "mail", "/settings/app-passwords") } }) {
+                            Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp)); Spacer(Modifier.size(8.dp)); Text("Open App passwords")
+                        }
+                    }
+                    OutlinedTextField(password, { password = it }, label = { Text(if (useAppPassword) "App password" else "Password") }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                        enabled = !needsCode, visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password))
+                    if (needsCode) {
+                        note?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                        OutlinedTextField(code, { code = it.filter { c -> c.isLetterOrDigit() || c == '-' }.take(32) }, label = { Text("Authenticator code") }, singleLine = true,
+                            modifier = Modifier.fillMaxWidth(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword))
+                    }
                     problem?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
                     Button(onClick = { withPermission { connect() } }, enabled = !busy, modifier = Modifier.fillMaxWidth()) {
-                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Connect")
+                        if (busy) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text(if (needsCode) "Continue" else if (useAppPassword) "Connect" else "Sign in")
+                    }
+                    if (!useAppPassword) Text(
+                        "${cfg.appName} makes its own app password for calendar and contacts sync (you'll see it in Mailflare under Settings → App passwords) and doesn't keep your password.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = { useAppPassword = !useAppPassword; step = null; note = null; problem = null; password = "" }) {
+                        Text(if (useAppPassword) "Sign in with your password instead" else "Use an app password instead")
                     }
                     Spacer(Modifier.height(16.dp))
                 }
