@@ -150,10 +150,11 @@ fun SetupScreen() {
     fun granted() = cfg.permissions.all { ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED }
 
     /** Checks an app password against the server's sync and adds the account. */
-    suspend fun finish(origin: HttpUrl, key: String) {
+    suspend fun finish(origin: HttpUrl, key: String, session: String? = null) {
         try {
             DavAccounts.check(origin, email.trim(), key)
-            DavAccounts.connect(app, email.trim(), origin, key, enable = granted())
+            val added = DavAccounts.connect(app, email.trim(), origin, key, enable = granted())
+            session?.let { t -> runCatching { cfg.onSignedIn?.invoke(app, added, t) } }
             password = ""; code = ""; step = null; note = null
             tick++
         } catch (e: DavAuthException) {
@@ -178,18 +179,18 @@ fun SetupScreen() {
                 val name = "${cfg.appName} on ${Build.MODEL}"
                 var r: MailflareSignIn.Step = when (current) {
                     is MailflareSignIn.Step.NeedsCode -> MailflareSignIn.verify(origin, current.challengeToken, code)
-                    is MailflareSignIn.Step.NeedsFreshCode -> MailflareSignIn.createAppPassword(origin, current.token, password, code, name)
+                    is MailflareSignIn.Step.NeedsFreshCode -> MailflareSignIn.createAppPassword(origin, current.token, password, code, name, keepSession = cfg.onSignedIn != null)
                     else -> MailflareSignIn.signIn(origin, email, password)
                 }
                 if (r is MailflareSignIn.Step.Session) {
                     r = if (current is MailflareSignIn.Step.NeedsCode) {
                         // Mailflare takes each code once: the app password needs the authenticator's next one.
                         MailflareSignIn.Step.NeedsFreshCode(r.token)
-                    } else MailflareSignIn.createAppPassword(origin, r.token, password, null, name)
+                    } else MailflareSignIn.createAppPassword(origin, r.token, password, null, name, keepSession = cfg.onSignedIn != null)
                 }
                 code = ""
                 when (r) {
-                    is MailflareSignIn.Step.AppPassword -> finish(origin, r.key)
+                    is MailflareSignIn.Step.AppPassword -> finish(origin, r.key, r.session)
                     is MailflareSignIn.Step.NeedsCode -> { step = r; note = "Enter the 6-digit code from your authenticator app." }
                     is MailflareSignIn.Step.NeedsFreshCode -> { step = r; note = "Signed in. To make the app's password, enter the authenticator's next code (it changes every 30 seconds)." }
                     is MailflareSignIn.Step.Failed -> { problem = r.message; step = null; note = null }

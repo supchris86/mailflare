@@ -27,8 +27,8 @@ object MailflareSignIn {
         data class Session(val token: String) : Step
         /** A code from the authenticator is needed to finish signing in. */
         data class NeedsCode(val challengeToken: String) : Step
-        /** The app password: done. */
-        data class AppPassword(val key: String) : Step
+        /** The app password: done. [session] is the signed-in session when it was kept (else it was signed out). */
+        data class AppPassword(val key: String, val session: String? = null) : Step
         /** The app password needs a (fresh) code: the session is kept for the retry. */
         data class NeedsFreshCode(val token: String) : Step
         data class Failed(val message: String) : Step
@@ -93,7 +93,7 @@ object MailflareSignIn {
      * Step 2: makes the app password ([name], "Calendar and contacts" only), then signs the session out.
      * [code] is needed when the account has a second factor (it must be a code not used yet).
      */
-    suspend fun createAppPassword(origin: HttpUrl, token: String, password: String, code: String?, name: String): Step = withContext(Dispatchers.IO) {
+    suspend fun createAppPassword(origin: HttpUrl, token: String, password: String, code: String?, name: String, keepSession: Boolean = false): Step = withContext(Dispatchers.IO) {
         runCatching {
             val stepUpBody = JSONObject().put("action", "app_password.create").put("password", password)
             code?.trim()?.replace(" ", "")?.takeIf { it.isNotEmpty() }?.let { stepUpBody.put("code", it) }
@@ -105,10 +105,11 @@ object MailflareSignIn {
             }
             val made = post(origin.resolve("/api/app-passwords")!!, JSONObject()
                 .put("name", name.take(100)).put("protocols", JSONArray().put("dav")).put("mailboxIds", JSONArray()).put("stepUpToken", grant), bearer = token)
-            signOut(origin, token)
             val key = made.body.optString("key")
+            val keep = keepSession && made.code == 200 && key.isNotEmpty()
+            if (!keep) signOut(origin, token)
             when {
-                made.code == 200 && key.isNotEmpty() -> Step.AppPassword(key)
+                made.code == 200 && key.isNotEmpty() -> Step.AppPassword(key, if (keep) token else null)
                 made.code == 400 && made.code() == "invalid_request" -> Step.Failed("Calendar and contacts sync is off on this Mailflare. An administrator turns it on in Admin → General.")
                 else -> Step.Failed(explain(made, "make an app password"))
             }

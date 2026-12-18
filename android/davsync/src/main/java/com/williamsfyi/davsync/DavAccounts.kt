@@ -39,6 +39,11 @@ class DavApp(
     val sync: (context: Context, account: Account, provider: ContentProviderClient, dav: DavClient, origin: HttpUrl, stats: SyncStats) -> Unit,
     /** Removes what was synced (sync switched off); the provider deletes it with the account otherwise. */
     val clear: (context: Context, account: Account) -> Unit,
+    /**
+     * Set by apps that also use Mailflare's own API (Post Calendar's Tasks & Notes, in Mailflare Drive): signing in with
+     * the password then keeps its session (good for 30 days) and hands it here, instead of signing it out.
+     */
+    val onSignedIn: ((context: Context, account: Account, session: String) -> Unit)? = null,
 ) {
     companion object {
         @Volatile private var current: DavApp? = null
