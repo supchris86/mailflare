@@ -51,6 +51,8 @@ public class LttrsApplication extends Application {
         super.onCreate();
         AttachmentNotification.createChannel(getApplicationContext());
         applyThemeSettings();
+        // Post: keep the inbox widget in step with the mail on the phone.
+        com.williamsfyi.post.widget.PostWidgets.watch(this);
     }
 
     public void applyThemeSettings() {

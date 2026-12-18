@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@drawable/post_widget_preview_panel" android:orientation="vertical" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginStart="6dp" android:src="@drawable/ic_mf_logo" android:tint="#FFA33A0B" android:importantForAccessibility="no" />
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="10dp"
+            android:text="Inbox (12)" android:textColor="#FF231915" android:textSize="18sp" />
+        <ImageView android:layout_width="48dp" android:layout_height="48dp" android:padding="12dp" android:background="@drawable/post_widget_preview_button"
+            android:src="@drawable/post_widget_compose" android:tint="#FFFFFFFF" android:importantForAccessibility="no" />
+    </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:background="@drawable/post_widget_preview_row" android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Google Pixel  ·  Jan 13" android:textColor="#FF231915" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Friends don\'t let friends miss out" android:textColor="#FF231915" android:textSize="13sp" android:maxLines="1" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Refer a friend and get $50." android:textColor="#FF53433E" android:textSize="13sp" android:maxLines="1" />
+            </LinearLayout>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginStart="8dp" android:src="@drawable/post_widget_archive" android:tint="#FF53433E" android:importantForAccessibility="no" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:background="@drawable/post_widget_preview_row" android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Ana Rivera  ·  Jan 12" android:textColor="#FF231915" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Saturday plans" android:textColor="#FF231915" android:textSize="13sp" android:maxLines="1" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Are we still on for lunch?" android:textColor="#FF53433E" android:textSize="13sp" android:maxLines="1" />
+            </LinearLayout>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginStart="8dp" android:src="@drawable/post_widget_archive" android:tint="#FF53433E" android:importantForAccessibility="no" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
+            android:background="@drawable/post_widget_preview_row" android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp">
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Mailflare  ·  Jan 10" android:textColor="#FF231915" android:textSize="14sp" android:textStyle="bold" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Your weekly summary" android:textColor="#FF231915" android:textSize="13sp" android:maxLines="1" />
+                <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="12 new messages this week." android:textColor="#FF53433E" android:textSize="13sp" android:maxLines="1" />
+            </LinearLayout>
+            <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_marginStart="8dp" android:src="@drawable/post_widget_archive" android:tint="#FF53433E" android:importantForAccessibility="no" />
+        </LinearLayout>
+</LinearLayout>

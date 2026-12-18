@@ -132,5 +132,28 @@
                 <data android:mimeType="*/*" />
             </intent-filter>
         </activity>
+        <!-- Post's home-screen widgets (Glance). -->
+        <receiver
+            android:name="com.williamsfyi.post.widget.InboxWidgetReceiver"
+            android:exported="true"
+            android:label="Post inbox">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/post_widget_inbox" />
+        </receiver>
+        <receiver
+            android:name="com.williamsfyi.post.widget.ComposeWidgetReceiver"
+            android:exported="true"
+            android:label="Write an email">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/post_widget_compose" />
+        </receiver>
     </application>
 </manifest>

@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 
 // Mailflare's own colours (a warm flame orange), used when dynamic colour is off or unavailable.
-private val Light = lightColorScheme(
+internal val Light = lightColorScheme(
     primary = Color(0xFFA33A0B), onPrimary = Color.White,
     primaryContainer = Color(0xFFFFDBCE), onPrimaryContainer = Color(0xFF380D00),
     secondary = Color(0xFF77574A), onSecondary = Color.White,
@@ -32,7 +32,7 @@ private val Light = lightColorScheme(
     error = Color(0xFFBA1A1A), errorContainer = Color(0xFFFFDAD6),
 )
 
-private val Dark = darkColorScheme(
+internal val Dark = darkColorScheme(
     primary = Color(0xFFFFB599), onPrimary = Color(0xFF5A1B00),
     primaryContainer = Color(0xFF802A00), onPrimaryContainer = Color(0xFFFFDBCE),
     secondary = Color(0xFFE7BEAD), onSecondary = Color(0xFF442A1F),
