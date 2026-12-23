@@ -1270,7 +1270,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
       h("button", { type: "button", class: "mf-round", "aria-label": "Open apps menu", "aria-expanded": appsOpen ? "true" : "false", onclick: function (e) { e.stopPropagation(); appsOpen = !appsOpen; acctOpen = false; render(); } }, mfIcon("more", 20)),
       appsOpen ? h("div", { class: "mf-apps", role: "menu" },
         h("a", { href: MAIL + "/inbox", target: XT, rel: "noopener" }, mfIcon("inbox", 18), "Inbox"),
-        h("a", { href: APPS.photos || "https://photos.williamsfyi.com/", target: "_blank", rel: "noopener" }, h("span", { style: "display:inline-flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/></svg>' }), "Photos"),
+        h("a", { href: APPS.photos || "/photos", target: XT, rel: "noopener" }, h("span", { style: "display:inline-flex", html: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.8"/><path d="m4 17 5-4.5 3.5 3 3-2.5 4.5 4"/></svg>' }), "Photos"),
         h("a", { href: APPS.calendar || MAIL + "/calendar", target: XT, rel: "noopener" }, mfIcon("calendar", 18), "Calendar"),
         h("a", { href: APPS.drive || MAIL + "/drive", target: XT, rel: "noopener" }, mfIcon("drive", 18), "Drive"),
         h("a", { href: APPS.contacts || MAIL + "/contacts", target: XT, rel: "noopener" }, mfIcon("users", 18), "Contacts"),

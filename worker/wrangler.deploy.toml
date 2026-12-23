@@ -14,19 +14,14 @@ preview_urls = false
 # Keep variables set in the dashboard. Anything under [vars] below still replaces the dashboard value.
 keep_vars = true
 
+# Every app is in Mailflare at mail.williamsfyi.com (/calendar, /drive, /contacts, /tasks-notes, /clock, /photos).
+# The old app subdomains are retired: the deploy workflow removes their custom domains (and so their DNS records).
 routes = [
   # Web app proxy, /load-more, /pwa-action. Mailflare's own sign-in, no Cloudflare Access.
   { pattern = "mail.williamsfyi.com/*", zone_name = "williamsfyi.com" },
   # Notification buttons, Mailflare webhook, Pebble pins. NOT behind Access (ntfy and Mailflare call it).
   { pattern = "actions.williamsfyi.com", custom_domain = true },
-  # Tasks & Notes and Clock, each on its own host so they install as separate apps.
-  { pattern = "notes.williamsfyi.com", custom_domain = true },
-  { pattern = "clock.williamsfyi.com", custom_domain = true },
-  { pattern = "photos.williamsfyi.com", custom_domain = true },
-  # Mailflare's Calendar, Drive and Contacts, each on its own host too.
-  { pattern = "calendar.williamsfyi.com", custom_domain = true },
-  { pattern = "drive.williamsfyi.com", custom_domain = true },
-  { pattern = "contacts.williamsfyi.com", custom_domain = true },
+  # Earth (Pebble) home page and privacy policy.
   { pattern = "earth.williamsfyi.com", custom_domain = true },
   # Post (Android app) privacy policy. Only this path; the rest of williamsfyi.com is untouched.
   { pattern = "williamsfyi.com/post/privacy*", zone_name = "williamsfyi.com" },

@@ -69,11 +69,9 @@ is never sent; otherwise it goes out after the 15 seconds. Everyone else keeps i
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
 | `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
 | `/__app-login` | mail.williamsfyi.com | GET | Mailflare login; hands a sealed, 60-second sign-in to notes / clock |
-| `/tasks-notes`, `/clock`, `/photos`, `/calendar`, `/drive`, `/contacts` | mail.williamsfyi.com | GET | 301 to the app's own host |
-| everything | calendar. / drive. / contacts.williamsfyi.com | any | That app's Mailflare pages with the app's own login cookie; `/api/*` passed to Mailflare |
-| everything | notes.williamsfyi.com | any | Tasks & Notes; `/api/*` passed to Mailflare with the app's own login cookie |
-| everything | clock.williamsfyi.com | any | Clock (`/clock/api/*`); `/api/*` passed to Mailflare like notes |
-| everything | photos.williamsfyi.com | any | Photos; `/api/*` (Drive) passed to Mailflare like notes |
+| `/tasks-notes`, `/clock`, `/photos` | mail.williamsfyi.com | GET | Mailflare login; the Worker's Tasks & Notes, Clock (`/clock/api/*`) and Photos |
+| `/calendar`, `/drive`, `/contacts` | mail.williamsfyi.com | any | Mailflare's own app plugins (Contacts with the Worker's additions; settings at `/mf-settings`) |
+| everything | notes. / clock. / photos. / calendar. / drive. / contacts.williamsfyi.com | any | Retired: 301 to the app's address in Mailflare |
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
 | `/clock-api`, `/clock-api/pins` | actions.williamsfyi.com | GET, POST | Per-person clock token (from `PINS_SECRET`) |
 | `/pebble/tasks`, `/pebble/clock`, `/pebble/post` | mail.williamsfyi.com | GET | Public sign-in pages for the Tasks & Notes, Clock and Post watch apps (Mailflare's own login and 2-step); the session (Post: a Mailflare device key) goes back only to the Pebble app. Post's page also edits the watch's quick replies |
@@ -172,44 +170,28 @@ All buttons go through the same JMAP actions as the swipes, and every action cle
 push notifications disappear when the email is handled from them, or when it is opened or swiped in the app.
 If an action fails (for example the login expired), a "Could not…" notice links to the email.
 
-## Separate apps on their own hosts
+## Apps in Mailflare
 
-Each app lives on its own hostname, the way Gmail, Calendar and Keep do:
+Every app lives in Mailflare at `mail.williamsfyi.com`, as Mailflare intends (apps as plugins):
 
-- `mail.williamsfyi.com`: Mailflare's inbox
-- `calendar.williamsfyi.com`: Mailflare's Calendar (and booking pages)
-- `drive.williamsfyi.com`: Mailflare's Drive
-- `contacts.williamsfyi.com`: Mailflare's Contacts
-- `notes.williamsfyi.com`: Tasks & Notes
-- `clock.williamsfyi.com`: Clock
-- `photos.williamsfyi.com`: Photos
+- `/inbox`: Mail
+- `/calendar`, `/drive`, `/contacts`: Mailflare's own Calendar, Drive and Contacts app plugins
+- `/tasks-notes`, `/clock`, `/photos`: the Worker's Tasks & Notes, Clock and Photos, beside them in the apps menu
 
-A browser lets one site install only one app at its root, so separate hosts are what let each one install as an
-independent app with its own icon, window, service worker and notifications. The apps menu in each one opens the
-others in their own installed app (or a new tab). The old `/calendar`, `/drive`, `/contacts`, `/tasks-notes` and
-`/clock` addresses on Mail redirect. Public share and booking links (`/d/…`, `/c/…`, `/book/…`) stay on Mail.
+They share Mailflare's sign-in, service worker and installed app. The apps once had subdomains of their own
+(`notes.`, `clock.`, `photos.`, `calendar.`, `drive.` and `contacts.williamsfyi.com`). Those are retired: the deploy
+workflow removes their custom domains (and with them the DNS records), and while a request can still reach one it is
+sent to the app's address in Mailflare. Apps installed from the old addresses should be removed; install Mail (or
+Clock, Tasks & Notes, Photos from their pages) again.
 
-**Calendar, Drive and Contacts** are Mailflare's own pages, served on their host by the Worker: only that app's
-pages (any other Mailflare page goes to the app it belongs to), plus Mailflare's API, live updates (WebSocket),
-scripts and styles. Each has its own manifest and icon (`worker/calendar-icons`, `worker/drive-icons`,
-`worker/contacts-icons`; `icon.svg` is the source, the PNGs are rendered from it and embedded by
-`tools/build-tasks-notes.mjs`). Inside Mailflare's pages, a link to another app's page opens that app.
-
-**Sign-in.** There is still only Mailflare's login. When you open notes or clock without a session, it sends you
-to `mail.williamsfyi.com/__app-login`, which checks your Mailflare login and returns a sealed, single-use hand-off
-(AES-GCM, key derived from `ACTION_SECRET`, valid 60 seconds, tied to a cookie set by the app that asked). The app
-then keeps its own copy of the Mailflare session cookie, only on its own host. Calls to `/api/*` on notes and clock
-are passed to Mailflare unchanged after a same-origin check, so Drive, the Assistant and sign-out work as before.
-
-**Setup.** The custom domains for all five app hosts are in `wrangler.deploy.toml`; deploying creates their DNS
-records and certificates. If `mail.williamsfyi.com` is ever put behind Cloudflare Access, add the other hosts to
-the same Access application. Apps installed from the old addresses should be removed and installed again from the
-new ones.
+Clock's notifications come from its own service worker at `/clock/sw.js` (scope `/clock`). A browser that turned
+Clock notifications on under the old `clock.williamsfyi.com` has to turn them on again at `mail.williamsfyi.com/clock`
+(account menu → Pebble → Turn On). Post Clock and Clock for Pebble are unaffected.
 
 ## Contacts
 
-`contacts.williamsfyi.com` is Mailflare's own Contacts page with additions on top (`worker/contacts-addon.js` and
-`.css`, embedded by `tools/build-tasks-notes.mjs` and added to the page only on that host):
+`mail.williamsfyi.com/contacts` is Mailflare's own Contacts page with additions on top (`worker/contacts-addon.js` and
+`.css`, embedded by `tools/build-tasks-notes.mjs` and added when the Contacts page loads):
 
 - **Title at the top:** the app's icon and name sit in the top bar (like the other apps), and the page's big
   "Contacts" heading is gone, so the list starts higher.
@@ -258,7 +240,7 @@ other.
 
 ## Tasks & Notes
 
-`notes.williamsfyi.com`, opened from Mailflare's apps menu (Inbox, Calendar, Drive, Contacts,
+`mail.williamsfyi.com/tasks-notes`, opened from Mailflare's apps menu (Inbox, Calendar, Drive, Contacts,
 **Tasks & Notes**). It works like iOS 6 **Notes** and **Reminders**, in Mailflare's look (light and dark follow
 Mailflare's theme setting, and it uses Mailflare's own Geist font).
 
@@ -286,7 +268,7 @@ into `WORKER.js`, then deploy.
 
 ### Install Tasks & Notes as its own app
 
-Tasks & Notes has its own app manifest (`notes.williamsfyi.com/manifest.webmanifest`) and icon, so it installs separately
+Tasks & Notes has its own app manifest (`/tasks-notes/manifest.webmanifest`) and icon, so it installs separately
 from the Mailflare inbox: open it, then use **Install Tasks & Notes** at the bottom of the sidebar, Chrome's install
 icon in the address bar, or on a phone the browser menu → **Install app** / **Add to Home Screen**. Long-press the
 installed icon for **New Note** and **New Reminder** shortcuts. Press **N** to start a new note (or reminder). On a
@@ -317,7 +299,7 @@ everywhere. See [`pebble/post/README.md`](pebble/post/README.md).
 
 ## Photos
 
-`photos.williamsfyi.com` is iOS 17's Photos app over Mailflare Drive, with the same header, apps menu and Assistant as
+`mail.williamsfyi.com/photos` is iOS 17's Photos app over Mailflare Drive, with the same header, apps menu and Assistant as
 the other apps. It's right under Inbox in every apps menu. Nothing is copied: every photo and video in your Drive
 (any folder, plus what family members share with you) is the library, and the page reads it through Mailflare's own
 Drive API with your session.
@@ -353,13 +335,13 @@ One server-side improvement helps it and every other JMAP client: set `APP_URL=h
 
 **Post Calendar 2.0** is a full calendar app built on Etar, licensed GPL-3.0, in its own public repo: [supchris86/post-calendar](https://github.com/supchris86/post-calendar). It uses the same sync and Worker wake-ups as below. `android/calendar/` here is Post Calendar 1.0, the sync-only app it replaces. Store graphics: `android/store/calendar/` and `android/store/contacts/`.
 
-Post stays an email client. Two small separate apps put Mailflare's calendar and contacts on the phone, both ways over CalDAV/CardDAV, each under an Android account named by the mail address: **Post Calendar** (`android/calendar/`, `com.post.calendar`), which calendar apps and the Pebble app (Settings → Calendar → Calendars) list under that address, and **Post Contacts** (`android/contacts/`, `com.post.contacts`), which the Contacts app shows. They share `android/davsync/`. Each app's screen has a button that opens Mailflare's own web app (calendar.williamsfyi.com, contacts.williamsfyi.com), where events and contacts are viewed and edited.
+Post stays an email client. Two small separate apps put Mailflare's calendar and contacts on the phone, both ways over CalDAV/CardDAV, each under an Android account named by the mail address: **Post Calendar** (`android/calendar/`, `com.post.calendar`), which calendar apps and the Pebble app (Settings → Calendar → Calendars) list under that address, and **Post Contacts** (`android/contacts/`, `com.post.contacts`), which the Contacts app shows. They share `android/davsync/`. Each app's screen has a button that opens Mailflare's own web app (mail.williamsfyi.com/calendar, /contacts), where events and contacts are viewed and edited.
 
-It needs Mailflare's **Admin → General → Calendar and contacts sync** on, `TRUST_PROXY=1` on the VPS (Caddy is the proxy), and an app password from **Settings → App passwords** with "Calendar and contacts" on. The Worker passes `/dav/*` and `/.well-known/caldav|carddav` through on mail.williamsfyi.com (OPTIONS included). The apps register their Firebase tokens at `/__post-calendar-push` and `/__post-contacts-push` with the same app password (the Worker checks it with Mailflare's CalDAV principal and its addresses). When a change is made on calendar.williamsfyi.com, contacts.williamsfyi.com or Mailflare's calendar/contacts API, the Worker sends that person's Post Calendar or Post Contacts phones an encrypted wake-up (`{"@type":"PostDavChange"}`, at most every 5 s per kind) so they sync at once; Android also syncs every 30 minutes. Firebase needs Android apps for `com.post.calendar` and `com.post.contacts` in the same Firebase project as Post.
+It needs Mailflare's **Admin → General → Calendar and contacts sync** on, `TRUST_PROXY=1` on the VPS (Caddy is the proxy), and an app password from **Settings → App passwords** with "Calendar and contacts" on. The Worker passes `/dav/*` and `/.well-known/caldav|carddav` through on mail.williamsfyi.com (OPTIONS included). The apps register their Firebase tokens at `/__post-calendar-push` and `/__post-contacts-push` with the same app password (the Worker checks it with Mailflare's CalDAV principal and its addresses). When a change is made in Mailflare's Calendar or Contacts pages or Mailflare's calendar/contacts API, the Worker sends that person's Post Calendar or Post Contacts phones an encrypted wake-up (`{"@type":"PostDavChange"}`, at most every 5 s per kind) so they sync at once; Android also syncs every 30 minutes. Firebase needs Android apps for `com.post.calendar` and `com.post.contacts` in the same Firebase project as Post.
 
 ## Clock
 
-`clock.williamsfyi.com` is iOS 10's Clock app in Mailflare's look, with the same header and Assistant as the inbox. It's in
+`mail.williamsfyi.com/clock` is iOS 10's Clock app in Mailflare's look, with the same header and Assistant as the inbox. It's in
 Mailflare's apps menu below Tasks & Notes; its icon there, and the browser tab icon, is a small clock face that keeps
 the time. Five tabs, as on iOS: **World Clock** (cities with day and hour offset; Edit to delete and reorder; + to
 add any time zone), **Alarm** (time, repeat days, label, sound, snooze), **Bedtime** (wake time, days, hours of
@@ -379,7 +361,7 @@ and the Worker clears them everywhere else. A ring nobody answers stops after 2 
 every browser where you pressed **Turn On** (Clock also asks when you save an alarm, start a timer or set up Bedtime).
 They show as normal Chrome notifications with **Snooze** and **Stop**, stay up until answered, and on Android also
 show on the Pebble. Stop on one device closes the notification on the others. ntfy is used only when no browser
-accepts the push. Clock has its own service worker (`clock.williamsfyi.com/sw.js`, scoped to the whole host) and its own VAPID keys, kept in
+accepts the push. Clock has its own service worker (`/clock/sw.js`, scope `/clock`) and its own VAPID keys, kept in
 each person's ClockStore, so it never touches the push subscription Mailflare's inbox uses. Account menu → **Pebble**
 shows how many devices are on and sends a test notification.
 
