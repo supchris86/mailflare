@@ -163,7 +163,7 @@ class ArchiveFromWidget : ActionCallback {
 class InboxWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
-    private fun load(context: Context): Inbox {
+    private suspend fun load(context: Context): Inbox {
         val locked = runCatching { AppPrefs(context).current().appLock }.getOrDefault(false)
         val account = runCatching { LttrsApplication.get(context.applicationContext as Application).mostRecentlySelectedAccountId }.getOrNull()
         var unread = 0
