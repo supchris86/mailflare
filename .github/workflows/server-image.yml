@@ -23,6 +23,12 @@ jobs:
         with:
           repository: coworkinc/mailflare
           ref: ${{ inputs.tag }}
+      # v0.6.5's Dockerfile leaves out a script fetch-plugins.mjs imports; add it to that COPY line.
+      - name: Patch the Dockerfile
+        run: |
+          grep -q 'plugin-version-prompt-utils.mjs' Dockerfile || \
+            sed -i 's#^COPY scripts/fetch-plugins.mjs #COPY scripts/fetch-plugins.mjs scripts/plugin-version-prompt-utils.mjs #' Dockerfile
+          grep -n '^COPY scripts/' Dockerfile
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
