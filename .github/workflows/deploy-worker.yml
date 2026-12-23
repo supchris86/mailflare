@@ -44,11 +44,31 @@ jobs:
           node tools/build-tasks-notes.mjs
           git diff --quiet worker/WORKER.js || echo "::notice::WORKER.js was rebuilt from the page sources for this deploy."
           node --check worker/WORKER.js
+      # Line numbers (never the text) of any email address left in WORKER.js, so personal details can be moved out.
+      - name: List email addresses left in WORKER.js
+        run: |
+          lines=$(grep -nE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}' worker/WORKER.js | grep -vE '@example\.(com|org)' | cut -d: -f1 | tr '\n' ' ')
+          if [ -n "$lines" ]; then echo "::notice::Email addresses on WORKER.js lines: $lines"; else echo "No email addresses in WORKER.js"; fi
       - name: Deploy
         working-directory: worker
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: npx --yes wrangler@4 deploy --config wrangler.deploy.toml
+          # Personal settings live in the PRIVATE_VARS repository secret, one KEY=VALUE per line (FAMILY_MAILBOXES,
+          # BACKUP_FORWARD_TO, BACKUP_FOR, CHROME_FIRST, ...), and go to the Worker as plain variables at deploy, so the
+          # public repo holds none of them. FAMILY_MAILBOXES is required: without it no mailbox gets notifications.
+          PRIVATE_VARS: ${{ secrets.PRIVATE_VARS }}
+        run: |
+          args=()
+          while IFS= read -r line || [ -n "$line" ]; do
+            line="${line%$'\r'}"
+            case "$line" in ''|'#'*) continue ;; esac
+            key="${line%%=*}"; value="${line#*=}"
+            [[ "$key" =~ ^[A-Z][A-Z0-9_]*$ ]] || { echo "::error::PRIVATE_VARS has a line that is not KEY=VALUE"; exit 1; }
+            args+=(--var "$key:$value")
+            echo "Setting $key from PRIVATE_VARS"
+          done <<< "$PRIVATE_VARS"
+          printf '%s\n' "$PRIVATE_VARS" | grep -q '^FAMILY_MAILBOXES=' || { echo "::error::Add FAMILY_MAILBOXES to the PRIVATE_VARS repository secret (see README)."; exit 1; }
+          npx --yes wrangler@4 deploy --config wrangler.deploy.toml "${args[@]}"
       # The apps' old subdomains are retired (every app is in Mailflare at mail.williamsfyi.com now). Removing a
       # Worker custom domain removes its DNS record and certificate too. Safe to run again: missing ones are skipped.
       - name: Remove the retired app subdomains

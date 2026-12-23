@@ -1082,23 +1082,23 @@ static void demo_row(int i, const char *k, int flags, int min_ago, const char *f
 }
 static void load_demo(void) {
   demo_row(0, "d1", R_UNREAD, 0, "Rakuten (Buy.com)", "CYBER MONDAY | Free Shipping", "Free Shipping on All Email Deals! Ends tonight.");
-  demo_row(1, "d2", R_UNREAD | R_STAR, 22, "Sarah Williams", "Dinner Saturday?", "Mom and Dad can come at 6. Can you pick up dessert?");
-  demo_row(2, "d3", R_ATTACH, 95, "Dom", "Science fair photos", "Here are the pictures from today, 4 attached.");
-  demo_row(3, "d4", 0, 60 * 20, "Olivia", "Soccer practice moved", "Coach says Thursday at 5 instead of Wednesday.");
+  demo_row(1, "d2", R_UNREAD | R_STAR, 22, "Jamie Rivera", "Dinner Saturday?", "Mom and Dad can come at 6. Can you pick up dessert?");
+  demo_row(2, "d3", R_ATTACH, 95, "Sam", "Science fair photos", "Here are the pictures from today, 4 attached.");
+  demo_row(3, "d4", 0, 60 * 20, "Maya", "Soccer practice moved", "Coach says Thursday at 5 instead of Wednesday.");
   demo_row(4, "d5", R_ANSWERED, 60 * 30, "Pebble Repair", "Your Steel is ready", "Pick-up is any time after 10 AM.");
   demo_row(5, "d6", 0, 60 * 50, "Cloudflare", "Your weekly summary", "Requests were up 12% this week.");
   s_nrows = 6; s_unread = 2; s_more = true;
-  strcpy(s_who, "you@example.com");
+  strcpy(s_who, "alex@example.com");
   s_status_code = ST_OK;
 }
 static void demo_command(uint8_t cmd, const char *key, int arg, const char *text) {
   if (cmd == CMD_OPEN) {
     s_msg_loaded = true;
-    split_head(!strcmp(key, "d2") ? "Sarah Williams\x1fsarah@williamsfyi.com\x1f" "Dinner Saturday?\x1fto me, Dom, Olivia"
+    split_head(!strcmp(key, "d2") ? "Jamie Rivera\x1fjamie@example.com\x1f" "Dinner Saturday?\x1fto me, Sam, Maya"
                                   : "Rakuten (Buy.com)\x1f" "deals@buy.com\x1f" "CYBER MONDAY | Free Shipping\x1fto me");
     s_msg_flags = !strcmp(key, "d2") ? (R_STAR | M_MANY) : 0;
     strcpy(s_body, !strcmp(key, "d2")
-      ? "Hi all,\n\nMom and Dad can come at 6 on Saturday. Can you pick up dessert on the way home? Dom wants the chocolate one.\n\nThanks!\nSarah"
+      ? "Hi all,\n\nMom and Dad can come at 6 on Saturday. Can you pick up dessert on the way home? Sam wants the chocolate one.\n\nThanks!\nJamie"
       : "Free Shipping on All Email Deals!\n\nToday only: free shipping on everything in our Cyber Monday sale, plus 15% back in points.\n\nclick.newsletter.rakuten.com/...");
     layout_message();
   }

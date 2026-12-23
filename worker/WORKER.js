@@ -105,13 +105,38 @@ const NOTIFY_BUTTON_INFO = {
     icon: `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M21.99 8c0-.72-.37-1.35-.94-1.7L12 1 2.95 6.3C2.38 6.65 2 7.28 2 8v10c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2l-.01-10zM12 13 3.74 7.84 12 3l8.26 4.84L12 13z"/></svg>` }
 };
 
-// Family mailboxes. Add a mailbox here and give it a JMAP token secret.
-const FAMILY = [
-  { address: "you@example.com", topicEnv: "NTFY_TOPIC", topicDefault: "mail-chris", jmapEnv: "MAILFLARE_JMAP_TOKEN" },
-  { address: "you@example.com", topicDefault: "mail-sarah", jmapEnv: "JMAP_TOKEN_SARAH" },
-  { address: "you@example.com", topicDefault: "mail-olivia", jmapEnv: "JMAP_TOKEN_OLIVIA" },
-  { address: "you@example.com", topicDefault: "mail-dom", jmapEnv: "JMAP_TOKEN_DOM" }
-];
+// The mailboxes this Worker serves come from the FAMILY_MAILBOXES variable (set at deploy from a GitHub secret, never
+// in the repo), a JSON list like:
+//   [{"address":"you@example.com","topic":"mail-you","jmap":"MAILFLARE_JMAP_TOKEN","topicEnv":"NTFY_TOPIC"}, ...]
+// address: the mailbox; topic: its ntfy topic (default "mail-" + the name before @); jmap: the name of the secret that
+// holds its JMAP token; topicEnv (optional): a variable that overrides the topic. FAMILY is read on first use, from the
+// Worker's environment (cloudflare:workers), so every handler and Durable Object sees the same list.
+import { env as WORKER_ENV } from "cloudflare:workers";
+
+function parseFamily(raw) {
+  try {
+    const list = JSON.parse(raw || "[]");
+    if (!Array.isArray(list)) throw new Error("not a list");
+    return list.filter((e) => e && typeof e.address === "string" && e.address.includes("@")).map((e) => {
+      const address = e.address.toLowerCase().trim();
+      return { address, topicEnv: e.topicEnv || undefined, topicDefault: e.topic || "mail-" + address.split("@")[0], jmapEnv: e.jmap || undefined };
+    });
+  } catch (err) {
+    console.error("FAMILY_MAILBOXES is not a valid JSON list:", err && err.message);
+    return [];
+  }
+}
+
+const FAMILY = new Proxy([], {
+  get(target, prop, receiver) {
+    if (!target.loaded) {
+      target.loaded = true;
+      target.push(...parseFamily(WORKER_ENV && WORKER_ENV.FAMILY_MAILBOXES));
+      if (!target.length) console.error("FAMILY_MAILBOXES is empty: no mailbox gets notifications, pins or sync");
+    }
+    return Reflect.get(target, prop, receiver);
+  }
+});
 
 // Headers added to every response the Worker builds itself.
 const SECURITY_HEADERS = {

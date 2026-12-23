@@ -118,7 +118,7 @@ class NotificationsTest {
         fun box(id: String, name: String, role: Role? = null, parent: String? = null) =
             MailboxOverviewItem().apply { this.id = id; this.name = name; this.role = role; this.parentId = parent }
         val boxes = listOf(
-            box("acct", "dom <you@example.com>"),
+            box("acct", "sam <sam@example.com>"),
             box("inbox", "Inbox", Role.INBOX, "acct"), box("trash", "Trash", Role.TRASH, "acct"),
             box("receipts", "Receipts", parent = "acct"), box("family", "Family"),
         )

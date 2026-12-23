@@ -90,6 +90,6 @@ class MailflareAuthTest {
         assertEquals("https://mail.example.com/", MailflareAuth.origin("mail.example.com")?.toString())
         assertEquals("https://mail.example.com/", MailflareAuth.origin("https://mail.example.com/inbox?x=1")?.toString())
         assertEquals(null, MailflareAuth.origin("http://mail.example.com"))
-        assertEquals(listOf("mail.williamsfyi.com", "williamsfyi.com", "webmail.williamsfyi.com"), MailflareAuth.guesses("you@example.com").map { it.host })
+        assertEquals(listOf("mail.example.com", "example.com", "webmail.example.com"), MailflareAuth.guesses("alex@example.com").map { it.host })
     }
 }

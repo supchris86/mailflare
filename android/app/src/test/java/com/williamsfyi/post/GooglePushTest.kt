@@ -71,8 +71,8 @@ class GooglePushTest {
         accountId = runBlocking(Dispatchers.IO) {
             AppDatabase.getInstance(app).accountDao().accounts.await().forEach { MainRepository(app).removeAccountAsync(it.id).await() }
             AppDatabase.getInstance(app).accountDao().insert(
-                HttpAuthentication.Scheme.BEARER, "you@example.com", deviceKey, worker.url("/jmap/session"),
-                mapOf("acct-1" to rs.ltt.jmap.common.entity.Account.builder().name("you@example.com").build()),
+                HttpAuthentication.Scheme.BEARER, "sam@example.com", deviceKey, worker.url("/jmap/session"),
+                mapOf("acct-1" to rs.ltt.jmap.common.entity.Account.builder().name("sam@example.com").build()),
             ).first().id
         }
         runBlocking { AppPrefs.get(app).setMailflare(accountId, worker.url("/").toString().trimEnd('/'), null) }

@@ -100,16 +100,20 @@ failure, so the sender retries.
 
 ## Configuration
 
-Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret put <NAME>`.
+Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret put <NAME>`. **Private** variables
+(personal addresses) never go in the repo: put them in the `PRIVATE_VARS` repository secret, one `KEY=VALUE` per line;
+the deploy workflow passes each to the Worker as a variable.
 
 | Variable | Kind | Used for |
 | --- | --- | --- |
 | `MAILFLARE_URL` | plain | Mailflare base URL (https only): `https://mail.williamsfyi.com` (the bare domain is the landing page) |
-| `BACKUP_FORWARD_TO` | plain | Optional: verified Email Routing address that gets a copy while Mailflare is down |
-| `BACKUP_FOR` | plain | Optional: comma-separated recipients whose mail is copied to `BACKUP_FORWARD_TO` |
+| `FAMILY_MAILBOXES` | private | Required. JSON list of the mailboxes served: `[{"address":"you@example.com","topic":"mail-you","jmap":"MAILFLARE_JMAP_TOKEN","topicEnv":"NTFY_TOPIC"}]` (`topic` defaults to `mail-` + the name before @; `jmap` names the secret holding that mailbox's JMAP token) |
+| `CHROME_FIRST` | private | Optional: comma-separated mailboxes whose mail notifications come from Chrome first, ntfy as the fallback |
+| `BACKUP_FORWARD_TO` | private | Optional: verified Email Routing address that gets a copy while Mailflare is down |
+| `BACKUP_FOR` | private | Optional: comma-separated recipients whose mail is copied to `BACKUP_FORWARD_TO` |
 | `MAIL_QUEUE` | binding | KV namespace holding mail Mailflare couldn't take yet |
 | `NTFY_URL` | plain | ntfy server (https only) |
-| `NTFY_TOPIC` | plain | Topic for the main mailbox (default `mail-chris`) |
+| `NTFY_TOPIC` | plain | Optional topic override for a mailbox whose `topicEnv` names it |
 | `NTFY_PRIORITY` | plain | Optional. New mail is urgent (5) unless this sets 3 (normal) or 4 (high); never below 3, so it always buzzes and the Pebble shows it |
 | `WORKER_ORIGIN` | plain | Where notification buttons point, e.g. `https://actions.williamsfyi.com` |
 | `ACCESS_TEAM_DOMAIN` | plain | Optional fallback: `<team>.cloudflareaccess.com` |
@@ -122,13 +126,13 @@ Plain variables go in `wrangler.toml`; secrets only through `npx wrangler secret
 | `EARTH_CLIENT_ID` | plain | Google OAuth client for Earth (redirect URI `https://mail.williamsfyi.com/earth/callback`) |
 | `EARTH_CLIENT_SECRET` | secret | That client's secret |
 | `EARTH` | binding | Durable Object `EarthStore`, one per person |
-| `MAILFLARE_JMAP_TOKEN`, `JMAP_TOKEN_SARAH`, `JMAP_TOKEN_OLIVIA`, `JMAP_TOKEN_DOM` | secret | JMAP tokens per mailbox |
+| one per mailbox (named by its `jmap` field) | secret | JMAP tokens per mailbox |
 
 ## Deploying
 
 **From GitHub (no tools on your computer).** `.github/workflows/deploy-worker.yml` runs `wrangler deploy` with
-`worker/wrangler.deploy.toml` (plain settings only; secrets stay in Cloudflare). Add one repository secret,
-`CLOUDFLARE_API_TOKEN`, made in Cloudflare from the **Edit Cloudflare Workers** token template, then run **Actions →
+`worker/wrangler.deploy.toml` (plain settings only; secrets stay in Cloudflare). Add two repository secrets,
+`PRIVATE_VARS` (above) and `CLOUDFLARE_API_TOKEN`, made in Cloudflare from the **Edit Cloudflare Workers** token template, then run **Actions →
 Deploy Worker → Run workflow** (or `gh workflow run deploy-worker.yml`). It deploys `main` unless you pick another ref.
 This is the way to apply Durable Object migrations (Clock), which the dashboard can't do.
 
