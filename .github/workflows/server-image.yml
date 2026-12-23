@@ -1,0 +1,45 @@
+# Builds the Mailflare server image for the RackNerd VPS from an upstream release of
+# coworkinc/mailflare (its own GHCR image needs a login) and publishes it as
+# ghcr.io/supchris86/mailflare-server:<version> and :latest. Run by hand with the release tag.
+name: Server image
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Upstream release tag of coworkinc/mailflare (e.g. v0.6.5)
+        required: true
+        default: v0.6.5
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: coworkinc/mailflare
+          ref: ${{ inputs.tag }}
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Version
+        run: echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+        env:
+          TAG: ${{ inputs.tag }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          labels: org.opencontainers.image.source=https://github.com/supchris86/mailflare
+          tags: |
+            ghcr.io/supchris86/mailflare-server:${{ env.VERSION }}
+            ghcr.io/supchris86/mailflare-server:latest
