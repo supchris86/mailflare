@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -60,6 +63,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.launch
 import rs.ltt.android.LttrsApplication
 import rs.ltt.android.R
@@ -81,6 +86,12 @@ object PostWidgets {
     private var pending: Job? = null
     private val watched = mutableSetOf<Long>()
 
+    /**
+     * Bumped on every change. A Glance widget keeps one running session and calls provideGlance only when it starts,
+     * so the inbox is loaded inside the composition, keyed by this, and reloads whenever it changes.
+     */
+    internal val version = MutableStateFlow(0)
+
     /** Redraws the widgets (a second after the last change, so a burst of changes redraws once). */
     @JvmStatic
     fun refreshSoon(context: Context) {
@@ -88,6 +99,7 @@ object PostWidgets {
         pending?.cancel()
         pending = scope.launch {
             delay(1000)
+            version.value++
             runCatching {
                 if (GlanceAppWidgetManager(app).getGlanceIds(InboxWidget::class.java).isNotEmpty()) InboxWidget().updateAll(app)
             }
@@ -104,7 +116,7 @@ object PostWidgets {
                 val account = LttrsApplication.get(app as Application).mostRecentlySelectedAccountId ?: return@launch
                 synchronized(watched) { if (!watched.add(account)) return@launch }
                 LttrsDatabase.getInstance(app, account).invalidationTracker.addObserver(object :
-                    InvalidationTracker.Observer(arrayOf("query_item", "query_item_overwrite", "thread", "email_keyword", "keyword_overwrite", "mailbox")) {
+                    InvalidationTracker.Observer(arrayOf("email", "query_item", "query_item_overwrite", "thread", "thread_item", "email_keyword", "keyword_overwrite", "mailbox", "email_mailbox")) {
                     override fun onInvalidated(tables: Set<String>) = refreshSoon(app)
                 })
             }
@@ -132,6 +144,9 @@ private val colors = ColorProviders(light = Light, dark = Dark)
 /** One conversation as the widget shows it. */
 private data class MailItem(val threadId: String, val from: String, val date: String, val subject: String, val preview: String, val unread: Boolean, val count: Int)
 
+/** What the inbox widget shows: the lock, the account, the unread count and the latest conversations. */
+private data class Inbox(val locked: Boolean, val account: Long?, val unread: Int, val rows: List<MailItem>)
+
 private val ARCHIVE_THREAD = ActionParameters.Key<String>("thread")
 private val ARCHIVE_ACCOUNT = ActionParameters.Key<Long>("account")
 
@@ -148,8 +163,7 @@ class ArchiveFromWidget : ActionCallback {
 class InboxWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        PostWidgets.watch(context)
+    private fun load(context: Context): Inbox {
         val locked = runCatching { AppPrefs(context).current().appLock }.getOrDefault(false)
         val account = runCatching { LttrsApplication.get(context.applicationContext as Application).mostRecentlySelectedAccountId }.getOrNull()
         var unread = 0
@@ -170,8 +184,20 @@ class InboxWidget : GlanceAppWidget() {
                 )
             }
         }.getOrDefault(emptyList())
+        return Inbox(locked, account, unread, rows)
+    }
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        PostWidgets.watch(context)
+        val first = withContext(Dispatchers.IO) { load(context) }
 
         provideContent {
+            val version by PostWidgets.version.collectAsState()
+            val data by produceState(first, version) { value = withContext(Dispatchers.IO) { load(context) } }
+            val locked = data.locked
+            val account = data.account
+            val unread = data.unread
+            val rows = data.rows
             GlanceTheme(colors) {
                 Column(GlanceModifier.fillMaxSize().cornerRadius(28.dp).background(GlanceTheme.colors.surfaceVariant).padding(10.dp)) {
                     Row(GlanceModifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp).clickable(actionStartActivity(PostWidgets.open(context))),

@@ -61,6 +61,8 @@ public class MainMailboxQueryRefreshWorker extends QueryRefreshWorker {
         final List<String> freshlyAddedEmailIds =
                 freshlyAddedEmailIds(
                         preexistingEmailIds, database.queryDao().getEmailIds(emailQuery.asHash()));
+        // Post: the inbox widget shows the new mail too (even when this runs before the widget's watcher is set up).
+        com.williamsfyi.post.widget.PostWidgets.refreshSoon(getApplicationContext());
         final AccountName account =
                 AppDatabase.getInstance(getApplicationContext())
                         .accountDao()
