@@ -5319,6 +5319,23 @@ export default {
         return new Response(null, { status: 301, headers: { ...SECURITY_HEADERS, Location: APP_ORIGIN + "/launch", "Cache-Control": "public, max-age=86400" } });
       }
     }
-    return WORKER_ENTRY.fetch(request, env, ctx);
+    const res = await WORKER_ENTRY.fetch(request, env, ctx);
+    // Mailflare 0.6 moves between its apps without loading a new page (its launcher, apps menu and links), so the
+    // Contacts additions, which are added when /contacts loads, would be missing after such a move. Every Mailflare
+    // page gets a small script that loads the page again whenever the app switches into or out of Contacts.
+    if (u.hostname === APP_HOST && request.method === "GET" && res.status === 200 &&
+        (res.headers.get("Content-Type") || "").includes("text/html") &&
+        !u.pathname.startsWith("/tasks-notes") && !u.pathname.startsWith("/clock")) {
+      return new HTMLRewriter().on("head", { element(el) { el.append(CONTACTS_RELOAD_SCRIPT, { html: true }); } }).transform(res);
+    }
+    return res;
   }
 };
+
+const CONTACTS_RELOAD_SCRIPT = `<script>(function(){
+  function inContacts(){ return /^\\/contacts(\\/|$)/.test(location.pathname); }
+  var was = inContacts(), going = false;
+  function check(){ if (going) return; var now = inContacts(); if (now !== was) { going = true; location.reload(); } }
+  ["pushState","replaceState"].forEach(function(k){ var f = history[k]; history[k] = function(){ var r = f.apply(this, arguments); setTimeout(check, 0); return r; }; });
+  addEventListener("popstate", function(){ setTimeout(check, 0); });
+})();</script>`;
