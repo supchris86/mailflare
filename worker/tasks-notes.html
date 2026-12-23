@@ -327,6 +327,18 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
 .row .t { flex: 1; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .row .d { font-size: 12px; color: var(--sub); white-space: nowrap; }
 .row .p { font-size: 13px; color: var(--sub); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-top: 2px; }
+.row .labels { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.lbl-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; line-height: 18px; padding: 0 8px; border-radius: 6px; background: var(--sel); color: var(--fg); max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.row .pin { color: var(--primary); display: inline-flex; flex: none; }
+.row .pin svg { width: 14px; height: 14px; }
+.sec-h { padding: 10px 18px 4px; font-size: 12px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: .04em; }
+.note-labels { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 18px 0; }
+.note-labels .lbl-chip { cursor: pointer; font-size: 12px; line-height: 22px; }
+.lbl-pick { display: flex; flex-direction: column; gap: 2px; max-height: 50vh; overflow: auto; margin: 4px 0 12px; }
+.lbl-pick label { display: flex; align-items: center; gap: 10px; padding: 8px 6px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.lbl-pick label:hover { background: var(--hover); }
+.lbl-pick input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--primary); }
+.lbl-pick .none { color: var(--sub); font-size: 13px; padding: 6px; }
 .row .tag { font-size: 11px; color: var(--sub); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; margin-left: 6px; font-weight: 500; }
 .row .del { position: absolute; top: 0; bottom: 0; right: 0; width: 84px; background: var(--danger); color: #fff; font-weight: 600; transform: translateX(100%); transition: transform .15s; }
 .row.swiped .del { transform: translateX(0); }
@@ -493,6 +505,8 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     contacts: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
     tasks: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><path d="m8 12 3 3 5-6"/>',
     note: '<path d="M6 3.5h9l4 4v13H6z"/><path d="M15 3.5v4h4M9 12h7M9 15.5h7M9 8.5h3"/>',
+    label: '<path d="M4 5.5A1.5 1.5 0 0 1 5.5 4h9.38a1.5 1.5 0 0 1 1.13.51l3.86 4.5a1.5 1.5 0 0 1 0 1.98l-3.86 4.5a1.5 1.5 0 0 1-1.13.51H5.5A1.5 1.5 0 0 1 4 14.5z" transform="translate(0 2)"/>',
+    pin: '<path d="M9 3.5h6M10 3.5v5.2L7 13.5h10l-3-4.8V3.5M12 13.5V20.5"/>',
     notes: '<path d="M5 4h14v16H5z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/>',
     family: '<circle cx="9" cy="8.5" r="3"/><circle cx="17" cy="9.5" r="2.3"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0M14.5 15.2A4.4 4.4 0 0 1 21 19"/>',
     list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
@@ -590,9 +604,9 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     });
   }
 
-  function emptyDoc(kind) { return kind === "notes" ? { v: 1, notes: [] } : { v: 1, lists: [], items: [] }; }
+  function emptyDoc(kind) { return kind === "notes" ? { v: 1, notes: [], labels: [] } : { v: 1, lists: [], items: [] }; }
   function mergeInto(local, remote) {
-    ["notes", "lists", "items"].forEach(function (coll) {
+    ["notes", "labels", "lists", "items"].forEach(function (coll) {
       if (!remote || !Array.isArray(remote[coll])) return;
       if (!Array.isArray(local[coll])) local[coll] = [];
       var byId = {};
@@ -686,7 +700,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
   var S = {
     ready: false, spaces: {}, docs: {}, fileIds: {},
     section: "notes", scope: "all", listId: null, day: null, month: null,
-    noteId: null, remId: null, q: "", editLists: false, view: "list", newListSpace: "my", sessionDone: {}
+    noteId: null, remId: null, q: "", editLists: false, editLabels: false, view: "list", newListSpace: "my", sessionDone: {}
   };
   function spacesOrder() { return S.spaces.fam ? ["my", "fam"] : ["my"]; }
   function allNotes() {
@@ -706,6 +720,71 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     return out;
   }
   function findNote(id) { var r = null; allNotes().forEach(function (x) { if (x.n.id === id) r = x; }); return r; }
+  // Labels, like Post's for mail: each space (My, Family) has its own, kept in its Notes.json; a note lists label ids.
+  function allLabels() {
+    var out = [];
+    spacesOrder().forEach(function (sp) { (docOf(sp, "notes").labels || []).forEach(function (l) { if (!l.deleted) out.push({ l: l, sp: sp }); }); });
+    out.sort(function (a, b) { return (a.sp === b.sp ? 0 : a.sp === "my" ? -1 : 1) || String(a.l.name).localeCompare(String(b.l.name)); });
+    return out;
+  }
+  function findLabel(id) { var r = null; allLabels().forEach(function (x) { if (x.l.id === id) r = x; }); return r; }
+  function noteLabels(x) { return (x.n.labels || []).map(findLabel).filter(function (y) { return y && y.sp === x.sp; }); }
+  function labelScope() { return S.scope.indexOf("label:") === 0 ? S.scope.slice(6) : null; }
+  function createLabel(name, sp) {
+    name = String(name || "").trim().slice(0, 60); if (!name) return null;
+    var doc = docOf(sp, "notes"); if (!Array.isArray(doc.labels)) doc.labels = [];
+    var same = doc.labels.filter(function (l) { return !l.deleted && l.name.toLowerCase() === name.toLowerCase(); })[0];
+    if (same) return same;
+    var l = { id: uid(), name: name, created: now(), updated: now() };
+    doc.labels.push(l); touch(sp, "notes");
+    return l;
+  }
+  function renameLabel(x) {
+    promptBox("Rename Label", x.l.name, function (v) { v = v.trim(); if (!v) return; x.l.name = v.slice(0, 60); x.l.updated = now(); touch(x.sp, "notes"); render(); });
+  }
+  function deleteLabel(x) {
+    confirmBox("Delete Label", "“" + x.l.name + "” will be removed from every note. The notes stay.", "Delete", function () {
+      x.l.deleted = true; x.l.updated = now();
+      (docOf(x.sp, "notes").notes || []).forEach(function (n) {
+        if (n.labels && n.labels.indexOf(x.l.id) >= 0) { n.labels = n.labels.filter(function (id) { return id !== x.l.id; }); n.updated = now(); }
+      });
+      touch(x.sp, "notes");
+      if (labelScope() === x.l.id) S.scope = "all";
+      render();
+    });
+  }
+  function setNoteLabel(x, labelId, on) {
+    var ids = (x.n.labels || []).filter(function (id) { return id !== labelId; });
+    if (on) ids.push(labelId);
+    x.n.labels = ids; x.n.updated = now(); touch(x.sp, "notes");
+  }
+  function togglePin(x) { x.n.pinned = !x.n.pinned; x.n.updated = now(); touch(x.sp, "notes"); render(); }
+  function labelPicker(x) {
+    closeOverlay();
+    var listEl = h("div", { class: "lbl-pick" });
+    function fill() {
+      listEl.innerHTML = "";
+      var mine = allLabels().filter(function (y) { return y.sp === x.sp; });
+      if (!mine.length) listEl.appendChild(h("div", { class: "none", text: "No labels yet. Make one below." }));
+      mine.forEach(function (y) {
+        var cb = h("input", { type: "checkbox" }); cb.checked = (x.n.labels || []).indexOf(y.l.id) >= 0;
+        cb.addEventListener("change", function () { setNoteLabel(x, y.l.id, cb.checked); renderLight(); });
+        listEl.appendChild(h("label", null, cb, icon("label", 18), h("span", { text: y.l.name })));
+      });
+    }
+    fill();
+    var input = h("input", { type: "text", placeholder: "New label", maxlength: "60", "aria-label": "New label name" });
+    var addIt = function () { var l = createLabel(input.value, x.sp); if (l) { setNoteLabel(x, l.id, true); input.value = ""; fill(); renderLight(); } };
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter") addIt(); if (e.key === "Escape") { closeOverlay(); render(); } });
+    var done = function () { closeOverlay(); render(); };
+    var ov = h("div", { class: "overlay", onclick: function (e) { if (e.target === ov) done(); } },
+      h("div", { class: "dialog", role: "dialog", "aria-modal": "true", "aria-label": "Labels" },
+        h("h2", { text: x.sp === "fam" ? "Labels (Family)" : "Labels" }), listEl,
+        h("div", { class: "field", style: "display:flex;gap:8px" }, input, h("button", { class: "btn plain", text: "Add", onclick: addIt })),
+        h("div", { style: "height:12px" }),
+        h("div", { class: "acts" }, h("button", { class: "btn plain", text: "Done", onclick: done }))));
+    document.body.appendChild(ov);
+  }
   function findList(id) { var r = null; allLists().forEach(function (x) { if (x.l.id === id) r = x; }); return r; }
   function findItem(id) { var r = null; allItems().forEach(function (x) { if (x.i.id === id) r = x; }); return r; }
 
@@ -883,15 +962,19 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
   function visibleNotes() {
     var q = S.q.trim().toLowerCase();
     return allNotes().filter(function (x) {
-      if (S.scope !== "all" && x.sp !== S.scope) return false;
-      if (q && (x.n.text || "").toLowerCase().indexOf(q) < 0) return false;
+      var lab = labelScope();
+      if (lab) { if ((x.n.labels || []).indexOf(lab) < 0) return false; }
+      else if (S.scope !== "all" && x.sp !== S.scope) return false;
+      if (q && (x.n.text || "").toLowerCase().indexOf(q) < 0 && !noteLabels(x).some(function (y) { return y.l.name.toLowerCase().indexOf(q) >= 0; })) return false;
       return true;
-    }).sort(function (a, b) { return (b.n.updated || 0) - (a.n.updated || 0); });
+    }).sort(function (a, b) { return (b.n.pinned ? 1 : 0) - (a.n.pinned ? 1 : 0) || (b.n.updated || 0) - (a.n.updated || 0); });
   }
   function newNote() {
     leaveNote();
-    var sp = S.scope === "fam" && S.spaces.fam ? "fam" : "my";
+    var lab = labelScope() ? findLabel(labelScope()) : null;
+    var sp = lab ? lab.sp : S.scope === "fam" && S.spaces.fam ? "fam" : "my";
     var n = { id: uid(), text: "", created: now(), updated: now() };
+    if (lab) n.labels = [lab.l.id];
     docOf(sp, "notes").notes.push(n);
     S.section = "notes"; S.noteId = n.id; S.remId = null; S.view = "detail";
     render();
@@ -1996,6 +2079,29 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
         onclick: function () { leaveNote(); S.section = "notes"; S.scope = s[0]; S.noteId = null; S.view = "list"; render(); } }));
     });
 
+    var labs = allLabels();
+    side.appendChild(h("div", { class: "nav-h" }, h("span", { text: "Labels" }),
+      labs.length ? h("button", { class: "icon-btn", "aria-label": S.editLabels ? "Done editing labels" : "Edit labels", title: S.editLabels ? "Done" : "Edit labels", onclick: function () { S.editLabels = !S.editLabels; render(); } }, icon(S.editLabels ? "check" : "pencil", 16)) : null));
+    var labWrap = h("div", { class: S.editLabels ? "editing" : "" });
+    labs.forEach(function (y) {
+      var count = notes.filter(function (x) { return x.sp === y.sp && (x.n.labels || []).indexOf(y.l.id) >= 0; }).length;
+      var extra = S.editLabels ? h("span", { style: "display:inline-flex" },
+        h("span", { class: "mini", role: "button", title: "Rename", onclick: function (e) { e.stopPropagation(); renameLabel(y); } }, icon("pencil", 16)),
+        h("span", { class: "mini", role: "button", title: "Delete label", onclick: function (e) { e.stopPropagation(); deleteLabel(y); } }, icon("trash", 16))) : (y.sp === "fam" && S.spaces.fam ? h("span", { class: "tag", text: "Family", style: "font-size:11px;color:var(--sub)" }) : null);
+      labWrap.appendChild(nav({ icon: "label", label: y.l.name, count: S.editLabels ? null : count, extra: extra, on: isNotes && S.scope === "label:" + y.l.id,
+        onclick: function () { leaveNote(); S.section = "notes"; S.scope = "label:" + y.l.id; S.noteId = null; S.view = "list"; render(); } }));
+    });
+    side.appendChild(labWrap);
+    var nlab = h("input", { type: "text", placeholder: "Create New Label…", maxlength: "60", "data-focus": "newlabel", "aria-label": "New label name" });
+    nlab.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" && nlab.value.trim()) { var sp = S.newListSpace === "fam" && S.spaces.fam ? "fam" : "my"; var l = createLabel(nlab.value, sp); if (l) { S.section = "notes"; S.scope = "label:" + l.id; S.noteId = null; S.view = "list"; } render(); }
+    });
+    var lrow = h("div", { class: "newlist" }, nlab);
+    if (S.spaces.fam) lrow.appendChild(h("div", { class: "seg", role: "group", "aria-label": "Who can see the new label" },
+      h("button", { class: S.newListSpace === "my" ? "on" : "", text: "Me", onclick: function () { S.newListSpace = "my"; render(); } }),
+      h("button", { class: S.newListSpace === "fam" ? "on" : "", text: "Family", onclick: function () { S.newListSpace = "fam"; render(); } })));
+    side.appendChild(lrow);
+
     side.appendChild(h("div", { class: "nav-h" }, h("span", { text: "Reminders" }),
       h("button", { class: "icon-btn", "aria-label": S.editLists ? "Done editing lists" : "Edit lists", title: S.editLists ? "Done" : "Edit lists", onclick: function () { S.editLists = !S.editLists; render(); } }, icon(S.editLists ? "check" : "pencil", 16))));
     side.appendChild(nav({ icon: "sched", label: "Scheduled", on: S.section === "reminders" && S.listId === "@sched",
@@ -2035,11 +2141,19 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     var pane = h("section", { class: "pane list" });
     if (S.section === "notes") {
       var notes = visibleNotes();
-      var title = S.scope === "fam" ? "Family Notes" : S.scope === "my" && S.spaces.fam ? "My Notes" : S.spaces.fam ? "All Notes" : "Notes";
+      var labNow = labelScope() ? findLabel(labelScope()) : null;
+      if (labelScope() && !labNow) S.scope = "all";
+      var title = labNow ? labNow.l.name : S.scope === "fam" ? "Family Notes" : S.scope === "my" && S.spaces.fam ? "My Notes" : S.spaces.fam ? "All Notes" : "Notes";
       pane.appendChild(paneHead(title + " (" + notes.length + ")", null, h("button", { class: "icon-btn", "aria-label": "New note", title: "New note", onclick: newNote }, icon("plus"))));
       var sc = h("div", { class: "scroll" });
       if (!notes.length) sc.appendChild(h("div", { class: "empty", text: S.q ? "No notes match." : "No Notes" }));
-      notes.forEach(function (x) { sc.appendChild(noteRow(x)); });
+      var pinned = notes.filter(function (x) { return x.n.pinned; });
+      if (pinned.length && pinned.length < notes.length) {
+        sc.appendChild(h("div", { class: "sec-h", text: "Pinned" }));
+        pinned.forEach(function (x) { sc.appendChild(noteRow(x)); });
+        sc.appendChild(h("div", { class: "sec-h", text: "Notes" }));
+        notes.filter(function (x) { return !x.n.pinned; }).forEach(function (x) { sc.appendChild(noteRow(x)); });
+      } else notes.forEach(function (x) { sc.appendChild(noteRow(x)); });
       pane.appendChild(sc);
       return pane;
     }
@@ -2060,8 +2174,9 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     var n = x.n;
     var row = h("div", { class: "row" + (S.noteId === n.id ? " on" : ""), role: "button", tabindex: "0", onclick: function () { if (row.classList.contains("swiped")) { row.classList.remove("swiped"); return; } openNote(n.id); },
       onkeydown: function (e) { if (e.key === "Enter") openNote(n.id); } },
-      h("div", { class: "line1" }, h("span", { class: "t", text: noteTitle(n) }), x.sp === "fam" && S.scope === "all" ? h("span", { class: "tag", text: "Family" }) : null, h("span", { class: "d", text: listDate(n.updated || n.created) })),
+      h("div", { class: "line1" }, n.pinned ? h("span", { class: "pin", title: "Pinned" }, icon("pin", 14)) : null, h("span", { class: "t", text: noteTitle(n) }), x.sp === "fam" && S.scope === "all" ? h("span", { class: "tag", text: "Family" }) : null, h("span", { class: "d", text: listDate(n.updated || n.created) })),
       h("div", { class: "p", text: notePreview(n) || " " }),
+      noteLabels(x).length ? h("div", { class: "labels" }, noteLabels(x).map(function (y) { return h("span", { class: "lbl-chip", text: y.l.name }); })) : null,
       h("button", { class: "icon-btn hdel", "aria-label": "Delete note", title: "Delete", onclick: function (e) { e.stopPropagation(); deleteNote(n.id, true); } }, icon("trash", 18)),
       h("button", { class: "del", text: "Delete", onclick: function (e) { e.stopPropagation(); deleteNote(n.id, false); } }));
     swipeToDelete(row);
@@ -2267,8 +2382,15 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
         render();
         if (kept) toast("Saved");
       } }),
+      h("button", { class: "icon-btn" + (n.pinned ? " on" : ""), "aria-label": n.pinned ? "Unpin note" : "Pin note", "aria-pressed": n.pinned ? "true" : "false", title: n.pinned ? "Unpin" : "Pin", style: n.pinned ? "color:var(--primary)" : null, onclick: function () { togglePin(x); } }, icon("pin")),
+      h("button", { class: "icon-btn", "aria-label": "Labels", title: "Labels", onclick: function () { labelPicker(x); } }, icon("label")),
       h("button", { class: "icon-btn", "aria-label": "New note", title: "New note", onclick: newNote }, icon("plus"))));
     pane.appendChild(h("div", { class: "note-meta", text: longDate(n.updated || n.created) }));
+    var nl = noteLabels(x);
+    if (nl.length) pane.appendChild(h("div", { class: "note-labels" }, nl.map(function (y) {
+      return h("span", { class: "lbl-chip", role: "button", tabindex: "0", title: "Show notes labelled " + y.l.name, text: y.l.name,
+        onclick: function () { leaveNote(); S.scope = "label:" + y.l.id; S.noteId = null; S.view = "list"; render(); } });
+    })));
     pane.appendChild(ta);
     var shareBtn = h("div", { class: "apps" },
       h("button", { class: "icon-btn", "aria-label": "Share", title: "Share", onclick: function (e) { e.stopPropagation(); shareOpen = !shareOpen; render(); } }, icon("share")),

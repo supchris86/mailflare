@@ -86,7 +86,7 @@ function uid() {
 }
 function emptyDoc(kind) { return kind === 'notes' ? { v: 1, notes: [] } : { v: 1, lists: [], items: [] }; }
 function mergeInto(local, remote) {
-  ['notes', 'lists', 'items'].forEach(function (coll) {
+  ['notes', 'labels', 'lists', 'items'].forEach(function (coll) {
     if (!remote || !Array.isArray(remote[coll])) return;
     if (!Array.isArray(local[coll])) local[coll] = [];
     var byId = {};
