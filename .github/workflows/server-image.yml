@@ -19,18 +19,31 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
+      # The plugin list (vps/mailflare.config.json: which plugins, at which versions) comes from this repo.
+      - uses: actions/checkout@v4
+        with:
+          path: ours
+          sparse-checkout: vps
       - uses: actions/checkout@v4
         with:
           repository: coworkinc/mailflare
+          path: upstream
           ref: ${{ inputs.tag }}
+      - name: Use our plugin list
+        working-directory: upstream
+        run: |
+          if [ -f ../ours/vps/mailflare.config.json ]; then cp ../ours/vps/mailflare.config.json mailflare.config.json; fi
+          cat mailflare.config.json
       # v0.6.5's Dockerfile leaves out a script fetch-plugins.mjs imports; add it to that COPY line.
       - name: Patch the Dockerfile
+        working-directory: upstream
         run: |
           grep -q 'plugin-version-prompt-utils.mjs' Dockerfile || \
             sed -i 's#^COPY scripts/fetch-plugins.mjs #COPY scripts/fetch-plugins.mjs scripts/plugin-version-prompt-utils.mjs #' Dockerfile
           grep -n '^COPY scripts/' Dockerfile
       # v0.6.5: a hook module the welcome page reaches is missing "use client", which breaks the Node build.
       - name: Patch dialog-replace-host
+        working-directory: upstream
         run: |
           f=src/design-system/primitives/dialog-replace-host.ts
           if [ -f "$f" ] && ! head -1 "$f" | grep -q 'use client'; then sed -i '1i "use client";' "$f"; fi
@@ -47,11 +60,12 @@ jobs:
           TAG: ${{ inputs.tag }}
       - uses: docker/build-push-action@v6
         with:
-          context: .
+          context: upstream
           platforms: linux/amd64
           push: true
           provenance: false
           labels: org.opencontainers.image.source=https://github.com/supchris86/mailflare
           tags: |
             ghcr.io/supchris86/mailflare-server:${{ env.VERSION }}
+            ghcr.io/supchris86/mailflare-server:${{ env.VERSION }}-build${{ github.run_number }}
             ghcr.io/supchris86/mailflare-server:latest
