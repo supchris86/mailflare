@@ -1,6 +1,5 @@
 // Embeds the app pages and their icons into worker/WORKER.js, so the Worker stays a single file to deploy:
-// worker/tasks-notes.html (+ worker/tasks-notes-icons), worker/clock.html (+ worker/clock-icons), worker/photos.html
-// (+ worker/photos-icons), and the
+// worker/tasks-notes.html (+ worker/tasks-notes-icons), worker/clock.html (+ worker/clock-icons), and the
 // Calendar, Drive and Contacts app icons (worker/calendar-icons, worker/drive-icons, worker/contacts-icons), and the
 // Contacts additions (worker/contacts-addon.js and .css).
 // Run after editing a page or its icons:  node tools/build-tasks-notes.mjs
@@ -118,6 +117,15 @@ function embedMailIcons(worker) {
   return worker.slice(0, lineEnd + 1) + "const MAIL_ICONS = " + JSON.stringify(icons) + ";\n" + worker.slice(b);
 }
 
+// Leaves a marked block with only `body` (used for a retired app whose names the Worker still declares).
+function emptyBlock(worker, tag, body) {
+  const start = "// <" + tag + ">", end = "// </" + tag + ">";
+  const a = worker.indexOf(start), b = worker.indexOf(end);
+  if (a < 0 || b < a) return worker;
+  const lineEnd = worker.indexOf("\n", a);
+  return worker.slice(0, lineEnd + 1) + body + worker.slice(b);
+}
+
 let worker = readFileSync(workerPath, "utf8");
 worker = embedAppIcons(worker);
 worker = embedEarthSite(worker);
@@ -127,5 +135,6 @@ worker = embedMailIcons(worker);
 worker = embedContactsAddon(worker);
 worker = embed(worker, "tasks-notes.html", "tasks-notes-icons", "tasks-notes-html", "TASKS_NOTES_HTML", "TASKS_NOTES_ICONS");
 worker = embed(worker, "clock.html", "clock-icons", "clock-html", "CLOCK_HTML", "CLOCK_ICONS");
-worker = embed(worker, "photos.html", "photos-icons", "photos-html", "PHOTOS_HTML", "PHOTOS_ICONS");
+// Photos is retired (Immich on Home Assistant took its place): its page and icons are no longer embedded.
+worker = emptyBlock(worker, "photos-html", 'const PHOTOS_HTML = "";\nconst PHOTOS_ICONS = {};\n');
 writeFileSync(workerPath, worker);

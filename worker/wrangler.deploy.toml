@@ -14,7 +14,7 @@ preview_urls = false
 # Keep variables set in the dashboard. Anything under [vars] below still replaces the dashboard value.
 keep_vars = true
 
-# Every app is in Mailflare at mail.williamsfyi.com (/calendar, /drive, /contacts, /tasks-notes, /clock, /photos).
+# Every app is in Mailflare at mail.williamsfyi.com (/calendar, /drive, /contacts, /tasks-notes, /clock). Photos is retired.
 # The old app subdomains are retired: the deploy workflow removes their custom domains (and so their DNS records).
 routes = [
   # Web app proxy, /load-more, /pwa-action. Mailflare's own sign-in, no Cloudflare Access.

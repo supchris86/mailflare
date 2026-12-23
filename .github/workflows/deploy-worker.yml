@@ -37,10 +37,13 @@ jobs:
             echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret (Settings > Secrets and variables > Actions)."
             exit 1
           fi
-      - name: Check the pages are built into WORKER.js
+      # The pages and icons are embedded here, so the deployed Worker always matches their sources even when the
+      # committed WORKER.js was not rebuilt; then a syntax check before anything goes live.
+      - name: Build the pages into WORKER.js
         run: |
           node tools/build-tasks-notes.mjs
-          git diff --quiet worker/WORKER.js || { echo "::error::WORKER.js was out of date with the page sources; run node tools/build-tasks-notes.mjs and commit."; exit 1; }
+          git diff --quiet worker/WORKER.js || echo "::notice::WORKER.js was rebuilt from the page sources for this deploy."
+          node --check worker/WORKER.js
       - name: Deploy
         working-directory: worker
         env:

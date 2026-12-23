@@ -23,8 +23,9 @@ const APP_HOST = "mail.williamsfyi.com";
 const APP_ORIGIN = "https://" + APP_HOST;
 // Every app lives in Mailflare at mail.williamsfyi.com, as Mailflare intends: Calendar, Drive and Contacts are
 // Mailflare's own app plugins (/calendar, /drive, /contacts), and the Worker's own apps sit beside them at
-// /tasks-notes, /clock and /photos. The apps once had subdomains of their own (notes., clock., photos., calendar.,
-// drive., contacts.williamsfyi.com); those are retired, and a request still reaching one is sent to its new address.
+// /tasks-notes and /clock. Photos (/photos) is retired: Immich on Home Assistant replaced it. The apps once had
+// subdomains of their own (notes., clock., photos., calendar., drive., contacts.williamsfyi.com); those are retired,
+// and a request still reaching one is sent to its new address.
 const NOTES_HOST = "notes.williamsfyi.com";     // retired hostname (redirects only)
 const CLOCK_HOST = "clock.williamsfyi.com";     // retired hostname (redirects only)
 const PHOTOS_HOST = "photos.williamsfyi.com";   // retired hostname (redirects only)
@@ -45,7 +46,6 @@ function retiredAppRedirect(url) {
   const go = (path) => new Response(null, { status: 301, headers: { ...SECURITY_HEADERS, Location: APP_ORIGIN + path + url.search, "Cache-Control": "public, max-age=86400" } });
   if (h === NOTES_HOST) return go(p.startsWith("/tasks-notes/") ? p : "/tasks-notes");
   if (h === CLOCK_HOST) return go(p.startsWith("/clock/") ? p : "/clock");
-  if (h === PHOTOS_HOST) return go(p.startsWith("/photos/") ? p : "/photos");
   for (const key of Object.keys(SECTION_APPS)) {
     if (SECTION_APPS[key].oldHost === h) return go(p === "/" || p === "/login" ? SECTION_APPS[key].start : p);
   }
@@ -55,8 +55,7 @@ function retiredAppRedirect(url) {
 // app read it). An unknown labelKey shows as written, so the names go in as they are. Order puts them after Calls.
 const WORKER_APPS = [
   { id: "worker-tasks-notes", href: "/tasks-notes", labelKey: "Tasks & Notes", icon: "/tasks-notes/icon-192.png", menu: true, order: 70 },
-  { id: "worker-clock", href: "/clock", labelKey: "Clock", icon: "/clock/icon-192.png", menu: true, order: 72 },
-  { id: "worker-photos", href: "/photos", labelKey: "Photos", icon: "/photos/icon-192.png", menu: true, order: 74 }
+  { id: "worker-clock", href: "/clock", labelKey: "Clock", icon: "/clock/icon-192.png", menu: true, order: 72 }
 ];
 
 /** Mailflare's /api/apps answer with the Worker's apps added (only for a signed-in answer that lists apps). */
@@ -5286,9 +5285,14 @@ const CLOCK_ICONS = {"apple-touch-icon.png":"iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAI
 export default {
   ...WORKER_ENTRY,
   async fetch(request, env, ctx) {
-    if (request.method === "GET") {
-      const u = new URL(request.url);
-      if (u.hostname === APP_HOST && u.pathname === "/api/apps") return appsWithWorkerApps(request);
+    const u = new URL(request.url);
+    if (u.hostname === APP_HOST) {
+      if (request.method === "GET" && u.pathname === "/api/apps") return appsWithWorkerApps(request);
+      // Photos is retired (Immich on Home Assistant replaced it): its pages, icons and manifest are gone, and an
+      // old link or installed copy lands on Mailflare's home screen instead.
+      if (u.pathname === "/photos" || u.pathname.startsWith("/photos/")) {
+        return new Response(null, { status: 301, headers: { ...SECURITY_HEADERS, Location: APP_ORIGIN + "/launch", "Cache-Control": "public, max-age=86400" } });
+      }
     }
     return WORKER_ENTRY.fetch(request, env, ctx);
   }

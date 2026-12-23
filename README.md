@@ -69,7 +69,8 @@ is never sent; otherwise it goes out after the 15 seconds. Everyone else keeps i
 | `/mailflare-sync` | actions.williamsfyi.com | POST | `SYNC_SECRET` |
 | `/timeline-pins` | actions.williamsfyi.com | GET | Per-mailbox pins token |
 | `/__app-login` | mail.williamsfyi.com | GET | Mailflare login; hands a sealed, 60-second sign-in to notes / clock |
-| `/tasks-notes`, `/clock`, `/photos` | mail.williamsfyi.com | GET | Mailflare login; the Worker's Tasks & Notes, Clock (`/clock/api/*`) and Photos |
+| `/tasks-notes`, `/clock` | mail.williamsfyi.com | GET | Mailflare login; the Worker's Tasks & Notes and Clock (`/clock/api/*`) |
+| `/photos` | mail.williamsfyi.com | any | Retired (Immich on Home Assistant replaced Photos): 301 to `/launch` |
 | `/calendar`, `/drive`, `/contacts` | mail.williamsfyi.com | any | Mailflare's own app plugins (Contacts with the Worker's additions; settings at `/mf-settings`) |
 | everything | notes. / clock. / photos. / calendar. / drive. / contacts.williamsfyi.com | any | Retired: 301 to the app's address in Mailflare |
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
@@ -176,13 +177,16 @@ Every app lives in Mailflare at `mail.williamsfyi.com`, as Mailflare intends (ap
 
 - `/inbox`: Mail
 - `/calendar`, `/drive`, `/contacts`: Mailflare's own Calendar, Drive and Contacts app plugins
-- `/tasks-notes`, `/clock`, `/photos`: the Worker's Tasks & Notes, Clock and Photos, beside them in the apps menu
+- `/tasks-notes`, `/clock`: the Worker's Tasks & Notes and Clock, beside them on the home screen (`/launch`) and in the
+  apps menu (the Worker adds them to Mailflare's `/api/apps` list)
+
+Photos (`/photos`) is retired: photos live in Immich on Home Assistant. Old links go to Mailflare's home screen.
 
 They share Mailflare's sign-in, service worker and installed app. The apps once had subdomains of their own
 (`notes.`, `clock.`, `photos.`, `calendar.`, `drive.` and `contacts.williamsfyi.com`). Those are retired: the deploy
 workflow removes their custom domains (and with them the DNS records), and while a request can still reach one it is
 sent to the app's address in Mailflare. Apps installed from the old addresses should be removed; install Mail (or
-Clock, Tasks & Notes, Photos from their pages) again.
+Clock, Tasks & Notes from their pages) again.
 
 Clock's notifications come from its own service worker at `/clock/sw.js` (scope `/clock`). A browser that turned
 Clock notifications on under the old `clock.williamsfyi.com` has to turn them on again at `mail.williamsfyi.com/clock`
@@ -296,32 +300,6 @@ the way Gmail sends reactions). It signs in like Post for Android, with a Mailfl
 everywhere. See [`pebble/post/README.md`](pebble/post/README.md).
 
 ![Post for Pebble](pebble/post/store/banner-720x320.png)
-
-## Photos
-
-`mail.williamsfyi.com/photos` is iOS 17's Photos app over Mailflare Drive, with the same header, apps menu and Assistant as
-the other apps. It's right under Inbox in every apps menu. Nothing is copied: every photo and video in your Drive
-(any folder, plus what family members share with you) is the library, and the page reads it through Mailflare's own
-Drive API with your session.
-
-- **Library**: Years, Months and All Photos (newest at the bottom, like iOS), pinch or Ctrl + scroll to zoom the
-  grid, dates from the photo's own EXIF data when it has it.
-- **For You**: Memories (On This Day, busy months, a year in photos, your favorites), Featured Photos, Recently Added.
-- **Albums**: Drive folders that hold photos are the albums. New Album makes a Drive folder; Add to Album moves the
-  photos into it (a Drive file lives in one folder). Shared Albums group what each person shares with you. Media
-  Types (Videos, Screenshots, Animated) and Utilities (Duplicates, Hidden, Recently Deleted).
-- **Recently Deleted** is Drive's trash: Recover puts photos back where they were, Delete removes them for good.
-- **Favorites and Hidden** are saved in Drive (`Photos/Library.json`), so every device agrees.
-- **Viewer**: swipe between photos, swipe down to close, pinch, double-tap or scroll to zoom, filmstrip, Share,
-  Favorite, Info (name, date, size, album, Show in Drive) and Delete; videos play inline. Keys: ← →, F, I, Delete,
-  Esc.
-- **Select**: tap or drag across photos, then Share, Delete, Add to Album, Favorite, Hide or Download.
-- **Import**: from the + menu, an album's menu, or by dropping files on the window (into the `Photos` folder or the
-  open album), with Drive's resumable upload.
-
-Thumbnails are made once in the browser and kept in its cache, so Drive serves each photo in full only when you open
-it. The icon is original artwork in `worker/photos-icons/` (`icon.svg` is the source). The page source is
-`worker/photos.html`; `tools/build-tasks-notes.mjs` embeds it and the icons into `WORKER.js`.
 
 ## Android app: Post
 
