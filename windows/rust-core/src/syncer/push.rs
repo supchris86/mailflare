@@ -9,6 +9,10 @@ use crate::jmap::{EventSourceOptions, PushEvent};
 /// 但不能在服务端维护期间把重连打成一场 DDoS。
 const RECONNECT_MIN_DELAY: Duration = Duration::from_secs(1);
 const RECONNECT_MAX_DELAY: Duration = Duration::from_secs(60);
+/// Post: no ping or state change for this long means the push stream is stuck (pings come every 30 seconds).
+const STALE_STREAM: Duration = Duration::from_secs(90);
+/// Post: a stream that lasted this long counts as healthy; the reconnect back-off starts over after it.
+const HEALTHY_STREAM: Duration = Duration::from_secs(120);
 
 impl Syncer {
     /// 运行同步循环, 不返回; 丢弃这个 future 即停止 (推送连接随之断开, 服务器上不留连接)。
@@ -38,7 +42,14 @@ impl Syncer {
             }
 
             // 流被对端正常关闭与出错都意味着推送已经断了, 必须同等对待, 不能当成"正常结束"。
-            match self.listen().await {
+            let started = tokio::time::Instant::now();
+            let outcome = self.listen().await;
+            // Post: a connection that stayed healthy for a while starts the back-off over, so one drop after hours
+            // of quiet does not leave the next reconnect waiting a full minute.
+            if started.elapsed() >= HEALTHY_STREAM {
+                delay = RECONNECT_MIN_DELAY;
+            }
+            match outcome {
                 Ok(()) => tracing::info!(retry_in = ?delay, "push stream closed by server"),
                 Err(err) => tracing::warn!(error = %err, retry_in = ?delay, "push stream dropped"),
             }
@@ -63,7 +74,13 @@ impl Syncer {
             .map_err(SyncError::Push)?;
         tracing::info!("push stream connected");
         loop {
-            match stream.next().await.map_err(SyncError::Push)? {
+            // Post: Mailflare sends a ping (or a state change) every `ping` seconds. A stream that goes quiet is stuck
+            // (the server stopped its checks, or a proxy holds the connection open), so reconnect and resync.
+            let Ok(next) = tokio::time::timeout(STALE_STREAM, stream.next()).await else {
+                tracing::warn!(quiet = ?STALE_STREAM, "push stream went quiet, reconnecting");
+                return Ok(());
+            };
+            match next.map_err(SyncError::Push)? {
                 Some(PushEvent::State(change)) => self.apply_state_change(&change).await,
                 Some(PushEvent::Ping) => {}
                 None => return Ok(()),
