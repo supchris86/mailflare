@@ -1,0 +1,46 @@
+[
+ {
+  "old": "import { DayEvents } from \"./day-events\";\n",
+  "new": "import { DayEvents } from \"./day-events\";\nimport { ContactCard, GuestInput, LocationInput, contactDateEvents, isContactDate, personForDate, usePeople, type Person } from \"./post-contacts\";\n"
+ },
+ {
+  "old": "  const [events, setEvents] = useState<CalendarEvent[]>([]);\n",
+  "new": "  const [events, setEvents] = useState<CalendarEvent[]>([]);\n  const people = usePeople();\n  const [cardPerson, setCardPerson] = useState<Person | null>(null);\n"
+ },
+ {
+  "old": "        setEvents(expandCalendarEvents(data.events ?? [], start, end, overrides));\n",
+  "new": "        setEvents([...expandCalendarEvents(data.events ?? [], start, end, overrides), ...contactDateEvents(people, start, end, (name, age) => age ? `${name}'s birthday (${age})` : `${name}'s birthday`, (name) => `${name}'s anniversary`)]);\n"
+ },
+ {
+  "old": "  }, [today, visibleDate, weekStart, view, eventsVersion, t]);\n",
+  "new": "  }, [today, visibleDate, weekStart, view, eventsVersion, t, people]);\n"
+ },
+ {
+  "old": "  function editEvent(event: CalendarEvent) {\n",
+  "new": "  function editEvent(event: CalendarEvent) {\n    if (isContactDate(event)) { setCardPerson(personForDate(people, event) ?? null); return; }\n"
+ },
+ {
+  "old": "  async function saveEventTimes(event: CalendarEvent, startsAt: Date, endsAt: Date) {\n",
+  "new": "  async function saveEventTimes(event: CalendarEvent, startsAt: Date, endsAt: Date) {\n    if (isContactDate(event)) { setDraggedEvent(null); setResizingEvent(null); return; }\n"
+ },
+ {
+  "old": "edge: EventResizeEdge) {\n    if (pendingAction !== null) return;\n",
+  "new": "edge: EventResizeEdge) {\n    if (pendingAction !== null || isContactDate(event)) return;\n"
+ },
+ {
+  "old": "  const onEventDragStart = useCallback((dragEvent: DragEvent<HTMLButtonElement>, event: CalendarEvent) => {\n",
+  "new": "  const onEventDragStart = useCallback((dragEvent: DragEvent<HTMLButtonElement>, event: CalendarEvent) => {\n    if (isContactDate(event)) { dragEvent.preventDefault(); return; }\n"
+ },
+ {
+  "old": "<Input value={guests} onChange={(event) => setGuests(event.target.value)} placeholder={t(\"calendar.addGuests\")} aria-label={t(\"calendar.guestsLabel\")} className={eventFieldClass} />",
+  "new": "<GuestInput value={guests} onChange={setGuests} people={people} onShow={setCardPerson} placeholder={t(\"calendar.addGuests\")} ariaLabel={t(\"calendar.guestsLabel\")} />"
+ },
+ {
+  "old": "<Input value={location} onChange={(event) => setLocation(event.target.value)} placeholder={t(\"calendar.addLocation\")} aria-label={t(\"calendar.location\")} className={eventFieldClass} />",
+  "new": "<LocationInput value={location} onChange={setLocation} people={people} placeholder={t(\"calendar.addLocation\")} ariaLabel={t(\"calendar.location\")} />"
+ },
+ {
+  "old": "      <InviteResponseDialog ",
+  "new": "      <ContactCard person={cardPerson} onClose={() => setCardPerson(null)} />\n      <InviteResponseDialog "
+ }
+]

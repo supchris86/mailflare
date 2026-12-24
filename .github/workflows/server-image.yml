@@ -59,6 +59,10 @@ jobs:
           # Post: imported contacts reach CardDAV too (Post for Windows, Post Contacts), and the route that restarts copying.
           mkdir -p src/app/api/post/contacts-reseed
           cp $p/contacts-reseed.route.ts src/app/api/post/contacts-reseed/route.ts
+          # Post: Contacts in Mailflare's Calendar page — two read-only routes, plus the page patch run in the Dockerfile.
+          w=../ours/vps/patches/web
+          for r in people places; do mkdir -p src/app/api/post/$r; cp $w/$r.route.ts src/app/api/post/$r/route.ts; done
+          mkdir -p post-web && cp $w/patch-calendar-page.mjs $w/calendar-page-edits.json $w/post-contacts.tsx post-web/
           python3 - <<'PY'
           import re
           p = "Dockerfile"
@@ -70,6 +74,11 @@ jobs:
               "s/lte(contacts.createdAt, book.seedStartedAt ?? wholeSecond()), //' $f && "
               "grep -q 'inArray(contacts.source, \\[\"manual\", \"import\"\\])' $f && "
               "! grep -q 'lte(contacts.createdAt, book.seedStartedAt' $f\n"
+          )
+          # Post: Contacts in the Calendar page (vps/patches/web): guests and places from contacts, contact cards, birthdays.
+          patch += (
+              "COPY post-web/ ./post-web/\n"
+              "RUN node post-web/patch-calendar-page.mjs packages/plugin-app-calendar\n"
           )
           anchor = "RUN node scripts/fetch-plugins.mjs\n"
           assert anchor in s, "fetch-plugins step not found"
