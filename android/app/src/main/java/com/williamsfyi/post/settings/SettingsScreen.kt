@@ -216,6 +216,8 @@ fun SettingsScreen(
                             // Stop Google push first, while the key still works at the Worker.
                             creds?.let { runCatching { com.williamsfyi.post.push.GooglePush.remove(app, it) } }
                             creds?.credentials?.let { c -> runCatching { MailflareAuth.revoke(origin, c.password) } }
+                            // The session other Post apps signed in through goes too.
+                            com.williamsfyi.post.signin.MailflareSso.forget(app)
                         }
                         runCatching { MainRepository(app).removeAccountAsync(a.id).await() }
                         prefs.forgetAccount(a.id)

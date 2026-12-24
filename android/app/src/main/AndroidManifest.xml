@@ -19,6 +19,10 @@
 
     <queries>
         <package android:name="com.google.android.gms" />
+        <!-- Sign in with Mailflare: the other Post apps that may sign in through Post (SsoProvider). -->
+        <package android:name="com.post.calendar" />
+        <package android:name="com.post.contacts" />
+        <package android:name="com.post.drive" />
         <intent>
             <action android:name="com.google.android.c2dm.intent.REGISTER" />
         </intent>
@@ -100,6 +104,12 @@
                 android:resource="@xml/file_provider_paths" />
         </provider>
 
+        <!-- Sign in with Mailflare for Post Calendar, Post Contacts and Post Drive (checks their signature). -->
+        <provider
+            android:name="com.williamsfyi.post.signin.SsoProvider"
+            android:authorities="com.post.email.sso"
+            android:exported="true" />
+
         <activity
             android:name="com.williamsfyi.post.MainActivity"
             android:exported="true"
@@ -115,6 +125,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mailto" />
+            </intent-filter>
+            <!-- Sign in with Mailflare: the browser comes back here (MailflareSso). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="com.post.email" android:path="/sso" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SENDTO" />

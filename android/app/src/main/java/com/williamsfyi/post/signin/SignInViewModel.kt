@@ -51,6 +51,43 @@ class SignInViewModel(application: Application) : AndroidViewModel(application) 
 
     private val mainRepository = MainRepository(application)
 
+    init {
+        // "Sign in with Mailflare": the browser's answer arrives through MainActivity.
+        viewModelScope.launch {
+            MailflareSso.incoming.collect { uri ->
+                if (uri == null) return@collect
+                MailflareSso.incoming.value = null
+                busy = true; error = null; status = "Finishing sign-in…"
+                try { handle(MailflareSso.finish(getApplication(), uri)) } finally { busy = false; status = null }
+            }
+        }
+    }
+
+    /** Opens Mailflare's approval page in the browser (one Continue when already signed in there). */
+    fun signInWithMailflare() {
+        if (busy) return
+        error = null
+        val address = email.trim()
+        val typed = server.trim()
+        val explicit = if (typed.isNotEmpty()) MailflareAuth.origin(typed) ?: run {
+            error = "Enter the server as an https address, like mail.example.com."; return
+        } else null
+        if (explicit == null && !address.matches(Regex("[^@\\s]+@[^@\\s]+\\.[^@\\s]+"))) {
+            error = "Enter your email address (or the server) first."; return
+        }
+        busy = true
+        viewModelScope.launch {
+            try {
+                status = "Finding your Mailflare…"
+                val origin = (explicit?.let { listOf(it) } ?: MailflareAuth.guesses(address)).firstOrNull { MailflareAuth.isMailflare(it) }
+                if (origin == null) { error = "Couldn't find a Mailflare server for that address. Enter the server."; showServer = true; return@launch }
+                MailflareSso.begin(getApplication(), origin)
+            } finally {
+                busy = false; status = null
+            }
+        }
+    }
+
     fun back(): Boolean {
         if (step == SignInStep.ACCOUNT) return false
         step = SignInStep.ACCOUNT; code = ""; token = ""; error = null

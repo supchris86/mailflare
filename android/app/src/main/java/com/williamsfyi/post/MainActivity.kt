@@ -86,7 +86,7 @@ class MainActivity : FragmentActivity() {
         installSplashScreen()
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (savedInstanceState == null) incoming.value = intent
+        if (savedInstanceState == null) { if (!ssoReturn(intent)) incoming.value = intent }
         // Read once before the first frame, so no mail shows before the lock does.
         val start = runBlocking { runCatching { AppPrefs.get(applicationContext).current() }.getOrNull() }
         lockOn = start?.appLock == true; lockAfterMs = (start?.lockAfterSeconds ?: 0) * 1000L
@@ -153,7 +153,15 @@ class MainActivity : FragmentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        incoming.value = intent
+        if (!ssoReturn(intent)) incoming.value = intent
+    }
+
+    /** "Sign in with Mailflare" coming back from the browser: hand it to the sign-in screen. */
+    private fun ssoReturn(intent: Intent?): Boolean {
+        val data = intent?.data ?: return false
+        if (data.scheme != "com.post.email" || data.path != "/sso") return false
+        com.williamsfyi.post.signin.MailflareSso.incoming.value = data
+        return true
     }
 }
 

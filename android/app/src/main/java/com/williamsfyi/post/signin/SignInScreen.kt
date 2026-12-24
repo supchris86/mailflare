@@ -142,7 +142,21 @@ private fun AccountStep(vm: SignInViewModel) {
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
         modifier = Modifier.fillMaxWidth(),
     )
-    Spacer(Modifier.height(12.dp))
+    Spacer(Modifier.height(16.dp))
+    // Sign in with Mailflare: approve in the browser; if the Post web app is signed in there, it's one tap.
+    androidx.compose.material3.FilledTonalButton(
+        onClick = { vm.signInWithMailflare() }, enabled = !vm.busy, modifier = Modifier.fillMaxWidth().height(52.dp),
+    ) { Text("Sign in with Mailflare") }
+    Text(
+        "Opens Mailflare in your browser. Already signed in there? Just tap Continue.",
+        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 10.dp),
+    )
+    Text(
+        "or use your password", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(8.dp))
     OutlinedTextField(
         vm.password, { vm.password = it }, label = { Text("Password") }, singleLine = true,
         visualTransformation = if (reveal) VisualTransformation.None else PasswordVisualTransformation(),
