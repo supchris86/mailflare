@@ -171,6 +171,21 @@ fn parse_arg(arg: &str) -> Option<OpenRequest> {
 fn parse_mail_link(raw: &str) -> Option<OpenRequest> {
     let rest = raw.get(LINK_SCHEME.len() + 3..)?;
     let parts: Vec<&str> = rest.trim_matches('/').split('/').collect();
+    // Post: the taskbar jump list's `czlmail://new/compose|event|contact`.
+    if let [new, what] = parts.as_slice()
+        && new.eq_ignore_ascii_case("new")
+    {
+        let kind = match what.to_lowercase().as_str() {
+            "compose" => "compose",
+            "event" => "new-event",
+            "contact" => "new-contact",
+            _ => return None,
+        };
+        return Some(OpenRequest {
+            kind: kind.to_owned(),
+            ..OpenRequest::default()
+        });
+    }
     let [kind, acc, id] = parts.as_slice() else {
         return None;
     };
@@ -250,6 +265,14 @@ mod tests {
 
     use super::*;
     use crate::app::testing::TestApp;
+
+    #[test]
+    fn jump_list_links() {
+        assert_eq!(parse_arg("czlmail://new/event").map(|r| r.kind), Some("new-event".to_owned()));
+        assert_eq!(parse_arg("czlmail://new/contact/").map(|r| r.kind), Some("new-contact".to_owned()));
+        assert_eq!(parse_arg("czlmail://new/compose").map(|r| r.kind), Some("compose".to_owned()));
+        assert!(parse_arg("czlmail://new/other").is_none());
+    }
 
     #[test]
     fn test_parse_mailto() {

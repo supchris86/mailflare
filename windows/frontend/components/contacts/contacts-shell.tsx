@@ -119,9 +119,17 @@ export function ContactsShell({ active }: { active: boolean }) {
     setPaneState(p);
     setMobileView(p.kind === "none" ? "list" : "detail");
   };
+  const wantNew = useRef(false);
+  const [wantNewTick, setWantNewTick] = useState(0);
   // Post: a contact asked for from elsewhere (a birthday on the calendar, a guest in an event).
   useEffect(() => {
     const show = (d: { accountId: string; id: string }) => {
+      // Post: "new" (the taskbar jump list's New contact) opens a blank contact once the address books are in.
+      if (d.id === "new") {
+        wantNew.current = true;
+        setWantNewTick((n) => n + 1);
+        return;
+      }
       setPaneState({ kind: "view", accountId: d.accountId, id: d.id });
       setMobileView("detail");
     };
@@ -252,6 +260,12 @@ export function ContactsShell({ active }: { active: boolean }) {
     );
   }
 
+  useEffect(() => {
+    if (!wantNew.current || books.length === 0 || !defaultBook()) return;
+    wantNew.current = false;
+    startNew("individual");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [books, wantNewTick]);
   function startNew(kind: "individual" | "group") {
     const b = defaultBook();
     if (!b) {

@@ -158,6 +158,20 @@ fn setup(
     handle.manage(shell.clone());
     handle.manage(window::Popouts::new(Some(data_dir.clone())));
     std::thread::spawn(move || drop::clean_old(&drop_root));
+    // Post: right-click Post on the taskbar or in Start for New email, New event and New contact (czlmail://new/...).
+    #[cfg(windows)]
+    std::thread::spawn(|| {
+        let Ok(exe) = std::env::current_exe() else { return };
+        let task = |title: &str, what: &str| czlmail_platform_ffi::jumplist::Task {
+            title: title.to_owned(),
+            args: format!("czlmail://new/{what}"),
+            icon_index: 0,
+        };
+        let tasks = [task("New email", "compose"), task("New event", "event"), task("New contact", "contact")];
+        if let Err(err) = czlmail_platform_ffi::jumplist::set_tasks(&exe.to_string_lossy(), &tasks) {
+            tracing::warn!(%err, "jump list");
+        }
+    });
 
     if window::HIDE_ON_CLOSE {
         shell.tray().install(handle)?;

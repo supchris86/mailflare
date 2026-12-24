@@ -14,7 +14,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Switch } from "@/components/ui/switch";
 import { Events, api, errorMessage, onEvent, type Calendar, type IntegrationStatus, type OpenRequest } from "@/lib/api";
 import { supports } from "@/lib/account-features";
-import { requestOpenEmail, requestOpenFileEmail, requestOpenTask, send } from "@/lib/app-bus";
+import { requestCalendarOpen, requestOpenContact, requestOpenEmail, requestOpenFileEmail, requestOpenTask, send } from "@/lib/app-bus";
 import { onFileDrop } from "@/lib/file-drop";
 
 const ONBOARD_KEY = "czlmail.onboarded.integration";
@@ -62,6 +62,16 @@ export function Integration() {
           }
           send("navigate", { module: "mail" });
           requestOpenEmail({ accountId: r.accountId, emailId });
+        } else if (r.kind === "new-event") {
+          // Post: the taskbar jump list's New event, starting at the next half hour for an hour.
+          const start = new Date();
+          start.setSeconds(0, 0);
+          start.setMinutes(start.getMinutes() < 30 ? 30 : 60);
+          const end = new Date(start.getTime() + 60 * 60 * 1000);
+          const day = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
+          requestCalendarOpen({ day, target: { kind: "new", start: start.toISOString(), end: end.toISOString(), allDay: false } });
+        } else if (r.kind === "new-contact") {
+          requestOpenContact({ accountId: "", id: "new" });
         } else if (r.kind === "task" && r.accountId && r.id) {
           // 点了任务提醒: 待办模块可能还没挂载, 请求先排队。
           requestOpenTask({ accountId: r.accountId, id: r.id });

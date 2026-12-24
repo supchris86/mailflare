@@ -27,6 +27,11 @@ pub mod window;
 #[allow(unsafe_code)]
 pub mod webview;
 
+// Post: the taskbar jump list (New email, New event, New contact).
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub mod jumplist;
+
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod launch_services;
