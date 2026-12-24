@@ -833,7 +833,7 @@ impl Syncer {
             .filter_map(|i| super::dav::vcf_to_card(&i.name, &i.data))
             .filter_map(|v| to_raw(&v))
             .collect();
-        tracing::info!(account = %account_id, count = list.len(), "synced carddav contacts");
+        tracing::info!(account = %account_id, fetched = items.len(), count = list.len(), "synced carddav contacts");
         self.write(move |tx| {
             store::clear_objects(tx, k.table, &account)?;
             (k.apply)(tx, &account, &list)?;

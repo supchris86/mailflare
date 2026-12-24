@@ -376,12 +376,94 @@ pub fn ics_to_event(name: &str, ics: &str) -> Option<Value> {
 
 /// vCard text → the JSContact Card a JMAP server would send (with `id` and `addressBookIds`).
 pub fn vcf_to_card(name: &str, vcf: &str) -> Option<Value> {
-    let card = calcard::vcard::VCard::parse(vcf).ok()?;
-    let js = card.into_jscontact::<String, String>().to_string_pretty();
-    let mut obj = serde_json::from_str::<Value>(&js).ok()?.as_object()?.clone();
+    let converted = calcard::vcard::VCard::parse(vcf.trim_start_matches('\u{feff}').trim())
+        .ok()
+        .and_then(|card| serde_json::from_str::<Value>(&card.into_jscontact::<String, String>().to_string_pretty()).ok())
+        .and_then(|v| v.as_object().cloned())
+        .filter(|o| o.contains_key("name") || o.contains_key("emails") || o.contains_key("phones"));
+    let mut obj = match converted {
+        Some(o) => o,
+        None => simple_vcard(vcf)?,
+    };
     obj.insert("id".into(), Value::String(name.to_owned()));
     obj.insert("addressBookIds".into(), json!({ DAV_CALENDAR_ID: true }));
     Some(Value::Object(obj))
+}
+
+/// A plain reading of a vCard (name, emails, phones, addresses, birthday, organization, notes), for cards the full
+/// converter can't take.
+fn simple_vcard(vcf: &str) -> Option<Map<String, Value>> {
+    // Unfold continuation lines first.
+    let text = vcf.replace("\r\n ", "").replace("\r\n\t", "").replace("\n ", "").replace("\n\t", "");
+    let unescape = |v: &str| v.replace("\\n", "\n").replace("\\N", "\n").replace("\\,", ",").replace("\\;", ";").replace("\\\\", "\\");
+    let mut card = Map::new();
+    card.insert("@type".into(), json!("Card"));
+    card.insert("version".into(), json!("1.0"));
+    let (mut emails, mut phones, mut addresses) = (Map::new(), Map::new(), Map::new());
+    let mut saw_card = false;
+    for line in text.lines() {
+        let Some((head, value)) = line.split_once(':') else { continue };
+        let mut parts = head.split(';');
+        let prop = parts.next().unwrap_or_default().rsplit('.').next().unwrap_or_default().to_ascii_uppercase();
+        let params = parts.map(|p| p.to_ascii_lowercase()).collect::<Vec<_>>().join(";");
+        let context = if params.contains("work") { json!({ "work": true }) } else if params.contains("home") { json!({ "private": true }) } else { json!({}) };
+        match prop.as_str() {
+            "BEGIN" if value.eq_ignore_ascii_case("VCARD") => saw_card = true,
+            "UID" => { card.insert("uid".into(), json!(value.trim())); }
+            "FN" => {
+                let n = card.entry("name").or_insert_with(|| json!({}));
+                n["full"] = json!(unescape(value).trim());
+            }
+            "N" => {
+                let f: Vec<String> = value.split(';').map(|x| unescape(x).trim().to_owned()).collect();
+                let mut comps = Vec::new();
+                if let Some(g) = f.get(1).filter(|x| !x.is_empty()) { comps.push(json!({ "kind": "given", "value": g })); }
+                if let Some(s) = f.first().filter(|x| !x.is_empty()) { comps.push(json!({ "kind": "surname", "value": s })); }
+                if !comps.is_empty() {
+                    let n = card.entry("name").or_insert_with(|| json!({}));
+                    n["components"] = Value::Array(comps);
+                }
+            }
+            "EMAIL" if !value.trim().is_empty() => {
+                emails.insert(format!("e{}", emails.len() + 1), json!({ "address": value.trim(), "contexts": context }));
+            }
+            "TEL" if !value.trim().is_empty() => {
+                let mut feats = Map::new();
+                if params.contains("cell") { feats.insert("mobile".into(), json!(true)); }
+                phones.insert(format!("p{}", phones.len() + 1), json!({ "number": value.trim().trim_start_matches("tel:"), "contexts": context, "features": feats }));
+            }
+            "ADR" => {
+                let f: Vec<String> = value.split(';').map(|x| unescape(x).trim().to_owned()).collect();
+                let full = [f.get(2), f.get(3), f.get(4), f.get(5), f.get(6)].into_iter().flatten().filter(|x| !x.is_empty()).cloned().collect::<Vec<_>>().join(", ");
+                if !full.is_empty() {
+                    addresses.insert(format!("a{}", addresses.len() + 1), json!({ "full": full, "contexts": context }));
+                }
+            }
+            "BDAY" => {
+                let v = value.trim().replace('-', "");
+                let (y, rest) = if v.len() >= 8 && !v.starts_with("--") { (v[..4].parse::<i64>().ok(), &v[4..]) } else { (None, v.trim_start_matches("--")) };
+                if let (Some(m), Some(d)) = (rest.get(..2).and_then(|x| x.parse::<i64>().ok()), rest.get(2..4).and_then(|x| x.parse::<i64>().ok())) {
+                    let mut date = json!({ "@type": "PartialDate", "month": m, "day": d });
+                    if let Some(y) = y { date["year"] = json!(y); }
+                    card.insert("anniversaries".into(), json!({ "b": { "kind": "birth", "date": date } }));
+                }
+            }
+            "ORG" if !value.trim().is_empty() => {
+                card.insert("organizations".into(), json!({ "o": { "name": unescape(value.split(';').next().unwrap_or_default()).trim() } }));
+            }
+            "NOTE" if !value.trim().is_empty() => {
+                card.insert("notes".into(), json!({ "n": { "note": unescape(value) } }));
+            }
+            _ => {}
+        }
+    }
+    if !saw_card {
+        return None;
+    }
+    if !emails.is_empty() { card.insert("emails".into(), Value::Object(emails)); }
+    if !phones.is_empty() { card.insert("phones".into(), Value::Object(phones)); }
+    if !addresses.is_empty() { card.insert("addresses".into(), Value::Object(addresses)); }
+    Some(card)
 }
 
 /// A JSContact Card (from the app: JMAP-shaped) → vCard text.
@@ -506,6 +588,18 @@ END:VCALENDAR</c:calendar-data></d:prop></d:propstat></d:response></d:multistatu
         // Mailflare's CardDAV takes VERSION 3.0 or 4.0 and needs a UID.
         assert!(back.contains("VERSION:4.0") || back.contains("VERSION:3.0"), "{back}");
         assert!(back.contains("UID:c1"), "{back}");
+    }
+
+    #[test]
+    fn simple_reader() {
+        let vcf = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:x9\r\nFN:Sarah Williams\r\nN:Williams;Sarah;;;\r\nTEL;TYPE=CELL:+1 417 555 0199\r\nADR;TYPE=HOME:;;12 Oak St;Neosho;MO;64850;USA\r\nBDAY:1988-03-14\r\nEND:VCARD\r\n";
+        let card = simple_vcard(vcf).expect("card");
+        assert_eq!(card["name"]["full"], "Sarah Williams");
+        assert_eq!(card["anniversaries"]["b"]["date"]["month"], 3);
+        let mut obj = card.clone();
+        obj.insert("id".into(), json!("x9"));
+        let row = crate::syncer::pim::contact_row_from(&Value::Object(obj).to_string()).expect("row");
+        assert!(format!("{row:?}").contains("Sarah"), "{row:?}");
     }
 
     #[test]
