@@ -129,8 +129,103 @@ fn list_events(a: &App, from: &str, to: &str) -> AppResult<Option<Vec<EventOccur
     if end.duration_since(start) > max {
         end = start.checked_add(max).unwrap_or(end);
     }
-    let out = expand_events(&store, &[], start, end)?;
+    let mut out = expand_events(&store, &[], start, end)?;
+    // Post: contacts' birthdays and anniversaries, as all-day entries (opening one shows the contact).
+    out.extend(contact_dates(&store, start, end));
+    out.sort_by_key(|o| (!o.occurrence.all_day, o.occurrence.start.timestamp()));
     Ok((!out.is_empty()).then_some(out))
+}
+
+/// The calendar id the birthday and anniversary entries carry (the screens give it a colour of its own).
+pub(crate) const CONTACT_DATES_CALENDAR: &str = "post-contact-dates";
+
+/// Birthdays and anniversaries from the contacts (JSContact `anniversaries`) falling in [start, end).
+/// Their event id is `contact-date:<account>:<contact id>`, so the screen can open the contact.
+fn contact_dates(store: &crate::store::Store, start: Timestamp, end: Timestamp) -> Vec<EventOccurrence> {
+    use jiff::civil::Date;
+    let tz = jiff::tz::TimeZone::system();
+    let Ok(objects) = store.all_contact_objects() else {
+        return Vec::new();
+    };
+    let (first, last) = (start.to_zoned_datetime(tz.clone()), end.to_zoned_datetime(tz.clone()));
+    let midnight = |d: Date| d.to_datetime(jiff::civil::Time::midnight()).to_zoned_datetime(tz.clone());
+    let mut out = Vec::new();
+    for o in objects {
+        let Ok(card) = serde_json::from_str::<Value>(&o.raw) else { continue };
+        let name = card_name(&card);
+        if name.is_empty() {
+            continue;
+        }
+        let Some(dates) = card.get("anniversaries").and_then(Value::as_object) else { continue };
+        for a in dates.values() {
+            let kind = a.get("kind").and_then(Value::as_str).unwrap_or("");
+            let Some((born, month, day)) = anniversary_date(a.get("date")) else { continue };
+            for year in first.year()..=last.year() {
+                let Ok(date) = Date::new(year, month, day) else { continue };
+                let Ok(next) = date.tomorrow() else { continue };
+                let (Ok(s), Ok(e)) = (midnight(date), midnight(next)) else { continue };
+                if e.timestamp() <= start || s.timestamp() >= end {
+                    continue;
+                }
+                let years = born.map(|b| year - b).filter(|n| *n > 0);
+                let title = match (kind, years) {
+                    ("birth", Some(n)) => format!("🎂 {name}'s birthday ({n})"),
+                    ("birth", None) => format!("🎂 {name}'s birthday"),
+                    ("wedding", Some(n)) => format!("💍 {name}'s anniversary ({n})"),
+                    ("wedding", None) => format!("💍 {name}'s anniversary"),
+                    ("death", _) => continue,
+                    (_, _) => format!("⭐ {name}"),
+                };
+                out.push(EventOccurrence {
+                    account_id: o.account_id.clone(),
+                    occurrence: crate::pim::Occurrence {
+                        event_id: format!("contact-date:{}:{}", o.account_id, o.id),
+                        recurrence_id: date.to_string(),
+                        title,
+                        location: String::new(),
+                        start: s,
+                        end: e,
+                        all_day: true,
+                        calendar_ids: vec![CONTACT_DATES_CALENDAR.to_owned()],
+                        recurring: true,
+                        status: "confirmed".to_owned(),
+                        alerts: Vec::new(),
+                        use_default_alerts: false,
+                    },
+                });
+            }
+        }
+    }
+    out
+}
+
+fn card_name(card: &Value) -> String {
+    if let Some(full) = card.pointer("/name/full").and_then(Value::as_str).filter(|s| !s.trim().is_empty()) {
+        return full.trim().to_owned();
+    }
+    let parts: Vec<&str> = card
+        .pointer("/name/components")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|c| matches!(c.get("kind").and_then(Value::as_str), Some("given" | "surname")))
+        .filter_map(|c| c.get("value").and_then(Value::as_str))
+        .collect();
+    parts.join(" ")
+}
+
+/// (birth year if known, month, day) from a JSContact PartialDate or Timestamp.
+fn anniversary_date(d: Option<&Value>) -> Option<(Option<i16>, i8, i8)> {
+    let d = d?;
+    if let Some(utc) = d.get("utc").and_then(Value::as_str) {
+        let date = utc.get(..10)?;
+        let (y, m, dd) = (date.get(..4)?.parse().ok()?, date.get(5..7)?.parse().ok()?, date.get(8..10)?.parse().ok()?);
+        return Some((Some(y), m, dd));
+    }
+    let month = d.get("month").and_then(Value::as_i64)? as i8;
+    let day = d.get("day").and_then(Value::as_i64)? as i8;
+    let year = d.get("year").and_then(Value::as_i64).map(|y| y as i16);
+    Some((year, month, day))
 }
 
 /// 这些账号 (空为全部) 里与 [start, end) 有交集的事件发生次 (任务除外), 按开始时间排序, 全天的在前。

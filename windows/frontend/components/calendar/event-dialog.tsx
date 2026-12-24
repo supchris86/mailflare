@@ -1,6 +1,7 @@
 "use client";
 
 import { AddressInput } from "@/components/calendar/address-input";
+import { requestOpenContact, send as sendApp } from "@/lib/app-bus";
 import { t } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
@@ -528,9 +529,14 @@ export function EventPanel({
                             statusDot(p.status),
                           )}
                         />
-                        <span className="min-w-0 flex-1 truncate">
+                        <button
+                          type="button"
+                          className="min-w-0 flex-1 truncate text-left hover:underline"
+                          title={p.email}
+                          onClick={() => void openGuestContact(p.email, p.name)}
+                        >
                           {p.name || p.email}
-                        </span>
+                        </button>
                         <span className="text-muted-foreground shrink-0 text-xs">
                           {p.role === "owner"
                             ? t("组织者")
@@ -991,4 +997,20 @@ function participationLabel(status: string): string {
     status ??
     ""
   );
+}
+
+/** Post: a guest's contact card (Contacts), or a new message to them when they aren't in Contacts. */
+async function openGuestContact(email: string, name?: string) {
+  if (!email) return;
+  try {
+    const found = (await api.contactsWithEmail(email)) as { accountId: string; id: string }[] | null;
+    const c = found?.[0];
+    if (c) {
+      requestOpenContact({ accountId: c.accountId, id: c.id });
+      return;
+    }
+  } catch {
+    // fall through to writing to them
+  }
+  sendApp("compose", { to: name ? `${name} <${email}>` : email });
 }

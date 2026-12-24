@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Map as MapIcon, MapPin } from "lucide-react";
+import { Map as MapIcon, MapPin, UserRound } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -9,7 +9,7 @@ import { openExternal } from "@/lib/external";
 import { t } from "@/lib/i18n";
 import { native } from "@/lib/mailflare";
 
-type Suggestion = { label: string; name: string; lat?: number; lon?: number };
+type Suggestion = { label: string; name: string; lat?: number; lon?: number; contact?: boolean };
 
 /** Post: the event's location, with real addresses suggested as you type and a button to see it on a map. */
 export function AddressInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
@@ -22,7 +22,7 @@ export function AddressInput({ value, onChange, placeholder }: { value: string; 
   useEffect(() => {
     if (!typed.current) return;
     const q = value.trim();
-    if (q.length < 3) {
+    if (q.length < 2) {
       setItems([]);
       return;
     }
@@ -97,7 +97,7 @@ export function AddressInput({ value, onChange, placeholder }: { value: string; 
               onClick={() => pick(s)}
               className={`flex w-full items-start gap-2 rounded-md px-2.5 py-2 text-left text-sm ${i === active ? "bg-accent" : "hover:bg-accent"}`}
             >
-              <MapPin className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+              {s.contact ? <UserRound className="text-primary mt-0.5 size-4 shrink-0" /> : <MapPin className="text-muted-foreground mt-0.5 size-4 shrink-0" />}
               <span className="min-w-0">
                 <span className="block truncate font-medium">{s.name}</span>
                 {s.label !== s.name && <span className="text-muted-foreground block truncate text-xs">{s.label}</span>}

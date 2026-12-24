@@ -40,7 +40,7 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -
                 "MailflareDriveSignOut" => app.drive_sign_out().await,
                 "MailflareDriveCall" => app.drive_call(&s(0)?, &s(1)?, &s(2)?, &s(3)?).await,
                 "MailflareWebSignInUrl" => app.web_sign_in_url(&s(0)?).await,
-                "SearchAddresses" => search_addresses(&s(0)?).await,
+                "SearchAddresses" => search_addresses(app, &s(0)?).await,
                 _ => Err(AppError::not_implemented(method)),
             }
         }
@@ -256,10 +256,15 @@ fn iana_time_zone() -> Result<String, ()> {
 
 /// Post: real addresses for an event's location, as you type (Photon: OpenStreetMap data, no key needed).
 /// Answers `[{ label, name, lat, lon }]`, at most six.
-async fn search_addresses(query: &str) -> AppResult<Value> {
+async fn search_addresses(app: &Arc<App>, query: &str) -> AppResult<Value> {
     let q = query.trim();
-    if q.chars().count() < 3 {
+    if q.chars().count() < 2 {
         return Ok(Value::Array(Vec::new()));
+    }
+    // Contacts' own addresses first ("David" → David's home), then real places.
+    let mut out = contact_addresses(app, q);
+    if q.chars().count() < 3 {
+        return Ok(Value::Array(out));
     }
     let mut url = url::Url::parse("https://photon.komoot.io/api/").map_err(|_| AppError::new(2090, "bad address service"))?;
     url.query_pairs_mut().append_pair("q", q).append_pair("limit", "6").append_pair("lang", "en");
@@ -271,7 +276,6 @@ async fn search_addresses(query: &str) -> AppResult<Value> {
         .await
         .map_err(|_| AppError::new(2091, "Couldn't look up addresses."))?;
     let j: Value = resp.json().await.unwrap_or(Value::Null);
-    let mut out = Vec::new();
     for f in j.get("features").and_then(Value::as_array).into_iter().flatten() {
         let p = &f["properties"];
         let get = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_owned();
@@ -303,4 +307,54 @@ async fn search_addresses(query: &str) -> AppResult<Value> {
         }));
     }
     Ok(Value::Array(out))
+}
+
+/// Addresses of contacts whose name or address matches (JSContact `addresses`), as `{ label, name, contact }`.
+fn contact_addresses(app: &Arc<App>, q: &str) -> Vec<Value> {
+    let Ok(store) = app.store() else { return Vec::new() };
+    let Ok(objects) = store.all_contact_objects() else { return Vec::new() };
+    let needle = q.to_lowercase();
+    let mut out = Vec::new();
+    for o in objects {
+        let Ok(card) = serde_json::from_str::<Value>(&o.raw) else { continue };
+        let name = card
+            .pointer("/name/full")
+            .and_then(Value::as_str)
+            .map(str::to_owned)
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| {
+                card.pointer("/name/components")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter(|c| matches!(c.get("kind").and_then(Value::as_str), Some("given" | "surname")))
+                    .filter_map(|c| c.get("value").and_then(Value::as_str))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            });
+        let Some(addresses) = card.get("addresses").and_then(Value::as_object) else { continue };
+        for a in addresses.values() {
+            let full = a.get("full").and_then(Value::as_str).map(str::to_owned).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| {
+                a.get("components")
+                    .and_then(Value::as_array)
+                    .into_iter()
+                    .flatten()
+                    .filter(|c| c.get("kind").and_then(Value::as_str) != Some("separator"))
+                    .filter_map(|c| c.get("value").and_then(Value::as_str))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            });
+            let full = full.split_whitespace().collect::<Vec<_>>().join(" ");
+            if full.is_empty() || !(name.to_lowercase().contains(&needle) || full.to_lowercase().contains(&needle)) {
+                continue;
+            }
+            let ctx = a.get("contexts").and_then(Value::as_object);
+            let kind = if ctx.is_some_and(|c| c.contains_key("work")) { "Work" } else if ctx.is_some_and(|c| c.contains_key("private")) { "Home" } else { "Address" };
+            out.push(json!({ "label": full, "name": format!("{name} · {kind}"), "contact": true }));
+            if out.len() >= 4 {
+                return out;
+            }
+        }
+    }
+    out
 }

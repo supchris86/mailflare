@@ -27,6 +27,8 @@ export interface AppMessages {
    * 时间用 ISO 字符串, 消息里不放 Date。
    */
   calendarOpen: { day: string; target?: CalendarOpenTarget };
+  /** Post: show one contact in Contacts (a birthday on the calendar, a guest in an event). */
+  openContact: { accountId: string; id: string };
 }
 
 export type CalendarOpenTarget =
@@ -114,4 +116,19 @@ export function listen<K extends keyof AppMessages>(name: K, handler: (detail: A
   const fn = (e: Event) => handler((e as CustomEvent<AppMessages[K]>).detail);
   window.addEventListener(PREFIX + name, fn);
   return () => window.removeEventListener(PREFIX + name, fn);
+}
+
+// Post: like openTask, the Contacts module may not be mounted yet when a contact is asked for.
+let pendingOpenContact: AppMessages["openContact"] | null = null;
+
+export function requestOpenContact(detail: AppMessages["openContact"]) {
+  pendingOpenContact = detail;
+  send("navigate", { module: "contacts" });
+  send("openContact", detail);
+}
+
+export function takePendingOpenContact(): AppMessages["openContact"] | null {
+  const d = pendingOpenContact;
+  pendingOpenContact = null;
+  return d;
 }

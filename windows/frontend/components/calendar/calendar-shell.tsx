@@ -83,7 +83,7 @@ import {
 } from "@/lib/date";
 import { useCompact } from "@/lib/use-compact";
 import { supports } from "@/lib/account-features";
-import { listen, takePendingCalendarOpen, type AppMessages } from "@/lib/app-bus";
+import { listen, requestOpenContact, takePendingCalendarOpen, type AppMessages } from "@/lib/app-bus";
 
 const HIDDEN_KEY = "czlmail.calendar.hidden";
 const VIEW_KEY = "czlmail.calendar.view";
@@ -321,6 +321,12 @@ export function CalendarShell({ active }: { active: boolean }) {
   }
 
   function openOccurrence(o: EventOccurrence) {
+    // Post: a contact's birthday or anniversary opens the contact.
+    if (o.eventId.startsWith("contact-date:")) {
+      const [, accountId, ...rest] = o.eventId.split(":");
+      requestOpenContact({ accountId, id: rest.join(":") });
+      return;
+    }
     setTarget({
       kind: "edit",
       accountId: o.accountId,

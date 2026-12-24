@@ -84,7 +84,7 @@ import {
   type PIMChange,
 } from "@/lib/api";
 import { primaryPersonal, supports, withFeature } from "@/lib/account-features";
-import { send } from "@/lib/app-bus";
+import { listen, send, takePendingOpenContact } from "@/lib/app-bus";
 import { hm, shortDate } from "@/lib/date";
 import { localUrl } from "@/lib/native-bridge";
 import { extraLabel, relationLabel } from "@/lib/contact-names";
@@ -119,6 +119,19 @@ export function ContactsShell({ active }: { active: boolean }) {
     setPaneState(p);
     setMobileView(p.kind === "none" ? "list" : "detail");
   };
+  // Post: a contact asked for from elsewhere (a birthday on the calendar, a guest in an event).
+  useEffect(() => {
+    const show = (d: { accountId: string; id: string }) => {
+      setPaneState({ kind: "view", accountId: d.accountId, id: d.id });
+      setMobileView("detail");
+    };
+    const pending = takePendingOpenContact();
+    if (pending) show(pending);
+    return listen("openContact", (d) => {
+      takePendingOpenContact();
+      show(d);
+    });
+  }, []);
   const [checked, setChecked] = useState<Set<string>>(new Set());
   const lastChecked = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
