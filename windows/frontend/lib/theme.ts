@@ -78,12 +78,12 @@ function tellNativeShell(pref: ThemePreference) {
 
 /** 当前生效的主题，并在系统主题或用户偏好变化时更新。 */
 export function useAppearance() {
-  const [theme, setThemeState] = useState<ThemePreference>("system");
+  const [theme, setThemeState] = useState<ThemePreference>("dark");
   const [bodyAppearance, setBodyState] = useState<BodyAppearance>("follow");
   const [resolved, setResolved] = useState<"light" | "dark">("light");
 
   const sync = useCallback(() => {
-    const t = read(THEME_KEY, ["system", "light", "dark"] as const, "system");
+    const t = read(THEME_KEY, ["system", "light", "dark"] as const, "dark");
     setThemeState(t);
     setBodyState(read(BODY_KEY, ["follow", "light"] as const, "follow"));
     setResolved(resolve(t));
@@ -117,7 +117,7 @@ export function useAppearance() {
  * 与 apply() 的逻辑保持一致；这里不能 import 任何模块。
  */
 export const themeBootScript = `(function(){try{
-var p=localStorage.getItem("${THEME_KEY}")||"system";
+var p=localStorage.getItem("${THEME_KEY}")||"dark";
 var d=p==="dark"||(p==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
 var e=document.documentElement;if(d)e.classList.add("dark");e.style.colorScheme=d?"dark":"light";
 }catch(_){}})();`;

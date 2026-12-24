@@ -163,8 +163,8 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
     setError("");
     try {
       if (mode === "mailflare" && calls.mailflare && !challenge && mfStep === "email") {
-        setBusy(false);
-        await signInWithMailflare();
+        // Gmail-style: the email first, then the password, all inside Post.
+        setMfStep("password");
         return;
       }
       if (mode === "mailflare" && calls.mailflare) {
@@ -484,14 +484,23 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
       <div className="mt-6 text-center">
         {mode === "mailflare" ? (
           <div className="flex flex-col items-center gap-2">
-            {!challenge && mfStep !== "password" && (
+            {!challenge && mfStep === "browser" && (
               <button
                 type="button"
                 onClick={() => void usePassword()}
-                disabled={busy && mfStep !== "browser"}
                 className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
               >
                 {t("Use your password instead")}
+              </button>
+            )}
+            {!challenge && mfStep !== "browser" && (
+              <button
+                type="button"
+                onClick={() => void signInWithMailflare()}
+                disabled={busy || !server.trim()}
+                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+              >
+                {t("Sign in with a passkey")}
               </button>
             )}
             {mfStep !== "browser" && (

@@ -109,7 +109,12 @@ pub(crate) async fn revoke(origin: &str, key: &str) {
 }
 
 impl App {
-    /// Step one: email and password. Signs in, or asks for the 2-factor code.
+    /// Step one: email and password. Signs in (mail, Tasks & Notes and the plugins at once, no browser),
+    /// or asks for the 2-factor code.
+    ///
+    /// Mailflare's own sign-in gives a session; that session then asks Sign in with Mailflare for this device's
+    /// key (the same grant the browser approval makes), so one password covers everything. A Mailflare without
+    /// Sign in with Mailflare falls back to the device-key sign-in alone (challenges then start with `d:`).
     pub(super) async fn mailflare_sign_in(
         self: &Arc<Self>,
         id: &str,
@@ -121,11 +126,33 @@ impl App {
             return Err(AppError::new(2051, "Server, email and password are all required."));
         }
         let origin = origin(server)?;
-        let step = device_call(
-            &origin,
-            json!({ "email": email.trim().to_lowercase(), "password": password, "deviceName": device_name() }),
-        )
-        .await?;
+        let email_l = email.trim().to_lowercase();
+        let (status, j) = Self::auth_json(&origin, "/api/auth/login", None, json!({ "email": email_l, "password": password })).await?;
+        if status == 200 && j.get("mfaRequired").and_then(Value::as_bool) == Some(true) {
+            let can_code = j
+                .get("methods")
+                .and_then(Value::as_array)
+                .is_none_or(|m| m.iter().any(|x| matches!(x.as_str(), Some("totp" | "recovery"))));
+            if !can_code {
+                return Err(AppError::new(2084, "This account signs in with a passkey only. Use \"Sign in with a passkey\" below."));
+            }
+            let challenge = j.get("challengeToken").and_then(Value::as_str).unwrap_or_default();
+            return Ok(needs_code(challenge));
+        }
+        if status == 200 {
+            if let Some(session) = j.get("token").and_then(Value::as_str) {
+                return self.finish_with_session(id, server, &origin, &email_l, session, Some(password)).await;
+            }
+        }
+        if status == 401 || status == 400 || status == 403 || status == 429 {
+            let msg = j.get("error").and_then(Value::as_str).unwrap_or("Wrong email or password.");
+            return Err(AppError::new(2073, msg.to_owned()));
+        }
+        // Couldn't use Mailflare's own sign-in: the device-key sign-in alone.
+        let step = match device_call(&origin, json!({ "email": email_l, "password": password, "deviceName": device_name() })).await? {
+            Step::Code(c) => Step::Code(format!("d:{c}")),
+            other => other,
+        };
         self.finish_mailflare_step(id, server, email, step).await
     }
 
@@ -143,12 +170,93 @@ impl App {
             return Err(AppError::new(2051, "Enter the code from your authenticator app."));
         }
         let origin = origin(server)?;
-        let step = device_call(
-            &origin,
-            json!({ "challengeToken": challenge, "code": code, "deviceName": device_name() }),
+        if let Some(device_challenge) = challenge.strip_prefix("d:") {
+            let step = device_call(&origin, json!({ "challengeToken": device_challenge, "code": code, "deviceName": device_name() })).await?;
+            return self.finish_mailflare_step(id, server, email, step).await;
+        }
+        let (status, j) = Self::auth_json(&origin, "/api/auth/mfa/verify", None, json!({ "challengeToken": challenge, "code": code })).await?;
+        match j.get("token").and_then(Value::as_str) {
+            Some(session) if status == 200 => {
+                self.finish_with_session(id, server, &origin, &email.trim().to_lowercase(), session, None).await
+            }
+            _ => Err(AppError::new(
+                2073,
+                j.get("error").and_then(Value::as_str).unwrap_or("That code didn't work. Try the newest one.").to_owned(),
+            )),
+        }
+    }
+
+    /// With a Mailflare session: this device's key (for mail) and a session of its own (Tasks & Notes, plugins).
+    async fn finish_with_session(
+        self: &Arc<Self>,
+        id: &str,
+        server: &str,
+        origin: &str,
+        email: &str,
+        session: &str,
+        password: Option<&str>,
+    ) -> AppResult<Value> {
+        use base64::Engine as _;
+        use sha2::{Digest as _, Sha256};
+        let verifier = random_b64(48);
+        let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+        let redirect = "http://127.0.0.1/sso";
+        let (status, grant) = Self::auth_json(
+            origin,
+            "/api/auth/sso/grant",
+            Some(session),
+            json!({ "clientId": "post-windows", "redirectUri": redirect, "codeChallenge": challenge, "deviceName": device_name() }),
         )
         .await?;
-        self.finish_mailflare_step(id, server, email, step).await
+        let code = grant.get("code").and_then(Value::as_str).unwrap_or_default().to_owned();
+        if status == 404 || code.is_empty() {
+            // No Sign in with Mailflare on this server: keep the session for Drive and get the key the old way.
+            let _ = self.save_drive_session(session).await;
+            return match password {
+                Some(p) => {
+                    let step = device_call(origin, json!({ "email": email, "password": p, "deviceName": device_name() })).await?;
+                    let step = match step {
+                        Step::Code(c) => Step::Code(format!("d:{c}")),
+                        other => other,
+                    };
+                    self.finish_mailflare_step(id, server, email, step).await
+                }
+                None => Err(AppError::new(2077, "Update this Mailflare to sign in here, or sign in again with your password.")),
+            };
+        }
+        let (status, tok) = Self::auth_json(
+            origin,
+            "/api/auth/sso/token",
+            None,
+            json!({ "code": code, "codeVerifier": verifier, "clientId": "post-windows", "redirectUri": redirect }),
+        )
+        .await?;
+        let s = |k: &str| tok.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+        if !(200..300).contains(&status) || s("key").is_empty() {
+            return Err(AppError::new(2074, if s("error").is_empty() { format!("Mailflare didn't sign you in ({status}).") } else { s("error") }));
+        }
+        let account = if s("email").is_empty() { email.to_owned() } else { s("email") };
+        self.device_key_sign_in(id, server, &account, &s("key")).await?;
+        if !s("session").is_empty() {
+            let _ = self.save_drive_session(&s("session")).await;
+        }
+        // The sign-in session did its job; the app keeps its own.
+        let _ = Self::auth_json(origin, "/api/auth/logout", Some(session), json!({})).await;
+        Ok(signed_in())
+    }
+
+    async fn auth_json(origin: &str, path: &str, bearer: Option<&str>, body: Value) -> AppResult<(u16, Value)> {
+        let mut req = client()?
+            .post(format!("{origin}{path}"))
+            .header(ACCEPT, "application/json")
+            .header(CONTENT_TYPE, "application/json");
+        if let Some(b) = bearer {
+            req = req.header(AUTHORIZATION, format!("Bearer {b}"));
+        }
+        let resp = req.body(body.to_string()).send().await.map_err(|_| AppError::new(2072, "Couldn't reach Mailflare. Check your connection."))?;
+        let status = resp.status().as_u16();
+        let j = serde_json::from_str(&resp.text().await.unwrap_or_default()).unwrap_or(Value::Null);
+        Ok((status, j))
     }
 
     async fn finish_mailflare_step(
