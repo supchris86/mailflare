@@ -25,6 +25,18 @@ impl App {
             return;
         };
         let mut attached = false;
+        // Imported contacts reach CardDAV through Mailflare's copying; restart it once per run (patched server).
+        if let Some(session) = self.drive_token_for_dav().await {
+            if let Ok(c) = reqwest::Client::builder().timeout(Duration::from_secs(20)).build() {
+                let _ = c
+                    .post(format!("{origin}/api/post/contacts-reseed"))
+                    .header(AUTHORIZATION, format!("Bearer {session}"))
+                    .header(CONTENT_TYPE, "application/json")
+                    .body("{}")
+                    .send()
+                    .await;
+            }
+        }
         loop {
             if !attached {
                 match self.dav_key(&origin).await {

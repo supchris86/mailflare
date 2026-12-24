@@ -385,6 +385,8 @@ pub fn vcf_to_card(name: &str, vcf: &str) -> Option<Value> {
         Some(o) => o,
         None => simple_vcard(vcf)?,
     };
+    // vCard leftovers the converter keeps (shown as raw JSON otherwise).
+    obj.retain(|k, _| !k.starts_with("vCard"));
     obj.insert("id".into(), Value::String(name.to_owned()));
     obj.insert("addressBookIds".into(), json!({ DAV_CALENDAR_ID: true }));
     Some(Value::Object(obj))
