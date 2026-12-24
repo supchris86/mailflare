@@ -152,6 +152,8 @@ export const api = {
   signInWithPassword: guard(App.SignInWithPassword),
   // Post: Mailflare sign-in (email + password, then the 2-factor code when the account has one).
   mailflareSignIn: guard(App.MailflareSignIn),
+  mailflareSso: guard(App.MailflareSso),
+  mailflareSsoAgain: guard(App.MailflareSsoAgain),
   mailflareVerifyCode: guard(App.MailflareVerifyCode),
   mailflareSignInAgain: guard(App.MailflareSignInAgain),
   mailflareVerifyCodeAgain: guard(App.MailflareVerifyCodeAgain),

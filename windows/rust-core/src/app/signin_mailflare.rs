@@ -200,3 +200,144 @@ impl App {
             .await
     }
 }
+
+// ── "Sign in with Mailflare": one approval in the browser gives both the JMAP device key and a session ──
+
+const SSO_PORTS: [u16; 4] = [47831, 47832, 47833, 47834];
+const SSO_TIMEOUT: Duration = Duration::from_secs(300);
+
+fn random_b64(len: usize) -> String {
+    use base64::Engine as _;
+    let mut buf = vec![0u8; len];
+    let _ = getrandom::fill(&mut buf);
+    base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(buf)
+}
+
+/// Waits for the browser to come back to `http://127.0.0.1:<port>/sso?code=…&state=…`.
+async fn wait_for_code(listener: tokio::net::TcpListener, state: &str) -> AppResult<String> {
+    use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+    loop {
+        let (mut stream, _) = listener
+            .accept()
+            .await
+            .map_err(|e| AppError::new(2075, format!("sign-in listener failed: {e}")))?;
+        let mut buf = vec![0u8; 8192];
+        let n = stream.read(&mut buf).await.unwrap_or(0);
+        let head = String::from_utf8_lossy(&buf[..n]);
+        let target = head.lines().next().and_then(|l| l.split_whitespace().nth(1)).unwrap_or("");
+        let Ok(url) = url::Url::parse(&format!("http://127.0.0.1{target}")) else { continue };
+        if url.path() != "/sso" {
+            let _ = stream.write_all(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await;
+            continue;
+        }
+        let q = |k: &str| url.query_pairs().find(|(n, _)| n == k).map(|(_, v)| v.into_owned()).unwrap_or_default();
+        let ok = q("state") == state && !q("code").is_empty();
+        let (title, text) = if ok {
+            ("Signed in to Post", "You're signed in. You can close this tab and go back to Post.")
+        } else {
+            ("Not signed in", "Post didn't get a sign-in from Mailflare. Go back to Post and try again.")
+        };
+        let html = format!(
+            "<!doctype html><meta charset=utf-8><title>{title}</title><style>body{{font:16px/1.5 Geist,'Segoe UI',system-ui,sans-serif;display:grid;place-items:center;min-height:90vh;background:#f6f8fc;color:#202124}}@media(prefers-color-scheme:dark){{body{{background:#202124;color:#e8eaed}}}}</style><main><h2>{title}</h2><p>{text}</p></main>"
+        );
+        let resp = format!(
+            "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{html}",
+            html.len()
+        );
+        let _ = stream.write_all(resp.as_bytes()).await;
+        if q("state") != state {
+            continue;
+        }
+        if !q("error").is_empty() {
+            return Err(AppError::new(3021, "Sign-in was cancelled."));
+        }
+        if ok {
+            return Ok(q("code"));
+        }
+    }
+}
+
+impl App {
+    /// "Sign in with Mailflare": opens Mailflare's approval page in the browser and waits for it.
+    pub(super) async fn mailflare_sso(self: &Arc<Self>, id: &str, server: &str) -> AppResult<Value> {
+        use sha2::{Digest as _, Sha256};
+        use base64::Engine as _;
+        let origin = origin(server)?;
+        let mut bound = None;
+        for port in SSO_PORTS {
+            if let Ok(l) = tokio::net::TcpListener::bind(("127.0.0.1", port)).await {
+                bound = Some((l, port));
+                break;
+            }
+        }
+        let (listener, port) = match bound {
+            Some(b) => b,
+            None => {
+                let l = tokio::net::TcpListener::bind(("127.0.0.1", 0))
+                    .await
+                    .map_err(|e| AppError::new(2075, format!("couldn't listen for the sign-in: {e}")))?;
+                let p = l.local_addr().map(|a| a.port()).unwrap_or(0);
+                (l, p)
+            }
+        };
+        let redirect = format!("http://127.0.0.1:{port}/sso");
+        let state = random_b64(16);
+        let verifier = random_b64(48);
+        let challenge = base64::engine::general_purpose::URL_SAFE_NO_PAD.encode(Sha256::digest(verifier.as_bytes()));
+        let mut url = url::Url::parse(&format!("{origin}/api/auth/sso/approve")).map_err(|_| AppError::new(2070, "bad server address"))?;
+        url.query_pairs_mut()
+            .append_pair("client_id", "post-windows")
+            .append_pair("redirect_uri", &redirect)
+            .append_pair("state", &state)
+            .append_pair("code_challenge", &challenge)
+            .append_pair("code_challenge_method", "S256")
+            .append_pair("device_name", &device_name());
+
+        let (generation, mut cancel) = self.sessions.begin_flow(id);
+        let sessions = &self.sessions;
+        struct End<'a>(&'a super::signin_runtime::Runtime, &'a str, u64);
+        impl Drop for End<'_> {
+            fn drop(&mut self) {
+                self.0.end_flow(self.1, self.2);
+            }
+        }
+        let _end = End(sessions, id, generation);
+
+        let browser = self
+            .sessions
+            .browser(self.desktop_host())
+            .ok_or_else(|| AppError::new(2076, "Couldn't open the browser."))?;
+        browser
+            .open(url.as_str())
+            .map_err(|e| AppError::new(2076, format!("Couldn't open the browser: {e}")))?;
+        let code = tokio::select! {
+            r = wait_for_code(listener, &state) => r?,
+            () = tokio::time::sleep(SSO_TIMEOUT) => return Err(AppError::new(3021, "Sign-in timed out.")),
+            _ = cancel.wait_for(|c| *c) => return Err(AppError::new(3021, "Sign-in was cancelled.")),
+        };
+
+        let resp = client()?
+            .post(format!("{origin}/api/auth/sso/token"))
+            .header(ACCEPT, "application/json")
+            .header(CONTENT_TYPE, "application/json")
+            .body(json!({ "code": code, "codeVerifier": verifier, "clientId": "post-windows", "redirectUri": redirect }).to_string())
+            .send()
+            .await
+            .map_err(|_| AppError::new(2072, "Couldn't reach Mailflare."))?;
+        let status = resp.status().as_u16();
+        let j: Value = serde_json::from_str(&resp.text().await.unwrap_or_default()).unwrap_or(Value::Null);
+        let s = |k: &str| j.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+        if status == 404 {
+            return Err(AppError::new(2077, "This Mailflare doesn't have Sign in with Mailflare yet. Use your password instead."));
+        }
+        if !(200..300).contains(&status) || s("key").is_empty() {
+            return Err(AppError::new(2074, if s("error").is_empty() { format!("Mailflare didn't sign you in ({status}).") } else { s("error") }));
+        }
+        self.device_key_sign_in(id, server, &s("email"), &s("key")).await?;
+        // The same approval also signs in Drive (Tasks & Notes) and the plugins.
+        if !s("session").is_empty() {
+            let _ = self.save_drive_session(&s("session")).await;
+        }
+        Ok(signed_in())
+    }
+}

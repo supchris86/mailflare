@@ -6,7 +6,11 @@ licensed under the **GNU AGPL-3.0**; this folder keeps that license (see `LICENS
 
 ## What Post adds to CZL Mail
 
-- **Mailflare sign-in**: email and password, then the 2-factor code. Mailflare hands back a device key,
+- **Sign in with Mailflare** (single sign-on): opens Mailflare's approval page in the browser; if you're
+  signed in there already it's one Continue. That one approval signs in mail (device key), Tasks & Notes
+  (Drive session) and every plugin (a one-time web ticket sets their cookie). Needs the server patch in
+  `vps/patches/sso`.
+- **Mailflare sign-in with password**: email and password, then the 2-factor code. Mailflare hands back a device key,
   kept in the Windows credential store and sent as a Bearer token. It shows up (and can be revoked) under
   Settings → Devices in Mailflare, and signing out of Post revokes it. The password is never stored.
   Other JMAP servers still work through "Use another JMAP server" (app password or OAuth).

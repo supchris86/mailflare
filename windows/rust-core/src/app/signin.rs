@@ -28,6 +28,8 @@ use crate::{
 pub(super) const ASYNC_METHODS: &[&str] = &[
     "SignIn",
     "MailflareSignIn",
+    "MailflareSso",
+    "MailflareSsoAgain",
     "MailflareVerifyCode",
     "MailflareSignInAgain",
     "MailflareVerifyCodeAgain",
@@ -69,6 +71,16 @@ async fn call(app: &Arc<App>, method: &str, args: &Args) -> AppResult<Value> {
                 .await?;
         }
         // Post: Mailflare's own sign-in (email, password, 2-factor code → device key).
+        "MailflareSso" => {
+            let r = app.mailflare_sso(accountid::PRIMARY, &s(0)?).await?;
+            return Ok(r);
+        }
+        "MailflareSsoAgain" => {
+            let id = s(0)?;
+            app.sign_in_by_id(&id)?;
+            let r = app.mailflare_sso(&id, &s(1)?).await?;
+            return Ok(r);
+        }
         "MailflareSignIn" => {
             let r = app.mailflare_sign_in(accountid::PRIMARY, &s(0)?, &s(1)?, &s(2)?).await?;
             return Ok(r);

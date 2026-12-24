@@ -526,3 +526,5 @@ export function MailflareSignIn(arg1:string,arg2:string,arg3:string):Promise<Mai
 export function MailflareVerifyCode(arg1:string,arg2:string,arg3:string,arg4:string):Promise<MailflareStep>;
 export function MailflareSignInAgain(arg1:string,arg2:string,arg3:string,arg4:string):Promise<MailflareStep>;
 export function MailflareVerifyCodeAgain(arg1:string,arg2:string,arg3:string,arg4:string,arg5:string):Promise<MailflareStep>;
+export function MailflareSso(arg1:string):Promise<MailflareStep>;
+export function MailflareSsoAgain(arg1:string,arg2:string):Promise<MailflareStep>;

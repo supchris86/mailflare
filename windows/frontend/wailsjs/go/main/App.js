@@ -1046,3 +1046,12 @@ export function MailflareSignInAgain(arg1, arg2, arg3, arg4) {
 export function MailflareVerifyCodeAgain(arg1, arg2, arg3, arg4, arg5) {
   return window['go']['main']['App']['MailflareVerifyCodeAgain'](arg1, arg2, arg3, arg4, arg5);
 }
+
+// Post: "Sign in with Mailflare" (browser approval; one sign-in for mail, Drive and plugins).
+export function MailflareSso(arg1) {
+  return window['go']['main']['App']['MailflareSso'](arg1);
+}
+
+export function MailflareSsoAgain(arg1, arg2) {
+  return window['go']['main']['App']['MailflareSsoAgain'](arg1, arg2);
+}

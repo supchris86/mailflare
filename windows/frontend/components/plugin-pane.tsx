@@ -12,6 +12,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { openExternal } from "@/lib/external";
 import { native, pluginById } from "@/lib/mailflare";
 
+/** Plugins already open this run (their view keeps its own sign-in after the first time). */
+const opened = new Set<string>();
+
 export function PluginPane({ pluginId, origin, active }: { pluginId: string; origin: string; active: boolean }) {
   const area = useRef<HTMLDivElement>(null);
   const plugin = pluginById(pluginId);
@@ -24,7 +27,18 @@ export function PluginPane({ pluginId, origin, active }: { pluginId: string; ori
       const r = el.getBoundingClientRect();
       return [Math.round(r.left), Math.round(r.top), Math.max(1, Math.round(r.width)), Math.max(1, Math.round(r.height))];
     };
-    native("PluginShow", pluginId, url, ...rect()).catch((err) => toast.error(String(err)));
+    // The first time, go through a one-time sign-in address so Mailflare's page opens signed in
+    // (the same "Sign in with Mailflare" session as mail). Already open: the shell ignores the address.
+    let cancelled = false;
+    const path = plugin?.path ?? "/";
+    (opened.has(pluginId) ? Promise.resolve(null) : native<string | null>("MailflareWebSignInUrl", path))
+      .catch(() => null)
+      .then((signedIn) => {
+        if (cancelled) return;
+        opened.add(pluginId);
+        return native("PluginShow", pluginId, signedIn || url, ...rect());
+      })
+      .catch((err) => toast.error(String(err)));
     let frame = 0;
     const update = () => {
       cancelAnimationFrame(frame);
@@ -34,12 +48,13 @@ export function PluginPane({ pluginId, origin, active }: { pluginId: string; ori
     ro.observe(el);
     window.addEventListener("resize", update);
     return () => {
+      cancelled = true;
       ro.disconnect();
       window.removeEventListener("resize", update);
       cancelAnimationFrame(frame);
       void native("PluginHide").catch(() => {});
     };
-  }, [active, origin, pluginId, url]);
+  }, [active, origin, pluginId, url, plugin?.path]);
 
   const Icon = plugin?.icon;
   return (

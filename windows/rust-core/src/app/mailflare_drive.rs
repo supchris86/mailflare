@@ -22,6 +22,7 @@ pub(super) const ASYNC_METHODS: &[&str] = &[
     "MailflareDriveVerify",
     "MailflareDriveSignOut",
     "MailflareDriveCall",
+    "MailflareWebSignInUrl",
 ];
 
 pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -> Option<AppResult<Value>> {
@@ -37,6 +38,7 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -
                 "MailflareDriveVerify" => app.drive_verify(&s(0)?, &s(1)?).await,
                 "MailflareDriveSignOut" => app.drive_sign_out().await,
                 "MailflareDriveCall" => app.drive_call(&s(0)?, &s(1)?, &s(2)?, &s(3)?).await,
+                "MailflareWebSignInUrl" => app.web_sign_in_url(&s(0)?).await,
                 _ => Err(AppError::not_implemented(method)),
             }
         }
@@ -91,6 +93,33 @@ impl App {
             .await
             .map_err(|_| AppError::new(2996, "internal task failed"))?
             .map_err(|e| AppError::new(2081, format!("couldn't keep the Drive sign-in: {e}")))
+    }
+
+    /// The session from "Sign in with Mailflare" (the same approval that gave the device key).
+    pub(super) async fn save_drive_session(&self, token: &str) -> AppResult<()> {
+        self.save_drive_token(token).await
+    }
+
+    /// A one-time address that signs a built-in browser view in to Mailflare and opens `next` there.
+    async fn web_sign_in_url(&self, next: &str) -> AppResult<Value> {
+        let (origin, _) = self.drive_target().ok_or_else(|| AppError::new(2083, "Sign in to Mailflare first."))?;
+        let Some(token) = self.drive_token().await else { return Ok(Value::Null) };
+        let resp = client()?
+            .post(format!("{origin}/api/auth/sso/web"))
+            .header(AUTHORIZATION, format!("Bearer {token}"))
+            .header(CONTENT_TYPE, "application/json")
+            .body("{}")
+            .send()
+            .await
+            .map_err(|_| AppError::new(2082, "Couldn't reach Mailflare."))?;
+        if !resp.status().is_success() {
+            return Ok(Value::Null);
+        }
+        let j: Value = serde_json::from_str(&resp.text().await.unwrap_or_default()).unwrap_or(Value::Null);
+        let Some(ticket) = j.get("ticket").and_then(Value::as_str) else { return Ok(Value::Null) };
+        let mut url = url::Url::parse(&format!("{origin}/api/auth/sso/web")).map_err(|_| AppError::new(2070, "bad server address"))?;
+        url.query_pairs_mut().append_pair("ticket", ticket).append_pair("next", next);
+        Ok(Value::String(url.into()))
     }
 
     async fn forget_drive_token(&self) {

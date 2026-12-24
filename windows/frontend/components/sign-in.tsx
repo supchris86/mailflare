@@ -43,6 +43,7 @@ function signInCalls(target: Props["target"]) {
     const id = target.id;
     return {
       mailflare: {
+        sso: (server: string) => api.mailflareSsoAgain(id, server),
         start: (server: string, email: string, pass: string) => api.mailflareSignInAgain(id, server, email, pass),
         code: (server: string, email: string, challenge: string, code: string) =>
           api.mailflareVerifyCodeAgain(id, server, email, challenge, code),
@@ -54,6 +55,7 @@ function signInCalls(target: Props["target"]) {
   // 主登录可能换了人: 先前用户的界面快照不能带过来。
   return {
     mailflare: {
+      sso: (server: string) => api.mailflareSso(server).then((r) => (r?.signedIn && clearSessionCaches(), r)),
       start: (server: string, email: string, pass: string) =>
         api.mailflareSignIn(server, email, pass).then((r) => (r?.signedIn && clearSessionCaches(), r)),
       code: (server: string, email: string, challenge: string, code: string) =>
@@ -186,6 +188,21 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
     await api.cancelSignIn();
   }
 
+  // "Sign in with Mailflare": approve in the browser; one sign-in covers mail, Tasks & Notes and the plugins.
+  async function signInWithMailflare() {
+    if (busy || !calls.mailflare || !server.trim()) return;
+    setBusy(true);
+    setError("");
+    try {
+      await calls.mailflare.sso(server.trim());
+      onSignedIn();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function switchMode(next: Mode) {
     if (busy) return;
     setMode(next);
@@ -259,6 +276,16 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
                 disabled={busy}
               />
             </Field>
+            <Button type="button" size="lg" className="w-full rounded-full" disabled={busy || !server.trim()} onClick={() => void signInWithMailflare()}>
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
+              {t("Sign in with Mailflare")}
+            </Button>
+            <p className="text-muted-foreground -mt-1 text-center text-xs">
+              {t("Opens Mailflare in your browser. If you're already signed in there, just tap Continue.")}
+            </p>
+            <div className="text-muted-foreground flex items-center gap-3 text-xs">
+              <span className="bg-border h-px flex-1" />{t("or use your password")}<span className="bg-border h-px flex-1" />
+            </div>
             <Field label={t("Password")} htmlFor="mf-password" hint={t("Your Mailflare password. It goes only to your Mailflare server and is never saved.")}>
               <Input
                 id="mf-password"
