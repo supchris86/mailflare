@@ -10,6 +10,7 @@ pub mod auth;
 pub mod avatar;
 pub mod capability;
 pub mod config;
+pub mod davreg;
 pub mod emlfile;
 mod error;
 mod events;

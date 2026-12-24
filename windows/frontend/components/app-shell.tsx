@@ -92,10 +92,12 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   const accounts = useAccounts();
   // 服务器能力隐藏掉的模块。go 与快捷键经 ref 读, 不必随账号变化重建。
   const mfOrigin = useMailflareOrigin();
-  const hidden = useMemo(
-    () => new Set((Object.keys(MODULE_FEATURE) as Module[]).filter((m) => !anyAccountSupports(accounts, MODULE_FEATURE[m]!))),
-    [accounts],
-  );
+  const hidden = useMemo(() => {
+    const out = new Set((Object.keys(MODULE_FEATURE) as Module[]).filter((m) => !anyAccountSupports(accounts, MODULE_FEATURE[m]!)));
+    // Post: on Mailflare, tasks live in Tasks & Notes (Drive), not in the calendar.
+    if (mfOrigin) out.add("todo");
+    return out;
+  }, [accounts, mfOrigin]);
   const hiddenRef = useRef<Set<Module>>(hidden);
   // 未打开过的模块不挂载，避免启动时一次性拉取全部数据。
   const [visited, setVisited] = useState<Set<Module>>(() => new Set(["mail"]));
@@ -126,9 +128,9 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     const calendars = anyAccountSupports(accounts, "calendars");
     const out = new Set<PanelSection>(calendars ? ["month", "agenda"] : []);
     // 待办: 任务存在日历里; 没有日历时还可以只列旗标邮件。
-    if (calendars || taskFlags) out.add("todo");
+    if ((calendars && !mfOrigin) || taskFlags) out.add("todo");
     return out;
-  }, [accounts, taskFlags]);
+  }, [accounts, taskFlags, mfOrigin]);
   const panelSections = visibleSections(panel, module, panelAvailable);
   const panelAllOff = !PANEL_SECTIONS.some((s) => panel.sections[s]);
   // 都没勾时开关照样在 (点了全部勾回来); 勾了的都与当前模块重复时开关隐藏。
@@ -285,7 +287,12 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   // Post: signed in to Mailflare, the rail also holds Tasks & Notes (native) and Mailflare's plugins.
   if (mfOrigin) {
     nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotebookPen, shortcut: `${MOD}6` });
-    for (const p of MAILFLARE_PLUGINS) nav.push({ id: `plugin:${p.id}`, label: p.label, icon: p.icon, shortcut: "" });
+    // The native Calendar replaces Mailflare's Calendar page once the account has it (CalDAV).
+    const nativeCalendar = !hidden.has("calendar");
+    for (const p of MAILFLARE_PLUGINS) {
+      if (p.id === "calendar" && nativeCalendar) continue;
+      nav.push({ id: `plugin:${p.id}`, label: p.label, icon: p.icon, shortcut: "" });
+    }
   }
 
   return (

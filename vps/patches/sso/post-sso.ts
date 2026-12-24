@@ -30,6 +30,8 @@ const loopback = (uri: string) => {
 /** The apps that may ask, and where each may be sent back to. */
 export const SSO_CLIENTS: Record<string, SsoClient> = {
 	"post-windows": { name: "Post for Windows", redirect: loopback },
+	// Post for Windows' calendar (CalDAV): asked with the app's own session, never through the browser.
+	"post-windows-dav": { name: "Post for Windows calendar", redirect: loopback, grants: "dav" },
 	"post-android": { name: "Post for Android", redirect: scheme("com.post.email") },
 	"post-calendar": { name: "Post Calendar", redirect: scheme("com.post.calendar"), grants: "dav" },
 	"post-contacts": { name: "Post Contacts", redirect: scheme("com.post.contacts"), grants: "dav" },

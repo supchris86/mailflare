@@ -7,6 +7,7 @@
 //! 单个类型失败只记日志, 不影响邮件与其它类型。
 
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 use rusqlite::Transaction;
 use serde::Deserialize;
@@ -114,6 +115,9 @@ pub(super) fn pim_get(jmap_type: DataType, account: &str, ids: Option<Vec<String
 impl Syncer {
     /// 账号是否公布了某能力。
     fn account_supports(&self, account_id: &str, uri: &str) -> bool {
+        if self.dav_for(account_id, uri).is_some() {
+            return false;
+        }
         self.account(account_id)
             .is_some_and(|acc| acc.has_capability(uri))
     }
@@ -121,6 +125,9 @@ impl Syncer {
     /// 账号所在的服务器明确没有公布某能力: 账号在会话里, 而能力表里没有它。
     /// 账号不在会话里 (别的登录、会话还没对上) 时为假, 照常发请求, 失败按离线处理, 不当作不支持。
     pub fn lacks(&self, account_id: &str, uri: &str) -> bool {
+        if self.dav_for(account_id, uri).is_some() {
+            return false;
+        }
         self.account(account_id)
             .is_some_and(|acc| !acc.has_capability(uri))
     }
@@ -173,6 +180,9 @@ impl Syncer {
 
     pub(super) async fn sync_pim_kind(&self, account_id: &str, k: PimKind) -> SyncResult<()> {
         let uri = uri_for(k.type_name);
+        if let Some(d) = self.dav_for(account_id, uri) {
+            return self.sync_dav_calendar(account_id, k, &d).await;
+        }
         if self.lacks(account_id, uri) {
             return self.drop_pim(account_id, k).await;
         }
@@ -296,7 +306,7 @@ fn true_unless_false(v: Option<bool>) -> bool {
     v.unwrap_or(true)
 }
 
-fn apply_calendars(
+pub(super) fn apply_calendars(
     tx: &Transaction<'_>,
     account_id: &str,
     list: &[Box<RawValue>],
@@ -393,7 +403,7 @@ fn apply_address_books(
     store::replace_address_books(tx, account_id, &books)
 }
 
-fn apply_events(tx: &Transaction<'_>, account_id: &str, list: &[Box<RawValue>]) -> StoreResult<()> {
+pub(super) fn apply_events(tx: &Transaction<'_>, account_id: &str, list: &[Box<RawValue>]) -> StoreResult<()> {
     let rows: Vec<EventRow> = list
         .iter()
         .filter_map(|raw| event_row_from(raw.get()))
@@ -738,3 +748,60 @@ mod tests {
         assert_eq!(uri_for("FileNode"), capability::FILENODE);
     }
 }
+
+// ── Post: calendars over CalDAV ──
+impl Syncer {
+    /// Attaches (or with `None` detaches) the CalDAV calendar of one account.
+    pub fn set_dav(&self, d: Option<Arc<super::dav::Dav>>) {
+        let mut cur = self.dav.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(old) = cur.as_ref() {
+            crate::davreg::set_calendars(&old.account, false);
+        }
+        if let Some(new) = d.as_ref() {
+            crate::davreg::set_calendars(&new.account, true);
+        }
+        *cur = d;
+    }
+
+    pub(super) fn dav_for(&self, account_id: &str, uri: &str) -> Option<Arc<super::dav::Dav>> {
+        if uri != capability::CALENDARS {
+            return None;
+        }
+        self.dav
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .as_ref()
+            .filter(|d| d.account == account_id)
+            .cloned()
+    }
+
+    /// The whole calendar, read again (a personal calendar is small).
+    async fn sync_dav_calendar(&self, account_id: &str, k: PimKind, d: &super::dav::Dav) -> SyncResult<()> {
+        let to_raw = |v: &serde_json::Value| RawValue::from_string(v.to_string()).ok();
+        let account = account_id.to_owned();
+        if k.container {
+            let cal = d.calendar().await.map_err(|e| SyncError::Dav(e.0))?;
+            let list: Vec<Box<RawValue>> = to_raw(&cal).into_iter().collect();
+            return self
+                .write(move |tx| {
+                    (k.apply)(tx, &account, &list)?;
+                    store::set_state(tx, &account, k.data_type, "dav")
+                })
+                .await;
+        }
+        let items = d.items().await.map_err(|e| SyncError::Dav(e.0))?;
+        let list: Vec<Box<RawValue>> = items
+            .iter()
+            .filter_map(|i| super::dav::ics_to_event(&i.name, &i.data))
+            .filter_map(|v| to_raw(&v))
+            .collect();
+        tracing::info!(account = %account_id, count = list.len(), "synced caldav events");
+        self.write(move |tx| {
+            store::clear_objects(tx, k.table, &account)?;
+            (k.apply)(tx, &account, &list)?;
+            store::set_state(tx, &account, k.data_type, "dav")
+        })
+        .await
+    }
+}
+

@@ -13,6 +13,7 @@ mod blob;
 mod body;
 mod compose;
 mod correspondence;
+pub mod dav;
 mod drive_files;
 mod error;
 mod filenode_schema;
@@ -141,6 +142,8 @@ pub struct Syncer {
     /// 管同步器的寿命, 见 `lifetime`。
     stopped: AtomicBool,
     writes: RwLock<()>,
+    /// Post: the account whose calendars come over CalDAV, if any (see `dav`).
+    dav: Mutex<Option<Arc<dav::Dav>>>,
 }
 
 /// 持锁的一方 panic 后数据本身仍然可用 (这些锁只保护简单的表), 照常取用。
@@ -174,6 +177,7 @@ impl Syncer {
             file_schema: Mutex::new(HashMap::new()),
             stopped: AtomicBool::new(false),
             writes: RwLock::new(()),
+            dav: Mutex::new(None),
         }
     }
 

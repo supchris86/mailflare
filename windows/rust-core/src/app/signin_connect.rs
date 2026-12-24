@@ -336,6 +336,10 @@ impl App {
             let syncer = Arc::clone(&syncer);
             live.spawn(async move { syncer.run().await });
         }
+        // Post: Mailflare's calendar over CalDAV (primary sign-in only).
+        if sign_in == accountid::PRIMARY && cfg.auth_method == AUTH_MAILFLARE {
+            live.spawn(Arc::clone(self).run_mailflare_dav(Arc::clone(&syncer)));
+        }
 
         tracing::info!(sign_in, username = %cfg.username, accounts = session.accounts.len(), "connected");
         self.emit(EVENT_CONNECTED, vec![Value::from(cfg.username)]);

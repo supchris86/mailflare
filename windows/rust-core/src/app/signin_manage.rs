@@ -71,6 +71,7 @@ impl App {
             if let (Some(key), Ok(origin)) = (key, super::signin_mailflare::origin(&saved.server_host)) {
                 super::signin_mailflare::revoke(&origin, &key).await;
             }
+            self.forget_dav_key().await;
         }
         let deleted = self.delete_credentials(id, saved).await;
         if id == accountid::PRIMARY {

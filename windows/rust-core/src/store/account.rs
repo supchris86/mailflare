@@ -35,7 +35,12 @@ pub use crate::capability::Capabilities;
 impl CachedAccount {
     /// 账号能用的功能 (Go 的 `capability.Decode`): 旧版存的 URI 数组也认, 没存过能力时当作全部支持。
     pub fn features(&self) -> crate::capability::Features {
-        crate::capability::decode(&self.capabilities)
+        let mut f = crate::capability::decode(&self.capabilities);
+        // Post: calendars over CalDAV (Mailflare) count as calendars.
+        if crate::davreg::calendars(&self.account.id) {
+            f.calendars = true;
+        }
+        f
     }
 
     /// 网关账号的上游状态 (Go 的 `upstream.Decode`), 不是网关账号时为 `None`。

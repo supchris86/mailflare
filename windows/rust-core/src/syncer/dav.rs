@@ -1,0 +1,418 @@
+//! Post: calendars over CalDAV, for servers whose JMAP has no calendars (Mailflare).
+//!
+//! Mailflare gives each user one calendar collection, `/dav/calendars/<user>/default/`. Its events come back as
+//! iCalendar; `calcard` turns them into JSCalendar, the same objects a JMAP server would send, so they go into the
+//! cache unchanged and every screen, reminder and search above works as with JMAP. Writes go the other way:
+//! the (patched) JSCalendar object becomes iCalendar and is PUT; deleting is a DELETE.
+//!
+//! The collection is small (a personal calendar), so every sync reads it whole.
+
+use std::sync::Mutex;
+
+use calcard::{icalendar::ICalendar, jscalendar::JSCalendar};
+use quick_xml::{Reader, events::Event as Xml};
+use serde_json::{Map, Value, json};
+
+/// The id Mailflare's single calendar has (its collection name).
+pub const DAV_CALENDAR_ID: &str = "default";
+
+/// JMAP-only properties a CalendarEvent carries that aren't part of the JSCalendar object itself.
+const JMAP_ONLY: &[&str] = &[
+    "id", "calendarIds", "isDraft", "isOrigin", "mayInviteSelf", "mayInviteOthers", "hideAttendees",
+    "utcStart", "utcEnd", "blobId", "baseEventId", "useDefaultAlerts",
+];
+
+/// A signed-in CalDAV account (credentials from an app password with the `dav` scope).
+pub struct Dav {
+    /// The local account id whose calendars this serves.
+    pub account: String,
+    origin: String,
+    username: String,
+    key: String,
+    principal: Mutex<Option<String>>,
+    http: reqwest::Client,
+}
+
+#[derive(Debug)]
+pub struct DavError(pub String);
+
+impl std::fmt::Display for DavError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+type DavResult<T> = Result<T, DavError>;
+
+fn err(s: impl Into<String>) -> DavError {
+    DavError(s.into())
+}
+
+/// One calendar object from the server.
+pub struct DavItem {
+    pub name: String,
+    pub etag: String,
+    pub data: String,
+}
+
+impl Dav {
+    pub fn new(account: &str, origin: &str, username: &str, key: &str) -> DavResult<Self> {
+        let http = reqwest::Client::builder()
+            .timeout(std::time::Duration::from_secs(60))
+            .build()
+            .map_err(|e| err(e.to_string()))?;
+        Ok(Self {
+            account: account.to_owned(),
+            origin: origin.trim_end_matches('/').to_owned(),
+            username: username.to_owned(),
+            key: key.to_owned(),
+            principal: Mutex::new(None),
+            http,
+        })
+    }
+
+    fn request(&self, method: &str, url: &str) -> DavResult<reqwest::RequestBuilder> {
+        let m = reqwest::Method::from_bytes(method.as_bytes()).map_err(|e| err(e.to_string()))?;
+        Ok(self.http.request(m, url).basic_auth(&self.username, Some(&self.key)))
+    }
+
+    async fn send(&self, req: reqwest::RequestBuilder) -> DavResult<(u16, String)> {
+        let resp = req.send().await.map_err(|_| err("couldn't reach the calendar server"))?;
+        let status = resp.status().as_u16();
+        let body = resp.text().await.unwrap_or_default();
+        if status == 401 || status == 403 {
+            return Err(err(format!("calendar server refused the sign-in ({status})")));
+        }
+        Ok((status, body))
+    }
+
+    /// `/dav/calendars/<user>/default/`, finding `<user>` once from the principal.
+    async fn collection(&self) -> DavResult<String> {
+        if let Some(p) = self.principal.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
+            return Ok(format!("{}/dav/calendars/{p}/{DAV_CALENDAR_ID}/", self.origin));
+        }
+        let body = r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>"#;
+        let req = self
+            .request("PROPFIND", &format!("{}/dav/", self.origin))?
+            .header("Depth", "0")
+            .header("Content-Type", "application/xml; charset=utf-8")
+            .body(body);
+        let (status, text) = self.send(req).await?;
+        if status == 404 {
+            return Err(err("this server has no calendars (CalDAV is turned off)"));
+        }
+        let id = text
+            .split("/dav/principals/")
+            .nth(1)
+            .and_then(|rest| rest.split(['/', '<']).next())
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| err(format!("couldn't find the calendar ({status})")))?
+            .to_owned();
+        *self.principal.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(id.clone());
+        Ok(format!("{}/dav/calendars/{id}/{DAV_CALENDAR_ID}/", self.origin))
+    }
+
+    /// The calendar's name and colour.
+    pub async fn calendar(&self) -> DavResult<Value> {
+        let url = self.collection().await?;
+        let body = r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:" xmlns:a="http://apple.com/ns/ical/"><d:prop><d:displayname/><a:calendar-color/></d:prop></d:propfind>"#;
+        let req = self
+            .request("PROPFIND", &url)?
+            .header("Depth", "0")
+            .header("Content-Type", "application/xml; charset=utf-8")
+            .body(body);
+        let (_, text) = self.send(req).await?;
+        let name = xml_text(&text, "displayname").filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Calendar".to_owned());
+        let color = xml_text(&text, "calendar-color").map(|c| c.chars().take(7).collect::<String>()).unwrap_or_default();
+        Ok(json!({
+            "id": DAV_CALENDAR_ID,
+            "name": name,
+            "color": color,
+            "isDefault": true,
+            "isVisible": true,
+            "isSubscribed": true,
+            "sortOrder": 0,
+            "myRights": {
+                "mayReadFreeBusy": true, "mayReadItems": true, "mayWriteAll": true, "mayWriteOwn": true,
+                "mayUpdatePrivate": true, "mayRSVP": true, "mayAdmin": false, "mayDelete": false
+            }
+        }))
+    }
+
+    /// Every event in the calendar.
+    pub async fn items(&self) -> DavResult<Vec<DavItem>> {
+        let url = self.collection().await?;
+        let body = r#"<?xml version="1.0"?><c:calendar-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter><c:comp-filter name="VCALENDAR"/></c:filter></c:calendar-query>"#;
+        let req = self
+            .request("REPORT", &url)?
+            .header("Depth", "1")
+            .header("Content-Type", "application/xml; charset=utf-8")
+            .body(body);
+        let (status, text) = self.send(req).await?;
+        if status != 207 {
+            return Err(err(format!("calendar server answered {status}")));
+        }
+        Ok(parse_multistatus(&text, "calendar-data"))
+    }
+
+    pub async fn put(&self, name: &str, ics: &str, create: bool) -> DavResult<()> {
+        let url = format!("{}{name}.ics", self.collection().await?);
+        let mut req = self.request("PUT", &url)?.header("Content-Type", "text/calendar; charset=utf-8");
+        if create {
+            req = req.header("If-None-Match", "*");
+        }
+        let (status, text) = self.send(req.body(ics.to_owned())).await?;
+        if !(200..300).contains(&status) {
+            return Err(err(format!("couldn't save the event ({status}): {}", text.trim())));
+        }
+        Ok(())
+    }
+
+    pub async fn delete(&self, name: &str) -> DavResult<()> {
+        let url = format!("{}{name}.ics", self.collection().await?);
+        let (status, _) = self.send(self.request("DELETE", &url)?).await?;
+        if !(200..300).contains(&status) && status != 404 {
+            return Err(err(format!("couldn't delete the event ({status})")));
+        }
+        Ok(())
+    }
+}
+
+/// The text of the first element with this local name.
+fn xml_text(xml: &str, local: &str) -> Option<String> {
+    let mut r = Reader::from_str(xml);
+    let mut inside = false;
+    let mut out = String::new();
+    loop {
+        match r.read_event() {
+            Ok(Xml::Start(e)) if e.local_name().as_ref() == local => inside = true,
+            Ok(Xml::End(e)) if inside && e.local_name().as_ref() == local => return Some(out),
+            Ok(Xml::Text(t)) if inside => out.push_str(&t.into_inner()),
+            Ok(Xml::GeneralRef(g)) if inside => out.push_str(&entity(&g.into_inner())),
+            Ok(Xml::CData(t)) if inside => out.push_str(&t.into_inner()),
+            Ok(Xml::Eof) | Err(_) => return None,
+            _ => {}
+        }
+    }
+}
+
+fn entity(name: &str) -> String {
+    match name {
+        "lt" => "<".into(),
+        "gt" => ">".into(),
+        "amp" => "&".into(),
+        "quot" => "\"".into(),
+        "apos" => "'".into(),
+        n if n.starts_with("#x") => u32::from_str_radix(&n[2..], 16).ok().and_then(char::from_u32).map(String::from).unwrap_or_default(),
+        n if n.starts_with('#') => n[1..].parse::<u32>().ok().and_then(char::from_u32).map(String::from).unwrap_or_default(),
+        _ => String::new(),
+    }
+}
+
+/// `<response>` entries: the member name (last path segment, extension removed), etag and data.
+pub fn parse_multistatus(xml: &str, data_name: &str) -> Vec<DavItem> {
+    let mut r = Reader::from_str(xml);
+    let mut items = Vec::new();
+    let (mut href, mut etag, mut data) = (String::new(), String::new(), String::new());
+    let mut field: Option<&str> = None;
+    loop {
+        match r.read_event() {
+            Ok(Xml::Start(e)) => {
+                let n = e.local_name();
+                let n = n.as_ref();
+                if n == "response" {
+                    href.clear();
+                    etag.clear();
+                    data.clear();
+                } else if n == "href" {
+                    field = Some("href");
+                } else if n == "getetag" {
+                    field = Some("etag");
+                } else if n == data_name {
+                    field = Some("data");
+                }
+            }
+            Ok(Xml::End(e)) => {
+                let n = e.local_name();
+                if n.as_ref() == "response" && !data.trim().is_empty() {
+                    let last = href.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
+                    let last = percent_decode(last);
+                    let name = last.rsplit_once('.').map_or(last.as_str(), |(a, _)| a).to_owned();
+                    items.push(DavItem { name, etag: etag.trim_matches('"').to_owned(), data: data.clone() });
+                } else if matches!(n.as_ref(), "href" | "getetag") || n.as_ref() == data_name {
+                    field = None;
+                }
+            }
+            Ok(Xml::Text(t)) => {
+                if let Some(f) = field {
+                    target(f, &mut href, &mut etag, &mut data).push_str(&t.into_inner());
+                }
+            }
+            Ok(Xml::GeneralRef(g)) => {
+                if let Some(f) = field {
+                    target(f, &mut href, &mut etag, &mut data).push_str(&entity(&g.into_inner()));
+                }
+            }
+            Ok(Xml::CData(t)) => {
+                if let Some(f) = field {
+                    target(f, &mut href, &mut etag, &mut data).push_str(&t.into_inner());
+                }
+            }
+            Ok(Xml::Eof) | Err(_) => break,
+            _ => {}
+        }
+    }
+    items
+}
+
+fn target<'a>(f: &str, href: &'a mut String, etag: &'a mut String, data: &'a mut String) -> &'a mut String {
+    match f {
+        "href" => href,
+        "etag" => etag,
+        _ => data,
+    }
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// iCalendar text → the JSCalendar Event a JMAP server would send (with `id` and `calendarIds`).
+pub fn ics_to_event(name: &str, ics: &str) -> Option<Value> {
+    let ical = ICalendar::parse(ics).ok()?;
+    let js = ical.into_jscalendar::<String, String>().to_string_pretty();
+    let v: Value = serde_json::from_str(&js).ok()?;
+    let event = match v.get("@type").and_then(Value::as_str) {
+        Some("Event") => v,
+        _ => v
+            .get("entries")
+            .and_then(Value::as_array)?
+            .iter()
+            .find(|e| e.get("@type").and_then(Value::as_str) == Some("Event"))?
+            .clone(),
+    };
+    let mut obj = event.as_object()?.clone();
+    obj.insert("id".into(), Value::String(name.to_owned()));
+    obj.insert("calendarIds".into(), json!({ DAV_CALENDAR_ID: true }));
+    Some(Value::Object(obj))
+}
+
+/// A JSCalendar Event (from the app: JMAP-shaped) → iCalendar text.
+pub fn event_to_ics(event: &Map<String, Value>) -> Option<String> {
+    let mut obj = event.clone();
+    for k in JMAP_ONLY {
+        obj.remove(*k);
+    }
+    obj.insert("@type".into(), Value::String("Event".into()));
+    let text = Value::Object(obj).to_string();
+    let js = JSCalendar::<String, String>::parse(&text).ok()?;
+    Some(js.into_icalendar()?.to_string())
+}
+
+/// Applies a JMAP PatchObject (`"a/b/c": value`, null removes) to an object.
+pub fn apply_patch(base: &mut Map<String, Value>, patch: &Map<String, Value>) {
+    for (path, value) in patch {
+        let parts: Vec<String> = path.split('/').map(|p| p.replace("~1", "/").replace("~0", "~")).collect();
+        set_path(base, &parts, value);
+    }
+}
+
+fn set_path(obj: &mut Map<String, Value>, parts: &[String], value: &Value) {
+    match parts {
+        [] => {}
+        [last] => {
+            if value.is_null() {
+                obj.remove(last);
+            } else {
+                obj.insert(last.clone(), value.clone());
+            }
+        }
+        [first, rest @ ..] => {
+            let next = obj.entry(first.clone()).or_insert_with(|| Value::Object(Map::new()));
+            if !next.is_object() {
+                *next = Value::Object(Map::new());
+            }
+            if let Some(m) = next.as_object_mut() {
+                set_path(m, rest, value);
+            }
+        }
+    }
+}
+
+/// A new member name: lowercase hex, which Mailflare's member-name check accepts.
+pub fn new_name() -> String {
+    use std::fmt::Write as _;
+    let mut b = [0u8; 16];
+    getrandom_fill(&mut b);
+    let mut s = String::with_capacity(32);
+    for x in b {
+        let _ = write!(s, "{x:02x}");
+    }
+    s
+}
+
+fn getrandom_fill(buf: &mut [u8]) {
+    use std::hash::{BuildHasher, Hasher};
+    // No extra dependency: mix the time and the process's random hasher keys.
+    let mut seed = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0) as u64;
+    for chunk in buf.chunks_mut(8) {
+        let mut h = std::collections::hash_map::RandomState::new().build_hasher();
+        h.write_u64(seed);
+        seed = h.finish();
+        for (i, byte) in chunk.iter_mut().enumerate() {
+            *byte = (seed >> (i * 8)) as u8;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn round_trip() {
+        let ics = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:x\r\nBEGIN:VEVENT\r\nUID:abc\r\nDTSTAMP:20261201T000000Z\r\nDTSTART;TZID=America/Chicago:20261224T170000\r\nDTEND;TZID=America/Chicago:20261224T180000\r\nSUMMARY:Playing Dress Up\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+        let ev = ics_to_event("abc", ics).expect("event");
+        assert_eq!(ev["title"], "Playing Dress Up");
+        assert_eq!(ev["calendarIds"]["default"], true);
+        let row = crate::syncer::pim::event_row_from(&ev.to_string()).expect("row");
+        assert!(row.start_at > 0);
+        let back = event_to_ics(ev.as_object().unwrap()).expect("ics");
+        assert!(back.contains("SUMMARY:Playing Dress Up"), "{back}");
+    }
+
+    #[test]
+    fn multistatus() {
+        let xml = r#"<?xml version="1.0"?><d:multistatus xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:caldav"><d:response><d:href>/dav/calendars/u1/default/ab%2Dc.ics</d:href><d:propstat><d:prop><d:getetag>"e1"</d:getetag><c:calendar-data>BEGIN:VCALENDAR&#13;
+SUMMARY:A &amp; B
+END:VCALENDAR</c:calendar-data></d:prop></d:propstat></d:response></d:multistatus>"#;
+        let items = parse_multistatus(xml, "calendar-data");
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].name, "ab-c");
+        assert_eq!(items[0].etag, "e1");
+        assert!(items[0].data.contains("A & B"));
+    }
+
+    #[test]
+    fn patch() {
+        let mut base = json!({"title": "a", "locations": {"x": {"name": "old"}}}).as_object().unwrap().clone();
+        let p = json!({"title": "b", "locations/x/name": "new", "description": null}).as_object().unwrap().clone();
+        apply_patch(&mut base, &p);
+        assert_eq!(base["title"], "b");
+        assert_eq!(base["locations"]["x"]["name"], "new");
+    }
+}

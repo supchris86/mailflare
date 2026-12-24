@@ -48,6 +48,9 @@ pub enum SyncError {
     /// 服务器的回应形状不对 (缺少应有的结果)。
     #[error("{0}")]
     Unhandled(&'static str),
+    /// Post: the CalDAV server (calendars on Mailflare) refused or failed.
+    #[error("calendar: {0}")]
+    Dav(String),
     /// 推送流断开。
     #[error("event source failed")]
     Push(#[source] JmapError),
@@ -115,6 +118,7 @@ impl SyncError {
             Self::Request(err) => err.code(),
             Self::Method(_) | Self::SetRejected { .. } | Self::Rejected { .. } => CODE_METHOD,
             Self::Unhandled(_) | Self::Background => CODE_UNHANDLED,
+            Self::Dav(_) => CODE_REQUEST,
             Self::Push(_) => CODE_PUSH,
             Self::Blob { .. } => CODE_REQUEST,
             Self::Store(err) => err.code(),

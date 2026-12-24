@@ -117,6 +117,7 @@ mod signin;
 mod signin_connect;
 mod signin_hint;
 mod mailflare_drive;
+mod mailflare_dav;
 mod signin_mailflare;
 mod signin_manage;
 mod signin_runtime;

@@ -81,6 +81,10 @@ impl App {
         Some((origin, si.cfg.username.clone()))
     }
 
+    pub(super) async fn drive_token_for_dav(&self) -> Option<String> {
+        self.drive_token().await
+    }
+
     async fn drive_token(&self) -> Option<String> {
         let kc = self.credentials.keychain().clone();
         tokio::task::spawn_blocking(move || kc.get(TOKEN_KEY).ok()).await.ok().flatten().filter(|t| !t.is_empty())

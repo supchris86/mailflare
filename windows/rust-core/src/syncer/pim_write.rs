@@ -61,6 +61,11 @@ impl Syncer {
         extra: &Map<String, Value>,
     ) -> SyncResult<BTreeMap<String, String>> {
         self.require(account_id, uri_for(type_name))?;
+        if let Some(d) = self.dav_for(account_id, uri_for(type_name)) {
+            let created = self.write_dav(account_id, type_name, &d, create, update, destroy).await?;
+            self.resync_pim(account_id, type_name).await;
+            return Ok(created);
+        }
         let jmap_type = kind_named(type_name)
             .map(|k| k.jmap_type)
             .or_else(|| DataType::from_name(type_name))
@@ -102,6 +107,43 @@ impl Syncer {
         }
         let created = created_ids(&set);
         self.resync_pim(account_id, type_name).await;
+        Ok(created)
+    }
+
+    /// Post: an event write on a CalDAV calendar (see `dav`).
+    async fn write_dav(
+        &self,
+        account_id: &str,
+        type_name: &str,
+        d: &super::dav::Dav,
+        create: &Creates,
+        update: &Updates,
+        destroy: &[String],
+    ) -> SyncResult<BTreeMap<String, String>> {
+        use super::dav::{apply_patch, event_to_ics, new_name};
+        if type_name != "CalendarEvent" {
+            return Err(SyncError::Dav("this calendar's settings can't be changed from Post".into()));
+        }
+        let mut created = BTreeMap::new();
+        for (client_id, obj) in create {
+            let Some(obj) = obj.as_object() else { continue };
+            let name = new_name();
+            let mut obj = obj.clone();
+            obj.entry("uid").or_insert_with(|| Value::String(format!("{name}@post")));
+            let ics = event_to_ics(&obj).ok_or_else(|| SyncError::Dav("couldn't convert the event".into()))?;
+            d.put(&name, &ics, true).await.map_err(|e| SyncError::Dav(e.0))?;
+            created.insert(client_id.clone(), name);
+        }
+        for (id, patch) in update {
+            let raw = self.store.event(account_id, id).map_err(SyncError::Store)?;
+            let mut obj: Map<String, Value> = serde_json::from_str(&raw).unwrap_or_default();
+            apply_patch(&mut obj, patch);
+            let ics = event_to_ics(&obj).ok_or_else(|| SyncError::Dav("couldn't convert the event".into()))?;
+            d.put(id, &ics, false).await.map_err(|e| SyncError::Dav(e.0))?;
+        }
+        for id in destroy {
+            d.delete(id).await.map_err(|e| SyncError::Dav(e.0))?;
+        }
         Ok(created)
     }
 
