@@ -110,6 +110,9 @@ function isEditable(target: EventTarget | null): boolean {
  * 没有 same-origin，iframe 处于一个独立的不透明源，拿不到父页面的 DOM、
  * localStorage 与 cookie。脚本能跑，但跑在一个与应用完全隔离的盒子里。
  */
+/** Post: messages whose images were shown once, for this run (a redraw, e.g. after a minimize, keeps them). */
+const allowedOnce = new Set<string>();
+
 export function EmailBody({
   html,
   text,
@@ -131,7 +134,12 @@ export function EmailBody({
 
   // 本次阅读临时放行。与「永久信任」分开：多数时候用户只是想看这一封,
   // 把这个动作等同于永久信任会让信任名单迅速失去意义。
-  const [allowOnce, setAllowOnce] = useState(false);
+  const onceKey = (layoutKey ?? "").replace(/:tr$/, "") || `${senderEmail ?? ""}|${(html ?? text ?? "").length}`;
+  const [allowOnce, setAllowOnceState] = useState(() => allowedOnce.has(onceKey));
+  const setAllowOnce = (on: boolean) => {
+    if (on) allowedOnce.add(onceKey);
+    setAllowOnceState(on);
+  };
   const allowImages = senderTrusted || allowOnce;
 
   const frameRef = useRef<HTMLIFrameElement>(null);
@@ -169,8 +177,8 @@ export function EmailBody({
 
   // 切换邮件时重置临时放行，否则上一封的决定会带到下一封陌生发件人身上。
   useEffect(() => {
-    setAllowOnce(false);
-  }, [html, text, senderEmail]);
+    setAllowOnceState(allowedOnce.has(onceKey));
+  }, [html, text, senderEmail, onceKey]);
 
   // 每次渲染换一个 nonce：CSP 只放行带该 nonce 的脚本。
   // 这样即使消毒器漏掉了一个 <script>，浏览器仍会拒绝执行它。
