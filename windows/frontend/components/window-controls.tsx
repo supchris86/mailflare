@@ -45,6 +45,15 @@ export function WindowControls() {
     return () => window.removeEventListener("dblclick", onDoubleClick);
   }, []);
 
+  // Post: Windows 11 puts Mica behind the window (window.rs); the page then leaves the rail see-through.
+  useEffect(() => {
+    if (!win) return;
+    const app = (window as unknown as { go?: { main?: { App?: Record<string, () => Promise<unknown>> } } }).go?.main?.App;
+    app?.WindowMica?.()
+      .then((mica) => document.documentElement.classList.toggle("mica", mica === true))
+      .catch(() => {});
+  }, [win]);
+
   // 点窗口按钮不算点在弹窗 / 菜单外面: Radix 在 document 上听 pointerdown 判断「点了外面」并关掉弹窗,
   // React 的事件也挂在 document 上, 组件里 stopPropagation 拦不住同一节点上的另一个监听, 所以在 window 的捕获阶段拦。
   useEffect(() => {

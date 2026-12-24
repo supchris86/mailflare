@@ -55,6 +55,15 @@ function apply(pref: ThemePreference) {
   document.documentElement.classList.toggle("dark", dark);
   document.documentElement.style.colorScheme = dark ? "dark" : "light";
   tellNativeShell(pref);
+  tellWindowsShell(dark);
+}
+
+/** Post for Windows: Mica's tint follows Post's light/dark choice, not just Windows' own. */
+function tellWindowsShell(dark: boolean) {
+  const root = document.documentElement;
+  if (!root.classList.contains("win") || !root.hasAttribute("data-app-shell")) return;
+  const app = (window as unknown as { go?: { main?: { App?: Record<string, (...a: unknown[]) => Promise<unknown>> } } }).go?.main?.App;
+  app?.SetWindowTheme?.(dark ? "dark" : "light").catch(() => {});
 }
 
 /**

@@ -110,6 +110,23 @@ pub(crate) async fn czl_call(
             return Ok(Value::Null);
         }
         "PluginNavigate" => return plugins::navigate(&window, &args).map(|()| Value::Null),
+        // Post: whether the window has Windows 11's Mica behind it (the page then leaves the rail see-through).
+        "WindowMica" => {
+            #[cfg(windows)]
+            return Ok(Value::Bool(czlmail_platform_ffi::window::has_mica()));
+            #[cfg(not(windows))]
+            return Ok(Value::Bool(false));
+        }
+        // Post: the page's light/dark choice, so Mica's tint matches it.
+        "SetWindowTheme" => {
+            let theme = match args.first().and_then(Value::as_str) {
+                Some("dark") => Some(tauri::Theme::Dark),
+                Some("light") => Some(tauri::Theme::Light),
+                _ => None,
+            };
+            let _ = window.set_theme(theme);
+            return Ok(Value::Null);
+        }
         "PluginReload" => {
             plugins::reload(&window, &args);
             return Ok(Value::Null);

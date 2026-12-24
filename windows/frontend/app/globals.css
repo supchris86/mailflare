@@ -510,3 +510,54 @@ html.motion-soft [data-sonner-toast][data-y-position="top"]:not([data-mounted="t
 html.native.keyboard-open body {
   height: var(--visual-height, 100%);
 }
+
+/* ---------- Post for Windows: look like it belongs on Windows 11 ---------- */
+@layer base {
+  /* Windows' own typeface and corner radii (controls 4px, menus/cards 8px). */
+  html.win[data-app-shell] {
+    --font-sans: "Segoe UI Variable Text", "Segoe UI", "Geist", system-ui, sans-serif;
+    --font-heading: "Segoe UI Variable Display", "Segoe UI", "Geist", system-ui, sans-serif;
+    --radius: 0.5rem;
+  }
+  html.win[data-app-shell] :is(h1, h2, h3) { font-family: var(--font-heading); }
+
+  /* Mica (Windows 11, window.rs): the rail and the sign-in page are see-through, so Windows' Mica material
+     shows behind them as in Outlook and Mail; the main area (app-shell's <main>) stays solid. */
+  html.win.mica,
+  html.win.mica body {
+    background: transparent;
+  }
+  html.win.mica { --sidebar: transparent; }
+  /* Drawers that slide over content keep a solid surface. */
+  html.win.mica .bg-sidebar.absolute { background-color: var(--card); }
+  html.win.mica:not(.dark) { --sidebar-accent: rgb(0 0 0 / 0.055); }
+  html.win.mica.dark { --sidebar-accent: rgb(255 255 255 / 0.06); }
+
+  /* Fluent menus: acrylic surface, 8px corners, soft shadow, 32px rows with 4px-rounded highlights. */
+  html.win :is([data-slot="context-menu-content"], [data-slot="context-menu-sub-content"],
+    [data-slot="dropdown-menu-content"], [data-slot="dropdown-menu-sub-content"]) {
+    border-radius: 8px;
+    padding: 4px;
+    background: color-mix(in srgb, var(--popover) 82%, transparent);
+    backdrop-filter: blur(30px) saturate(1.6);
+    box-shadow: 0 8px 16px rgb(0 0 0 / 0.14), 0 0 2px rgb(0 0 0 / 0.12);
+  }
+  html.win :is([data-slot="context-menu-item"], [data-slot="dropdown-menu-item"]) {
+    min-height: 32px;
+    border-radius: 4px;
+    padding-inline: 12px;
+  }
+  html.win :is([data-slot="context-menu-separator"], [data-slot="dropdown-menu-separator"]) {
+    margin: 4px -4px;
+  }
+
+  /* Windows 11 thin scrollbars that widen on hover. */
+  html.win ::-webkit-scrollbar { width: 12px; height: 12px; }
+  html.win ::-webkit-scrollbar-thumb {
+    border: 4px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--foreground) 35%, transparent) padding-box;
+  }
+  html.win ::-webkit-scrollbar-thumb:hover { border-width: 3px; }
+  html.win ::-webkit-scrollbar-track { background: transparent; }
+}

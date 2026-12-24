@@ -325,7 +325,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         />
       </nav>
 
-      <main className="relative min-w-0 flex-1">
+      <main className="bg-background relative min-w-0 flex-1">
         <Pane show={module === "mail"}>
           <MailShell active={module === "mail"} onSignedOut={onSignedOut} />
         </Pane>

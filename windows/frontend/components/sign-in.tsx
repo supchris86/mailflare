@@ -88,6 +88,9 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
   // Mailflare's second step: the challenge from step one, and the 2-factor code.
   const [challenge, setChallenge] = useState("");
   const [code, setCode] = useState("");
+  // Gmail-style steps for Mailflare: the email address, then the browser (Sign in with Mailflare) or a password.
+  const [mfStep, setMfStep] = useState<"email" | "browser" | "password">(reauth ? "password" : "email");
+  const [editServer, setEditServer] = useState(false);
   const [serverTouched, setServerTouched] = useState(!!reauth?.server);
   const [server, setServer] = useState(reauth?.server ?? "");
   const [email, setEmail] = useState(reauth?.username ?? "");
@@ -145,7 +148,9 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
     mode === "mailflare"
       ? challenge
         ? code.replace(/\s/g, "").length >= 6
-        : server.trim() !== "" && email.trim() !== "" && password !== ""
+        : mfStep === "email"
+          ? server.trim() !== "" && email.trim().includes("@")
+          : server.trim() !== "" && email.trim() !== "" && password !== ""
       : mode === "password"
       ? server.trim() !== "" && email.trim() !== "" && password !== ""
       : server.trim() !== "" && (!sso || (idp.trim() !== "" && clientId.trim() !== ""));
@@ -157,6 +162,11 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
     setBusy(true);
     setError("");
     try {
+      if (mode === "mailflare" && calls.mailflare && !challenge && mfStep === "email") {
+        setBusy(false);
+        await signInWithMailflare();
+        return;
+      }
       if (mode === "mailflare" && calls.mailflare) {
         const step = challenge
           ? await calls.mailflare.code(server.trim(), email.trim(), challenge, code)
@@ -190,17 +200,32 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
 
   // "Sign in with Mailflare": approve in the browser; one sign-in covers mail, Tasks & Notes and the plugins.
   async function signInWithMailflare() {
-    if (busy || !calls.mailflare || !server.trim()) return;
+    if (!calls.mailflare || !server.trim()) return;
     setBusy(true);
     setError("");
+    setMfStep("browser");
     try {
       await calls.mailflare.sso(server.trim());
       onSignedIn();
     } catch (err) {
-      setError(errorMessage(err));
+      const text = String(err);
+      // A Mailflare without Sign in with Mailflare yet: carry on with the password, like before.
+      if (/doesn't have Sign in with Mailflare/i.test(text)) setMfStep("password");
+      else {
+        // Still waiting on the browser (not switched to the password meanwhile): back to the email step.
+        setMfStep((step) => (step === "browser" ? "email" : step));
+        if (!/cancel/i.test(text)) setError(errorMessage(err));
+      }
     } finally {
       setBusy(false);
     }
+  }
+
+  async function usePassword() {
+    const waiting = mfStep === "browser";
+    setError("");
+    setMfStep("password");
+    if (waiting) await cancel().catch(() => {});
   }
 
   function switchMode(next: Mode) {
@@ -249,7 +274,7 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
           </div>
         )}
 
-        {mode === "mailflare" && !challenge && (
+        {mode === "mailflare" && !challenge && mfStep === "email" && (
           <>
             <Field label={t("Email")} htmlFor="mf-email">
               <Input
@@ -266,26 +291,48 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
                 disabled={busy}
               />
             </Field>
-            <Field label={t("Mailflare server")} htmlFor="mf-server">
-              <Input
-                id="mf-server"
-                value={server}
-                onChange={(e) => { setServer(e.target.value); setServerTouched(true); }}
-                placeholder="mail.example.com"
-                autoComplete="url"
-                disabled={busy}
-              />
-            </Field>
-            <Button type="button" size="lg" className="w-full rounded-full" disabled={busy || !server.trim()} onClick={() => void signInWithMailflare()}>
-              {busy ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
-              {t("Sign in with Mailflare")}
-            </Button>
-            <p className="text-muted-foreground -mt-1 text-center text-xs">
-              {t("Opens Mailflare in your browser. If you're already signed in there, just tap Continue.")}
+            {editServer ? (
+              <Field label={t("Mailflare server")} htmlFor="mf-server">
+                <Input
+                  id="mf-server"
+                  value={server}
+                  onChange={(e) => { setServer(e.target.value); setServerTouched(true); }}
+                  placeholder="mail.example.com"
+                  autoComplete="url"
+                  autoFocus
+                  disabled={busy}
+                />
+              </Field>
+            ) : server.trim() ? (
+              <p className="text-muted-foreground -mt-2 text-xs">
+                {t("Mailflare at {0}", server.trim())}{" · "}
+                <button type="button" onClick={() => setEditServer(true)} className="text-primary hover:underline">{t("Change")}</button>
+              </p>
+            ) : null}
+          </>
+        )}
+
+        {mode === "mailflare" && !challenge && mfStep === "browser" && (
+          <div className="flex flex-col items-center gap-3 py-2 text-center">
+            <Loader2 className="text-primary size-8 animate-spin" />
+            <p className="text-foreground text-sm font-medium">{t("Continue in your browser")}</p>
+            <p className="text-muted-foreground text-xs leading-relaxed">
+              {t("Mailflare opened in your browser. Sign in there (or tap Continue if you already are) and you'll come right back to Post.")}
             </p>
-            <div className="text-muted-foreground flex items-center gap-3 text-xs">
-              <span className="bg-border h-px flex-1" />{t("or use your password")}<span className="bg-border h-px flex-1" />
-            </div>
+          </div>
+        )}
+
+        {mode === "mailflare" && !challenge && mfStep === "password" && (
+          <>
+            <button
+              type="button"
+              onClick={() => { setMfStep("email"); setPassword(""); setError(""); }}
+              disabled={busy || !!reauth}
+              className="border-border hover:bg-secondary mx-auto flex max-w-full items-center gap-2 rounded-full border px-3 py-1 text-sm"
+            >
+              <ArrowLeft className="size-3.5 shrink-0" />
+              <span className="truncate">{email.trim()}</span>
+            </button>
             <Field label={t("Password")} htmlFor="mf-password" hint={t("Your Mailflare password. It goes only to your Mailflare server and is never saved.")}>
               <Input
                 id="mf-password"
@@ -293,7 +340,7 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 autoComplete="current-password"
-                autoFocus={!!reauth || target?.kind === "again"}
+                autoFocus
                 disabled={busy}
               />
             </Field>
@@ -392,7 +439,13 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
           </div>
         )}
 
-        {busy && mode === "oauth" ? (
+        {mode === "mailflare" && !challenge && mfStep === "browser" ? (
+          <div className="flex flex-col gap-2">
+            <Button type="button" variant="secondary" onClick={() => { void cancel(); }}>
+              <X className="size-4" />
+              {t("Cancel")}</Button>
+          </div>
+        ) : busy && mode === "oauth" ? (
           <div className="flex flex-col gap-2">
             <div className="border-border bg-secondary flex items-center gap-2 rounded-md border px-3 py-2.5 text-sm">
               <Loader2 className="size-4 shrink-0 animate-spin" />
@@ -406,12 +459,12 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
           <Button type="submit" disabled={busy || !canSubmit}>
             {busy ? (
               <Loader2 className="size-4 animate-spin" />
-            ) : mode !== "oauth" ? (
+            ) : mode === "mailflare" && mfStep === "email" && !challenge ? null : mode !== "oauth" ? (
               <LogIn className="size-4" />
             ) : (
               <ExternalLink className="size-4" />
             )}
-            {mode === "mailflare" ? (challenge ? t("Verify") : t("Sign in")) : mode === "password" ? t("登录") : t("在浏览器中登录")}
+            {mode === "mailflare" ? (challenge ? t("Verify") : mfStep === "email" ? t("Next") : t("Sign in")) : mode === "password" ? t("登录") : t("在浏览器中登录")}
           </Button>
         )}
 
@@ -430,14 +483,28 @@ export function SignIn({ onSignedIn, reauth, onBack, target }: Props) {
 
       <div className="mt-6 text-center">
         {mode === "mailflare" ? (
-          <button
-            type="button"
-            onClick={() => switchMode("password")}
-            disabled={busy}
-            className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
-          >
-            {t("Use another JMAP server")}
-          </button>
+          <div className="flex flex-col items-center gap-2">
+            {!challenge && mfStep !== "password" && (
+              <button
+                type="button"
+                onClick={() => void usePassword()}
+                disabled={busy && mfStep !== "browser"}
+                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+              >
+                {t("Use your password instead")}
+              </button>
+            )}
+            {mfStep !== "browser" && (
+              <button
+                type="button"
+                onClick={() => switchMode("password")}
+                disabled={busy}
+                className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 hover:underline"
+              >
+                {t("Use another JMAP server")}
+              </button>
+            )}
+          </div>
         ) : (
           <div className="flex flex-col items-center gap-2">
             <button

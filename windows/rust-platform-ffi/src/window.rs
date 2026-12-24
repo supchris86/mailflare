@@ -199,3 +199,37 @@ pub fn raise_to_foreground(raw: isize) {
         }
     }
 }
+
+/// Windows' real build number (RtlGetVersion isn't subject to the compatibility shims GetVersionEx is).
+/// 22000 and up is Windows 11, which has Mica.
+pub fn windows_build() -> u32 {
+    #[repr(C)]
+    struct OsVersionInfoW {
+        size: u32,
+        major: u32,
+        minor: u32,
+        build: u32,
+        platform: u32,
+        csd: [u16; 128],
+    }
+    #[link(name = "ntdll")]
+    unsafe extern "system" {
+        fn RtlGetVersion(info: *mut OsVersionInfoW) -> i32;
+    }
+    let mut info = OsVersionInfoW {
+        size: std::mem::size_of::<OsVersionInfoW>() as u32,
+        major: 0,
+        minor: 0,
+        build: 0,
+        platform: 0,
+        csd: [0; 128],
+    };
+    // SAFETY: `info` is a correctly sized, writable OSVERSIONINFOW whose size field is set.
+    let status = unsafe { RtlGetVersion(&mut info) };
+    if status == 0 { info.build } else { 0 }
+}
+
+/// Windows 11 or later (Mica, rounded corners).
+pub fn has_mica() -> bool {
+    windows_build() >= 22000
+}

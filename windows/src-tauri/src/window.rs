@@ -137,6 +137,16 @@ fn app_webview(builder: Builder<'_>) -> Builder<'_> {
     {
         // 不要系统标题栏; 保留系统的阴影与圆角, 贴边调整大小由 Tauri 处理。
         builder = builder.decorations(false).shadow(true);
+        // Post: Windows 11's Mica material behind the rail and folder pane, as in Outlook and Mail
+        // (the page leaves those areas see-through, globals.css `html.win.mica`). Older Windows ignores it.
+        // Only on Windows 11: elsewhere a see-through window would just be transparent.
+        if czlmail_platform_ffi::window::has_mica() {
+            builder = builder.transparent(true).effects(
+                tauri::window::EffectsBuilder::new()
+                    .effect(tauri::window::Effect::Mica)
+                    .build(),
+            );
+        }
     }
     #[cfg(target_os = "macos")]
     {
