@@ -117,6 +117,8 @@ mod signin;
 mod signin_connect;
 mod signin_hint;
 mod mailflare_drive;
+#[cfg(feature = "local-gateway")]
+mod local_gateway;
 mod mailflare_dav;
 mod signin_mailflare;
 mod signin_manage;
@@ -297,6 +299,10 @@ impl App {
         args: &Args,
     ) -> Option<AppResult<Value>> {
         if let Some(result) = mailflare_drive::dispatch(self, method, args).await {
+            return Some(result);
+        }
+        #[cfg(feature = "local-gateway")]
+        if let Some(result) = local_gateway::dispatch(self, method, args).await {
             return Some(result);
         }
         if let Some(result) = mail_local::dispatch(self, method, args).await {

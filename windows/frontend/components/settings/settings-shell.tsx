@@ -93,6 +93,7 @@ import { FoldersSection, IdentitiesSection, ScheduledSection, VacationSection } 
 import { AddressBooksSection, CalendarsSection } from "@/components/settings/pim-sections";
 import { Card, Divider, Row, SectionTitle, useSettings } from "@/components/settings/ui";
 import { SignInsCard } from "@/components/settings/sign-ins-section";
+import { OtherAccountsCard } from "@/components/settings/other-accounts";
 import { MailboxesCard } from "@/components/settings/mailboxes-card";
 import { searchSettings, type SettingsHit } from "@/components/settings/search-index";
 import { store } from "@/wailsjs/go/models";
@@ -842,6 +843,7 @@ function AccountSection({ active, onSignedOut }: { active: boolean; onSignedOut:
         onSignOut={() => setConfirm(true)}
         onSignedOut={onSignedOut}
       />
+      <OtherAccountsCard active={active} />
 
       {accounts.length > 1 && (
         <MailboxesCard

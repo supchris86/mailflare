@@ -10,6 +10,10 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# Post: the czlmail gateway (AGPL-3.0, like Post), run inside Post on this PC to serve Gmail, Outlook and IMAP mailboxes
+# over JMAP. Pinned to one commit; see app/local_gateway.rs.
+czlmail-gateway = { git = "https://github.com/woodchen-ink/czlmail-gateway", rev = "b30e407da2a8ad64ec71ceadaefe927e89f3216d", optional = true }
+tokio-util = { version = "0.7.20", optional = true }
 percent-encoding = "2.3.2"
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 unicode-normalization = "0.1.26"
@@ -45,7 +49,8 @@ reqwest = { version = "0.13.5", default-features = false, features = ["rustls", 
 # AI 请求自配 TLS (只用经典密钥交换组, 见 app/ai_stream.rs 的 http_client), 版本与 reqwest 内部用的相同。
 rustls = { version = "0.23.49", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }
 rustls-platform-verifier = "0.7.1"
-rusqlite = { version = "0.44.0", features = ["bundled"] }
+# 0.43: the same SQLite library (libsqlite3-sys 0.40) as the embedded gateway's sqlx, which accepts nothing newer.
+rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["raw_value"] }
 sha2 = "0.11.3"
@@ -97,6 +102,8 @@ zbus-secret-service-keyring-store = { version = "1.0.1", default-features = fals
 rustix = { version = "1.1.6", default-features = false, features = ["std", "process"] }
 
 [features]
+# Post: the czlmail gateway inside Post (Gmail, Outlook and IMAP accounts), desktop builds only.
+local-gateway = ["dep:czlmail-gateway", "dep:tokio-util"]
 # 进程内的假 JMAP 服务器, 只给测试用。
 test-support = ["dep:hyper", "dep:hyper-util"]
 

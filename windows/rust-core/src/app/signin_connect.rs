@@ -564,6 +564,13 @@ impl App {
             return;
         };
         let mut delay = RESTORE_MIN_DELAY;
+        // Post: the sign-in to Post's own accounts service (other email accounts) needs that service running first.
+        #[cfg(feature = "local-gateway")]
+        if super::local_gateway::is_gateway_host(&cfg.server_host)
+            && let Err(err) = self.ensure_local_gateway().await
+        {
+            tracing::warn!(error = %err, "local gateway for sign-in restore");
+        }
         loop {
             restoring.store(true, Ordering::Release);
             let res = self.restore_session(&sign_in, cfg.clone()).await;
