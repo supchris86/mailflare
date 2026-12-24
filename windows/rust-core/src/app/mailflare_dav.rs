@@ -42,9 +42,23 @@ impl App {
                 match self.dav_key(&origin).await {
                     Some(key) => match crate::syncer::dav::Dav::new(&account, &origin, &username, &key) {
                         Ok(d) => {
-                            syncer.set_dav(Some(Arc::new(d)));
+                            let d = Arc::new(d);
+                            syncer.set_dav(Some(Arc::clone(&d)));
                             attached = true;
                             self.emit(super::sync_events::EVENT_ACCOUNTS_CHANGED, vec![]);
+                            // Mailflare copies contacts into CardDAV a batch per read: read until the count settles,
+                            // so the whole list is there right after sign-in rather than over the next half hour.
+                            // (A batch can be all skips, so it stops only after two reads in a row add nothing.)
+                            let (mut last, mut still) = (usize::MAX, 0);
+                            for _ in 0..80 {
+                                let Ok(items) = d.cards().await else { break };
+                                still = if items.len() == last { still + 1 } else { 0 };
+                                last = items.len();
+                                if still >= 2 {
+                                    break;
+                                }
+                            }
+                            tracing::info!(contacts = last, "carddav copy settled");
                         }
                         Err(e) => tracing::warn!(error = %e, "caldav client"),
                     },
