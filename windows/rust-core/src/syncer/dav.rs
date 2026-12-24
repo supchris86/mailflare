@@ -80,8 +80,8 @@ impl Dav {
         let resp = req.send().await.map_err(|_| err("couldn't reach the calendar server"))?;
         let status = resp.status().as_u16();
         let body = resp.text().await.unwrap_or_default();
-        if status == 401 || status == 403 {
-            return Err(err(format!("calendar server refused the sign-in ({status})")));
+        if status == 401 {
+            return Err(err("calendar server refused the sign-in (401)"));
         }
         Ok((status, body))
     }
@@ -318,7 +318,8 @@ pub fn event_to_ics(event: &Map<String, Value>) -> Option<String> {
         obj.remove(*k);
     }
     obj.insert("@type".into(), Value::String("Event".into()));
-    let text = Value::Object(obj).to_string();
+    // calcard turns a Group into a whole VCALENDAR (with DTSTART and time zones); a bare Event loses them.
+    let text = json!({ "@type": "Group", "entries": [Value::Object(obj)] }).to_string();
     let js = JSCalendar::<String, String>::parse(&text).ok()?;
     Some(js.into_icalendar()?.to_string())
 }
@@ -414,5 +415,17 @@ END:VCALENDAR</c:calendar-data></d:prop></d:propstat></d:response></d:multistatu
         apply_patch(&mut base, &p);
         assert_eq!(base["title"], "b");
         assert_eq!(base["locations"]["x"]["name"], "new");
+    }
+}
+
+#[cfg(test)]
+mod app_events {
+    #[test]
+    fn new_event_is_a_whole_calendar() {
+        let obj = serde_json::json!({"@type":"Event","calendarIds":{"default":true},"title":"Drums with David","description":"Playing with the Group","start":"2026-12-24T09:30:00","timeZone":"America/Chicago","duration":"PT1H","showWithoutTime":false,"locations":{"1":{"@type":"Location","name":"123 Main St"}},"alerts":{"a1":{"@type":"Alert","trigger":{"@type":"OffsetTrigger","offset":"-PT15M","relativeTo":"start"},"action":"display"}},"useDefaultAlerts":false,"uid":"x@post","status":"confirmed","freeBusyStatus":"busy","privacy":"public"});
+        let ics = super::event_to_ics(obj.as_object().unwrap()).unwrap();
+        // Mailflare refuses a resource without VCALENDAR or DTSTART (403 valid-calendar-object-resource).
+        assert!(ics.starts_with("BEGIN:VCALENDAR"), "{ics}");
+        assert!(ics.contains("DTSTART;TZID=America/Chicago:20261224T093000"), "{ics}");
     }
 }
