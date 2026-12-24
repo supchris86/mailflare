@@ -623,5 +623,7 @@ mod app_events {
         // Mailflare refuses a resource without VCALENDAR or DTSTART (403 valid-calendar-object-resource).
         assert!(ics.starts_with("BEGIN:VCALENDAR"), "{ics}");
         assert!(ics.contains("DTSTART;TZID=America/Chicago:20261224T093000"), "{ics}");
+        // The reminder goes as a VALARM, which the Post server image turns into the Mailflare reminder.
+        assert!(ics.contains("BEGIN:VALARM") && ics.contains("-PT15M"), "{ics}");
     }
 }

@@ -942,8 +942,11 @@ function ContactDetailPane({
 
   return (
     <Tabs value={current} onValueChange={(v) => onTab(v as DetailTab)} className="flex h-full min-h-0 flex-col gap-0">
+      {/* Windows: a thin strip holds the window buttons, so they stay a normal size in the corner instead of
+          stretching down the whole contact header next to Edit and More (as in Settings). */}
+      <div className="titlebar hidden h-10 shrink-0 [.win_&]:block" />
       <div className="titlebar border-border @container shrink-0 border-b">
-        <div className="mx-auto flex max-w-4xl flex-col gap-3 px-4 pt-4 @xl:gap-4 @xl:px-6 @xl:pt-6">
+        <div className="mx-auto flex max-w-4xl flex-col gap-3 px-4 pt-4 @xl:gap-4 @xl:px-6 @xl:pt-6 [.win_&]:pt-1 [.win_&]:@xl:pt-2">
           {/* 名字、单位可以选中复制; 整块顶部仍是拖动窗口的区域, 选中区除外 (globals.css 的 .titlebar)。 */}
           <header data-selectable className="flex flex-wrap items-center gap-x-4 gap-y-3">
             {detail.photoUrl ? (
