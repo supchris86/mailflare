@@ -6,6 +6,9 @@ import { useI18n } from "@/components/locale-provider";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Bot, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
+import { PluginPane } from "@/components/plugin-pane";
+import { TasksNotesShell } from "@/components/tasks-notes/tasks-notes-shell";
+import { MAILFLARE_PLUGINS, useMailflareOrigin } from "@/lib/mailflare";
 import { flushNotes, noteApi, noteEvents, type NoteConfig } from "@/lib/notes/api";
 
 import { AssistantShell } from "@/components/assistant/assistant-shell";
@@ -88,6 +91,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   const [notesEnabled, setNotesEnabled] = useState(false);
   const accounts = useAccounts();
   // 服务器能力隐藏掉的模块。go 与快捷键经 ref 读, 不必随账号变化重建。
+  const mfOrigin = useMailflareOrigin();
   const hidden = useMemo(
     () => new Set((Object.keys(MODULE_FEATURE) as Module[]).filter((m) => !anyAccountSupports(accounts, MODULE_FEATURE[m]!))),
     [accounts],
@@ -278,6 +282,11 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   }, [go, install]);
 
   const nav = getNav().filter((item) => (item.id !== "notes" || notesEnabled) && !hidden.has(item.id));
+  // Post: signed in to Mailflare, the rail also holds Tasks & Notes (native) and Mailflare's plugins.
+  if (mfOrigin) {
+    nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotebookPen, shortcut: `${MOD}6` });
+    for (const p of MAILFLARE_PLUGINS) nav.push({ id: `plugin:${p.id}`, label: p.label, icon: p.icon, shortcut: "" });
+  }
 
   return (
     <div className="relative flex h-full flex-col md:flex-row">
@@ -343,6 +352,14 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         {notesEnabled && visited.has("notes") && (
           <Pane show={module === "notes"}><NotesShell active={module === "notes"} /></Pane>
         )}
+        {mfOrigin && visited.has("tasks") && (
+          <Pane show={module === "tasks"}><TasksNotesShell active={module === "tasks"} origin={mfOrigin} /></Pane>
+        )}
+        {mfOrigin && [...visited].filter((m) => m.startsWith("plugin:")).map((m) => (
+          <Pane key={m} show={module === m}>
+            <PluginPane pluginId={m.slice("plugin:".length)} origin={mfOrigin} active={module === m} />
+          </Pane>
+        ))}
         {visited.has("assistant") && (
           <Pane show={module === "assistant"}>
             <AssistantShell active={module === "assistant"} />

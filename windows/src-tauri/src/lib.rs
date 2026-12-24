@@ -17,6 +17,7 @@ mod instance;
 mod logging;
 #[cfg(any(target_os = "macos", test))]
 mod notification;
+mod plugins;
 mod scheme;
 mod tray;
 mod watchdog;

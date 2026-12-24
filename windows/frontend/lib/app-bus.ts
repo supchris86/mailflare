@@ -7,7 +7,8 @@
 
 import type { EmailDetail } from "@/lib/api";
 
-export type Module = "mail" | "todo" | "calendar" | "contacts" | "files" | "notes" | "assistant" | "settings";
+// Post: "tasks" is the native Tasks & Notes; "plugin:<id>" is a Mailflare plugin shown inside Post.
+export type Module = "mail" | "todo" | "calendar" | "contacts" | "files" | "notes" | "assistant" | "settings" | "tasks" | `plugin:${string}`;
 
 export interface AppMessages {
   navigate: { module: Module };

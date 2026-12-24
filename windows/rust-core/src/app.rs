@@ -116,6 +116,7 @@ mod signature_library;
 mod signin;
 mod signin_connect;
 mod signin_hint;
+mod mailflare_drive;
 mod signin_mailflare;
 mod signin_manage;
 mod signin_runtime;
@@ -294,6 +295,9 @@ impl App {
         method: &str,
         args: &Args,
     ) -> Option<AppResult<Value>> {
+        if let Some(result) = mailflare_drive::dispatch(self, method, args).await {
+            return Some(result);
+        }
         if let Some(result) = mail_local::dispatch(self, method, args).await {
             return Some(result);
         }

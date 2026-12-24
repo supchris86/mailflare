@@ -12,7 +12,13 @@ licensed under the **GNU AGPL-3.0**; this folder keeps that license (see `LICENS
   Other JMAP servers still work through "Use another JMAP server" (app password or OAuth).
 - **Post's look**: Geist typeface, Post's blue (#155DFC) and Mailflare's light and dark palettes, the
   Post envelope icon, English by default.
-- **Mailflare apps** in the account menu: Calendar, Contacts, Drive and the full apps launcher.
+- **Mailflare's plugins in the left rail** (Calendar, Contacts, Drive, Clock, Calls, Booking, All apps), opened
+  inside Post as native WebView2 views over the main area (Mailflare's pages can't be framed). They share Post's
+  browser profile, so signing in to Mailflare once is enough.
+- **Tasks & Notes, natively** (replacing CZL Mail's To-do and Notes on Mailflare): the same
+  `Tasks & Notes/Notes.json` and `Reminders.json` in Mailflare Drive as the web app, Post Calendar and the Pebble
+  app, with labels, pins, family space, lists, due dates and repeats, merged the same way and kept offline. Drive
+  takes a signed-in Mailflare session, so Tasks & Notes asks for the password (and code) once every 30 days.
 - Its own data folder (`post-windows`), install folder (`%LOCALAPPDATA%\Mailflare\Post`) and file
   associations, so it can sit next to CZL Mail.
 - **Updates** come from this repo's releases tagged `post-windows-v<version>`.

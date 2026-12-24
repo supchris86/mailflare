@@ -12,7 +12,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
-use crate::{host::Shell, window};
+use crate::{host::Shell, plugins, window};
 
 pub(crate) const BOOT_SCRIPT: &str = include_str!("boot.js");
 
@@ -98,6 +98,18 @@ pub(crate) async fn czl_call(
                 window.app_handle(),
                 label,
             )));
+        }
+        // Post: Mailflare plugins as native views over the main area (plugins.rs).
+        "PluginShow" => return plugins::show(&window, &args).map(|()| Value::Null),
+        "PluginBounds" => return plugins::set_bounds(&window, &args).map(|()| Value::Null),
+        "PluginHide" => {
+            plugins::hide(&window);
+            return Ok(Value::Null);
+        }
+        "PluginNavigate" => return plugins::navigate(&window, &args).map(|()| Value::Null),
+        "PluginReload" => {
+            plugins::reload(&window, &args);
+            return Ok(Value::Null);
         }
         // 报到照样交给内核记日志 (带导航类型与地址)。看门狗只看主页面, 弹出窗口不报到。
         "ReportPageLoad" if window.label() == window::LABEL => shell.watchdog().report(),
