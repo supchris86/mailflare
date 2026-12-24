@@ -158,7 +158,7 @@ pub(super) fn list_accounts(a: &App) -> AppResult<Vec<Account>> {
             Account {
                 sign_in_host: hosts.get(&sign_in).cloned().unwrap_or_default(),
                 sign_in,
-                features: capability::decode(&c.capabilities),
+                features: c.features(),
                 upstream: upstream::decode(&c.capabilities),
                 id: c.account.id,
                 name: c.account.name,
