@@ -10,6 +10,28 @@ use tauri::{LogicalPosition, LogicalSize, Manager, Url, Webview, WebviewBuilder,
 
 const PREFIX: &str = "plugin-";
 
+/// The plugin on screen, if any. WebView2 turns child views visible again when the window is restored or
+/// resized, so hiding alone isn't enough: views not on screen are also parked outside the window, and only
+/// this one is ever placed in the main area.
+static ACTIVE: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
+
+fn set_active(label: Option<String>) {
+    if let Ok(mut a) = ACTIVE.lock() {
+        *a = label;
+    }
+}
+
+fn active() -> Option<String> {
+    ACTIVE.lock().ok().and_then(|a| a.clone())
+}
+
+/// Out of sight, in case WebView2 shows it again.
+fn park(view: &Webview) {
+    let _ = view.hide();
+    let _ = view.set_position(LogicalPosition::new(-20000.0, -20000.0));
+    let _ = view.set_size(LogicalSize::new(1.0, 1.0));
+}
+
 fn bounds(args: &[Value], from: usize) -> Option<(f64, f64, f64, f64)> {
     let n = |i: usize| args.get(from + i).and_then(Value::as_f64);
     Some((n(0)?, n(1)?, n(2)?.max(1.0), n(3)?.max(1.0)))
@@ -43,9 +65,10 @@ pub(crate) fn show(window: &WebviewWindow, args: &[Value]) -> Result<(), String>
     }
     let rect = bounds(args, 2).ok_or("2993 invalid plugin bounds")?;
     let label = format!("{PREFIX}{id}");
+    set_active(Some(label.clone()));
     for view in plugin_views(window) {
         if view.label() != label {
-            let _ = view.hide();
+            park(&view);
         }
     }
     let fail = |err: tauri::Error| {
@@ -70,16 +93,22 @@ pub(crate) fn show(window: &WebviewWindow, args: &[Value]) -> Result<(), String>
 /// `PluginBounds(x, y, w, h)`: the main area moved or changed size.
 pub(crate) fn set_bounds(window: &WebviewWindow, args: &[Value]) -> Result<(), String> {
     let rect = bounds(args, 0).ok_or("2993 invalid plugin bounds")?;
+    let on = active();
     for view in plugin_views(window) {
-        let _ = place(&view, rect);
+        if on.as_deref() == Some(view.label()) {
+            let _ = place(&view, rect);
+        } else {
+            park(&view);
+        }
     }
     Ok(())
 }
 
 /// `PluginHide()`: another rail item (or a dialog) needs the main area.
 pub(crate) fn hide(window: &WebviewWindow) {
+    set_active(None);
     for view in plugin_views(window) {
-        let _ = view.hide();
+        park(&view);
     }
 }
 
