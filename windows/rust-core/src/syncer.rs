@@ -336,12 +336,18 @@ impl Syncer {
         }
         let resp = self.client.call(req).await.map_err(SyncError::Request)?;
         self.note_session_state(resp.session_state());
-        for (name, args, _) in resp.invocations() {
+        for (name, args, call_id) in resp.invocations() {
             if name != "error" {
                 continue;
             }
             let args = serde_json::from_str(args.get()).unwrap_or_default();
-            if let Some(me) = upstream::method_error_of(name, &args) {
+            if let Some(mut me) = upstream::method_error_of(name, &args) {
+                // Post: name the request, so "1103" says what the server didn't like.
+                if let Some(method) = req.method_of(call_id) {
+                    let detail = me.description.take().map(|d| format!(" — {d}")).unwrap_or_default();
+                    me.description = Some(format!("{method}{detail}"));
+                }
+                tracing::warn!(error = %me, "jmap method error");
                 return Err(SyncError::Method(me));
             }
         }

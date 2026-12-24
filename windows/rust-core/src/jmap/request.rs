@@ -377,6 +377,11 @@ impl Request {
         handle
     }
 
+    /// Post: the method name of the call with this id (to say which request a server turned down).
+    pub fn method_of(&self, call_id: &str) -> Option<&str> {
+        self.calls.iter().find(|(_, _, id)| id == call_id).map(|(name, _, _)| name.as_str())
+    }
+
     pub fn is_empty(&self) -> bool {
         self.calls.is_empty()
     }

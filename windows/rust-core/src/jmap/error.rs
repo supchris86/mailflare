@@ -35,7 +35,8 @@ pub enum JmapError {
     #[error("server does not support a required capability")]
     UnsupportedCapability(String),
     /// 方法级错误: 请求整体 200, 失败的方法在 methodResponses 里换成一个 `error` 调用。
-    #[error("jmap method returned an error")]
+    // Post: say which error the server gave (type and description), not just that there was one.
+    #[error("the server turned down a request ({0})")]
     Method(MethodError),
     #[error("unexpected response")]
     UnexpectedResponse(&'static str),

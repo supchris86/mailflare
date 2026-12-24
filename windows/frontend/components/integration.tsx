@@ -224,7 +224,7 @@ function OnboardDialog({
             <div className="min-w-0 flex-1">
               <p className="font-medium">{t("开机自动启动")}</p>
               <p className="text-muted-foreground text-xs">
-                {t("在后台启动并驻留")}{status.platform === "darwin" ? t("菜单栏") : t("托盘")}{t("，新邮件与日程提醒能及时通知。")}</p>
+                {t("登录系统后在后台启动并驻留{0}，新邮件和日程提醒能及时送达", status.platform === "darwin" ? t("菜单栏") : t("托盘"))}</p>
             </div>
             <Switch
               checked={status.autostart}
@@ -243,7 +243,7 @@ function OnboardDialog({
             <div className="min-w-0 flex-1">
               <p className="font-medium">{t("设为默认邮件与日历应用")}</p>
               <p className="text-muted-foreground text-xs">
-                {t("点击网页上的邮箱链接、双击 .ics 文件时用 Post 打开。")}{status.platform === "darwin" ? "" : t("Windows 需要在系统设置里确认。")}
+                {t("点击网页上的邮箱链接、双击 .ics 文件时用 Post 打开。")}{status.platform === "darwin" ? "" : " " + t("Windows 需要在系统设置里确认。")}
               </p>
               <p className="text-muted-foreground mt-1 text-xs">
                 {t("当前：邮件{0} · 日历{1}", status.defaultMail ? t("已是默认") : t("未设置"), status.defaultCalendar ? t("已是默认") : t("未设置"))}

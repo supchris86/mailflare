@@ -59,7 +59,8 @@ const MODULE_KEY = "czlmail.module";
 const MOD = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent) ? "⌘" : "Ctrl+";
 
 /** 依赖服务器能力的模块: 所有账号都不支持时整个隐藏, 部分支持时模块内只列支持的账号。 */
-const MODULE_FEATURE: Partial<Record<Module, Feature>> = { calendar: "calendars", contacts: "contacts", files: "files" };
+// Post: Notes live in JMAP file storage and To-do in JMAP calendars; on servers without them (Mailflare) they stay hidden.
+const MODULE_FEATURE: Partial<Record<Module, Feature>> = { calendar: "calendars", contacts: "contacts", files: "files", notes: "files", todo: "calendars" };
 
 const getNav: () => ({ id: Module; label: string; icon: typeof Mail; shortcut: string }[]) = () => ([
   { id: "mail", label: t("邮件"), icon: Mail, shortcut: `${MOD}1` },

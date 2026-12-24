@@ -37,7 +37,7 @@ pub enum SyncError {
     #[error("jmap request failed")]
     Request(#[source] JmapError),
     /// 方法级错误: 请求整体 200, 失败的方法在 methodResponses 里换成 `error`。
-    #[error("jmap method returned an error")]
+    #[error("the server turned down a request ({0})")]
     Method(#[source] MethodError),
     /// /set 的某一项被拒 (notCreated / notUpdated / notDestroyed)。
     #[error("set rejected for {id}: {}{}", .error.error_type, desc(&.error.description))]

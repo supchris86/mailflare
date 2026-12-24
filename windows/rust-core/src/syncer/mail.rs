@@ -204,7 +204,9 @@ impl Syncer {
         let q = req.invoke(
             Call::query(DataType::Email, &sid)
                 .sort(newest_first())
-                .limit(BOOTSTRAP_WINDOW),
+                // Post: the query result goes straight into one Email/get, so it can't ask for more than the
+                // server's maxObjectsInGet (Mailflare: 200) or that get is turned down as requestTooLarge.
+                .limit(BOOTSTRAP_WINDOW.min(self.max_objects_in_get.max(1) as u64)),
         );
         // 用结果引用把 query 的结果直接喂给 get, 省掉一轮往返。
         let g = req.invoke(
