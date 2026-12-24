@@ -44,10 +44,10 @@ export function PluginPane({ pluginId, origin, active }: { pluginId: string; ori
   const Icon = plugin?.icon;
   return (
     <div className="flex h-full flex-col">
-      <div className="border-border flex h-14 shrink-0 items-center gap-2 border-b px-4 [--wails-draggable:drag]">
+      <div className="titlebar border-border flex h-14 shrink-0 items-center gap-2 border-b px-4">
         {Icon && <Icon className="text-primary size-5" />}
         <h1 className="flex-1 text-base font-semibold">{plugin?.label ?? "Mailflare"}</h1>
-        <div className="flex items-center gap-1 [--wails-draggable:no-drag]">
+        <div className="flex items-center gap-1">
           <IconButton label="Home" onClick={() => void native("PluginNavigate", pluginId, url)}><Home className="size-4" /></IconButton>
           <IconButton label="Reload" onClick={() => void native("PluginReload", pluginId)}><RotateCw className="size-4" /></IconButton>
           <IconButton label="Open in browser" onClick={() => openExternal(url)}><ExternalLink className="size-4" /></IconButton>

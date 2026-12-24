@@ -79,10 +79,10 @@ export function TasksNotesShell({ active, origin }: { active: boolean; origin: s
   return (
     <div className="flex h-full">
       <aside className="border-border bg-sidebar flex w-64 shrink-0 flex-col border-r">
-        <div className="flex h-14 shrink-0 items-center gap-2 px-4 [--wails-draggable:drag]">
+        <div className="titlebar flex h-14 shrink-0 items-center gap-2 px-4">
           <NotebookPen className="text-primary size-5" />
           <h1 className="flex-1 font-semibold">Tasks & Notes</h1>
-          <Button variant="ghost" size="icon" className="[--wails-draggable:no-drag]" aria-label="Sync" onClick={() => void tn.sync()}>
+          <Button variant="ghost" size="icon" aria-label="Sync" onClick={() => void tn.sync()}>
             <RefreshCw className={cn("size-4", st.syncing && "animate-spin")} />
           </Button>
         </div>
@@ -198,13 +198,13 @@ function NotesView({ view, labels }: { view: Extract<View, { kind: "notes" }>; l
   return (
     <div className="flex h-full flex-col">
       <Toolbar title={title}>
-        <div className="relative w-72 [--wails-draggable:no-drag]">
+        <div className="relative w-64">
           <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
-          <Input className="rounded-full pl-9" placeholder="Search notes" value={q} onChange={(e) => setQ(e.target.value)} />
+          <Input className="h-9 rounded-full pl-9" placeholder="Search notes" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
-        <Button className="rounded-full [--wails-draggable:no-drag]" onClick={newNote}><Plus className="size-4" />New note</Button>
+        <Button size="sm" className="h-9 rounded-full" onClick={newNote}><Plus className="size-4" />New note</Button>
       </Toolbar>
-      <div className="flex-1 overflow-y-auto px-6 pb-8">
+      <div className="flex-1 overflow-y-auto px-6 pt-2 pb-8">
         {shown.length === 0 && <p className="text-muted-foreground mt-16 text-center text-sm">{q ? "No notes match." : "No notes here yet."}</p>}
         {pinned.length > 0 && <SectionLabel>Pinned</SectionLabel>}
         <NoteGrid notes={pinned} labels={labels} onOpen={setOpen} />
@@ -221,20 +221,20 @@ function NotesView({ view, labels }: { view: Extract<View, { kind: "notes" }>; l
 
 function NoteGrid({ notes, labels, onOpen }: { notes: tn.TnNote[]; labels: tn.TnLabel[]; onOpen: (id: string) => void }) {
   return (
-    <div className="columns-1 gap-4 sm:columns-2 xl:columns-3 2xl:columns-4">
+    <div className="columns-[15rem] gap-3">
       {notes.map((n) => {
         const [first, ...rest] = n.text.split("\n");
         return (
           <button key={n.id} type="button" onClick={() => onOpen(n.id)}
-            className="bg-card border-border hover:shadow-md mb-4 block w-full break-inside-avoid rounded-2xl border p-4 text-left transition-shadow">
+            className="bg-card border-border hover:shadow-md mb-3 block w-full break-inside-avoid rounded-xl border px-4 py-3 text-left transition-shadow">
             <div className="flex items-start gap-2">
-              <p className="flex-1 font-medium">{first || "Untitled"}</p>
+              <p className="line-clamp-2 flex-1 text-[15px] leading-snug font-medium">{first || "Untitled"}</p>
               {n.pinned && <Pin className="text-primary size-4 shrink-0" />}
               {n.sp === "fam" && <Users className="text-muted-foreground size-4 shrink-0" />}
             </div>
-            {rest.join("\n").trim() && <p className="text-muted-foreground mt-1 line-clamp-6 text-sm whitespace-pre-wrap">{rest.join("\n").trim()}</p>}
+            {rest.join("\n").trim() && <p className="text-muted-foreground mt-1.5 line-clamp-8 text-sm leading-snug break-words whitespace-pre-line">{rest.join("\n").trim()}</p>}
             {n.labels.length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-1.5">
+              <div className="mt-2 flex flex-wrap gap-1">
                 {n.labels.map((id) => labels.find((l) => l.id === id)).filter(Boolean).map((l) => <LabelChip key={l!.id} label={l!} />)}
               </div>
             )}
@@ -330,7 +330,7 @@ function RemindersView({ view, lists }: { view: Exclude<View, { kind: "notes" }>
       <Toolbar title={title}>
         {list && (
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="outline" className="rounded-full [--wails-draggable:no-drag]">List</Button></DropdownMenuTrigger>
+            <DropdownMenuTrigger asChild><Button variant="outline" className="rounded-full">List</Button></DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuCheckboxItem checked={showDone} onCheckedChange={(v) => setShowDone(v === true)}>Show completed ({doneCount})</DropdownMenuCheckboxItem>
               <DropdownMenuItem disabled={!doneCount} onSelect={() => tn.clearCompleted(list)}>Clear completed</DropdownMenuItem>
@@ -438,8 +438,8 @@ function Centered({ children }: { children: React.ReactNode }) {
 
 function Toolbar({ title, children }: { title: string; children?: React.ReactNode }) {
   return (
-    <div className="flex h-16 shrink-0 items-center gap-3 px-6 [--wails-draggable:drag]">
-      <h2 className="flex-1 truncate text-2xl font-semibold tracking-tight">{title}</h2>
+    <div className="titlebar flex h-14 shrink-0 items-center gap-3 px-6">
+      <h2 className="flex-1 truncate text-xl font-semibold tracking-tight">{title}</h2>
       {children}
     </div>
   );
@@ -450,7 +450,7 @@ function Heading({ children }: { children: React.ReactNode }) {
 }
 
 function SectionLabel({ children }: { children: React.ReactNode }) {
-  return <p className="text-muted-foreground mt-2 mb-3 text-xs font-medium tracking-wide uppercase">{children}</p>;
+  return <p className="text-muted-foreground mt-3 mb-2 text-[11px] font-medium tracking-wider uppercase">{children}</p>;
 }
 
 function NavItem({ icon: Icon, color, active, onClick, children }: {
@@ -458,7 +458,7 @@ function NavItem({ icon: Icon, color, active, onClick, children }: {
 }) {
   return (
     <button type="button" onClick={onClick}
-      className={cn("flex w-full items-center gap-3 rounded-full px-3 py-2 text-left transition-colors",
+      className={cn("flex w-full items-center gap-3 rounded-full px-3 py-1.5 text-left transition-colors",
         active ? "bg-brand-soft text-brand-strong font-medium" : "hover:bg-muted")}>
       <Icon className="size-4 shrink-0" style={color ? { color } : undefined} />
       <span className="truncate">{children}</span>
