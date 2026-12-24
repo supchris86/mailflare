@@ -18,13 +18,22 @@ pub(crate) const BACKGROUND_FLAG: &str = "--background";
 
 /// 本进程是否应在后台启动。只有关闭窗口能缩到托盘的平台才这样做, 否则窗口永远出不来。
 pub(crate) fn start_hidden(args: &[String]) -> bool {
-    window::HIDE_ON_CLOSE && args.iter().any(|arg| arg == BACKGROUND_FLAG)
+    // Post: a notification button (Archive, Delete…) that starts Post does its work from the tray, no window.
+    let button_only = !args.is_empty() && args.iter().all(|arg| is_notification_button(arg));
+    window::HIDE_ON_CLOSE && (button_only || args.iter().any(|arg| arg == BACKGROUND_FLAG))
+}
+
+/// Post: a `czlmail://notify-action/...` link from a button on a Windows notification.
+fn is_notification_button(arg: &str) -> bool {
+    arg.to_ascii_lowercase().starts_with("czlmail://notify-action/")
 }
 
 /// 已在运行的实例收到再次启动的参数 (`argv` 含程序本身)。认不出要打开的东西就只唤出窗口。
 pub(crate) fn on_second_instance(app: &AppHandle<Wry>, argv: Vec<String>, cwd: String) {
     let args = resolve_relative_paths(argv.into_iter().skip(1).collect(), Path::new(&cwd));
     let shell = app.state::<Shell>();
+    // Post: the core starts background work (notification buttons) on the async runtime; this callback runs outside it.
+    let _runtime = tauri::async_runtime::handle().inner().enter();
     if !shell.hooks().handle_args(&args) {
         window::show(app);
     }

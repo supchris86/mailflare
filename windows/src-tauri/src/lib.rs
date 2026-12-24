@@ -186,6 +186,8 @@ fn setup(
         .filter(|arg| arg != instance::BACKGROUND_FLAG)
         .collect();
     if !launch.is_empty() {
+        // Post: as in instance::on_second_instance, the core may start background work on the async runtime.
+        let _runtime = tauri::async_runtime::handle().inner().enter();
         shell.hooks().handle_args(&launch);
     }
     tracing::info!(since_start = ?logging::since_start(), start_hidden, "startup done");

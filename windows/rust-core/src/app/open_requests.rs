@@ -10,7 +10,12 @@ use serde::Serialize;
 use serde_json::Value;
 
 use super::App;
-use crate::{platform::LINK_SCHEME, shell::ShellHooks};
+use crate::{
+    AppError, AppResult,
+    platform::LINK_SCHEME,
+    shell::ShellHooks,
+    store::{KIND_ARCHIVE, KIND_TRASH},
+};
 
 /// 有新的外部打开请求, 界面收到后调用 `TakeOpenRequests`。
 pub(super) const EVENT_OPEN_REQUEST: &str = "app:open-request";
@@ -64,6 +69,15 @@ impl App {
     /// 解析命令行参数中的 mailto:、czlmail:// 链接、webcal、.ics 与 .eml, 入队并通知界面;
     /// 认出了要打开的东西时唤出窗口并返回 `true`。
     pub(crate) fn handle_args(&self, args: &[String]) -> bool {
+        // Post: a button on a Windows mail notification (`czlmail://notify-action/<action>/<ActionID>`) is done in
+        // the background, without bringing up the window; a cold start waits for the account's session first.
+        let actions: Vec<(String, String, String)> = args.iter().filter_map(|a| parse_action_link(a)).collect();
+        for (action, account, id) in actions.iter().cloned() {
+            self.run_notification_action(action, account, id);
+        }
+        if !actions.is_empty() && actions.len() == args.len() {
+            return true;
+        }
         // Post: a clicked Windows notification arrives as `czlmail://notify/<ActionID>`, also when Post was closed.
         let notified: Vec<String> = args.iter().filter_map(|a| parse_notify_link(a)).collect();
         for action_id in &notified {
@@ -81,6 +95,44 @@ impl App {
         self.show_window();
         self.emit(EVENT_OPEN_REQUEST, Vec::new());
         true
+    }
+
+    /// Post: does a notification button's action (read, archive, delete to Trash, star) on one email.
+    fn run_notification_action(&self, action: String, account: String, id: String) {
+        let (Ok(rt), Some(app)) = (tokio::runtime::Handle::try_current(), self.arc()) else {
+            tracing::warn!(action, "notification action: no runtime");
+            return;
+        };
+        rt.spawn(async move {
+            // Started by the button itself: the session may still be restoring.
+            for _ in 0..30 {
+                if app.mail_syncer(&account).await.is_ok() {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+            }
+            let ids = vec![id];
+            let result: AppResult<()> = async {
+                match action.as_str() {
+                    "read" => Ok(app.mail_syncer(&account).await?.mark_read(&account, &ids, true).await?),
+                    "star" => Ok(app.mail_syncer(&account).await?.mark_flagged(&account, &ids, true).await?),
+                    "archive" | "delete" => {
+                        let kind = if action == "archive" { KIND_ARCHIVE } else { KIND_TRASH };
+                        let target = app.mailbox_kind(&account, kind).await?;
+                        if target.is_empty() {
+                            return Err(AppError::new(2031, format!("account has no {kind} mailbox")));
+                        }
+                        app.move_to(&account, &ids, &target).await
+                    }
+                    _ => Ok(()),
+                }
+            }
+            .await;
+            match result {
+                Ok(()) => tracing::info!(action, "notification action done"),
+                Err(err) => tracing::warn!(action, error = %err, "notification action failed"),
+            }
+        });
     }
 
     /// 取出并清空待处理的外部打开请求; 没有时为 `null` (同 Go 的 nil 切片)。
@@ -175,6 +227,25 @@ fn parse_arg(arg: &str) -> Option<OpenRequest> {
         path: abs.to_string_lossy().into_owned(),
         ..OpenRequest::default()
     })
+}
+
+/// Post: `czlmail://notify-action/<read|archive|delete|star>/<percent-encoded ActionID>` from a notification button,
+/// as (action, account, email id). Only mail notifications (`<account>/<email id>`) carry buttons.
+fn parse_action_link(arg: &str) -> Option<(String, String, String)> {
+    let prefix = format!("{LINK_SCHEME}://notify-action/");
+    let rest = arg.get(..prefix.len()).filter(|p| p.eq_ignore_ascii_case(&prefix)).and(arg.get(prefix.len()..))?;
+    let (action, encoded) = rest.split_once('/')?;
+    let action = action.to_ascii_lowercase();
+    if !matches!(action.as_str(), "read" | "archive" | "delete" | "star") {
+        return None;
+    }
+    let action_id = path_unescape(encoded.trim_end_matches('/'))?;
+    let (account, id) = mail_action_target(&action_id)?;
+    // `event:` / `task:` notifications have no buttons; their ids are not mail.
+    if account.contains(':') {
+        return None;
+    }
+    Some((action, account.to_owned(), id.to_owned()))
 }
 
 /// Post: the ActionID in `czlmail://notify/<percent-encoded ActionID>` (a clicked Windows notification).
@@ -282,6 +353,17 @@ mod tests {
 
     use super::*;
     use crate::app::testing::TestApp;
+
+    #[test]
+    fn action_links() {
+        assert_eq!(
+            parse_action_link("czlmail://notify-action/archive/acc1%2Fm2"),
+            Some(("archive".to_owned(), "acc1".to_owned(), "m2".to_owned()))
+        );
+        assert!(parse_action_link("czlmail://notify-action/explode/acc1%2Fm2").is_none());
+        assert!(parse_action_link("czlmail://notify-action/read/event%3Aacc%2Fe1").is_none());
+        assert!(parse_arg("czlmail://notify-action/read/a%2Fb").is_none());
+    }
 
     #[test]
     fn notify_links() {

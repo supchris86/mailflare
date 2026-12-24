@@ -126,17 +126,48 @@ fn ignore_not_found(result: windows_result::Result<()>) -> windows_result::Resul
 /// Post: the toast as XML. A click opens `czlmail://notify/<ActionID>` (protocol activation), which works whether or not
 /// Post is running; the ActionID is percent-encoded so it stays one path segment.
 pub(super) fn toast_xml(n: &Notification) -> String {
+    // Post: a new-mail notification (`<account>/<email id>`) gets buttons, each done in the background by
+    // `czlmail://notify-action/<action>/<ActionID>`, as on Post's phone and web notifications.
+    let actions = if is_mail(&n.action_id) {
+        let button = |label: &str, action: &str| {
+            format!(
+                r#"<action content="{label}" activationType="protocol" arguments="{}"/>"#,
+                xml_escape(&format!("{}://notify-action/{action}/{}", crate::platform::LINK_SCHEME, encode(&n.action_id)))
+            )
+        };
+        format!(
+            "<actions>{}{}{}{}</actions>",
+            button("Archive", "archive"),
+            button("Delete", "delete"),
+            button("Mark read", "read"),
+            button("Star", "star")
+        )
+    } else {
+        String::new()
+    };
     format!(
-        r#"<toast launch="{}" activationType="protocol" duration="short"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual></toast>"#,
+        r#"<toast launch="{}" activationType="protocol" duration="short"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual>{actions}</toast>"#,
         xml_escape(&notify_link(&n.action_id)),
         xml_escape(&n.title),
         xml_escape(&n.body)
     )
 }
 
+/// A new-mail ActionID: `<account>/<email id>` with no `event:` / `task:`-style prefix.
+fn is_mail(action_id: &str) -> bool {
+    action_id
+        .split_once('/')
+        .is_some_and(|(account, id)| !account.is_empty() && !id.is_empty() && !account.contains(':'))
+}
+
 /// `czlmail://notify/<percent-encoded ActionID>`.
 pub(super) fn notify_link(action_id: &str) -> String {
-    let mut out = format!("{}://notify/", crate::platform::LINK_SCHEME);
+    format!("{}://notify/{}", crate::platform::LINK_SCHEME, encode(action_id))
+}
+
+/// Percent-encodes everything but unreserved characters, so an ActionID stays one path segment.
+fn encode(action_id: &str) -> String {
+    let mut out = String::new();
     for b in action_id.bytes() {
         if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
             out.push(char::from(b));
