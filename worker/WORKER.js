@@ -779,6 +779,14 @@ const WORKER_ENTRY = {
 
   // 2. HTTP: web app proxy + gestures, notification buttons, Mailflare webhook, Pebble pins
   async fetch(request, env, ctx) {
+    // Mailflare's live updates (/api/realtime) are a WebSocket: hand the handshake to Mailflare untouched and return
+    // its answer as it is. Rebuilding a 101 response (as the page proxy does to add headers) drops the socket, and
+    // Cloudflare answers 502. Mailflare checks the session cookie and Origin itself. (Only the public router sees
+    // such a request; anywhere else the address never matches and this does nothing.)
+    if ((request.headers.get("Upgrade") || "").toLowerCase() === "websocket") {
+      const wsUrl = new URL(request.url);
+      if (wsUrl.hostname === APP_HOST && wsUrl.pathname === "/api/realtime") return fetch(request);
+    }
     const url = new URL(request.url);
 
     if (url.protocol !== "https:") return text("HTTPS required", 400);
@@ -5336,6 +5344,14 @@ const CLOCK_ICONS = {"apple-touch-icon.png":"iVBORw0KGgoAAAANSUhEUgAAALQAAAC0CAI
 export default {
   ...WORKER_ENTRY,
   async fetch(request, env, ctx) {
+    // Mailflare's live updates (/api/realtime) are a WebSocket: hand the handshake to Mailflare untouched and return
+    // its answer as it is. Rebuilding a 101 response (as the page proxy does to add headers) drops the socket, and
+    // Cloudflare answers 502. Mailflare checks the session cookie and Origin itself. (Only the public router sees
+    // such a request; anywhere else the address never matches and this does nothing.)
+    if ((request.headers.get("Upgrade") || "").toLowerCase() === "websocket") {
+      const wsUrl = new URL(request.url);
+      if (wsUrl.hostname === APP_HOST && wsUrl.pathname === "/api/realtime") return fetch(request);
+    }
     const u = new URL(request.url);
     if (u.hostname === APP_HOST) {
       if (request.method === "GET" && u.pathname === "/api/apps") return appsWithWorkerApps(request);
