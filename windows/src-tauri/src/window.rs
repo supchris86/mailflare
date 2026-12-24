@@ -15,7 +15,7 @@ use std::{
 };
 
 use tauri::{
-    AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder, Wry,
+    AppHandle, Manager, Url, WebviewUrl, Window, WebviewWindowBuilder, Wry,
     webview::{PageLoadEvent, PageLoadPayload},
 };
 
@@ -87,7 +87,7 @@ fn webview_data_dir() -> Option<PathBuf> {
 pub(crate) fn build(
     app: &AppHandle<Wry>,
     memory: &WindowMemory,
-) -> tauri::Result<WebviewWindow<Wry>> {
+) -> tauri::Result<tauri::WebviewWindow<Wry>> {
     let start = memory.start_options(DEFAULT_SIZE, MIN_SIZE);
     let builder = WebviewWindowBuilder::new(app, LABEL, WebviewUrl::CustomProtocol(home_url()))
         .title("Post")
@@ -98,7 +98,7 @@ pub(crate) fn build(
         .on_page_load(on_page_load);
     let window = app_webview(builder).build()?;
     // 先把窗口挪回上次的位置: 这时窗口已创建, 还没显示。
-    memory.restore(&window);
+    memory.restore(&window.as_ref().window());
     #[cfg(windows)]
     watch_process_failed(&window);
     Ok(window)
@@ -155,7 +155,7 @@ fn app_webview(builder: Builder<'_>) -> Builder<'_> {
 /// 渲染进程退出时主页面变成 WebView2 的错误页, 没有导航完成事件, 看门狗发现不了: 接 WebView2 的
 /// `ProcessFailed`, 交给看门狗按种类决定是否导航回首页 (Go 版由 Wails 记日志、`wails_log.go` 补重载)。
 #[cfg(windows)]
-fn watch_process_failed(window: &WebviewWindow<Wry>) {
+fn watch_process_failed(window: &tauri::WebviewWindow<Wry>) {
     let dog = std::sync::Arc::clone(window.state::<Shell>().watchdog());
     let res = window.with_webview(move |webview| {
         let registered =
@@ -172,7 +172,7 @@ fn watch_process_failed(window: &WebviewWindow<Wry>) {
 }
 
 /// 主页面每次导航完成时: 记日志、第一次时显示窗口、交给看门狗。
-fn on_page_load(window: WebviewWindow<Wry>, payload: PageLoadPayload<'_>) {
+fn on_page_load(window: tauri::WebviewWindow<Wry>, payload: PageLoadPayload<'_>) {
     if payload.event() != PageLoadEvent::Finished {
         return;
     }
@@ -200,7 +200,7 @@ fn start_maximized(shell: &Shell) -> bool {
 
 /// 恢复被隐藏或最小化的窗口并置前 (Go 版 `showWindow`)。
 pub(crate) fn show(app: &AppHandle<Wry>) {
-    let Some(window) = app.get_webview_window(LABEL) else {
+    let Some(window) = app.get_window(LABEL) else {
         return;
     };
     window.state::<Shell>().window_memory().mark_seen();
@@ -216,8 +216,8 @@ pub(crate) fn show(app: &AppHandle<Wry>) {
 
 /// 主页面导航回应用首页 (看门狗与宿主的 reload)。
 pub(crate) fn reload(app: &AppHandle<Wry>) {
-    if let Some(window) = app.get_webview_window(LABEL) {
-        let _ = window.navigate(home_url());
+    if let Some(webview) = app.get_webview(LABEL) {
+        let _ = webview.navigate(home_url());
     }
 }
 
@@ -365,7 +365,7 @@ fn popout_url(request: &PopoutRequest, label: &str) -> Url {
 }
 
 /// 把已经开着的弹出窗口置前 (最小化的先还原)。
-fn bring_to_front(window: &WebviewWindow<Wry>) {
+fn bring_to_front(window: &Window<Wry>) {
     if window.is_minimized().unwrap_or(false) {
         let _ = window.unminimize();
     }
@@ -379,7 +379,7 @@ fn bring_to_front(window: &WebviewWindow<Wry>) {
 pub(crate) fn focus_popout(app: &AppHandle<Wry>, label: &str) -> bool {
     // 草稿开在主窗口的写信面板里时, 别的窗口请主窗口露面 (同从托盘恢复)。
     if label == LABEL {
-        if app.get_webview_window(LABEL).is_none() {
+        if app.get_window(LABEL).is_none() {
             return false;
         }
         show(app);
@@ -388,7 +388,7 @@ pub(crate) fn focus_popout(app: &AppHandle<Wry>, label: &str) -> bool {
     if !is_popout(label) {
         return false;
     }
-    match app.get_webview_window(label) {
+    match app.get_window(label) {
         Some(window) => {
             bring_to_front(&window);
             true
@@ -402,7 +402,7 @@ pub(crate) fn focus_popout(app: &AppHandle<Wry>, label: &str) -> bool {
 pub(crate) fn open_popout(app: &AppHandle<Wry>, request: &PopoutRequest) -> tauri::Result<()> {
     let popouts = app.state::<Popouts>();
     let label = popout_label(request, popouts.next.fetch_add(1, Ordering::Relaxed));
-    if let Some(window) = app.get_webview_window(&label) {
+    if let Some(window) = app.get_window(&label) {
         bring_to_front(&window);
         return Ok(());
     }
@@ -422,24 +422,24 @@ pub(crate) fn open_popout(app: &AppHandle<Wry>, request: &PopoutRequest) -> taur
         .on_page_load(on_popout_load);
     let window = app_webview(builder).build()?;
     let open = app
-        .webview_windows()
+        .windows()
         .keys()
         .filter(|l| is_popout(l) && l.as_str() != label)
         .count();
     if memory.has_position() {
         // 回到上次关闭时的位置 (那里已不在任何显示器上时留在原处); 已经开着几个时依次错开。
-        memory.restore(&window);
-        cascade(&window, open);
+        memory.restore(&window.as_ref().window());
+        cascade(&window.as_ref().window(), open);
     } else {
-        place_popout(app, &window, open);
+        place_popout(app, &window.as_ref().window(), open);
     }
     tracing::info!(kind = request.kind.as_str(), "opened popout window");
     Ok(())
 }
 
 /// 放在主窗口所在屏幕的中间 (多屏时不跑到别的屏幕上), 已经开着几个时依次错开一点, 同 Outlook。
-fn place_popout(app: &AppHandle<Wry>, window: &WebviewWindow<Wry>, open: usize) {
-    let Some(main) = app.get_webview_window(LABEL) else {
+fn place_popout(app: &AppHandle<Wry>, window: &Window<Wry>, open: usize) {
+    let Some(main) = app.get_window(LABEL) else {
         return;
     };
     let (Ok(Some(monitor)), Ok(size)) = (main.current_monitor(), window.outer_size()) else {
@@ -457,7 +457,7 @@ fn place_popout(app: &AppHandle<Wry>, window: &WebviewWindow<Wry>, open: usize) 
 }
 
 /// 还原到记住的位置后, 已经开着别的弹出窗口时错开一点, 不正好盖在上面。
-fn cascade(window: &WebviewWindow<Wry>, open: usize) {
+fn cascade(window: &Window<Wry>, open: usize) {
     if open == 0 {
         return;
     }
@@ -474,7 +474,7 @@ fn cascade_step(scale: f64, open: usize) -> i32 {
 
 /// 记下弹出窗口关闭时的位置、大小与是否最大化, 下次打开同类窗口时还原。
 /// `final_save`: 退出程序时, 窗口框架可能已在收尾, 只用系统接口读到的状态。
-pub(crate) fn remember_popout(window: &WebviewWindow<Wry>, final_save: bool) {
+pub(crate) fn remember_popout(window: &Window<Wry>, final_save: bool) {
     let Some(kind) = PopoutKind::of_label(window.label()) else {
         return;
     };
@@ -486,7 +486,7 @@ pub(crate) fn remember_popout(window: &WebviewWindow<Wry>, final_save: bool) {
 
 /// 退出程序时还开着的弹出窗口也记一下。
 pub(crate) fn remember_open_popouts(app: &AppHandle<Wry>) {
-    for (label, window) in app.webview_windows() {
+    for (label, window) in app.windows() {
         if is_popout(&label) {
             remember_popout(&window, true);
         }
@@ -497,7 +497,7 @@ pub(crate) fn remember_open_popouts(app: &AppHandle<Wry>) {
 const CASCADE_STEP: f64 = 28.0;
 
 /// 弹出窗口的页面加载完才显示并置前, 同主窗口, 免得白屏一闪。
-fn on_popout_load(window: WebviewWindow<Wry>, payload: PageLoadPayload<'_>) {
+fn on_popout_load(window: tauri::WebviewWindow<Wry>, payload: PageLoadPayload<'_>) {
     if payload.event() != PageLoadEvent::Finished {
         return;
     }
@@ -513,7 +513,7 @@ fn on_popout_load(window: WebviewWindow<Wry>, payload: PageLoadPayload<'_>) {
             let _ = window.maximize();
         }
         let _ = window.show();
-        window_state::raise(&window);
+        window_state::raise(&window.as_ref().window());
     }
 }
 
@@ -534,7 +534,7 @@ pub(crate) fn popout_close_requested(window: &tauri::Window<Wry>) -> bool {
     {
         closing.remove(label);
         drop(closing);
-        if let Some(webview) = window.get_webview_window(label) {
+        if let Some(webview) = window.get_window(label) {
             remember_popout(&webview, false);
         }
         return false;
@@ -550,7 +550,7 @@ pub(crate) fn popout_close_requested(window: &tauri::Window<Wry>) -> bool {
 }
 
 /// 弹出窗口里的页面要关闭窗口 (界面自绘的关闭按钮、发送完、存好草稿之后): 不再经过 [`popout_close_requested`]。
-pub(crate) fn close_popout(window: &WebviewWindow<Wry>) -> tauri::Result<()> {
+pub(crate) fn close_popout(window: &Window<Wry>) -> tauri::Result<()> {
     remember_popout(window, false);
     window
         .state::<Popouts>()

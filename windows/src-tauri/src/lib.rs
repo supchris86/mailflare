@@ -216,7 +216,7 @@ fn on_window_event(window: &tauri::Window<Wry>, event: &WindowEvent) {
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
         let shell = window.state::<Shell>();
-        if let Some(main) = window.get_webview_window(window::LABEL) {
+        if let Some(main) = window.get_window(window::LABEL) {
             shell.window_memory().save(&main, false);
         }
         // 关闭窗口时缩到托盘 (macOS 为菜单栏) 继续收信; 真正退出走托盘菜单 (macOS 另有 ⌘Q)。
@@ -231,7 +231,7 @@ fn on_run_event(app: &AppHandle<Wry>, event: RunEvent) {
     match event {
         RunEvent::ExitRequested { .. } => {
             // 退出前最后保存一次窗口状态 (只用系统接口读到的状态)。
-            if let Some(window) = app.get_webview_window(window::LABEL) {
+            if let Some(window) = app.get_window(window::LABEL) {
                 app.state::<Shell>().window_memory().save(&window, true);
             }
             window::remember_open_popouts(app);

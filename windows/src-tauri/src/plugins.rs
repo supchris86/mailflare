@@ -6,7 +6,7 @@
 //! signing in to Mailflare once is enough. They get no access to Post's own commands.
 
 use serde_json::Value;
-use tauri::{LogicalPosition, LogicalSize, Manager, Url, Webview, WebviewBuilder, WebviewUrl, WebviewWindow};
+use tauri::{LogicalPosition, LogicalSize, Manager, Url, Webview, WebviewBuilder, WebviewUrl, Window};
 
 const PREFIX: &str = "plugin-";
 
@@ -37,7 +37,7 @@ fn bounds(args: &[Value], from: usize) -> Option<(f64, f64, f64, f64)> {
     Some((n(0)?, n(1)?, n(2)?.max(1.0), n(3)?.max(1.0)))
 }
 
-fn plugin_views(window: &WebviewWindow) -> Vec<Webview> {
+fn plugin_views(window: &tauri::Window) -> Vec<Webview> {
     window
         .app_handle()
         .webviews()
@@ -53,7 +53,7 @@ fn place(view: &Webview, (x, y, w, h): (f64, f64, f64, f64)) -> tauri::Result<()
 }
 
 /// `PluginShow(id, url, x, y, w, h)`: shows plugin `id` there (made on first use), hiding the others.
-pub(crate) fn show(window: &WebviewWindow, args: &[Value]) -> Result<(), String> {
+pub(crate) fn show(window: &tauri::Window, args: &[Value]) -> Result<(), String> {
     let id = args.first().and_then(Value::as_str).ok_or("2993 invalid plugin")?;
     if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {
         return Err("2993 invalid plugin".into());
@@ -82,8 +82,6 @@ pub(crate) fn show(window: &WebviewWindow, args: &[Value]) -> Result<(), String>
     }
     let builder = WebviewBuilder::new(&label, WebviewUrl::External(url));
     let view = window
-        .as_ref()
-        .window()
         .add_child(builder, LogicalPosition::new(rect.0, rect.1), LogicalSize::new(rect.2, rect.3))
         .map_err(fail)?;
     let _ = view.set_focus();
@@ -91,7 +89,7 @@ pub(crate) fn show(window: &WebviewWindow, args: &[Value]) -> Result<(), String>
 }
 
 /// `PluginBounds(x, y, w, h)`: the main area moved or changed size.
-pub(crate) fn set_bounds(window: &WebviewWindow, args: &[Value]) -> Result<(), String> {
+pub(crate) fn set_bounds(window: &tauri::Window, args: &[Value]) -> Result<(), String> {
     let rect = bounds(args, 0).ok_or("2993 invalid plugin bounds")?;
     let on = active();
     for view in plugin_views(window) {
@@ -105,7 +103,7 @@ pub(crate) fn set_bounds(window: &WebviewWindow, args: &[Value]) -> Result<(), S
 }
 
 /// `PluginHide()`: another rail item (or a dialog) needs the main area.
-pub(crate) fn hide(window: &WebviewWindow) {
+pub(crate) fn hide(window: &tauri::Window) {
     set_active(None);
     for view in plugin_views(window) {
         park(&view);
@@ -113,7 +111,7 @@ pub(crate) fn hide(window: &WebviewWindow) {
 }
 
 /// `PluginNavigate(id, url)`: back to the plugin's start page (the Home button).
-pub(crate) fn navigate(window: &WebviewWindow, args: &[Value]) -> Result<(), String> {
+pub(crate) fn navigate(window: &tauri::Window, args: &[Value]) -> Result<(), String> {
     let id = args.first().and_then(Value::as_str).unwrap_or_default();
     let url: Url = args
         .get(1)
@@ -128,7 +126,7 @@ pub(crate) fn navigate(window: &WebviewWindow, args: &[Value]) -> Result<(), Str
 }
 
 /// `PluginReload(id)`.
-pub(crate) fn reload(window: &WebviewWindow, args: &[Value]) {
+pub(crate) fn reload(window: &tauri::Window, args: &[Value]) {
     let id = args.first().and_then(Value::as_str).unwrap_or_default();
     if let Some(view) = window.app_handle().get_webview(&format!("{PREFIX}{id}")) {
         let _ = view.eval("location.reload()");

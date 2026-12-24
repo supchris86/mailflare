@@ -10,7 +10,7 @@ use std::sync::Arc;
 use czlmail_core::{App, EventSink};
 use serde::Serialize;
 use serde_json::Value;
-use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, Webview};
 
 use crate::{host::Shell, plugins, window};
 
@@ -59,10 +59,13 @@ pub(crate) fn emit(handle: &AppHandle, name: &str, args: Vec<Value>) {
 pub(crate) async fn czl_call(
     core: State<'_, Arc<App>>,
     shell: State<'_, Shell>,
-    window: WebviewWindow,
+    webview: Webview,
     method: String,
     args: Vec<Value>,
 ) -> Result<Value, String> {
+    // A plain Window: once a plugin view is added the window holds several webviews and is no longer a
+    // "WebviewWindow", which would make every command fail.
+    let window = webview.window();
     match method.as_str() {
         // 界面自绘的关闭按钮: 与点系统标题栏的关闭按钮相同 (缩到托盘还是退出见 window.rs)。
         // 弹出窗口里是页面自己要关 (写信窗口已存好草稿), 直接关掉, 不再问页面。
@@ -132,7 +135,8 @@ pub(crate) enum WindowAction {
 
 /// Wails 运行时里界面用到的窗口操作。
 #[tauri::command]
-pub(crate) fn czl_window(window: WebviewWindow, action: WindowAction) -> Result<bool, String> {
+pub(crate) fn czl_window(webview: Webview, action: WindowAction) -> Result<bool, String> {
+    let window = webview.window();
     let result = match action {
         WindowAction::Minimise => window.minimize().map(|()| false),
         WindowAction::ToggleMaximise => window.is_maximized().and_then(|maximized| {

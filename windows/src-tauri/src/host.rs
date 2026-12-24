@@ -95,15 +95,15 @@ impl Shell {
         !self.inner.loaded.swap(true, Ordering::SeqCst)
     }
 
-    fn main_window(&self) -> Option<tauri::WebviewWindow<Wry>> {
-        self.inner.handle.get_webview_window(window::LABEL)
+    fn main_window(&self) -> Option<tauri::Window<Wry>> {
+        self.inner.handle.get_window(window::LABEL)
     }
 
     /// 对话框挂在哪个窗口上: 用户正在用的那个 (弹出的写信窗口里加附件时是它), 否则主窗口。
-    fn dialog_parent(&self) -> Option<tauri::WebviewWindow<Wry>> {
+    fn dialog_parent(&self) -> Option<tauri::Window<Wry>> {
         self.inner
             .handle
-            .webview_windows()
+            .windows()
             .into_values()
             .find(|w| window::is_popout(w.label()) && w.is_focused().unwrap_or(false))
             .or_else(|| self.main_window())

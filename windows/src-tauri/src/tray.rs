@@ -8,7 +8,7 @@
 use std::sync::Mutex;
 
 use tauri::{
-    AppHandle, WebviewWindow, Wry,
+    AppHandle, Window, Wry,
     image::Image,
     menu::{Menu, MenuItem, PredefinedMenuItem},
     tray::{TrayIcon, TrayIconBuilder},
@@ -112,7 +112,7 @@ impl Tray {
     }
 
     /// macOS: 未读数显示在菜单栏图标右侧与 Dock 角标。其它平台的角标画在图标里, 忽略。
-    pub(crate) fn set_unread(&self, window: Option<&WebviewWindow<Wry>>, count: u32) {
+    pub(crate) fn set_unread(&self, window: Option<&Window<Wry>>, count: u32) {
         if !cfg!(target_os = "macos") {
             return;
         }

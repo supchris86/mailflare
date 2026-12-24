@@ -9,7 +9,7 @@ use czlmail_core::window_state::{
     self as core, RuntimeWindow, WINDOW_CHECK_INTERVAL, WINDOW_STATE_FILE, WindowObservation,
     WindowState,
 };
-use tauri::{AppHandle, LogicalSize, Manager, Runtime, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, Manager, Runtime, Window};
 
 use crate::window::LABEL;
 
@@ -67,7 +67,7 @@ impl WindowMemory {
     }
 
     /// 窗口创建后 (还没显示) 把它挪回上次的位置。Windows 上上次的位置已不在任何显示器上时留在原处。
-    pub(crate) fn restore<R: Runtime>(&self, window: &WebviewWindow<R>) {
+    pub(crate) fn restore<R: Runtime>(&self, window: &Window<R>) {
         #[cfg(windows)]
         if let (Some(n), Some(hwnd)) = (
             self.state.normal.filter(|n| !n.is_empty()),
@@ -117,7 +117,7 @@ impl WindowMemory {
         std::thread::spawn(move || {
             loop {
                 std::thread::sleep(WINDOW_CHECK_INTERVAL);
-                let Some(window) = handle.get_webview_window(LABEL) else {
+                let Some(window) = handle.get_window(LABEL) else {
                     return;
                 };
                 this.save(&window, false);
@@ -127,7 +127,7 @@ impl WindowMemory {
 
     /// 读取窗口当前状态交给内核, 与上次保存的不同才写盘。`final_save` 是退出前的最后一次:
     /// 只用系统接口读到的状态 (窗口框架这时可能已在收尾)。
-    pub(crate) fn save<R: Runtime>(&self, window: &WebviewWindow<R>, final_save: bool) {
+    pub(crate) fn save<R: Runtime>(&self, window: &Window<R>, final_save: bool) {
         let Some(m) = &self.inner else {
             return;
         };
@@ -146,7 +146,7 @@ impl WindowMemory {
     }
 }
 
-fn runtime_window<R: Runtime>(window: &WebviewWindow<R>) -> Option<RuntimeWindow> {
+fn runtime_window<R: Runtime>(window: &Window<R>) -> Option<RuntimeWindow> {
     let maximized = window.is_maximized().ok()?;
     // 最大化、最小化时窗口大小不是「向下还原」后的大小。
     let minimized = window.is_minimized().unwrap_or(true);
@@ -164,12 +164,12 @@ fn runtime_window<R: Runtime>(window: &WebviewWindow<R>) -> Option<RuntimeWindow
 }
 
 #[cfg(windows)]
-fn window_handle<R: Runtime>(window: &WebviewWindow<R>) -> Option<isize> {
+fn window_handle<R: Runtime>(window: &Window<R>) -> Option<isize> {
     window.hwnd().ok().map(|h| h.0 as isize)
 }
 
 #[cfg(windows)]
-fn placement<R: Runtime>(window: &WebviewWindow<R>) -> Option<core::WindowPlacement> {
+fn placement<R: Runtime>(window: &Window<R>) -> Option<core::WindowPlacement> {
     let p = czlmail_platform_ffi::window::main_window_placement(window_handle(window)?)?;
     Some(core::WindowPlacement {
         normal: core::WindowRect {
@@ -184,13 +184,13 @@ fn placement<R: Runtime>(window: &WebviewWindow<R>) -> Option<core::WindowPlacem
 }
 
 #[cfg(not(windows))]
-fn placement<R: Runtime>(_: &WebviewWindow<R>) -> Option<core::WindowPlacement> {
+fn placement<R: Runtime>(_: &Window<R>) -> Option<core::WindowPlacement> {
     None
 }
 
 /// 把窗口切到前台。Windows 上用 AttachThreadInput (Go 的 `RaiseToForeground`), 不用「置顶再取消」:
 /// 取消那一步没落地时窗口会一直压在别的程序上面。其它平台交给窗口框架。
-pub(crate) fn raise<R: Runtime>(window: &WebviewWindow<R>) {
+pub(crate) fn raise<R: Runtime>(window: &Window<R>) {
     #[cfg(windows)]
     if let Some(hwnd) = window_handle(window) {
         czlmail_platform_ffi::window::raise_to_foreground(hwnd);
