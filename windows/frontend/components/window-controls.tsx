@@ -52,6 +52,19 @@ export function WindowControls() {
     app?.WindowMica?.()
       .then((mica) => document.documentElement.classList.toggle("mica", mica === true))
       .catch(() => {});
+    // Keep the window's light/dark (Mica's tint) in step with Post's theme, now and whenever it changes.
+    const root = document.documentElement;
+    let last = "";
+    const sync = () => {
+      const want = root.classList.contains("dark") ? "dark" : "light";
+      if (want === last) return;
+      last = want;
+      (app as Record<string, (t: string) => Promise<unknown>> | undefined)?.SetWindowTheme?.(want).catch(() => {});
+    };
+    sync();
+    const watch = new MutationObserver(sync);
+    watch.observe(root, { attributes: true, attributeFilter: ["class"] });
+    return () => watch.disconnect();
   }, [win]);
 
   // 点窗口按钮不算点在弹窗 / 菜单外面: Radix 在 document 上听 pointerdown 判断「点了外面」并关掉弹窗,

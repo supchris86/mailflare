@@ -141,7 +141,8 @@ fn app_webview(builder: Builder<'_>) -> Builder<'_> {
         // (the page leaves those areas see-through, globals.css `html.win.mica`). Older Windows ignores it.
         // Only on Windows 11: elsewhere a see-through window would just be transparent.
         if czlmail_platform_ffi::window::has_mica() {
-            builder = builder.transparent(true).effects(
+            // Post starts dark (like the Mailflare web app); the page switches it if the user picked light.
+            builder = builder.theme(Some(tauri::Theme::Dark)).transparent(true).effects(
                 tauri::window::EffectsBuilder::new()
                     .effect(tauri::window::Effect::Mica)
                     .build(),

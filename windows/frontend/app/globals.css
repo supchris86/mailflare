@@ -523,9 +523,13 @@ html.native.keyboard-open body {
 
   /* Mica (Windows 11, window.rs): the rail and the sign-in page are see-through, so Windows' Mica material
      shows behind them as in Outlook and Mail; the main area (app-shell's <main>) stays solid. */
-  html.win.mica,
-  html.win.mica body {
+  html.win.mica {
     background: transparent;
+  }
+  /* A tint of Post's own background over Mica, so the page reads right even before the window's theme
+     has caught up with Post's. */
+  html.win.mica body {
+    background: color-mix(in srgb, var(--background) 72%, transparent);
   }
   html.win.mica { --sidebar: transparent; }
   /* Drawers that slide over content keep a solid surface. */
