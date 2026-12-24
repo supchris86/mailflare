@@ -794,6 +794,7 @@ const WORKER_ENTRY = {
       if (url.hostname === APP_HOST) {
         const res = await handleAppHost(request, env, url);
         if (ctx && res.ok && changesCalendarOrContacts(request, url, null)) ctx.waitUntil(wakePostDav(request, env, url, null));
+        if (ctx && res.ok && isDavWrite(request, url)) ctx.waitUntil(wakePostDavAfterDav(request, env, url));
         return res;
       }
       // The apps' old subdomains: follow them to their place in Mailflare.
@@ -901,8 +902,8 @@ function isDavPath(pathname) {
 /**
  * Whether a request the Worker just passed to Mailflare changed someone's calendar or contacts: any change made on
  * calendar.williamsfyi.com or contacts.williamsfyi.com (their API and page actions), or Mailflare's calendar and
- * contacts API on mail.williamsfyi.com (the assistant, invitations). Changes over CalDAV/CardDAV come from the
- * phones themselves and need no wake-up.
+ * contacts API on mail.williamsfyi.com (the assistant, invitations). Changes over CalDAV/CardDAV are handled by
+ * `wakePostDavAfterDav`: they come from Post for Windows and other sync apps too, not only from the phones.
  */
 function changesCalendarOrContacts(request, url, section) {
   if (request.method === "GET" || request.method === "HEAD" || request.method === "OPTIONS") return false;
@@ -983,6 +984,31 @@ async function wakePostDav(request, env, url, section) {
       .fetch("https://mail-notify/post-push", { method: "POST", body: JSON.stringify({ urgency: "normal", address: route.address, dav: { calendar, contacts } }) });
   } catch (err) {
     console.error("Post calendar/contacts push failed:", err && err.message);
+  }
+}
+
+/**
+ * A save or delete over CalDAV/CardDAV (Post for Windows, Thunderbird, a phone): wake the person's Post Calendar or
+ * Post Contacts phones too, so an event made on the PC reaches the phone at once instead of at its 30-minute sync.
+ * Whose phones comes from the same check as their registration: Mailflare's CalDAV principal for that app password.
+ * The phone that made the change gets the wake-up as well; its sync then finds nothing new (at most every 5 s).
+ */
+function isDavWrite(request, url) {
+  return isDavPath(url.pathname) && ["PUT", "DELETE", "MOVE", "COPY", "PROPPATCH"].includes(request.method);
+}
+
+async function wakePostDavAfterDav(request, env, url) {
+  try {
+    if (!env.MAIL_NOTIFY) return;
+    const route = await calendarPushAccount(request, env);
+    if (!route) return;
+    const calendar = url.pathname.startsWith("/dav/calendars/");
+    const contacts = url.pathname.startsWith("/dav/addressbooks/");
+    if (!calendar && !contacts) return;
+    await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(route.address))
+      .fetch("https://mail-notify/post-push", { method: "POST", body: JSON.stringify({ urgency: "normal", address: route.address, dav: { calendar, contacts } }) });
+  } catch (err) {
+    console.error("Post calendar/contacts push after a sync-app change failed:", err && err.message);
   }
 }
 
