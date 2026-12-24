@@ -64,9 +64,14 @@ impl App {
     /// 解析命令行参数中的 mailto:、czlmail:// 链接、webcal、.ics 与 .eml, 入队并通知界面;
     /// 认出了要打开的东西时唤出窗口并返回 `true`。
     pub(crate) fn handle_args(&self, args: &[String]) -> bool {
+        // Post: a clicked Windows notification arrives as `czlmail://notify/<ActionID>`, also when Post was closed.
+        let notified: Vec<String> = args.iter().filter_map(|a| parse_notify_link(a)).collect();
+        for action_id in &notified {
+            self.notification_activated(action_id);
+        }
         let reqs: Vec<OpenRequest> = args.iter().filter_map(|a| parse_arg(a)).collect();
         if reqs.is_empty() {
-            return false;
+            return !notified.is_empty();
         }
         self.sessions
             .opens
@@ -103,7 +108,12 @@ impl App {
             return;
         }
         if let Some(r) = action_id.strip_prefix("event:") {
-            self.emit(EVENT_OPEN_EVENT, vec![Value::from(r)]);
+            // Post: queued like mail, so a reminder clicked while Post was closed still opens its event once the
+            // window has loaded (an event sent now would arrive before anything listens).
+            match mail_action_target(r) {
+                Some((acc, id)) => self.queue_open_requests(vec![OpenRequest::target("event", acc, id)]),
+                None => self.emit(EVENT_OPEN_EVENT, vec![Value::from(r)]),
+            }
             return;
         }
         // 任务提醒同邮件走打开请求队列: 手机上点提醒常是冷启动, 直接发事件时界面还没加载, 会丢。
@@ -165,6 +175,13 @@ fn parse_arg(arg: &str) -> Option<OpenRequest> {
         path: abs.to_string_lossy().into_owned(),
         ..OpenRequest::default()
     })
+}
+
+/// Post: the ActionID in `czlmail://notify/<percent-encoded ActionID>` (a clicked Windows notification).
+fn parse_notify_link(arg: &str) -> Option<String> {
+    let prefix = format!("{LINK_SCHEME}://notify/");
+    let rest = arg.get(..prefix.len()).filter(|p| p.eq_ignore_ascii_case(&prefix)).and(arg.get(prefix.len()..))?;
+    path_unescape(rest.trim_end_matches('/'))
 }
 
 /// 解析 `czlmail://email|thread/<账号>/<id>` 链接。
@@ -265,6 +282,15 @@ mod tests {
 
     use super::*;
     use crate::app::testing::TestApp;
+
+    #[test]
+    fn notify_links() {
+        assert_eq!(parse_notify_link("czlmail://notify/acc1%2Fmsg%3A2"), Some("acc1/msg:2".to_owned()));
+        assert_eq!(parse_notify_link("czlmail://notify/"), Some(String::new()));
+        assert_eq!(parse_notify_link("czlmail://email/a/b"), None);
+        // Not an open request of its own: handle_args sends it to notification_activated.
+        assert!(parse_arg("czlmail://notify/a%2Fb").is_none());
+    }
 
     #[test]
     fn jump_list_links() {

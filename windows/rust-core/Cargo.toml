@@ -83,7 +83,8 @@ czlmail-platform-ffi = { version = "0.0.0", path = "../rust-platform-ffi" }
 opener = { version = "0.9.0", default-features = false }
 windows-native-keyring-store = { version = "1.1.0", default-features = false }
 windows-registry = "0.101.0"
-tauri-winrt-notification = "0.8.1"
+# Post: toasts built directly (protocol activation, see notify/windows.rs); same version tauri-winrt-notification used.
+windows = { version = "0.62", default-features = false, features = ["std", "Data_Xml_Dom", "UI_Notifications"] }
 windows-result = "0.101.0"
 
 [target.'cfg(target_os = "macos")'.dependencies]

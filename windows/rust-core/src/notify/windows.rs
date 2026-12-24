@@ -14,7 +14,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tauri_winrt_notification::{Duration, Toast};
+use windows::Data::Xml::Dom::XmlDocument;
+use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
+use windows::core::HSTRING;
 use windows_registry::CURRENT_USER;
 
 use super::appid::{DEFAULT_APP_ID, activator_guid};
@@ -49,18 +51,14 @@ impl Platform {
     }
 
     pub(super) fn notify(&self, n: &Notification) -> Result<(), NotifyError> {
-        let slot = Arc::clone(&self.slot);
-        let action = n.action_id.clone();
-        Toast::new(&self.app_id)
-            .title(&n.title)
-            .text1(&n.body)
-            .duration(Duration::Short)
-            // 点通知本体时事件参数为空 (没有按钮), ActionID 由每条通知自己的回调带着。
-            .on_activated(move |_| {
-                slot.fire(&action);
-                Ok(())
-            })
-            .show()
+        // Post: the toast opens a `czlmail://notify/<ActionID>` link when clicked. Windows starts that link itself, so a
+        // click reaches Post even after it was closed (it starts and opens the mail or event); a running Post gets the
+        // link through the single-instance hand-off. See [`toast_xml`].
+        let doc = XmlDocument::new().map_err(NotifyError::Push)?;
+        doc.LoadXml(&HSTRING::from(toast_xml(n))).map_err(NotifyError::Push)?;
+        let toast = ToastNotification::CreateToastNotification(&doc).map_err(NotifyError::Push)?;
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(&self.app_id))
+            .and_then(|notifier| notifier.Show(&toast))
             .map_err(NotifyError::Push)
     }
 
@@ -123,6 +121,47 @@ fn ignore_not_found(result: windows_result::Result<()>) -> windows_result::Resul
         Err(err) if err.code().0.cast_unsigned() == NOT_FOUND => Ok(()),
         other => other,
     }
+}
+
+/// Post: the toast as XML. A click opens `czlmail://notify/<ActionID>` (protocol activation), which works whether or not
+/// Post is running; the ActionID is percent-encoded so it stays one path segment.
+pub(super) fn toast_xml(n: &Notification) -> String {
+    format!(
+        r#"<toast launch="{}" activationType="protocol" duration="short"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual></toast>"#,
+        xml_escape(&notify_link(&n.action_id)),
+        xml_escape(&n.title),
+        xml_escape(&n.body)
+    )
+}
+
+/// `czlmail://notify/<percent-encoded ActionID>`.
+pub(super) fn notify_link(action_id: &str) -> String {
+    let mut out = format!("{}://notify/", crate::platform::LINK_SCHEME);
+    for b in action_id.bytes() {
+        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
+            out.push(char::from(b));
+        } else {
+            out.push_str(&format!("%{b:02X}"));
+        }
+    }
+    out
+}
+
+fn xml_escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&apos;"),
+            // Control characters other than tab and newlines are not allowed in XML 1.0.
+            c if (c as u32) < 0x20 && !matches!(c, '\t' | '\n' | '\r') => {}
+            c => out.push(c),
+        }
+    }
+    out
 }
 
 #[cfg(test)]

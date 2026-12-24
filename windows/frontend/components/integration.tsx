@@ -62,6 +62,11 @@ export function Integration() {
           }
           send("navigate", { module: "mail" });
           requestOpenEmail({ accountId: r.accountId, emailId });
+        } else if (r.kind === "event" && r.accountId && r.id) {
+          // Post: a clicked event reminder (also when Post was closed and just started).
+          const now = new Date();
+          const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+          requestCalendarOpen({ day, target: { kind: "edit", accountId: r.accountId, eventId: r.id, recurrenceId: "" } });
         } else if (r.kind === "new-event") {
           // Post: the taskbar jump list's New event, starting at the next half hour for an hour.
           const start = new Date();

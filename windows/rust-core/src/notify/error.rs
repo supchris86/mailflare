@@ -12,7 +12,7 @@ pub enum NotifyError {
     Register(#[source] windows_result::Error),
     #[cfg(windows)]
     #[error("push notification")]
-    Push(#[source] tauri_winrt_notification::Error),
+    Push(#[source] windows::core::Error),
     /// macOS 的 osascript 兜底或宿主的原生实现发送失败。
     #[error("display notification")]
     Display(#[source] Box<dyn std::error::Error + Send + Sync>),

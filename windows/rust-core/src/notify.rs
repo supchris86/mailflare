@@ -1,7 +1,7 @@
 //! 发送系统原生通知。
 //!
 //! 邮件通知点开必须能跳到那封信, 点击回调是硬需求, 因此各平台各写原生实现:
-//! - Windows: WinRT toast (`tauri-winrt-notification`), 通知归属 AppUserModelID, 显示名与图标写在注册表里。
+//! - Windows: WinRT toast (`windows` crate; a click opens `czlmail://notify/...`, which also starts a closed Post), 通知归属 AppUserModelID, 显示名与图标写在注册表里。
 //! - macOS / iOS / Android: 原生通知由宿主 (Tauri 壳或原生壳) 发, 内核经 [`set_poster`] 交出去,
 //!   用户点开时宿主调 [`activated`] 把 ActionID 送回来。macOS 上宿主没登记时退回 osascript
 //!   (挂在「脚本编辑器」名下, 点击回不到本应用, 只当兜底)。
