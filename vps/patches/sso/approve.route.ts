@@ -52,7 +52,7 @@ export async function GET(request: Request) {
 <section id="loading"><p>Checking your Mailflare sign-in…</p></section>
 <section id="approve" hidden>
   <div class="who" id="who"></div>
-  <p>${client.grants === "dav" ? `${esc(client.name)} will be able to sync your calendars and contacts and use your Mailflare apps. It appears under Settings → App passwords, where you can remove it.` : `${esc(client.name)} will be able to read and send your mail and use your Mailflare apps. It appears under Settings → Devices, where you can remove it.`}</p>
+  <p>${client.grants === "session" ? `${esc(client.name)} will be able to use your Mailflare Drive and apps. Signing out there ends it.` : client.grants === "dav" ? `${esc(client.name)} will be able to sync your calendars and contacts and use your Mailflare apps. It appears under Settings → App passwords, where you can remove it.` : `${esc(client.name)} will be able to read and send your mail and use your Mailflare apps. It appears under Settings → Devices, where you can remove it.`}</p>
   <button id="go">Continue</button><button class="ghost" id="cancel">Cancel</button>
 </section>
 <form id="signin" hidden>

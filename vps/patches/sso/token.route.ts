@@ -35,13 +35,13 @@ export async function POST(request: Request) {
 	if (!user || user.disabled || user.deletedAt) return json({ error: "Account disabled" }, 403);
 	if (client.grants === "dav" && !(await isDavEnabled(env))) return json({ error: "Calendars and contacts (CalDAV/CardDAV) are turned off on this Mailflare. An administrator can turn them on in Settings." }, 409);
 	// Calendar and Contacts sync over CalDAV/CardDAV, which only app passwords open; mail apps get a device key.
-	let device: { id: string; key: string };
+	let device: { id: string; key: string } = { id: "", key: "" };
 	if (client.grants === "dav") {
 		const { fullKey, prefix, hash, sha256 } = await generateAppPassword();
 		const id = newId("key");
 		await getDb(env).insert(apiKeys).values({ id, kind: "app", userId, name: sealed.d.slice(0, 100), prefix, keyHash: hash, keySha256: sha256, scopes: scopesToJson(["dav"]), mailboxScopeEnabled: false });
 		device = { id, key: fullKey };
-	} else device = await createDeviceKey(env, userId, sealed.d);
+	} else if (client.grants !== "session") device = await createDeviceKey(env, userId, sealed.d);
 	const session = await createSession(env, userId);
 	await recordAuthActivity(env, { action: "auth.device_login", userId, request });
 	const origin = env.APP_URL?.trim().replace(/\/+$/, "") || new URL(request.url).origin;

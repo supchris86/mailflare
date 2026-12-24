@@ -13,8 +13,8 @@ const enc = new TextEncoder();
 export interface SsoClient {
 	name: string;
 	redirect: (uri: string) => boolean;
-	/** What the app gets: a JMAP device key (mail), or a CalDAV/CardDAV-only app password. */
-	grants?: "device" | "dav";
+	/** What the app gets besides a session: a JMAP device key (mail), a CalDAV/CardDAV-only app password, or nothing more. */
+	grants?: "device" | "dav" | "session";
 }
 
 const scheme = (prefix: string) => (uri: string) => uri === `${prefix}:/sso` || uri.startsWith(`${prefix}:/sso?`);
@@ -33,7 +33,7 @@ export const SSO_CLIENTS: Record<string, SsoClient> = {
 	"post-android": { name: "Post for Android", redirect: scheme("com.post.email") },
 	"post-calendar": { name: "Post Calendar", redirect: scheme("com.post.calendar"), grants: "dav" },
 	"post-contacts": { name: "Post Contacts", redirect: scheme("com.post.contacts"), grants: "dav" },
-	"post-drive": { name: "Post Drive", redirect: scheme("com.post.drive") },
+	"post-drive": { name: "Post Drive", redirect: scheme("com.post.drive"), grants: "session" },
 };
 
 export function ssoClient(clientId: string, redirectUri: string): SsoClient | null {
