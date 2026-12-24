@@ -135,13 +135,7 @@ pub(super) fn toast_xml(n: &Notification) -> String {
                 xml_escape(&format!("{}://notify-action/{action}/{}", crate::platform::LINK_SCHEME, encode(&n.action_id)))
             )
         };
-        format!(
-            "<actions>{}{}{}{}</actions>",
-            button("Archive", "archive"),
-            button("Delete", "delete"),
-            button("Mark read", "read"),
-            button("Star", "star")
-        )
+        format!("<actions>{}{}</actions>", button("Archive", "archive"), button("Delete", "delete"))
     } else {
         String::new()
     };
