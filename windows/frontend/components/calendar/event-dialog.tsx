@@ -1,5 +1,6 @@
 "use client";
 
+import { AddressInput } from "@/components/calendar/address-input";
 import { t } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
@@ -482,11 +483,7 @@ export function EventPanel({
             </Row>
 
             <Row icon={MapPin}>
-              <Input
-                placeholder={t("地点")}
-                value={form.location}
-                onChange={(e) => update("location", e.target.value)}
-              />
+              <AddressInput placeholder={t("地点")} value={form.location} onChange={(v) => update("location", v)} />
             </Row>
 
             <Row icon={Video}>

@@ -23,6 +23,7 @@ pub(super) const ASYNC_METHODS: &[&str] = &[
     "MailflareDriveSignOut",
     "MailflareDriveCall",
     "MailflareWebSignInUrl",
+    "SearchAddresses",
 ];
 
 pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -> Option<AppResult<Value>> {
@@ -39,6 +40,7 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -
                 "MailflareDriveSignOut" => app.drive_sign_out().await,
                 "MailflareDriveCall" => app.drive_call(&s(0)?, &s(1)?, &s(2)?, &s(3)?).await,
                 "MailflareWebSignInUrl" => app.web_sign_in_url(&s(0)?).await,
+                "SearchAddresses" => search_addresses(&s(0)?).await,
                 _ => Err(AppError::not_implemented(method)),
             }
         }
@@ -250,4 +252,55 @@ impl App {
 /// The PC's time zone name for Mailflare (it dates things in the person's zone); best effort.
 fn iana_time_zone() -> Result<String, ()> {
     std::env::var("TZ").map_err(|_| ())
+}
+
+/// Post: real addresses for an event's location, as you type (Photon: OpenStreetMap data, no key needed).
+/// Answers `[{ label, name, lat, lon }]`, at most six.
+async fn search_addresses(query: &str) -> AppResult<Value> {
+    let q = query.trim();
+    if q.chars().count() < 3 {
+        return Ok(Value::Array(Vec::new()));
+    }
+    let mut url = url::Url::parse("https://photon.komoot.io/api/").map_err(|_| AppError::new(2090, "bad address service"))?;
+    url.query_pairs_mut().append_pair("q", q).append_pair("limit", "6").append_pair("lang", "en");
+    let resp = client()?
+        .get(url)
+        .header(reqwest::header::USER_AGENT, "Post for Windows (Mailflare)")
+        .timeout(std::time::Duration::from_secs(8))
+        .send()
+        .await
+        .map_err(|_| AppError::new(2091, "Couldn't look up addresses."))?;
+    let j: Value = resp.json().await.unwrap_or(Value::Null);
+    let mut out = Vec::new();
+    for f in j.get("features").and_then(Value::as_array).into_iter().flatten() {
+        let p = &f["properties"];
+        let get = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default().trim().to_owned();
+        let name = get("name");
+        let street = match (get("housenumber"), get("street")) {
+            (n, st) if !n.is_empty() && !st.is_empty() => format!("{n} {st}"),
+            (_, st) => st,
+        };
+        let city = if get("city").is_empty() { get("county") } else { get("city") };
+        let region = [get("state"), get("postcode")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" ");
+        let mut parts: Vec<String> = Vec::new();
+        if !name.is_empty() && name != street {
+            parts.push(name.clone());
+        }
+        for x in [street, city, region, get("country")] {
+            if !x.is_empty() && !parts.contains(&x) {
+                parts.push(x);
+            }
+        }
+        if parts.is_empty() {
+            continue;
+        }
+        let c = f["geometry"]["coordinates"].as_array().cloned().unwrap_or_default();
+        out.push(json!({
+            "label": parts.join(", "),
+            "name": if name.is_empty() { parts[0].clone() } else { name },
+            "lon": c.first().and_then(Value::as_f64),
+            "lat": c.get(1).and_then(Value::as_f64),
+        }));
+    }
+    Ok(Value::Array(out))
 }
