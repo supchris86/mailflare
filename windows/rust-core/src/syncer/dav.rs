@@ -387,9 +387,51 @@ pub fn vcf_to_card(name: &str, vcf: &str) -> Option<Value> {
     };
     // vCard leftovers the converter keeps (shown as raw JSON otherwise).
     obj.retain(|k, _| !k.starts_with("vCard"));
+    clean_notes(&mut obj);
     obj.insert("id".into(), Value::String(name.to_owned()));
     obj.insert("addressBookIds".into(), json!({ DAV_CALENDAR_ID: true }));
     Some(Value::Object(obj))
+}
+
+/// Post: old phones wrote their own data into a contact's notes (HTC Sense's `<HTCData>…</HTCData>` with Facebook
+/// ids). It means nothing to a person, so it is left out of the notes shown; a note with nothing else goes entirely.
+fn clean_notes(obj: &mut Map<String, Value>) {
+    let Some(Value::Object(notes)) = obj.get_mut("notes") else { return };
+    notes.retain(|_, note| {
+        let Some(text) = note.get("note").and_then(Value::as_str) else { return true };
+        let cleaned = strip_phone_junk(text);
+        if cleaned.is_empty() {
+            return false;
+        }
+        if cleaned != text {
+            note["note"] = Value::String(cleaned);
+        }
+        true
+    });
+    if notes.is_empty() {
+        obj.remove("notes");
+    }
+}
+
+/// Removes every `<HTCData>…</HTCData>` block (any letter case) and trims what is left.
+fn strip_phone_junk(text: &str) -> String {
+    const OPEN: &str = "<htcdata>";
+    const CLOSE: &str = "</htcdata>";
+    let mut out = String::new();
+    let mut rest = text;
+    loop {
+        let lower = rest.to_ascii_lowercase();
+        let Some(start) = lower.find(OPEN) else {
+            out.push_str(rest);
+            break;
+        };
+        out.push_str(&rest[..start]);
+        match lower[start..].find(CLOSE) {
+            Some(end) => rest = &rest[start + end + CLOSE.len()..],
+            None => break,
+        }
+    }
+    out.trim().to_owned()
 }
 
 /// A plain reading of a vCard (name, emails, phones, addresses, birthday, organization, notes), for cards the full
@@ -611,6 +653,18 @@ END:VCALENDAR</c:calendar-data></d:prop></d:propstat></d:response></d:multistatu
         apply_patch(&mut base, &p);
         assert_eq!(base["title"], "b");
         assert_eq!(base["locations"]["x"]["name"], "new");
+    }
+}
+
+#[cfg(test)]
+mod phone_junk {
+    #[test]
+    fn htc_data_is_left_out_of_notes() {
+        let vcf = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:r1\r\nFN:Ryan\r\nTEL:+1-636-346-4164\r\nNOTE:<HTCData>\\n<Facebook>id:1/friendof:2</Facebook>\\n</HTCData>\r\nEND:VCARD\r\n";
+        let card = super::vcf_to_card("r1.vcf", vcf).unwrap();
+        assert!(card.get("notes").is_none(), "{card}");
+        assert_eq!(super::strip_phone_junk("Call after 5 <HTCData>x</HTCData>"), "Call after 5");
+        assert_eq!(super::strip_phone_junk("plain"), "plain");
     }
 }
 
