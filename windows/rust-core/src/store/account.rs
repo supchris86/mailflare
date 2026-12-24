@@ -40,6 +40,9 @@ impl CachedAccount {
         if crate::davreg::calendars(&self.account.id) {
             f.calendars = true;
         }
+        if crate::davreg::contacts(&self.account.id) {
+            f.contacts = true;
+        }
         f
     }
 

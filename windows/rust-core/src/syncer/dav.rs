@@ -88,8 +88,13 @@ impl Dav {
 
     /// `/dav/calendars/<user>/default/`, finding `<user>` once from the principal.
     async fn collection(&self) -> DavResult<String> {
+        self.collection_in("calendars").await
+    }
+
+    /// `/dav/<area>/<user>/default/` (`calendars` or `addressbooks`).
+    async fn collection_in(&self, area: &str) -> DavResult<String> {
         if let Some(p) = self.principal.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone() {
-            return Ok(format!("{}/dav/calendars/{p}/{DAV_CALENDAR_ID}/", self.origin));
+            return Ok(format!("{}/dav/{area}/{p}/{DAV_CALENDAR_ID}/", self.origin));
         }
         let body = r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:current-user-principal/></d:prop></d:propfind>"#;
         let req = self
@@ -109,7 +114,7 @@ impl Dav {
             .ok_or_else(|| err(format!("couldn't find the calendar ({status})")))?
             .to_owned();
         *self.principal.lock().unwrap_or_else(std::sync::PoisonError::into_inner) = Some(id.clone());
-        Ok(format!("{}/dav/calendars/{id}/{DAV_CALENDAR_ID}/", self.origin))
+        Ok(format!("{}/dav/{area}/{id}/{DAV_CALENDAR_ID}/", self.origin))
     }
 
     /// The calendar's name and colour.
@@ -153,6 +158,64 @@ impl Dav {
             return Err(err(format!("calendar server answered {status}")));
         }
         Ok(parse_multistatus(&text, "calendar-data"))
+    }
+
+    /// The address book (Mailflare has one, `default`).
+    pub async fn address_book(&self) -> DavResult<Value> {
+        let url = self.collection_in("addressbooks").await?;
+        let body = r#"<?xml version="1.0"?><d:propfind xmlns:d="DAV:"><d:prop><d:displayname/></d:prop></d:propfind>"#;
+        let req = self
+            .request("PROPFIND", &url)?
+            .header("Depth", "0")
+            .header("Content-Type", "application/xml; charset=utf-8")
+            .body(body);
+        let (status, text) = self.send(req).await?;
+        if status != 207 {
+            return Err(err(format!("contacts server answered {status}")));
+        }
+        let name = xml_text(&text, "displayname").filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Contacts".to_owned());
+        Ok(json!({
+            "id": DAV_CALENDAR_ID, "name": name, "isDefault": true, "isSubscribed": true, "sortOrder": 0,
+            "myRights": { "mayRead": true, "mayWrite": true, "mayDelete": false, "mayShare": false }
+        }))
+    }
+
+    /// Every contact in the address book.
+    pub async fn cards(&self) -> DavResult<Vec<DavItem>> {
+        let url = self.collection_in("addressbooks").await?;
+        let body = r#"<?xml version="1.0"?><c:addressbook-query xmlns:d="DAV:" xmlns:c="urn:ietf:params:xml:ns:carddav"><d:prop><d:getetag/><c:address-data/></d:prop></c:addressbook-query>"#;
+        let req = self
+            .request("REPORT", &url)?
+            .header("Depth", "1")
+            .header("Content-Type", "application/xml; charset=utf-8")
+            .body(body);
+        let (status, text) = self.send(req).await?;
+        if status != 207 {
+            return Err(err(format!("contacts server answered {status}")));
+        }
+        Ok(parse_multistatus(&text, "address-data"))
+    }
+
+    pub async fn put_card(&self, name: &str, vcf: &str, create: bool) -> DavResult<()> {
+        let url = format!("{}{name}.vcf", self.collection_in("addressbooks").await?);
+        let mut req = self.request("PUT", &url)?.header("Content-Type", "text/vcard; charset=utf-8");
+        if create {
+            req = req.header("If-None-Match", "*");
+        }
+        let (status, text) = self.send(req.body(vcf.to_owned())).await?;
+        if !(200..300).contains(&status) {
+            return Err(err(format!("couldn't save the contact ({status}): {}", text.trim())));
+        }
+        Ok(())
+    }
+
+    pub async fn delete_card(&self, name: &str) -> DavResult<()> {
+        let url = format!("{}{name}.vcf", self.collection_in("addressbooks").await?);
+        let (status, _) = self.send(self.request("DELETE", &url)?).await?;
+        if !(200..300).contains(&status) && status != 404 {
+            return Err(err(format!("couldn't delete the contact ({status})")));
+        }
+        Ok(())
     }
 
     pub async fn put(&self, name: &str, ics: &str, create: bool) -> DavResult<()> {
@@ -311,6 +374,29 @@ pub fn ics_to_event(name: &str, ics: &str) -> Option<Value> {
     Some(Value::Object(obj))
 }
 
+/// vCard text → the JSContact Card a JMAP server would send (with `id` and `addressBookIds`).
+pub fn vcf_to_card(name: &str, vcf: &str) -> Option<Value> {
+    let card = calcard::vcard::VCard::parse(vcf).ok()?;
+    let js = card.into_jscontact::<String, String>().to_string_pretty();
+    let mut obj = serde_json::from_str::<Value>(&js).ok()?.as_object()?.clone();
+    obj.insert("id".into(), Value::String(name.to_owned()));
+    obj.insert("addressBookIds".into(), json!({ DAV_CALENDAR_ID: true }));
+    Some(Value::Object(obj))
+}
+
+/// A JSContact Card (from the app: JMAP-shaped) → vCard text.
+pub fn card_to_vcf(card: &Map<String, Value>) -> Option<String> {
+    let mut obj = card.clone();
+    for k in ["id", "addressBookIds", "blobId"] {
+        obj.remove(k);
+    }
+    obj.insert("@type".into(), Value::String("Card".into()));
+    obj.entry("version").or_insert_with(|| Value::String("1.0".into()));
+    let text = Value::Object(obj).to_string();
+    let js = calcard::jscontact::JSContact::<String, String>::parse(&text).ok()?;
+    Some(js.into_vcard()?.to_string())
+}
+
 /// A JSCalendar Event (from the app: JMAP-shaped) → iCalendar text.
 pub fn event_to_ics(event: &Map<String, Value>) -> Option<String> {
     let mut obj = event.clone();
@@ -406,6 +492,20 @@ END:VCALENDAR</c:calendar-data></d:prop></d:propstat></d:response></d:multistatu
         assert_eq!(items[0].name, "ab-c");
         assert_eq!(items[0].etag, "e1");
         assert!(items[0].data.contains("A & B"));
+    }
+
+    #[test]
+    fn contact_round_trip() {
+        let vcf = "BEGIN:VCARD\r\nVERSION:4.0\r\nUID:c1\r\nFN:David Smith\r\nN:Smith;David;;;\r\nEMAIL:david@example.com\r\nTEL;TYPE=cell:+1 555 0100\r\nEND:VCARD\r\n";
+        let card = vcf_to_card("c1", vcf).expect("card");
+        assert_eq!(card["addressBookIds"]["default"], true);
+        let row = crate::syncer::pim::contact_row_from(&card.to_string()).expect("row");
+        assert!(format!("{row:?}").contains("david@example.com"), "{row:?}");
+        let back = card_to_vcf(card.as_object().unwrap()).expect("vcf");
+        assert!(back.contains("BEGIN:VCARD") && back.contains("David"), "{back}");
+        // Mailflare's CardDAV takes VERSION 3.0 or 4.0 and needs a UID.
+        assert!(back.contains("VERSION:4.0") || back.contains("VERSION:3.0"), "{back}");
+        assert!(back.contains("UID:c1"), "{back}");
     }
 
     #[test]

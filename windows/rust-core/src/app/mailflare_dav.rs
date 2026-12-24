@@ -42,6 +42,8 @@ impl App {
             if attached {
                 syncer.resync_pim(&account, "Calendar").await;
                 syncer.resync_pim(&account, "CalendarEvent").await;
+                syncer.resync_pim(&account, "AddressBook").await;
+                syncer.resync_pim(&account, "ContactCard").await;
             }
             tokio::time::sleep(DAV_INTERVAL).await;
         }

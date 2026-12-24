@@ -120,7 +120,30 @@ impl Syncer {
         update: &Updates,
         destroy: &[String],
     ) -> SyncResult<BTreeMap<String, String>> {
-        use super::dav::{apply_patch, event_to_ics, new_name};
+        use super::dav::{apply_patch, card_to_vcf, event_to_ics, new_name};
+        if type_name == "ContactCard" {
+            let mut created = BTreeMap::new();
+            for (client_id, obj) in create {
+                let Some(obj) = obj.as_object() else { continue };
+                let name = new_name();
+                let mut obj = obj.clone();
+                obj.entry("uid").or_insert_with(|| Value::String(format!("urn:uuid:{name}")));
+                let vcf = card_to_vcf(&obj).ok_or_else(|| SyncError::Dav("couldn't convert the contact".into()))?;
+                d.put_card(&name, &vcf, true).await.map_err(|e| SyncError::Dav(e.0))?;
+                created.insert(client_id.clone(), name);
+            }
+            for (id, patch) in update {
+                let raw = self.store.contact(account_id, id).map_err(SyncError::Store)?;
+                let mut obj: Map<String, Value> = serde_json::from_str(&raw).unwrap_or_default();
+                apply_patch(&mut obj, patch);
+                let vcf = card_to_vcf(&obj).ok_or_else(|| SyncError::Dav("couldn't convert the contact".into()))?;
+                d.put_card(id, &vcf, false).await.map_err(|e| SyncError::Dav(e.0))?;
+            }
+            for id in destroy {
+                d.delete_card(id).await.map_err(|e| SyncError::Dav(e.0))?;
+            }
+            return Ok(created);
+        }
         if type_name != "CalendarEvent" {
             return Err(SyncError::Dav("this calendar's settings can't be changed from Post".into()));
         }

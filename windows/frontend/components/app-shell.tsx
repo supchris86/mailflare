@@ -289,8 +289,10 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotebookPen, shortcut: `${MOD}6` });
     // The native Calendar replaces Mailflare's Calendar page once the account has it (CalDAV).
     const nativeCalendar = !hidden.has("calendar");
+    const nativeContacts = !hidden.has("contacts");
     for (const p of MAILFLARE_PLUGINS) {
       if (p.id === "calendar" && nativeCalendar) continue;
+      if (p.id === "contacts" && nativeContacts) continue;
       nav.push({ id: `plugin:${p.id}`, label: p.label, icon: p.icon, shortcut: "" });
     }
   }

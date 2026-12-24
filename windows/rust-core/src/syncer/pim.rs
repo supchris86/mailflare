@@ -181,7 +181,11 @@ impl Syncer {
     pub(super) async fn sync_pim_kind(&self, account_id: &str, k: PimKind) -> SyncResult<()> {
         let uri = uri_for(k.type_name);
         if let Some(d) = self.dav_for(account_id, uri) {
-            return self.sync_dav_calendar(account_id, k, &d).await;
+            return if uri == capability::CONTACTS {
+                self.sync_dav_contacts(account_id, k, &d).await
+            } else {
+                self.sync_dav_calendar(account_id, k, &d).await
+            };
         }
         if self.lacks(account_id, uri) {
             return self.drop_pim(account_id, k).await;
@@ -756,15 +760,17 @@ impl Syncer {
         let mut cur = self.dav.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(old) = cur.as_ref() {
             crate::davreg::set_calendars(&old.account, false);
+            crate::davreg::set_contacts(&old.account, false);
         }
         if let Some(new) = d.as_ref() {
             crate::davreg::set_calendars(&new.account, true);
+            crate::davreg::set_contacts(&new.account, true);
         }
         *cur = d;
     }
 
     pub(super) fn dav_for(&self, account_id: &str, uri: &str) -> Option<Arc<super::dav::Dav>> {
-        if uri != capability::CALENDARS {
+        if uri != capability::CALENDARS && uri != capability::CONTACTS {
             return None;
         }
         self.dav
@@ -805,3 +811,34 @@ impl Syncer {
     }
 }
 
+
+impl Syncer {
+    /// The whole address book, read again (a personal address book is small).
+    async fn sync_dav_contacts(&self, account_id: &str, k: PimKind, d: &super::dav::Dav) -> SyncResult<()> {
+        let to_raw = |v: &serde_json::Value| RawValue::from_string(v.to_string()).ok();
+        let account = account_id.to_owned();
+        if k.container {
+            let book = d.address_book().await.map_err(|e| SyncError::Dav(e.0))?;
+            let list: Vec<Box<RawValue>> = to_raw(&book).into_iter().collect();
+            return self
+                .write(move |tx| {
+                    (k.apply)(tx, &account, &list)?;
+                    store::set_state(tx, &account, k.data_type, "dav")
+                })
+                .await;
+        }
+        let items = d.cards().await.map_err(|e| SyncError::Dav(e.0))?;
+        let list: Vec<Box<RawValue>> = items
+            .iter()
+            .filter_map(|i| super::dav::vcf_to_card(&i.name, &i.data))
+            .filter_map(|v| to_raw(&v))
+            .collect();
+        tracing::info!(account = %account_id, count = list.len(), "synced carddav contacts");
+        self.write(move |tx| {
+            store::clear_objects(tx, k.table, &account)?;
+            (k.apply)(tx, &account, &list)?;
+            store::set_state(tx, &account, k.data_type, "dav")
+        })
+        .await
+    }
+}
