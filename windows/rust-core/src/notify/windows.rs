@@ -32,6 +32,8 @@ const NOT_FOUND: u32 = 0x8007_0002;
 pub(super) struct Platform {
     app_id: String,
     slot: Arc<ActivationSlot>,
+    /// Post: Clock rings on screen, by tag, so they can be hidden when stopped on another device.
+    rings: std::sync::Mutex<std::collections::HashMap<String, ToastNotification>>,
 }
 
 impl Platform {
@@ -47,6 +49,7 @@ impl Platform {
         Ok(Self {
             app_id: app.id,
             slot: Arc::default(),
+            rings: std::sync::Mutex::default(),
         })
     }
 
@@ -59,8 +62,12 @@ impl Platform {
         let toast = ToastNotification::CreateToastNotification(&doc).map_err(NotifyError::Push)?;
         // Post: a Clock ring carries a tag, so it can be taken away when it's stopped on another device.
         if let Some(key) = clock_ring(&n.action_id).map(|r| r.2) {
-            let _ = toast.SetTag(&HSTRING::from(crate::app::clock_tag(key)));
+            let tag = crate::app::clock_tag(key);
+            let _ = toast.SetTag(&HSTRING::from(&tag));
             let _ = toast.SetGroup(&HSTRING::from("clock"));
+            if let Ok(mut rings) = self.rings.lock() {
+                rings.insert(tag, toast.clone());
+            }
         }
         ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(&self.app_id))
             .and_then(|notifier| notifier.Show(&toast))
@@ -73,6 +80,15 @@ impl Platform {
 
     /// Post: takes a Clock ring away (by its tag).
     pub(super) fn withdraw(&self, tag: &str) {
+        // The one on screen (an alarm stays up until dismissed) and its copy in the notification list.
+        let shown = self.rings.lock().ok().and_then(|mut r| r.remove(tag));
+        if let Some(toast) = shown {
+            if let Ok(notifier) = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(&self.app_id)) {
+                if let Err(err) = notifier.Hide(&toast) {
+                    tracing::debug!(%err, "hide clock ring");
+                }
+            }
+        }
         if let Ok(history) = ToastNotificationManager::History() {
             let _ = history.RemoveGroupedTagWithId(&HSTRING::from(tag), &HSTRING::from("clock"), &HSTRING::from(&self.app_id));
         }

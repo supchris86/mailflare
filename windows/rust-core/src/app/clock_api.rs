@@ -25,6 +25,8 @@ pub(super) const ASYNC_METHODS: &[&str] = &["ClockState", "ClockSave", "ClockAct
 pub(super) const EVENT_CLOCK: &str = "clock:changed";
 const IDLE_POLL: Duration = Duration::from_secs(45);
 const SIGNED_OUT_POLL: Duration = Duration::from_secs(300);
+/// While something rings, look often: Stop or Snooze on the web, a phone or a Pebble should quiet this PC at once.
+const RINGING_POLL: Duration = Duration::from_secs(3);
 
 static RINGER: AtomicBool = AtomicBool::new(false);
 /// Ringing keys shown on this PC (key → `at`), to show each ring once and take it away when it stops.
@@ -201,6 +203,9 @@ fn now_text() -> String {
 
 /// How long to wait before looking again: right after the next thing that's due, else a while.
 fn next_wait(v: &Value) -> Duration {
+    if v.pointer("/state/ringing").and_then(Value::as_array).is_some_and(|r| !r.is_empty()) {
+        return RINGING_POLL;
+    }
     let server_now = v.get("now").and_then(Value::as_i64).unwrap_or(0);
     let next = v
         .get("upcoming")
@@ -241,6 +246,7 @@ mod tests {
         assert_eq!(next_wait(&v), Duration::from_millis(11_500));
         assert_eq!(next_wait(&json!({ "now": 1, "upcoming": [] })), IDLE_POLL);
         assert_eq!(next_wait(&json!({ "now": 1, "upcoming": [{ "at": 10_000_000 }] })), IDLE_POLL);
+        assert_eq!(next_wait(&json!({ "now": 1, "state": { "ringing": [{ "key": "timer" }] } })), RINGING_POLL);
         assert_eq!(clock_action_id(true, "By the Seaside!", "alarm:a1"), "clock:s:By the Seaside:alarm:a1");
         assert_eq!(clock_tag("alarm:a/1"), "clock-alarm:a1");
     }
