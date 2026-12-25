@@ -70,6 +70,8 @@ import {
 } from "@/lib/date";
 import { main } from "@/wailsjs/go/models";
 import { MEETING_LINK, openMeetingLink } from "@/lib/external";
+import { native, useMailflareOrigin } from "@/lib/mailflare";
+import { joinCall } from "@/components/calls/calls-shell";
 import type { EventPrefill } from "@/lib/app-bus";
 import { blockOnInvalidField, DateInput, TimeInput } from "@/components/date-input";
 
@@ -147,6 +149,10 @@ export function EventPanel({
   // 否则序列首次会被挪到用户点开的那一天。
   const [shownStart, setShownStart] = useState<Date | null>(null);
   const [initialAttendees, setInitialAttendees] = useState("");
+  // Post: on Mailflare, "Add video call" makes a room for this event (Calls) and puts its link in the event.
+  const mfOrigin = useMailflareOrigin();
+  const [callRef] = useState(() => `ev-${Array.from(crypto.getRandomValues(new Uint8Array(10)), (b) => b.toString(16).padStart(2, "0")).join("")}`);
+  const [callBusy, setCallBusy] = useState(false);
 
   const writable = useMemo(
     () =>
@@ -233,6 +239,48 @@ export function EventPanel({
   const recurrenceId = target.kind === "edit" ? target.recurrenceId : "";
   const recurring = !!detail?.recurrence;
   const readOnly = !!detail?.readOnly;
+
+  /** Post: a Mailflare Calls link (this Mailflare's /calls/…). */
+  function isMailflareCall(link: string): boolean {
+    if (!mfOrigin || !link) return false;
+    try { const u = new URL(link); return u.origin === new URL(mfOrigin).origin && u.pathname.startsWith("/calls/"); } catch { return false; }
+  }
+
+  async function addVideoCall() {
+    if (!form) return;
+    const start = form.allDay ? parseLocalDateTime(form.startDate) : parseLocalDateTime(`${form.startDate}T${form.startTime}`);
+    const end = form.allDay ? parseLocalDateTime(form.endDate) : parseLocalDateTime(`${form.endDate}T${form.endTime}`);
+    if (!start || !end) return;
+    setCallBusy(true);
+    try {
+      const r = await native<{ joinUrl: string }>("CallsForEvent", detail?.id || callRef, form.title.trim() || "Video call", start.getTime(), Math.max(end.getTime(), start.getTime() + 15 * 60000));
+      setForm((f) => f && {
+        ...f,
+        virtualLocation: r.joinUrl,
+        description: f.description.includes(r.joinUrl) ? f.description : (f.description.trim() ? `${f.description.trimEnd()}\n\nVideo call: ${r.joinUrl}` : `Video call: ${r.joinUrl}`),
+      });
+    } catch (e) {
+      toast.error(String(e instanceof Error ? e.message : e).replace(/^\d+\s*/, ""));
+    } finally {
+      setCallBusy(false);
+    }
+  }
+
+  async function removeVideoCall() {
+    if (!form) return;
+    const link = form.virtualLocation.trim();
+    setCallBusy(true);
+    try {
+      await native("CallsForEventDelete", detail?.id || callRef).catch(() => {});
+      setForm((f) => f && {
+        ...f,
+        virtualLocation: "",
+        description: f.description.replace(`\n\nVideo call: ${link}`, "").replace(`Video call: ${link}`, "").trim(),
+      });
+    } finally {
+      setCallBusy(false);
+    }
+  }
   const complexRule = !!detail?.recurrence?.complex;
   // 只有组织者(或新建)能编辑参加者; 受邀者改动参加者会被服务器拒绝。
   const canEditAttendees =
@@ -499,9 +547,21 @@ export function EventPanel({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => openMeetingLink(form.virtualLocation.trim())}
+                    onClick={() => {
+                      const link = form.virtualLocation.trim();
+                      if (isMailflareCall(link)) void joinCall(mfOrigin, link, form.title || "Video call").catch((e) => toast.error(String(e)));
+                      else openMeetingLink(link);
+                    }}
                   >
                     {t("加入")}</Button>
+                )}
+                {mfOrigin && !readOnly && !form.virtualLocation.trim() && (
+                  <Button type="button" variant="outline" size="sm" className="shrink-0" disabled={callBusy} onClick={() => void addVideoCall()}>
+                    {callBusy ? <Loader2 className="size-4 animate-spin" /> : <Video className="size-4" />}Add video call
+                  </Button>
+                )}
+                {mfOrigin && !readOnly && isMailflareCall(form.virtualLocation.trim()) && (
+                  <Button type="button" variant="ghost" size="sm" className="shrink-0" disabled={callBusy} onClick={() => void removeVideoCall()}>Remove</Button>
                 )}
               </div>
             </Row>

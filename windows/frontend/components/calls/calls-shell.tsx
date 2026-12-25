@@ -214,9 +214,7 @@ export function CallsShell({ active, origin }: { active: boolean; origin: string
                 </div>
                 <Button variant="ghost" size="icon" title="Copy link" aria-label="Copy link" onClick={() => copy(m)}><Copy className="size-4" /></Button>
                 <Button variant="ghost" size="icon" title="Invite by email" aria-label="Invite by email" onClick={() => invite(m)}><Mail className="size-4" /></Button>
-                {m.instant && (
-                  <Button variant="ghost" size="icon" title="Delete room" aria-label="Delete room" disabled={busy === m.id} onClick={() => setDel(m)}><Trash2 className="size-4" /></Button>
-                )}
+                <Button variant="ghost" size="icon" title="Delete room" aria-label="Delete room" disabled={busy === m.id} onClick={() => setDel(m)}><Trash2 className="size-4" /></Button>
                 <Button size="sm" className="rounded-full" disabled={!!busy} onClick={() => void join(m)}>
                   {busy === m.id ? <Loader2 className="size-4 animate-spin" /> : null}Join
                 </Button>

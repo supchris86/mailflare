@@ -10,7 +10,10 @@ use serde_json::{Value, json};
 use super::{App, Args};
 use crate::{AppError, AppResult};
 
-pub(super) const ASYNC_METHODS: &[&str] = &["CallsList", "CallsStart", "CallsDelete"];
+pub(super) const ASYNC_METHODS: &[&str] = &["CallsList", "CallsStart", "CallsDelete", "CallsForEvent", "CallsForEventDelete"];
+const MEETINGS: &str = "/api/calls/meetings";
+/// Post's server route for an event's own room (vps/patches/web/meeting.route.ts).
+const EVENT_MEETING: &str = "/api/post/meeting";
 
 pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &Args) -> Option<AppResult<Value>> {
     if !ASYNC_METHODS.contains(&method) {
@@ -19,15 +22,26 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &Args) -> Optio
     Some(
         async {
             match method {
-                "CallsList" => app.calls_call(reqwest::Method::GET, "", None).await,
+                "CallsList" => app.calls_call(reqwest::Method::GET, MEETINGS, None).await,
                 "CallsStart" => {
                     let video: bool = args.get::<Option<bool>>(0)?.unwrap_or(true);
-                    app.calls_call(reqwest::Method::POST, "", Some(json!({ "video": video }))).await
+                    app.calls_call(reqwest::Method::POST, MEETINGS, Some(json!({ "video": video }))).await
                 }
                 "CallsDelete" => {
                     let id: String = args.get(0)?;
                     let q = format!("?id={}", url::form_urlencoded::byte_serialize(id.as_bytes()).collect::<String>());
-                    app.calls_call(reqwest::Method::DELETE, &q, None).await
+                    app.calls_call(reqwest::Method::DELETE, &format!("{MEETINGS}{q}"), None).await
+                }
+                "CallsForEvent" => {
+                    let (r, title): (String, String) = (args.get(0)?, args.get(1)?);
+                    let (start, end): (i64, i64) = (args.get(2)?, args.get(3)?);
+                    let body = json!({ "ref": r, "title": title, "startsAt": start, "endsAt": end, "video": true });
+                    app.calls_call(reqwest::Method::POST, EVENT_MEETING, Some(body)).await
+                }
+                "CallsForEventDelete" => {
+                    let r: String = args.get(0)?;
+                    let q = format!("?ref={}", url::form_urlencoded::byte_serialize(r.as_bytes()).collect::<String>());
+                    app.calls_call(reqwest::Method::DELETE, &format!("{EVENT_MEETING}{q}"), None).await
                 }
                 _ => Err(AppError::not_implemented(method)),
             }
@@ -37,7 +51,7 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &Args) -> Optio
 }
 
 impl App {
-    async fn calls_call(&self, m: reqwest::Method, query: &str, body: Option<Value>) -> AppResult<Value> {
+    async fn calls_call(&self, m: reqwest::Method, path: &str, body: Option<Value>) -> AppResult<Value> {
         let (origin, _) = self.drive_target().ok_or_else(|| AppError::new(2280, "Sign in to Mailflare first."))?;
         let token = self
             .drive_token_for_dav()
@@ -48,7 +62,7 @@ impl App {
             .build()
             .map_err(|e| AppError::new(2282, format!("couldn't start a connection: {e}")))?;
         let mut req = client
-            .request(m, format!("{origin}/api/calls/meetings{query}"))
+            .request(m, format!("{origin}{path}"))
             .header(AUTHORIZATION, format!("Bearer {token}"))
             .header(ACCEPT, "application/json");
         if let Some(b) = body {
@@ -66,7 +80,7 @@ impl App {
                 .get("error")
                 .and_then(Value::as_str)
                 .map(str::to_owned)
-                .unwrap_or_else(|| if status == 404 { "Calls isn't switched on for this Mailflare.".into() } else { format!("Calls answered {status}.") });
+                .unwrap_or_else(|| if status == 404 && path.starts_with(EVENT_MEETING) { "Mailflare needs its latest Post update for event calls.".into() } else if status == 404 { "Calls isn't switched on for this Mailflare.".into() } else { format!("Calls answered {status}.") });
             return Err(AppError::new(2283, msg));
         }
         Ok(v)
