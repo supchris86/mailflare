@@ -6,7 +6,10 @@
 //! signing in to Mailflare once is enough. They get no access to Post's own commands.
 
 use serde_json::Value;
-use tauri::{LogicalPosition, LogicalSize, Manager, Url, Webview, WebviewBuilder, WebviewUrl, Window};
+use tauri::{
+    LogicalPosition, LogicalSize, Manager, Url, Webview, WebviewBuilder, WebviewUrl, Window,
+    webview::{Color, PageLoadEvent},
+};
 
 const PREFIX: &str = "plugin-";
 
@@ -24,6 +27,22 @@ fn set_active(label: Option<String>) {
 fn active() -> Option<String> {
     ACTIVE.lock().ok().and_then(|a| a.clone())
 }
+
+/// Where the main area is (the last bounds the page reported), for a view that finishes loading later.
+static AREA: std::sync::Mutex<Option<(f64, f64, f64, f64)>> = std::sync::Mutex::new(None);
+
+fn set_area(rect: (f64, f64, f64, f64)) {
+    if let Ok(mut a) = AREA.lock() {
+        *a = Some(rect);
+    }
+}
+
+/// Post: after a new plugin page has loaded, a short wait for Mailflare's own start screen to pass, so the first visit
+/// goes from Post's "Loading…" straight to the app instead of flashing an empty view and loading screens.
+const SETTLE: std::time::Duration = std::time::Duration::from_millis(450);
+
+/// Post's dark background, so a view never flashes another colour before its page paints.
+const BACKGROUND: Color = Color(30, 31, 34, 255);
 
 /// Out of sight, in case WebView2 shows it again.
 fn park(view: &Webview) {
@@ -64,6 +83,7 @@ pub(crate) fn show(window: &tauri::Window, args: &[Value]) -> Result<(), String>
         return Err("2995 plugins must be https".into());
     }
     let rect = bounds(args, 2).ok_or("2993 invalid plugin bounds")?;
+    set_area(rect);
     let label = format!("{PREFIX}{id}");
     set_active(Some(label.clone()));
     for view in plugin_views(window) {
@@ -80,17 +100,39 @@ pub(crate) fn show(window: &tauri::Window, args: &[Value]) -> Result<(), String>
         view.show().map_err(fail)?;
         return Ok(());
     }
-    let builder = WebviewBuilder::new(&label, WebviewUrl::External(url));
+    // First visit: the view loads out of sight (Post's "Loading…" shows meanwhile) and comes on screen once its page
+    // has loaded, if it is still the one asked for.
+    let builder = WebviewBuilder::new(&label, WebviewUrl::External(url))
+        .background_color(BACKGROUND)
+        .on_page_load(|view, payload| {
+            if payload.event() != PageLoadEvent::Finished {
+                return;
+            }
+            std::thread::spawn(move || {
+                std::thread::sleep(SETTLE);
+                let label = view.label().to_owned();
+                if active().as_deref() != Some(label.as_str()) {
+                    return;
+                }
+                let rect = AREA.lock().ok().and_then(|a| *a);
+                if let Some(rect) = rect {
+                    let _ = place(&view, rect);
+                    let _ = view.show();
+                    let _ = view.set_focus();
+                }
+            });
+        });
     let view = window
-        .add_child(builder, LogicalPosition::new(rect.0, rect.1), LogicalSize::new(rect.2, rect.3))
+        .add_child(builder, LogicalPosition::new(-20000.0, -20000.0), LogicalSize::new(rect.2, rect.3))
         .map_err(fail)?;
-    let _ = view.set_focus();
+    let _ = view.hide();
     Ok(())
 }
 
 /// `PluginBounds(x, y, w, h)`: the main area moved or changed size.
 pub(crate) fn set_bounds(window: &tauri::Window, args: &[Value]) -> Result<(), String> {
     let rect = bounds(args, 0).ok_or("2993 invalid plugin bounds")?;
+    set_area(rect);
     let on = active();
     for view in plugin_views(window) {
         if on.as_deref() == Some(view.label()) {
