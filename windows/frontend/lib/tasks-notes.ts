@@ -249,7 +249,7 @@ export function notes(): TnNote[] {
  * into place keeps its `order`, a number between its new neighbours'. The web app ignores the field and
  * keeps sorting by date.
  */
-function rank(n: TnNote): number {
+export function rank(n: TnNote): number {
   return n.order ?? -n.updated;
 }
 

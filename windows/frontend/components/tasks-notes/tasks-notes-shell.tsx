@@ -6,14 +6,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Bell, CalendarClock, Check, ExternalLink, GripVertical, Loader2, Lock, NotebookPen, Pin, PinOff, Plus, RefreshCw, Search,
-  ShieldCheck, Sun, Tag, Trash2, Users, X,
+  ShieldCheck, SlidersHorizontal, Sun, Tag, Trash2, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
-  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
+  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -177,16 +178,52 @@ export function DriveSignIn({ email, onDone, title = "Tasks & Notes", blurb }: {
 
 // ── Notes ──
 
+
+type NoteLayout = "grid" | "masonry" | "list";
+type NoteSort = "custom" | "edited" | "created" | "title";
+type NoteSize = "s" | "m" | "l";
+interface NoteViewPrefs { layout: NoteLayout; sort: NoteSort; size: NoteSize; preview: boolean; pinnedFirst: boolean }
+const VIEW_KEY = "post.notesView";
+const DEFAULT_VIEW: NoteViewPrefs = { layout: "grid", sort: "custom", size: "m", preview: true, pinnedFirst: true };
+
+/** How notes are shown, kept on this PC (like the layout of Files). */
+function useNoteView(): [NoteViewPrefs, (patch: Partial<NoteViewPrefs>) => void] {
+  const [v, setV] = useState<NoteViewPrefs>(() => {
+    try {
+      return { ...DEFAULT_VIEW, ...JSON.parse(localStorage.getItem(VIEW_KEY) ?? "{}") };
+    } catch {
+      return DEFAULT_VIEW;
+    }
+  });
+  const update = (patch: Partial<NoteViewPrefs>) =>
+    setV((cur) => {
+      const next = { ...cur, ...patch };
+      try { localStorage.setItem(VIEW_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+      return next;
+    });
+  return [v, update];
+}
+
+function sortNotes(list: tn.TnNote[], sort: NoteSort): tn.TnNote[] {
+  const out = [...list];
+  if (sort === "custom") out.sort((a, b) => tn.rank(a) - tn.rank(b));
+  else if (sort === "edited") out.sort((a, b) => b.updated - a.updated);
+  else if (sort === "created") out.sort((a, b) => b.created - a.created);
+  else out.sort((a, b) => (a.text.split("\n")[0] || "\uffff").localeCompare(b.text.split("\n")[0] || "\uffff", undefined, { sensitivity: "base", numeric: true }));
+  return out;
+}
+
 function NotesView({ view, labels }: { view: Extract<View, { kind: "notes" }>; labels: tn.TnLabel[] }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  const [prefs, setPrefs] = useNoteView();
   const all = tn.notes();
-  const shown = all.filter((n) =>
+  const shown = sortNotes(all.filter((n) =>
     (view.scope === "all" || n.sp === view.scope) &&
     (!view.label || n.labels.includes(view.label)) &&
-    (!q || n.text.toLowerCase().includes(q.toLowerCase())));
-  const pinned = shown.filter((n) => n.pinned);
-  const others = shown.filter((n) => !n.pinned);
+    (!q || n.text.toLowerCase().includes(q.toLowerCase()))), prefs.sort);
+  const pinned = prefs.pinnedFirst ? shown.filter((n) => n.pinned) : [];
+  const others = prefs.pinnedFirst ? shown.filter((n) => !n.pinned) : shown;
   const title = view.label ? labels.find((l) => l.id === view.label)?.name ?? "Label" : view.scope === "my" ? "My notes" : view.scope === "fam" ? "Family notes" : "Notes";
   const current = all.find((n) => n.id === open) ?? null;
 
@@ -202,14 +239,18 @@ function NotesView({ view, labels }: { view: Extract<View, { kind: "notes" }>; l
           <Search className="text-muted-foreground absolute top-1/2 left-3 size-4 -translate-y-1/2" />
           <Input className="h-9 rounded-full pl-9" placeholder="Search notes" value={q} onChange={(e) => setQ(e.target.value)} />
         </div>
+        <NoteViewMenu prefs={prefs} onChange={setPrefs} />
         <Button size="sm" className="h-9 rounded-full" onClick={newNote}><Plus className="size-4" />New note</Button>
       </Toolbar>
       <div className="flex-1 overflow-y-auto px-6 pt-2 pb-8">
         {shown.length === 0 && <p className="text-muted-foreground mt-16 text-center text-sm">{q ? "No notes match." : "No notes here yet."}</p>}
         {pinned.length > 0 && <SectionLabel>Pinned</SectionLabel>}
-        <NoteGrid notes={pinned} labels={labels} onOpen={setOpen} />
+        <NoteGrid notes={pinned} labels={labels} prefs={prefs} onOpen={setOpen} />
         {pinned.length > 0 && others.length > 0 && <SectionLabel>Others</SectionLabel>}
-        <NoteGrid notes={others} labels={labels} onOpen={setOpen} />
+        <NoteGrid notes={others} labels={labels} prefs={prefs} onOpen={setOpen} />
+        {prefs.sort !== "custom" && shown.length > 1 && (
+          <p className="text-muted-foreground mt-4 text-center text-xs">To rearrange notes by dragging, choose View → Sort → My order.</p>
+        )}
       </div>
       {current && <NoteEditor note={current} labels={labels.filter((l) => l.sp === current.sp)} onClose={() => {
         if (!current.text.trim()) tn.deleteNote(current);
@@ -219,10 +260,56 @@ function NotesView({ view, labels }: { view: Extract<View, { kind: "notes" }>; l
   );
 }
 
-function NoteGrid({ notes, labels, onOpen }: { notes: tn.TnNote[]; labels: tn.TnLabel[]; onOpen: (id: string) => void }) {
-  // Drag a card onto another to put it there (before or after it, by which half you drop on).
+function NoteViewMenu({ prefs, onChange }: { prefs: NoteViewPrefs; onChange: (patch: Partial<NoteViewPrefs>) => void }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="h-9 rounded-full"><SlidersHorizontal className="size-4" />View</Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>Layout</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={prefs.layout} onValueChange={(v) => onChange({ layout: v as NoteLayout })}>
+          <DropdownMenuRadioItem value="grid">Grid</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="masonry">Masonry (staggered)</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="list">List</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Sort</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={prefs.sort} onValueChange={(v) => onChange({ sort: v as NoteSort })}>
+          <DropdownMenuRadioItem value="custom">My order (drag to arrange)</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="edited">Last edited</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="created">Date created</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="title">Title (A–Z)</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuLabel>Size</DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={prefs.size} onValueChange={(v) => onChange({ size: v as NoteSize })}>
+          <DropdownMenuRadioItem value="s">Compact</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="m">Comfortable</DropdownMenuRadioItem>
+          <DropdownMenuRadioItem value="l">Large</DropdownMenuRadioItem>
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuCheckboxItem checked={prefs.preview} onCheckedChange={(on) => onChange({ preview: on === true })} onSelect={(e) => e.preventDefault()}>
+          Show note text
+        </DropdownMenuCheckboxItem>
+        <DropdownMenuCheckboxItem checked={prefs.pinnedFirst} onCheckedChange={(on) => onChange({ pinnedFirst: on === true })} onSelect={(e) => e.preventDefault()}>
+          Pinned notes on top
+        </DropdownMenuCheckboxItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+const CARD_WIDTH: Record<NoteSize, string> = { s: "12rem", m: "15rem", l: "21rem" };
+const PREVIEW_LINES: Record<NoteSize, string> = { s: "line-clamp-3", m: "line-clamp-8", l: "line-clamp-[16]" };
+
+function NoteGrid({ notes, labels, prefs, onOpen }: { notes: tn.TnNote[]; labels: tn.TnLabel[]; prefs: NoteViewPrefs; onOpen: (id: string) => void }) {
+  // Drag a note onto another to put it there (before or after it, by which half you drop on).
   const [dragId, setDragId] = useState<string | null>(null);
   const [mark, setMark] = useState<{ id: string; after: boolean } | null>(null);
+  const list = prefs.layout === "list";
+  // In masonry the reading order runs down each column, so dropping beside a card would be confusing there.
+  const canDrag = prefs.sort === "custom" && prefs.layout !== "masonry";
 
   function drop(target: tn.TnNote, after: boolean) {
     const moving = notes.find((n) => n.id === dragId);
@@ -234,59 +321,103 @@ function NoteGrid({ notes, labels, onOpen }: { notes: tn.TnNote[]; labels: tn.Tn
     tn.moveNote(moving, rest[i - 1] ?? null, rest[i] ?? null);
   }
 
+  if (notes.length === 0) return null;
+
+  const container = list
+    ? "border-border bg-card mb-3 divide-y divide-border overflow-hidden rounded-xl border"
+    : prefs.layout === "masonry"
+      ? "mb-3 gap-3"
+      : "grid items-start gap-3 pb-3";
+  const style = list
+    ? undefined
+    : prefs.layout === "masonry"
+      ? { columnWidth: CARD_WIDTH[prefs.size] }
+      : { gridTemplateColumns: `repeat(auto-fill, minmax(${CARD_WIDTH[prefs.size]}, 1fr))` };
+
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] items-start gap-3 pb-3">
+    <div className={container} style={style}>
       {notes.map((n) => {
         const [first, ...rest] = n.text.split("\n");
+        const body = rest.join("\n").trim();
         const marked = mark?.id === n.id;
-        return (
-          <div
-            key={n.id}
-            draggable
-            onDragStart={(e) => {
-              e.dataTransfer.effectAllowed = "move";
-              e.dataTransfer.setData("application/x-post-note", n.id);
-              setDragId(n.id);
-            }}
-            onDragEnd={() => {
-              setDragId(null);
-              setMark(null);
-            }}
-            onDragOver={(e) => {
-              if (!dragId || dragId === n.id) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              const r = e.currentTarget.getBoundingClientRect();
-              const after = e.clientX > r.left + r.width / 2;
-              if (mark?.id !== n.id || mark.after !== after) setMark({ id: n.id, after });
-            }}
-            onDragLeave={(e) => {
-              if (marked && !e.currentTarget.contains(e.relatedTarget as Node)) setMark(null);
-            }}
-            onDrop={(e) => {
-              e.preventDefault();
-              drop(n, mark?.id === n.id ? mark.after : false);
-            }}
-            className={cn("group relative", dragId === n.id && "opacity-40")}
-          >
-            {marked && (
-              <span className={cn("bg-primary absolute top-0 bottom-0 z-10 w-1 rounded-full", mark!.after ? "-right-2" : "-left-2")} />
+        const chips = n.labels.map((id) => labels.find((l) => l.id === id)).filter(Boolean) as tn.TnLabel[];
+        const dragProps = canDrag
+          ? {
+              draggable: true,
+              onDragStart: (e: React.DragEvent) => {
+                e.dataTransfer.effectAllowed = "move";
+                e.dataTransfer.setData("application/x-post-note", n.id);
+                setDragId(n.id);
+              },
+              onDragEnd: () => {
+                setDragId(null);
+                setMark(null);
+              },
+              onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+                if (!dragId || dragId === n.id) return;
+                e.preventDefault();
+                e.dataTransfer.dropEffect = "move";
+                const r = e.currentTarget.getBoundingClientRect();
+                const after = list ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+                if (mark?.id !== n.id || mark.after !== after) setMark({ id: n.id, after });
+              },
+              onDragLeave: (e: React.DragEvent<HTMLDivElement>) => {
+                if (marked && !e.currentTarget.contains(e.relatedTarget as Node)) setMark(null);
+              },
+              onDrop: (e: React.DragEvent) => {
+                e.preventDefault();
+                drop(n, mark?.id === n.id ? mark.after : false);
+              },
+            }
+          : {};
+        const marker = marked && (
+          <span
+            className={cn(
+              "bg-primary absolute z-10 rounded-full",
+              list ? "right-2 left-2 h-0.5" : "top-0 bottom-0 w-1",
+              list ? (mark!.after ? "-bottom-px" : "-top-px") : mark!.after ? "-right-2" : "-left-2",
             )}
-            <button
-              type="button"
-              onClick={() => onOpen(n.id)}
-              className="bg-card border-border hover:shadow-md block w-full rounded-xl border px-4 py-3 text-left transition-shadow"
-            >
+          />
+        );
+        const icons = (
+          <>
+            {n.pinned && <Pin className="text-primary size-4 shrink-0" />}
+            {n.sp === "fam" && <Users className="text-muted-foreground size-4 shrink-0" />}
+            {canDrag && <GripVertical className="text-muted-foreground size-4 shrink-0 cursor-grab opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />}
+          </>
+        );
+
+        if (list) {
+          return (
+            <div key={n.id} {...dragProps} className={cn("group relative", dragId === n.id && "opacity-40")}>
+              {marker}
+              <button type="button" onClick={() => onOpen(n.id)}
+                className={cn("hover:bg-accent flex w-full items-center gap-3 px-4 text-left", prefs.size === "s" ? "py-1.5" : prefs.size === "l" ? "py-3.5" : "py-2.5")}>
+                <span className="flex min-w-0 flex-1 items-baseline gap-3">
+                  <span className={cn("shrink-0 truncate font-medium", prefs.size === "l" ? "max-w-[60%] text-[15px]" : "max-w-[50%] text-sm")}>{first || "Untitled"}</span>
+                  {prefs.preview && body && <span className="text-muted-foreground min-w-0 truncate text-sm">{body.replace(/\s+/g, " ")}</span>}
+                </span>
+                {chips.length > 0 && <span className="hidden shrink-0 gap-1 sm:flex">{chips.slice(0, 3).map((l) => <LabelChip key={l.id} label={l} />)}</span>}
+                <span className="text-muted-foreground w-24 shrink-0 text-right text-xs tabular-nums">{shortDate(prefs.sort === "created" ? n.created : n.updated)}</span>
+                <span className="flex w-14 shrink-0 justify-end gap-1">{icons}</span>
+              </button>
+            </div>
+          );
+        }
+
+        return (
+          <div key={n.id} {...dragProps} className={cn("group relative", prefs.layout === "masonry" && "mb-3 break-inside-avoid", dragId === n.id && "opacity-40")}>
+            {marker}
+            <button type="button" onClick={() => onOpen(n.id)}
+              className={cn("bg-card border-border hover:shadow-md block w-full rounded-xl border text-left transition-shadow", prefs.size === "s" ? "px-3 py-2" : prefs.size === "l" ? "px-5 py-4" : "px-4 py-3")}>
               <div className="flex items-start gap-2">
-                <p className="line-clamp-2 flex-1 text-[15px] leading-snug font-medium">{first || "Untitled"}</p>
-                {n.pinned && <Pin className="text-primary size-4 shrink-0" />}
-                {n.sp === "fam" && <Users className="text-muted-foreground size-4 shrink-0" />}
-                <GripVertical className="text-muted-foreground size-4 shrink-0 cursor-grab opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+                <p className={cn("line-clamp-2 flex-1 leading-snug font-medium", prefs.size === "s" ? "text-sm" : prefs.size === "l" ? "text-base" : "text-[15px]")}>{first || "Untitled"}</p>
+                {icons}
               </div>
-              {rest.join("\n").trim() && <p className="text-muted-foreground mt-1.5 line-clamp-8 text-sm leading-snug break-words whitespace-pre-line">{rest.join("\n").trim()}</p>}
-              {n.labels.length > 0 && (
+              {prefs.preview && body && <p className={cn("text-muted-foreground mt-1.5 text-sm leading-snug break-words whitespace-pre-line", PREVIEW_LINES[prefs.size])}>{body}</p>}
+              {chips.length > 0 && (
                 <div className="mt-2 flex flex-wrap gap-1">
-                  {n.labels.map((id) => labels.find((l) => l.id === id)).filter(Boolean).map((l) => <LabelChip key={l!.id} label={l!} />)}
+                  {chips.map((l) => <LabelChip key={l.id} label={l} />)}
                 </div>
               )}
             </button>
@@ -295,6 +426,15 @@ function NoteGrid({ notes, labels, onOpen }: { notes: tn.TnNote[]; labels: tn.Tn
       })}
     </div>
   );
+}
+
+function shortDate(ts: number): string {
+  if (!ts) return "";
+  const d = new Date(ts);
+  const today = new Date();
+  return d.toDateString() === today.toDateString()
+    ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })
+    : d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() === today.getFullYear() ? undefined : "numeric" });
 }
 
 function NoteEditor({ note, labels, onClose }: { note: tn.TnNote; labels: tn.TnLabel[]; onClose: () => void }) {
