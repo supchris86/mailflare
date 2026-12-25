@@ -19,7 +19,7 @@ const TOMBSTONE_MS = 30 * 86_400_000;
 const CACHE_KEY = "post.tasks-notes.v1";
 export const REPEATS = ["never", "daily", "weekly", "biweekly", "monthly", "yearly"] as const;
 
-export interface TnNote { sp: Space; id: string; text: string; created: number; updated: number; labels: string[]; pinned: boolean; private: boolean }
+export interface TnNote { sp: Space; id: string; text: string; created: number; updated: number; labels: string[]; pinned: boolean; private: boolean; order: number | null }
 export interface TnLabel { sp: Space; id: string; name: string }
 export interface TnList { sp: Space; id: string; name: string; pos: number }
 export interface TnItem {
@@ -239,8 +239,27 @@ export function notes(): TnNote[] {
     .flatMap((sp) => arr(doc(sp, "notes"), "notes").filter((o) => !o.deleted).map((o) => ({
       sp, id: o.id, text: String(o.text ?? ""), created: num(o.created), updated: num(o.updated),
       labels: strList(o.labels), pinned: !!o.pinned, private: !!o.private,
+      order: typeof o.order === "number" ? o.order : null,
     })))
-    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updated - a.updated);
+    .sort((a, b) => Number(b.pinned) - Number(a.pinned) || rank(a) - rank(b));
+}
+
+/**
+ * Where a note sits. Notes never moved by hand keep the newest-first order (-updated); a note dragged
+ * into place keeps its `order`, a number between its new neighbours'. The web app ignores the field and
+ * keeps sorting by date.
+ */
+function rank(n: TnNote): number {
+  return n.order ?? -n.updated;
+}
+
+/** Puts a note between two others (null: the start or end of the list). */
+export function moveNote(n: TnNote, before: TnNote | null, after: TnNote | null) {
+  const order = before && after ? (rank(before) + rank(after)) / 2 : before ? rank(before) + 1000 : after ? rank(after) - 1000 : 0;
+  change(n.sp, "notes", () => {
+    const o = find(n.sp, "notes", "notes", n.id);
+    if (o) { o.order = order; o.updated = now(); }
+  });
 }
 
 export function labels(): TnLabel[] {

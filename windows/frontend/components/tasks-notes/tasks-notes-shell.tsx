@@ -5,8 +5,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bell, CalendarClock, Check, ExternalLink, Loader2, Lock, NotebookPen, Pin, PinOff, Plus, RefreshCw, Search,
-  ShieldCheck, Sun, Tag, Trash2, Users,
+  Bell, CalendarClock, Check, ExternalLink, GripVertical, Loader2, Lock, NotebookPen, Pin, PinOff, Plus, RefreshCw, Search,
+  ShieldCheck, Sun, Tag, Trash2, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -220,25 +220,77 @@ function NotesView({ view, labels }: { view: Extract<View, { kind: "notes" }>; l
 }
 
 function NoteGrid({ notes, labels, onOpen }: { notes: tn.TnNote[]; labels: tn.TnLabel[]; onOpen: (id: string) => void }) {
+  // Drag a card onto another to put it there (before or after it, by which half you drop on).
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [mark, setMark] = useState<{ id: string; after: boolean } | null>(null);
+
+  function drop(target: tn.TnNote, after: boolean) {
+    const moving = notes.find((n) => n.id === dragId);
+    setDragId(null);
+    setMark(null);
+    if (!moving || moving.id === target.id) return;
+    const rest = notes.filter((n) => n.id !== moving.id);
+    const i = rest.findIndex((n) => n.id === target.id) + (after ? 1 : 0);
+    tn.moveNote(moving, rest[i - 1] ?? null, rest[i] ?? null);
+  }
+
   return (
-    <div className="columns-[15rem] gap-3">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] items-start gap-3 pb-3">
       {notes.map((n) => {
         const [first, ...rest] = n.text.split("\n");
+        const marked = mark?.id === n.id;
         return (
-          <button key={n.id} type="button" onClick={() => onOpen(n.id)}
-            className="bg-card border-border hover:shadow-md mb-3 block w-full break-inside-avoid rounded-xl border px-4 py-3 text-left transition-shadow">
-            <div className="flex items-start gap-2">
-              <p className="line-clamp-2 flex-1 text-[15px] leading-snug font-medium">{first || "Untitled"}</p>
-              {n.pinned && <Pin className="text-primary size-4 shrink-0" />}
-              {n.sp === "fam" && <Users className="text-muted-foreground size-4 shrink-0" />}
-            </div>
-            {rest.join("\n").trim() && <p className="text-muted-foreground mt-1.5 line-clamp-8 text-sm leading-snug break-words whitespace-pre-line">{rest.join("\n").trim()}</p>}
-            {n.labels.length > 0 && (
-              <div className="mt-2 flex flex-wrap gap-1">
-                {n.labels.map((id) => labels.find((l) => l.id === id)).filter(Boolean).map((l) => <LabelChip key={l!.id} label={l!} />)}
-              </div>
+          <div
+            key={n.id}
+            draggable
+            onDragStart={(e) => {
+              e.dataTransfer.effectAllowed = "move";
+              e.dataTransfer.setData("application/x-post-note", n.id);
+              setDragId(n.id);
+            }}
+            onDragEnd={() => {
+              setDragId(null);
+              setMark(null);
+            }}
+            onDragOver={(e) => {
+              if (!dragId || dragId === n.id) return;
+              e.preventDefault();
+              e.dataTransfer.dropEffect = "move";
+              const r = e.currentTarget.getBoundingClientRect();
+              const after = e.clientX > r.left + r.width / 2;
+              if (mark?.id !== n.id || mark.after !== after) setMark({ id: n.id, after });
+            }}
+            onDragLeave={(e) => {
+              if (marked && !e.currentTarget.contains(e.relatedTarget as Node)) setMark(null);
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              drop(n, mark?.id === n.id ? mark.after : false);
+            }}
+            className={cn("group relative", dragId === n.id && "opacity-40")}
+          >
+            {marked && (
+              <span className={cn("bg-primary absolute top-0 bottom-0 z-10 w-1 rounded-full", mark!.after ? "-right-2" : "-left-2")} />
             )}
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpen(n.id)}
+              className="bg-card border-border hover:shadow-md block w-full rounded-xl border px-4 py-3 text-left transition-shadow"
+            >
+              <div className="flex items-start gap-2">
+                <p className="line-clamp-2 flex-1 text-[15px] leading-snug font-medium">{first || "Untitled"}</p>
+                {n.pinned && <Pin className="text-primary size-4 shrink-0" />}
+                {n.sp === "fam" && <Users className="text-muted-foreground size-4 shrink-0" />}
+                <GripVertical className="text-muted-foreground size-4 shrink-0 cursor-grab opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />
+              </div>
+              {rest.join("\n").trim() && <p className="text-muted-foreground mt-1.5 line-clamp-8 text-sm leading-snug break-words whitespace-pre-line">{rest.join("\n").trim()}</p>}
+              {n.labels.length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1">
+                  {n.labels.map((id) => labels.find((l) => l.id === id)).filter(Boolean).map((l) => <LabelChip key={l!.id} label={l!} />)}
+                </div>
+              )}
+            </button>
+          </div>
         );
       })}
     </div>
@@ -265,27 +317,33 @@ function NoteEditor({ note, labels, onClose }: { note: tn.TnNote; labels: tn.TnL
     onClose();
   }
 
+  const edited = new Date(note.updated).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
   return (
     <Dialog open onOpenChange={(o) => !o && close()}>
-      <DialogContent className="max-w-2xl rounded-2xl">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <span className="flex-1">{note.sp === "fam" ? "Family note" : "Note"}</span>
+      <DialogContent
+        showCloseButton={false}
+        className="flex h-[min(52rem,calc(100vh-6rem))] w-[min(56rem,calc(100vw-6rem))] max-w-none flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-none"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+            e.preventDefault();
+            close();
+          }
+        }}
+      >
+        <DialogHeader className="border-border flex shrink-0 flex-row items-center gap-1 space-y-0 border-b py-2 pr-2 pl-5">
+          <DialogTitle className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
+            {note.sp === "fam" ? <Users className="text-muted-foreground size-4" /> : <NotebookPen className="text-muted-foreground size-4" />}
+            <span>{note.sp === "fam" ? "Family note" : "Note"}</span>
+            <span className="text-muted-foreground truncate text-xs font-normal">· Edited {edited}</span>
           </DialogTitle>
-        </DialogHeader>
-        <Textarea autoFocus value={text} onChange={(e) => setText(e.target.value)} placeholder="Note" className="min-h-72 resize-none border-0 text-base shadow-none focus-visible:ring-0" />
-        {note.labels.length > 0 && (
-          <div className="flex flex-wrap gap-1.5">
-            {note.labels.map((id) => labels.find((l) => l.id === id)).filter(Boolean).map((l) => <LabelChip key={l!.id} label={l!} />)}
-          </div>
-        )}
-        <DialogFooter className="flex-row items-center gap-1 sm:justify-start">
-          <Button variant="ghost" size="icon" aria-label={note.pinned ? "Unpin" : "Pin"} onClick={() => tn.setPinned(note, !note.pinned)}>
+          <Button variant="ghost" size="icon" aria-label={note.pinned ? "Unpin" : "Pin"} title={note.pinned ? "Unpin" : "Pin"}
+            className={cn(note.pinned && "text-primary")} onClick={() => tn.setPinned(note, !note.pinned)}>
             {note.pinned ? <PinOff className="size-4" /> : <Pin className="size-4" />}
           </Button>
           <DropdownMenu>
-            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Labels"><Tag className="size-4" /></Button></DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
+            <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label="Labels" title="Labels"><Tag className="size-4" /></Button></DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
               {labels.length === 0 && <DropdownMenuItem disabled>No labels yet</DropdownMenuItem>}
               {labels.map((l) => (
                 <DropdownMenuCheckboxItem key={l.id} checked={note.labels.includes(l.id)}
@@ -295,13 +353,27 @@ function NoteEditor({ note, labels, onClose }: { note: tn.TnNote; labels: tn.TnL
               ))}
             </DropdownMenuContent>
           </DropdownMenu>
-          <Button variant="ghost" size="icon" aria-label="Delete" onClick={() => { tn.deleteNote(note); onClose(); toast("Note deleted"); }}>
+          <Button variant="ghost" size="icon" aria-label="Delete" title="Delete" onClick={() => { clearTimeout(timer.current); tn.deleteNote(note); onClose(); toast("Note deleted"); }}>
             <Trash2 className="size-4" />
           </Button>
+          <div className="bg-border mx-1 h-5 w-px" />
+          <Button size="sm" onClick={close}>Done</Button>
+          <Button variant="ghost" size="icon" aria-label="Close" title="Close" onClick={close}><X className="size-4" /></Button>
+        </DialogHeader>
+        <Textarea
+          autoFocus
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          placeholder="Note"
+          className="min-h-0 flex-1 resize-none overflow-y-auto rounded-none border-0 px-6 py-5 text-[15px] leading-relaxed shadow-none focus-visible:ring-0"
+        />
+        <div className="border-border flex shrink-0 flex-wrap items-center gap-1.5 border-t px-5 py-2.5">
+          {note.labels.length > 0
+            ? note.labels.map((id) => labels.find((l) => l.id === id)).filter(Boolean).map((l) => <LabelChip key={l!.id} label={l!} />)
+            : <span className="text-muted-foreground text-xs">No labels</span>}
           <div className="flex-1" />
-          <span className="text-muted-foreground text-xs">Edited {new Date(note.updated).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-          <Button onClick={close}>Done</Button>
-        </DialogFooter>
+          <span className="text-muted-foreground text-xs">Saved as you type · Ctrl+Enter to close</span>
+        </div>
       </DialogContent>
     </Dialog>
   );
