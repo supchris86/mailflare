@@ -104,6 +104,9 @@ async fn active_script(s: &Syncer, account_id: &str) -> AppResult<(Option<SieveS
 /// 读取过滤规则。
 async fn get_filters(app: &Arc<App>, args: &Args) -> AppResult<Value> {
     let account: String = args.get(0)?;
+    if crate::davreg::mailflare(&account) {
+        return app.mailflare_get_filters(&account).await;
+    }
     let s = app.mail_syncer(&account).await?;
     let (_, script) = active_script(&s, &account).await?;
     reply(filter_state(script)?)
@@ -113,6 +116,9 @@ async fn get_filters(app: &Arc<App>, args: &Args) -> AppResult<Value> {
 async fn save_filters(app: &Arc<App>, args: &Args) -> AppResult<()> {
     let account: String = args.get(0)?;
     let rules: Vec<Rule> = args.get::<Option<Vec<Rule>>>(1)?.unwrap_or_default();
+    if crate::davreg::mailflare(&account) {
+        return app.mailflare_save_filters(&account, &rules).await;
+    }
     let script = filter_script(&rules)?;
     app.save_sieve_script(&account, &script).await
 }

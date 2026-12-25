@@ -46,6 +46,8 @@ impl CachedAccount {
         // Post: Mailflare keeps an automatic reply per mailbox, reached through its own API.
         if crate::davreg::mailflare(&self.account.id) {
             f.vacation = true;
+            // Rules too: Mailflare's inbox rules (see app::mailflare_settings).
+            f.sieve = true;
         }
         f
     }
