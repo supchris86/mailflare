@@ -8,12 +8,10 @@
 import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import { useAssistantAvailability } from "@mailflare/plugin-sdk/host/app/(dashboard)/use-assistant-availability";
-import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
 import { authFetch } from "@mailflare/plugin-sdk/host/lib/auth/client";
 import { usePageLoading } from "@mailflare/plugin-sdk/host/components/page-loading";
 import { useBranding } from "@mailflare/plugin-sdk/host/components/branding-provider";
 import { useCompose } from "@mailflare/plugin-sdk/host/components/compose/compose-context";
-import { AppIcon } from "@mailflare/plugin-sdk/host/design-system";
 import { useVisibleApps } from "@mailflare/plugin-sdk/host/plugins/use-visible-apps";
 
 const AgentPanel = lazy(() => import("@mailflare/plugin-sdk/host/components/agent/agent-panel").then((module) => ({ default: module.AgentPanel })));
@@ -131,7 +129,6 @@ function Chip({ icon, color, onClick, href, children }: { icon: string; color?: 
 }
 
 export default function PostHomePage() {
-	const { t } = useLanguage();
 	const apps = useVisibleApps();
 	usePageLoading(!apps);
 	const compose = useCompose();
@@ -286,17 +283,6 @@ export default function PostHomePage() {
 						{has("/calendar") && <Glance icon={I.cal} color="#34A853" label="Next event" value={nextEvent ? nextEvent.title || "(no title)" : "Nothing this week"} sub={nextEvent ? whenText(new Date(nextEvent.startsAt), nextEvent.allDay) : undefined} href="/calendar" />}
 						{has("/clock") && <Glance icon={I.alarm} color="#F57C00" label="Next alarm" value={nextAlarm ? new Date(nextAlarm).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "No alarms set"} sub={nextAlarm ? whenText(new Date(nextAlarm), true) : undefined} href="/clock" />}
 					</div>
-
-					<ul className="mt-10 grid w-full grid-cols-4 gap-2 sm:grid-cols-6">
-						{apps?.filter((a) => a.menu).map((a) => (
-							<li key={a.id}>
-								<Link href={a.href} className="group flex flex-col items-center gap-1 rounded-2xl p-2 text-center text-xs text-fg-body">
-									<span className="transition-transform duration-200 group-hover:scale-110"><AppIcon src={a.icon} /></span>
-									<span className="truncate">{t(a.labelKey as Parameters<typeof t>[0])}</span>
-								</Link>
-							</li>
-						))}
-					</ul>
 				</div>
 			</div>
 			{assistant && chat && (
