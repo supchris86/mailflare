@@ -102,6 +102,12 @@ pub(crate) async fn czl_call(
                 label,
             )));
         }
+        // Post: a Mailflare call in its own window (window::open_call): (call id, address, title).
+        "OpenCallWindow" => {
+            let s = |i: usize| args.get(i).and_then(Value::as_str).unwrap_or_default();
+            window::open_call(window.app_handle(), s(0), s(1), s(2))?;
+            return Ok(Value::Null);
+        }
         // Post: Mailflare plugins as native views over the main area (plugins.rs).
         "PluginShow" => return plugins::show(&window, &args).map(|()| Value::Null),
         "PluginBounds" => return plugins::set_bounds(&window, &args).map(|()| Value::Null),

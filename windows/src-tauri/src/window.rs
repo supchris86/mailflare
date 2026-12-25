@@ -691,3 +691,48 @@ mod tests {
         assert_eq!(home_url().as_str(), "http://wails.localhost/");
     }
 }
+
+/// Post: a Mailflare call (Calls) in a window of its own: Mailflare's call page, signed in as Post is. One window per
+/// call; it closes when the call page sends you back to the Calls list (you left the call).
+pub(crate) fn open_call(app: &AppHandle<Wry>, id: &str, url: &str, title: &str) -> Result<(), String> {
+    let url: Url = url.parse().map_err(|_| "2993 invalid call address".to_owned())?;
+    let path = url.path();
+    if url.scheme() != "https" || !(path.starts_with("/calls/") || path == "/api/auth/sso/web") {
+        return Err("2993 invalid call address".into());
+    }
+    let id: String = id.chars().filter(|c| c.is_ascii_alphanumeric() || *c == '-' || *c == '_').take(48).collect();
+    if id.is_empty() {
+        return Err("2993 invalid call".into());
+    }
+    let label = format!("call-{id}");
+    if let Some(window) = app.get_window(&label) {
+        bring_to_front(&window);
+        return Ok(());
+    }
+    let title = match title.trim() {
+        "" => "Call".to_owned(),
+        t => t.chars().take(120).collect(),
+    };
+    WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
+        .title(title)
+        .inner_size(1200.0, 780.0)
+        .min_inner_size(640.0, 480.0)
+        .center()
+        .on_page_load(|window, payload| {
+            if payload.event() != PageLoadEvent::Finished {
+                return;
+            }
+            if payload.url().path().trim_end_matches('/') == "/calls" {
+                std::thread::spawn(move || {
+                    let _ = window.close();
+                });
+            }
+        })
+        .build()
+        .map_err(|err| {
+            tracing::warn!(%err, "open call window");
+            "2996 window action failed".to_owned()
+        })?;
+    tracing::info!("opened call window");
+    Ok(())
+}

@@ -121,6 +121,7 @@ mod mailflare_drive;
 mod mailflare_settings;
 mod mail_import;
 mod clock_api;
+mod calls_api;
 #[cfg_attr(not(windows), allow(unused_imports))]
 pub(crate) use clock_api::clock_tag;
 mod eml_drag;
@@ -314,6 +315,9 @@ impl App {
         }
         #[cfg(feature = "local-gateway")]
         if let Some(result) = local_gateway::dispatch(self, method, args).await {
+            return Some(result);
+        }
+        if let Some(result) = calls_api::dispatch(self, method, args).await {
             return Some(result);
         }
         if let Some(result) = clock_api::dispatch(self, method, args).await {

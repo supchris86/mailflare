@@ -4,11 +4,12 @@ import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AlarmClock, Bot, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
+import { AlarmClock, Bot, Video, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
 import { TasksNotesShell } from "@/components/tasks-notes/tasks-notes-shell";
 import { ClockShell } from "@/components/clock/clock-shell";
+import { CallsShell } from "@/components/calls/calls-shell";
 import { MAILFLARE_PLUGINS, useMailflareOrigin } from "@/lib/mailflare";
 import { flushNotes, noteApi, noteEvents, type NoteConfig } from "@/lib/notes/api";
 
@@ -293,13 +294,14 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   if (mfOrigin) {
     nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotebookPen, shortcut: `${MOD}6` });
     nav.push({ id: "clock", label: "Clock", icon: AlarmClock, shortcut: "" });
+    nav.push({ id: "calls", label: "Calls", icon: Video, shortcut: "" });
     // The native Calendar replaces Mailflare's Calendar page once the account has it (CalDAV).
     const nativeCalendar = !hidden.has("calendar");
     const nativeContacts = !hidden.has("contacts");
     for (const p of MAILFLARE_PLUGINS) {
       if (p.id === "calendar" && nativeCalendar) continue;
       if (p.id === "contacts" && nativeContacts) continue;
-      if (p.id === "drive" || p.id === "clock") continue;
+      if (p.id === "drive" || p.id === "clock" || p.id === "calls") continue;
       nav.push({ id: `plugin:${p.id}`, label: p.label, icon: p.icon, shortcut: "" });
     }
   }
@@ -367,6 +369,9 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         )}
         {notesEnabled && visited.has("notes") && (
           <Pane show={module === "notes"}><NotesShell active={module === "notes"} /></Pane>
+        )}
+        {mfOrigin && visited.has("calls") && (
+          <Pane show={module === "calls"}><CallsShell active={module === "calls"} origin={mfOrigin} /></Pane>
         )}
         {mfOrigin && visited.has("clock") && (
           <Pane show={module === "clock"}><ClockShell active={module === "clock"} /></Pane>
