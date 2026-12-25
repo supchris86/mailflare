@@ -399,6 +399,7 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
   // Post: the focused inbox (Mailflare's Promotions): Focused and Other tabs on an inbox that has promotions.
   const [focus, setFocus] = useState<"focused" | "other">("focused");
   const [focusAvail, setFocusAvail] = useState(false);
+  const focusOn = currentKind === "inbox" && focusAvail;
   const selected = parseEmailKey(selectedKey);
   // 只列未读的视图: 标为已读的邮件随之离开列表。搜索结果不按未读筛。
   // 搜索时看面板的「未读」; 范围是当前文件夹时视图自带的未读条件也算。
@@ -580,7 +581,6 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
   }, []);
 
   // 当前视图的一页: 某个账号的文件夹, 或统一视图。
-  const focusOn = currentKind === "inbox" && focusAvail;
   const fetchPage = useCallback(
     (limit: number, offset: number) => {
       if (focusOn) {
