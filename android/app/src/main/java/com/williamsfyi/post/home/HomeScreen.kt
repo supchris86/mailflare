@@ -26,6 +26,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Add
@@ -132,6 +133,7 @@ fun HomeScreen(
     onSwitchAccount: (Long) -> Unit,
     onAddAccount: () -> Unit,
     onSettings: () -> Unit,
+    onPackages: () -> Unit = {},
     message: AppMessage? = null,
     onMessageShown: () -> Unit = {},
 ) {
@@ -176,6 +178,9 @@ fun HomeScreen(
     val mailboxes by repo.mailboxes.observeAsState(emptyList())
     val accounts by remember { MainRepository(app).accountNames }.observeAsState(emptyList())
     val account = accounts.firstOrNull { it.id == accountId }
+    // Packages (Mailflare accounts): the drawer shows how many arrive today, from the last look.
+    val hasPackages by androidx.compose.runtime.produceState(false, accountId) { value = com.williamsfyi.post.packages.Packages.available(app, accountId) }
+    val packagesToday = remember(accountId, drawer.isOpen) { com.williamsfyi.post.packages.Packages.arrivingTodayCount(app, accountId) }
 
     fun act(ids: List<String>, action: SwipeAction) {
         if (ids.isEmpty()) return
@@ -218,6 +223,8 @@ fun HomeScreen(
                 onSwitchAccount = { id -> scope.launch { drawer.close() }; onSwitchAccount(id) },
                 onAddAccount = { scope.launch { drawer.close() }; onAddAccount() },
                 onSettings = { scope.launch { drawer.close() }; onSettings() },
+                onPackages = if (hasPackages) ({ scope.launch { drawer.close() }; onPackages() }) else null,
+                packagesToday = packagesToday,
                 onNewLabel = { scope.launch { drawer.close() }; newLabel = true },
             )
         },
@@ -484,7 +491,7 @@ private fun SelectionBar(
 private fun MailDrawer(
     account: AccountName?, accounts: List<AccountName>, mailboxes: List<MailboxOverviewItem>, current: MailView,
     onSelect: (MailView) -> Unit, onSwitchAccount: (Long) -> Unit, onAddAccount: () -> Unit, onSettings: () -> Unit,
-    onNewLabel: () -> Unit,
+    onNewLabel: () -> Unit, onPackages: (() -> Unit)? = null, packagesToday: Int = 0,
 ) {
     var showAccounts by remember { mutableStateOf(false) }
     ModalDrawerSheet(modifier = Modifier.width(304.dp)) {
@@ -530,6 +537,12 @@ private fun MailDrawer(
             labels.filter { it is MailboxOverviewItem && it.isLabel(containers) }.forEach { label -> DrawerLabel(label, current, onSelect) }
             NavigationDrawerItem(label = { Text("New label") }, icon = { Icon(Icons.Outlined.Add, null) }, selected = false, onClick = onNewLabel)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            if (onPackages != null) NavigationDrawerItem(
+                label = { Text("Packages") },
+                icon = { Icon(androidx.compose.material.icons.Icons.Outlined.LocalShipping, null) },
+                badge = { if (packagesToday > 0) Text("$packagesToday today", fontWeight = FontWeight.Bold) },
+                selected = false, onClick = onPackages,
+            )
             NavigationDrawerItem(label = { Text("Settings") }, icon = { Icon(Icons.Outlined.Settings, null) }, selected = false, onClick = onSettings)
             Spacer(Modifier.height(16.dp))
         }

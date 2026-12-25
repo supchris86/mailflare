@@ -155,6 +155,8 @@ object GooglePush {
         val keys = dao.getOptionalKeyMaterial(subscription.id).get().orElse(null) ?: return false
         val message = runCatching { PushManager.deserialize(WebPushMessageEncryption.decrypt(sealed, keys)) }.getOrNull() ?: return false
         PushManager(context).onMessageReceived(subscription, message)
+        // New mail may be a shipping email: Packages looks again shortly (the Worker reads it as it arrives).
+        runCatching { com.williamsfyi.post.packages.Packages.checkSoon(context) }
         return true
     }
 }

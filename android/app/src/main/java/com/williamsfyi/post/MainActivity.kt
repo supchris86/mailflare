@@ -87,6 +87,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) { if (!ssoReturn(intent)) incoming.value = intent }
+        // Packages: look for deliveries every 30 minutes (WorkManager keeps it across restarts).
+        com.williamsfyi.post.packages.Packages.schedule(applicationContext)
         // Read once before the first frame, so no mail shows before the lock does.
         val start = runBlocking { runCatching { AppPrefs.get(applicationContext).current() }.getOrNull() }
         lockOn = start?.appLock == true; lockAfterMs = (start?.lockAfterSeconds ?: 0) * 1000L
@@ -229,6 +231,7 @@ private fun MailNav(
                 onSwitchAccount = onAccount,
                 onAddAccount = { nav.navigate("signin") },
                 onSettings = { nav.navigate("settings") },
+                onPackages = { nav.navigate("packages") },
                 message = message, onMessageShown = onMessageShown,
             )
         }
@@ -272,6 +275,7 @@ private fun MailNav(
         composable("folders") { FoldersScreen(accountId) { nav.popBackStack() } }
         composable("encryption") { com.williamsfyi.post.settings.EncryptionScreen(accountId) { nav.popBackStack() } }
         composable("about") { AboutScreen { nav.popBackStack() } }
+        composable("packages") { com.williamsfyi.post.packages.PackagesScreen(accountId) { nav.popBackStack() } }
         composable("notifications") { com.williamsfyi.post.settings.NotificationsScreen { nav.popBackStack() } }
     }
 }
@@ -285,6 +289,12 @@ object SharedUris {
 
 private fun handle(intent: Intent, nav: NavHostController, current: Long, switch: (Long) -> Unit) {
     when (intent.action) {
+        com.williamsfyi.post.packages.Packages.ACTION_OPEN -> {
+            // A package notification tapped.
+            val account = intent.getLongExtra(Intents.EXTRA_ACCOUNT_ID, -1)
+            if (account >= 0 && account != current) switch(account)
+            nav.navigate("packages") { launchSingleTop = true }
+        }
         Intent.ACTION_VIEW, Intent.ACTION_SENDTO -> {
             val data = intent.data
             if (data?.scheme == "mailto") {

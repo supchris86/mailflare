@@ -88,17 +88,46 @@ export async function handlePackages(request, env, url, deps) {
   return notFound();
 }
 
-/** Who is asking: the family mailbox behind the Mailflare session (cookie or Bearer), or null. */
+// Post for Android signs in with a JMAP device key, not a web session: who owns a key is asked of Mailflare's JMAP
+// session (cached briefly by a hash of the key, never the key itself).
+const keyOwners = new Map();
+const KEY_CACHE_MS = 5 * 60 * 1000;
+
+async function jmapKeyOwner(auth, deps) {
+  const hash = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(auth))), (b) => b.toString(16).padStart(2, "0")).join("");
+  const hit = keyOwners.get(hash);
+  if (hit && hit.until > Date.now()) return hit.address;
+  try {
+    const res = await fetch(deps.APP_ORIGIN + "/.well-known/jmap", { headers: { Authorization: auth, Accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(10000) });
+    if (res.status !== 200) return null;
+    const session = await res.json();
+    const primary = session && session.primaryAccounts && session.primaryAccounts["urn:ietf:params:jmap:mail"];
+    const names = [session && session.username, primary && session.accounts && session.accounts[primary] && session.accounts[primary].name];
+    const route = names.map((n) => (typeof n === "string" ? deps.getFamilyRoute({}, n) : null)).find(Boolean);
+    if (!route) return null;
+    if (keyOwners.size > 200) keyOwners.clear();
+    keyOwners.set(hash, { address: route.address, until: Date.now() + KEY_CACHE_MS });
+    return route.address;
+  } catch { return null; }
+}
+
+/** Who is asking: the family mailbox behind the Mailflare session (cookie or Bearer) or JMAP device key, or null. */
 async function signedIn(request, deps) {
   const auth = request.headers.get("Authorization") || "";
   if (/^Bearer [A-Za-z0-9._~+\/=-]{16,512}$/.test(auth)) {
     try {
       const res = await fetch(deps.APP_ORIGIN + "/api/auth/me", { headers: { Authorization: auth, Accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(10000) });
-      if (res.status !== 200) return null;
-      const me = await res.json();
-      const route = deps.getFamilyRoute({}, me && me.user && me.user.email);
-      return route ? { address: route.address, auth: { Authorization: auth } } : null;
+      if (res.status === 200) {
+        const me = await res.json();
+        const route = deps.getFamilyRoute({}, me && me.user && me.user.email);
+        return route ? { address: route.address, auth: { Authorization: auth } } : null;
+      }
+      if (res.status !== 401) return null;
     } catch { return null; }
+    // Not a web session: maybe a JMAP device key (Post for Android). It can list packages but not look back
+    // through mail (that uses Mailflare's web API), so `jmap` marks it.
+    const address = await jmapKeyOwner(auth, deps);
+    return address ? { address, auth: { Authorization: auth }, jmap: true } : null;
   }
   const user = await deps.verifyAppUser(request, deps.env);
   return user ? { address: user, auth: { Cookie: request.headers.get("Cookie") || "" } } : null;
@@ -107,7 +136,7 @@ async function signedIn(request, deps) {
 /** Looks back through recent mail for shipping emails, with the person's own Mailflare sign-in. Returns how many were added. */
 async function scanMail(request, deps, call) {
   const who = await signedIn(request, deps);
-  if (!who) return 0;
+  if (!who || who.jmap) return 0;
   const headers = { ...who.auth, Accept: "application/json" };
   const since = Date.now() - SCAN_DAYS * 86400000;
   const ids = new Map();
