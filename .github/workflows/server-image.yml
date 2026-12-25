@@ -48,6 +48,10 @@ jobs:
           f=src/design-system/primitives/dialog-replace-host.ts
           if [ -f "$f" ] && ! head -1 "$f" | grep -q 'use client'; then sed -i '1i "use client";' "$f"; fi
           head -2 "$f"
+      # Post: Next's own upgrade listener ended /api/realtime sockets before Mailflare's session check (502 at Caddy).
+      - name: Patch realtime upgrade
+        working-directory: upstream
+        run: node ../ours/vps/patches/web/patch-realtime-upgrade.mjs server/index.ts
       # Post: "Sign in with Mailflare" for Post's apps (vps/patches/sso, see post-sso.ts).
       - name: Add Sign in with Mailflare
         working-directory: upstream
