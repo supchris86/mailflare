@@ -51,6 +51,9 @@ pub(super) const ASYNC_METHODS: &[&str] = &[
     "OtherAccountTest",
     "OtherAccountAdd",
     "OtherAccountRemove",
+    "OtherAccountOAuthApps",
+    "OtherAccountSetOAuthApp",
+    "OtherAccountOAuthStart",
 ];
 
 pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -> Option<AppResult<Value>> {
@@ -74,11 +77,25 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -
                     app.refresh_gateway_sign_in();
                     Ok(r)
                 }
+                "OtherAccountOAuthApps" => app.other_account_call("GET", "/api/admin/oauth-apps", None).await,
+                "OtherAccountSetOAuthApp" => {
+                    let provider = oauth_provider(&s(0)?)?;
+                    app.other_account_call("PUT", &format!("/api/admin/oauth-apps/{provider}"), Some(parse_body(&s(1)?)?)).await
+                }
+                "OtherAccountOAuthStart" => app.other_account_oauth_start(oauth_provider(&s(0)?)?, &s(1)?).await,
                 _ => Ok(Value::Null),
             }
         }
         .await,
     )
+}
+
+fn oauth_provider(p: &str) -> AppResult<&'static str> {
+    match p {
+        "google" => Ok("google"),
+        "microsoft" => Ok("microsoft"),
+        _ => Err(AppError::new(2030, "unknown sign-in provider")),
+    }
 }
 
 fn parse_body(raw: &str) -> AppResult<Value> {
@@ -148,6 +165,8 @@ impl App {
             .await
             .map_err(|e| fail("load", &e))?;
         let setup_token = gateway.auth.accounts.issue_setup_token().await.map_err(|e| fail("check its owner", &e))?;
+        let mut gateway = gateway;
+        gateway.router = post_routes(Arc::downgrade(self), gateway.router.clone());
         let listener = czlmail_gateway::initapp::bind(LISTEN).await.map_err(|e| fail("listen on 127.0.0.1:47823", &e))?;
         tokio::spawn(async move {
             if let Err(err) = gateway.serve(listener, tokio_util::sync::CancellationToken::new()).await {
@@ -193,6 +212,12 @@ impl App {
 
     /// One admin API call as the owner (signs in each time: the calls are rare and the session would expire anyway).
     async fn other_account_call(self: &Arc<Self>, method: &str, path: &str, body: Option<Value>) -> AppResult<Value> {
+        let (client, session) = self.gateway_session().await?;
+        session.call(&client, method, path, body).await
+    }
+
+    /// Signs in to the gateway's admin as the owner.
+    async fn gateway_session(self: &Arc<Self>) -> AppResult<(reqwest::Client, Session)> {
         let owner = self.ensure_local_gateway().await?;
         let client = admin_client()?;
         let res = client
@@ -204,7 +229,47 @@ impl App {
             .map_err(|e| AppError::new(2090, format!("Couldn't reach the accounts service: {e}")))?;
         let session = Session::from_response(&res);
         envelope(res).await?;
-        session.call(&client, method, path, body).await
+        Ok((client, session))
+    }
+
+    /// Sign in with Google or Microsoft: the gateway makes the provider's sign-in address for its admin session, and the
+    /// browser gets that session through Post's handoff route (the provider sends the browser back to the gateway, which
+    /// checks the session cookie). The finish page then tells Post to pick up the new account.
+    async fn other_account_oauth_start(self: &Arc<Self>, provider: &str, email: &str) -> AppResult<Value> {
+        let (client, session) = self.gateway_session().await?;
+        let body = if email.trim().is_empty() { json!({}) } else { json!({ "email": email.trim() }) };
+        let r = session.call(&client, "POST", &format!("/api/admin/upstreams/oauth/{provider}/start"), Some(body)).await?;
+        let url = r.get("url").and_then(Value::as_str).unwrap_or_default().to_owned();
+        if !(url.starts_with("https://accounts.google.com/") || url.starts_with("https://login.microsoftonline.com/")) {
+            return Err(AppError::new(2092, "the accounts service gave an unexpected sign-in address"));
+        }
+        let cookie = session.cookie_value(czlmail_gateway::middleware::admin::SESSION_COOKIE).unwrap_or_default();
+        let ticket = random_text(32);
+        if let Ok(mut t) = TICKETS.lock() {
+            t.retain(|_, v| v.2.elapsed() < TICKET_TTL);
+            t.insert(ticket.clone(), (cookie, url, std::time::Instant::now()));
+        }
+        self.open_url(&format!("{BASE}/post/oauth?t={ticket}"));
+        Ok(Value::Null)
+    }
+
+    /// After a Google or Microsoft mailbox was added in the browser: Post's sign-in to the gateway, as after a password one.
+    async fn after_oauth_added(self: Arc<Self>) {
+        if self.has_gateway_sign_in() {
+            self.refresh_gateway_sign_in();
+            return;
+        }
+        match self.ensure_local_gateway().await {
+            Ok(owner) => {
+                if let Err(err) = self
+                    .add_sign_in(NewSignIn::Password { host: BASE.to_owned(), user: owner.email, pass: owner.app_password })
+                    .await
+                {
+                    tracing::warn!(error = %err, "add sign-in after provider sign-in");
+                }
+            }
+            Err(err) => tracing::warn!(error = %err, "accounts service after provider sign-in"),
+        }
     }
 
     async fn other_accounts(self: &Arc<Self>) -> AppResult<Value> {
@@ -245,6 +310,67 @@ impl App {
     }
 }
 
+/// One-time handoffs from Post to the browser: ticket → (gateway session cookie, provider sign-in address, made at).
+static TICKETS: std::sync::Mutex<std::collections::BTreeMap<String, (String, String, std::time::Instant)>> =
+    std::sync::Mutex::new(std::collections::BTreeMap::new());
+const TICKET_TTL: Duration = Duration::from_secs(120);
+
+/// Post's own routes in front of the gateway's:
+/// - `/post/oauth?t=<ticket>` gives the browser Post's gateway session (once, within two minutes) and goes on to
+///   Google's or Microsoft's sign-in;
+/// - `/admin/mailboxes/` is where the gateway sends the browser after it (its own admin isn't part of Post): a page
+///   that says how it went, and Post picks up the new account.
+fn post_routes(app: std::sync::Weak<App>, gateway: axum::Router) -> axum::Router {
+    use axum::{extract::Query, http::{StatusCode, header}, response::{Html, IntoResponse}, routing::get};
+    use std::collections::HashMap;
+    let handoff = |Query(q): Query<HashMap<String, String>>| async move {
+        let found = q.get("t").and_then(|t| TICKETS.lock().ok().and_then(|mut m| m.remove(t)));
+        match found {
+            Some((cookie, url, at)) if at.elapsed() < TICKET_TTL => (
+                StatusCode::FOUND,
+                [
+                    (header::LOCATION, url),
+                    (header::SET_COOKIE, format!("{}={cookie}; Path=/; HttpOnly; SameSite=Lax", czlmail_gateway::middleware::admin::SESSION_COOKIE)),
+                    (header::CACHE_CONTROL, "no-store".to_owned()),
+                ],
+            )
+                .into_response(),
+            _ => (StatusCode::GONE, Html(page("This sign-in link has expired", "Go back to Post and start again."))).into_response(),
+        }
+    };
+    let done = move |Query(q): Query<HashMap<String, String>>| {
+        let app = app.clone();
+        async move {
+            if q.contains_key("added") || q.contains_key("reauthorized") {
+                if let Some(app) = app.upgrade() {
+                    tokio::spawn(app.after_oauth_added());
+                }
+                Html(page("Account added", "You can close this window and go back to Post. Its mail appears as it syncs."))
+            } else {
+                let why = match q.get("code").map(String::as_str) {
+                    Some("40330") => "The sign-in was cancelled or declined.",
+                    Some("40331") => "Post needs permission to read and send mail: try again and leave every box ticked.",
+                    Some("40934") => "Sign-in with this provider isn't set up in Post yet.",
+                    _ => "Something went wrong. Go back to Post and try again.",
+                };
+                Html(page("The account wasn't added", why))
+            }
+        }
+    };
+    axum::Router::new()
+        .route("/post/oauth", get(handoff))
+        .route("/admin/mailboxes/", get(done))
+        .fallback_service(gateway)
+}
+
+fn page(title: &str, text: &str) -> String {
+    format!(
+        "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'><title>{title} · Post</title>\
+         <body style='margin:0;min-height:100vh;display:grid;place-items:center;background:#1f2023;color:#e8eaed;font:16px system-ui,Segoe UI,sans-serif'>\
+         <div style='max-width:28rem;padding:2rem;text-align:center'><h1 style='font-size:1.4rem;margin:0 0 .5rem'>{title}</h1><p style='color:#aeb0b4;margin:0'>{text}</p></div>"
+    )
+}
+
 fn admin_client() -> AppResult<reqwest::Client> {
     reqwest::Client::builder()
         .timeout(Duration::from_secs(60))
@@ -274,6 +400,10 @@ impl Session {
             }
         }
         Self { cookie: pairs.join("; "), csrf }
+    }
+
+    fn cookie_value(&self, name: &str) -> Option<String> {
+        self.cookie.split("; ").find_map(|p| p.strip_prefix(&format!("{name}=")).map(str::to_owned))
     }
 
     async fn call(&self, client: &reqwest::Client, method: &str, path: &str, body: Option<Value>) -> AppResult<Value> {
@@ -502,7 +632,8 @@ mod tests {
         .unwrap();
         czlmail_gateway::initapp::install_crypto_provider();
         let db = czlmail_gateway::database::open(&cfg.data_dir).await.unwrap();
-        let gateway = czlmail_gateway::initapp::new_app(&cfg, db, "test").await.unwrap();
+        let mut gateway = czlmail_gateway::initapp::new_app(&cfg, db, "test").await.unwrap();
+        gateway.router = post_routes(std::sync::Weak::new(), gateway.router.clone());
         let token = gateway.auth.accounts.issue_setup_token().await.unwrap();
         assert!(!token.is_empty());
         let listener = czlmail_gateway::initapp::bind(LISTEN).await.unwrap();
@@ -536,6 +667,11 @@ mod tests {
         let body = jmap.text().await.unwrap();
         // Signed in, but no mailbox yet: the gateway says so (Post adds its sign-in only after the first mailbox).
         assert!(status == reqwest::StatusCode::FORBIDDEN && body.contains("no-upstream"), "{status} {body}");
+        // Post's routes sit in front: an unknown handoff ticket has expired; the finish page answers.
+        let gone = client.get(format!("{BASE}/post/oauth?t=nope")).send().await.unwrap();
+        assert_eq!(gone.status(), reqwest::StatusCode::GONE);
+        let done = client.get(format!("{BASE}/admin/mailboxes/?oauthError=oauth_denied&code=40330")).send().await.unwrap();
+        assert!(done.text().await.unwrap().contains("cancelled"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -45,7 +45,27 @@ const other = {
   test: (body: unknown) => native<Record<string, unknown>>("OtherAccountTest", JSON.stringify(body)),
   add: (body: unknown) => native<OtherAccount>("OtherAccountAdd", JSON.stringify(body)),
   remove: (id: string) => native<void>("OtherAccountRemove", id),
+  oauthApps: () => native<OAuthApp[]>("OtherAccountOAuthApps"),
+  setOAuthApp: (provider: Provider, body: unknown) => native<void>("OtherAccountSetOAuthApp", provider, JSON.stringify(body)),
+  oauthStart: (provider: Provider, email: string) => native<void>("OtherAccountOAuthStart", provider, email),
 };
+
+type Provider = "google" | "microsoft";
+interface OAuthApp {
+  provider: Provider;
+  configured: boolean;
+  redirectUri?: string;
+}
+
+const PROVIDER_NAME: Record<Provider, string> = { google: "Google", microsoft: "Microsoft" };
+
+/** Which provider sign-in fits an address: Microsoft for Outlook.com and friends (no passwords there), Google for Gmail. */
+function providerFor(email: string): Provider | null {
+  const d = email.trim().toLowerCase().split("@")[1] ?? "";
+  if (["outlook.com", "hotmail.com", "live.com", "msn.com"].includes(d)) return "microsoft";
+  if (["gmail.com", "googlemail.com"].includes(d)) return "google";
+  return null;
+}
 
 function statusText(a: OtherAccount): { text: string; bad: boolean } {
   const st = a.status ?? {};
@@ -73,6 +93,8 @@ export function OtherAccountsCard({ active }: { active: boolean }) {
   const [accounts, setAccounts] = useState<OtherAccount[]>([]);
   const [adding, setAdding] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
+  const [provider, setProvider] = useState<Provider | null>(null);
+  const [providerEmail, setProviderEmail] = useState("");
 
   const load = useCallback(() => {
     other
@@ -109,13 +131,21 @@ export function OtherAccountsCard({ active }: { active: boolean }) {
         <div className="min-w-0">
           <div className="text-sm font-medium">Other email accounts</div>
           <p className="text-muted-foreground text-xs">
-            Gmail, iCloud, Yahoo, Fastmail or any IMAP mailbox. Post connects to them directly from this PC.
+            Gmail, Outlook.com, iCloud, Yahoo, Fastmail or any IMAP mailbox. Post connects to them directly from this PC.
           </p>
         </div>
-        <Button size="sm" onClick={() => setAdding(true)}>
-          <Plus className="size-4" />
-          Add account
-        </Button>
+        <div className="flex shrink-0 flex-wrap justify-end gap-2">
+          <Button size="sm" variant="outline" onClick={() => setProvider("google")}>
+            Sign in with Google
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setProvider("microsoft")}>
+            Sign in with Microsoft
+          </Button>
+          <Button size="sm" onClick={() => setAdding(true)}>
+            <Plus className="size-4" />
+            Add account
+          </Button>
+        </div>
       </div>
       {accounts.length > 0 && (
         <div className="divide-border flex flex-col divide-y">
@@ -140,14 +170,34 @@ export function OtherAccountsCard({ active }: { active: boolean }) {
           })}
         </div>
       )}
-      <AddAccountDialog open={adding} onOpenChange={setAdding} onAdded={load} />
+      <AddAccountDialog
+        open={adding}
+        onOpenChange={setAdding}
+        onAdded={load}
+        onProvider={(p, email) => {
+          setAdding(false);
+          setProvider(p);
+          setProviderEmail(email);
+        }}
+      />
+      <ProviderDialog provider={provider} email={providerEmail} onClose={() => { setProvider(null); setProviderEmail(""); load(); }} />
     </Card>
   );
 }
 
 type Step = "address" | "details";
 
-function AddAccountDialog({ open, onOpenChange, onAdded }: { open: boolean; onOpenChange: (v: boolean) => void; onAdded: () => void }) {
+function AddAccountDialog({
+  open,
+  onOpenChange,
+  onAdded,
+  onProvider,
+}: {
+  open: boolean;
+  onOpenChange: (v: boolean) => void;
+  onAdded: () => void;
+  onProvider: (p: Provider, email: string) => void;
+}) {
   useI18n();
   const [step, setStep] = useState<Step>("address");
   const [name, setName] = useState("");
@@ -345,8 +395,13 @@ function AddAccountDialog({ open, onOpenChange, onAdded }: { open: boolean; onOp
               Back
             </Button>
           )}
+          {step === "address" && emailOk && providerFor(email) && (
+            <Button variant="outline" disabled={!!busy} onClick={() => onProvider(providerFor(email)!, email.trim())}>
+              Sign in with {PROVIDER_NAME[providerFor(email)!]}
+            </Button>
+          )}
           {step === "address" ? (
-            <Button disabled={!emailOk || !!busy} onClick={next}>
+            <Button disabled={!emailOk || !!busy || providerFor(email) === "microsoft"} onClick={next}>
               {busy === "detect" && <Loader2 className="size-4 animate-spin" />}
               Next
             </Button>
@@ -355,6 +410,135 @@ function AddAccountDialog({ open, onOpenChange, onAdded }: { open: boolean; onOp
               {busy && <Loader2 className="size-4 animate-spin" />}
               {busy === "test" ? "Checking…" : busy === "add" ? "Adding…" : "Add account"}
             </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Sign in with Google or Microsoft. The first time, Post needs the sign-in app registered with that provider (its
+ * client ID and secret); after that it opens the provider's sign-in page in the browser, and the account appears in Post
+ * when it is done.
+ */
+function ProviderDialog({ provider, email, onClose }: { provider: Provider | null; email: string; onClose: () => void }) {
+  useI18n();
+  const [app, setApp] = useState<OAuthApp | null>(null);
+  const [clientId, setClientId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [expires, setExpires] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState("");
+  const [waiting, setWaiting] = useState(false);
+
+  useEffect(() => {
+    setApp(null);
+    setProblem("");
+    setWaiting(false);
+    setClientId("");
+    setSecret("");
+    setExpires("");
+    if (!provider) return;
+    other
+      .oauthApps()
+      .then((list) => setApp((Array.isArray(list) ? list : []).find((a) => a.provider === provider) ?? { provider, configured: false }))
+      .catch((err) => setProblem(errorMessage(err)));
+  }, [provider]);
+
+  if (!provider) return null;
+  const name = PROVIDER_NAME[provider];
+
+  const start = async () => {
+    setBusy(true);
+    setProblem("");
+    try {
+      await other.oauthStart(provider, email);
+      setWaiting(true);
+    } catch (err) {
+      setProblem(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const saveApp = async () => {
+    setBusy(true);
+    setProblem("");
+    try {
+      const body: Record<string, string> = { clientId: clientId.trim(), clientSecret: secret.trim() };
+      if (provider === "microsoft" && expires) body.secretExpiresAt = expires;
+      await other.setOAuthApp(provider, body);
+      setApp({ ...(app ?? { provider }), configured: true });
+    } catch (err) {
+      setProblem(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && !busy && onClose()}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>Sign in with {name}</DialogTitle>
+          <DialogDescription>
+            {waiting
+              ? `Finish signing in in your browser. The account appears here when ${name} sends you back.`
+              : app && !app.configured
+                ? `One-time setup: Post needs its own sign-in app registered with ${name}.`
+                : `Post opens ${name}'s sign-in page in your browser.`}
+          </DialogDescription>
+        </DialogHeader>
+
+        {!app && !problem && <Loader2 className="size-5 animate-spin" />}
+
+        {app && !app.configured && (
+          <div className="flex flex-col gap-3 text-sm">
+            <p className="text-muted-foreground text-xs">
+              {provider === "google"
+                ? "In Google Cloud Console: create a project, enable the Gmail API, set up the OAuth consent screen (External, scope https://mail.google.com/, then Publish), and create an OAuth client of type Web application with this redirect URI:"
+                : "In Microsoft Entra (entra.microsoft.com → App registrations → New registration): any organization's accounts and personal Microsoft accounts, platform Web, this redirect URI; then add a client secret and the delegated permissions openid, email, profile, offline_access, IMAP.AccessAsUser.All and SMTP.Send:"}
+            </p>
+            <code className="bg-muted rounded px-2 py-1 text-xs break-all select-all">
+              {app.redirectUri || `http://localhost:47823/oauth/${provider}/callback`}
+            </code>
+            <div className="flex flex-col gap-1">
+              <Label className="text-xs">{provider === "google" ? "Client ID" : "Application (client) ID"}</Label>
+              <Input value={clientId} onChange={(e) => setClientId(e.target.value)} spellCheck={false} />
+            </div>
+            <div className="flex flex-col gap-1">
+              <Label className="text-xs">{provider === "google" ? "Client secret" : "Client secret value"}</Label>
+              <Input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} />
+            </div>
+            {provider === "microsoft" && (
+              <div className="flex flex-col gap-1">
+                <Label className="text-xs">Secret expires on (optional, for a reminder)</Label>
+                <Input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+              </div>
+            )}
+          </div>
+        )}
+
+        {problem && <p className="text-destructive text-sm">{problem}</p>}
+
+        <DialogFooter>
+          <Button variant="ghost" disabled={busy} onClick={onClose}>
+            {waiting ? "Done" : "Cancel"}
+          </Button>
+          {app && !app.configured ? (
+            <Button disabled={busy || !clientId.trim() || !secret.trim()} onClick={saveApp}>
+              {busy && <Loader2 className="size-4 animate-spin" />}
+              Save
+            </Button>
+          ) : (
+            app &&
+            !waiting && (
+              <Button disabled={busy} onClick={start}>
+                {busy && <Loader2 className="size-4 animate-spin" />}
+                Continue in browser
+              </Button>
+            )
           )}
         </DialogFooter>
       </DialogContent>
