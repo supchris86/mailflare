@@ -4,7 +4,7 @@ import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AlarmClock, Bot, CalendarCheck, House, Video, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
+import { AlarmClock, Bot, CalendarCheck, House, Package, Video, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
 import { TasksNotesShell } from "@/components/tasks-notes/tasks-notes-shell";
@@ -12,6 +12,7 @@ import { ClockShell } from "@/components/clock/clock-shell";
 import { CallsShell } from "@/components/calls/calls-shell";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { HomeShell } from "@/components/home/home-shell";
+import { PackagesShell } from "@/components/packages/packages-shell";
 import { MAILFLARE_PLUGINS, useMailflareOrigin } from "@/lib/mailflare";
 import { flushNotes, noteApi, noteEvents, type NoteConfig } from "@/lib/notes/api";
 
@@ -300,6 +301,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     nav.push({ id: "clock", label: "Clock", icon: AlarmClock, shortcut: "" });
     nav.push({ id: "calls", label: "Calls", icon: Video, shortcut: "" });
     nav.push({ id: "booking", label: "Booking", icon: CalendarCheck, shortcut: "" });
+    nav.push({ id: "packages", label: "Packages", icon: Package, shortcut: "" });
     // The native Calendar replaces Mailflare's Calendar page once the account has it (CalDAV).
     const nativeCalendar = !hidden.has("calendar");
     const nativeContacts = !hidden.has("contacts");
@@ -377,6 +379,9 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         )}
         {visited.has("home") && (
           <Pane show={module === "home"}><HomeShell active={module === "home"} origin={mfOrigin} email={(accounts ?? []).find((a) => a.isPersonal)?.name ?? ""} /></Pane>
+        )}
+        {mfOrigin && visited.has("packages") && (
+          <Pane show={module === "packages"}><PackagesShell active={module === "packages"} /></Pane>
         )}
         {mfOrigin && visited.has("booking") && (
           <Pane show={module === "booking"}><BookingShell active={module === "booking"} origin={mfOrigin} /></Pane>
