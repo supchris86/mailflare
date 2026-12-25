@@ -168,6 +168,10 @@ impl App {
             return;
         }
         // Post: a Clock ring clicked: open Clock.
+        if action_id == "booking:" {
+            self.queue_open_requests(vec![OpenRequest::target("booking", "", "")]);
+            return;
+        }
         if action_id.starts_with("clock:") {
             self.queue_open_requests(vec![OpenRequest::target("clock", "", "")]);
             return;

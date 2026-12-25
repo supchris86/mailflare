@@ -42,6 +42,8 @@ impl App {
         }
         // Post: Clock rings on this PC (a Windows alarm notification) while Post is running.
         self.clock_ringer();
+        // Post: new bookings show as Windows notifications too.
+        self.booking_watch();
         let mut attached = false;
         // Imported contacts reach CardDAV through Mailflare's copying; restart it once per run (patched server).
         if let Some(session) = self.drive_token_for_dav().await {
@@ -103,7 +105,17 @@ impl App {
             }
             (super::signin_mailflare::origin(&si.cfg.server_host).ok()?, si.cfg.username.clone())
         };
-        let accounts = self.store().ok()?.accounts().ok()?;
+        // Only the Mailflare sign-in's own accounts (no `s2~`-style prefix): other sign-ins (a Gmail account through
+        // the built-in gateway) have a "primary personal" account of their own, and Mailflare's calendar and contacts
+        // must not be kept under it (its session would then clear them as "not offered here").
+        let accounts: Vec<_> = self
+            .store()
+            .ok()?
+            .accounts()
+            .ok()?
+            .into_iter()
+            .filter(|a| accountid::split(&a.account.id).0 == accountid::PRIMARY)
+            .collect();
         let account = accounts
             .iter()
             .find(|a| a.account.primary && a.account.is_personal)
