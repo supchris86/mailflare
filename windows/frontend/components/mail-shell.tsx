@@ -43,6 +43,7 @@ import { ScrollArea } from "@/components/ui/scroll-area";
 import { ComposePane, type ComposeDraft } from "@/components/compose/compose-pane";
 import { EmailContextMenu, type EmailMenuActions } from "@/components/email-context-menu";
 import { EmailList, type ListNav, type NavTarget } from "@/components/email-list";
+import { native } from "@/lib/mailflare";
 import { EmailView } from "@/components/email-view";
 import { MailSidebar, UNIFIED_UNREAD } from "@/components/mail-sidebar";
 import { isMixedView, isUnreadOnlyView, smartIdOf, splitViewAccount, useSmartFolders } from "@/lib/smart-folders";
@@ -395,6 +396,9 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
       ? ""
       : unified
     : (mailboxes.find((m) => m.id === mailboxId)?.kind ?? "");
+  // Post: the focused inbox (Mailflare's Promotions): Focused and Other tabs on an inbox that has promotions.
+  const [focus, setFocus] = useState<"focused" | "other">("focused");
+  const [focusAvail, setFocusAvail] = useState(false);
   const selected = parseEmailKey(selectedKey);
   // 只列未读的视图: 标为已读的邮件随之离开列表。搜索结果不按未读筛。
   // 搜索时看面板的「未读」; 范围是当前文件夹时视图自带的未读条件也算。
@@ -544,9 +548,9 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
   const listView = useRef("");
   // 列表每次变化 (加载、乐观删除移动、标记) 都更新快照, 切回来时看到的是离开时的样子。
   useEffect(() => {
-    const view = `${unified}|${accountId}|${mailboxId}`;
+    const view = `${unified}|${accountId}|${mailboxId}${focusOn ? `#${focus}` : ""}`;
     if (listView.current === view && emails.length > 0) rememberList(view, emails, hasMore);
-  }, [emails, hasMore, unified, accountId, mailboxId]);
+  }, [emails, hasMore, unified, accountId, mailboxId, focusOn, focus]);
 
   // 只列未读的视图里, 正打开的那封被标为已读 (打开时自动标记) 后, 重新加载的结果里就没有它了。
   // 把它留在原处直到选中移走 (同 Outlook、Gmail): 否则它在阅读时从列表里消失, 再按 ↓ 又从头开始。
@@ -576,11 +580,34 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
   }, []);
 
   // 当前视图的一页: 某个账号的文件夹, 或统一视图。
+  const focusOn = currentKind === "inbox" && focusAvail;
   const fetchPage = useCallback(
-    (limit: number, offset: number) =>
-      unified ? api.listUnified(unified, limit, offset) : api.listEmails(accountId, mailboxId, limit, offset),
-    [unified, accountId, mailboxId],
+    (limit: number, offset: number) => {
+      if (focusOn) {
+        if (unified) {
+          const at = unified.indexOf("@");
+          const view = at < 0 ? `${unified}#${focus}` : `${unified.slice(0, at)}#${focus}${unified.slice(at)}`;
+          return api.listUnified(view, limit, offset);
+        }
+        return api.listEmails(accountId, `${mailboxId}#${focus}`, limit, offset);
+      }
+      return unified ? api.listUnified(unified, limit, offset) : api.listEmails(accountId, mailboxId, limit, offset);
+    },
+    [unified, accountId, mailboxId, focusOn, focus],
   );
+  useEffect(() => {
+    if (currentKind !== "inbox") {
+      setFocusAvail(false);
+      return;
+    }
+    let live = true;
+    native<boolean>("FocusedInboxAvailable", unified ? "" : accountId, unified || mailboxId)
+      .then((v) => live && setFocusAvail(!!v))
+      .catch(() => live && setFocusAvail(false));
+    return () => {
+      live = false;
+    };
+  }, [currentKind, unified, accountId, mailboxId, emails.length]);
 
   const loadPage = useCallback(
     async (offset: number, token: number) => {
@@ -595,7 +622,7 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
         const page = await fetchPage(PAGE_SIZE, offset);
         if (token !== loadToken.current) return;
         const list = page ?? [];
-        const view = `${unified}|${accountId}|${mailboxId}`;
+        const view = `${unified}|${accountId}|${mailboxId}${focusOn ? `#${focus}` : ""}`;
         const shown = offset === 0 ? keepOpen(overlay(list), view) : overlay(list);
         listView.current = view;
         setEmails((prev) => {
@@ -615,7 +642,7 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
   );
 
   // 当前看的是哪个列表。撤销删除时只在同一个列表里把选中放回恢复的那封。
-  const viewKey = `${unified}|${accountId}|${mailboxId}`;
+  const viewKey = `${unified}|${accountId}|${mailboxId}${focusOn ? `#${focus}` : ""}`;
   useLayoutEffect(() => () => { ++intent.current; }, [viewKey, active, selectedKey, query, conditions, scopeKind]);
   const viewRef = useRef(viewKey);
   useEffect(() => {
@@ -644,7 +671,7 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
           out.push(...page);
           if (page.length < n) break;
         }
-        const view = `${unified}|${accountId}|${mailboxId}`;
+        const view = `${unified}|${accountId}|${mailboxId}${focusOn ? `#${focus}` : ""}`;
         const shown = keepOpen(overlay(out), view);
         listView.current = view;
         setEmails(shown);
@@ -759,10 +786,10 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
     setFilters(EMPTY_FILTERS);
     setChecked(new Set());
     minDepth.current = pending ? locateDepth(pending.index) : 0;
-    const cached = pending ? undefined : cachedList(`${unified}|${accountId}|${mailboxId}`);
+    const cached = pending ? undefined : cachedList(`${unified}|${accountId}|${mailboxId}${focusOn ? `#${focus}` : ""}`);
     if (cached && !(!unified && emptying.current.has(`${accountId}/${mailboxId}`))) {
       // 看过的列表: 先摆出上次的内容, 再按同样的深度静默重读。
-      listView.current = `${unified}|${accountId}|${mailboxId}`;
+      listView.current = `${unified}|${accountId}|${mailboxId}${focusOn ? `#${focus}` : ""}`;
       setEmails(overlay(cached.emails));
       setHasMore(cached.hasMore);
       setLoading(false);
@@ -2675,6 +2702,26 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
               </div>
             )}
 
+            {focusOn && !searching && (
+              <div className="border-border flex shrink-0 gap-4 border-b px-4" role="tablist" aria-label="Focused inbox">
+                {(["focused", "other"] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    role="tab"
+                    aria-selected={focus === f}
+                    onClick={() => setFocus(f)}
+                    className={
+                      focus === f
+                        ? "border-primary text-foreground -mb-px border-b-2 py-2 text-sm font-semibold"
+                        : "text-muted-foreground hover:text-foreground -mb-px border-b-2 border-transparent py-2 text-sm"
+                    }
+                  >
+                    {f === "focused" ? "Focused" : "Other"}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="relative min-h-0 flex-1">
               {/* 窄屏下侧栏收起, 「写邮件」浮在列表右下角。 */}
               {compact && (

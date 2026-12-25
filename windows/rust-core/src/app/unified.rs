@@ -95,6 +95,30 @@ impl App {
         let (limit, offset) = page_bounds(limit, offset);
         let (base, only) = split_view_account(&view);
         let (base, only) = (base.to_owned(), only.to_owned());
+        // Post: the focused inbox across accounts (`inbox#focused`, `inbox#other`), see mail_local::focus_split.
+        if let Some((real, promoted)) = super::mail_local::focus_split(&base) {
+            let real = real.to_owned();
+            let boxes = self
+                .blocking(move |a| {
+                    let mut boxes = a.unified_mailboxes(&real)?;
+                    if !only.is_empty() {
+                        boxes.retain(|b| b.account_id == only);
+                    }
+                    Ok(boxes)
+                })
+                .await?;
+            let mut fills = tokio::task::JoinSet::new();
+            for b in &boxes {
+                let app = Arc::clone(self);
+                let (acc, mailbox) = (b.account_id.clone(), b.mailbox_id.clone());
+                fills.spawn(async move { app.fill_mailbox_page(acc, mailbox, limit, offset).await });
+            }
+            fills.join_all().await;
+            let filter = super::mail_local::promotion_filter(promoted);
+            return self
+                .blocking(move |a| Ok(a.store()?.filtered_emails(&boxes, &filter, limit, offset)?))
+                .await;
+        }
         if let Some(id) = base.strip_prefix(SMART_VIEW_PREFIX) {
             let id = id.to_owned();
             return self

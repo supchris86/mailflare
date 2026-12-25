@@ -70,7 +70,7 @@ pub(super) fn method(name: &str) -> Option<LocalMethod> {
 }
 
 #[cfg(test)]
-pub(super) const ASYNC_METHODS: &[&str] = &["ListEmails", "GetEmail", "LocateEmail"];
+pub(super) const ASYNC_METHODS: &[&str] = &["ListEmails", "GetEmail", "LocateEmail", "FocusedInboxAvailable"];
 
 pub(super) async fn dispatch(
     app: &Arc<App>,
@@ -79,10 +79,34 @@ pub(super) async fn dispatch(
 ) -> Option<AppResult<Value>> {
     Some(match method {
         "ListEmails" => list_emails(app, args).await,
+        "FocusedInboxAvailable" => focused_available(app, args).await,
         "GetEmail" => get_email(app, args).await,
         "LocateEmail" => locate_email(app, args).await,
         _ => return None,
     })
+}
+
+/// Post: whether to offer Focused / Other on an inbox: any of its cached mail is tagged a promotion. `(account, mailbox)`
+/// for one account's inbox, or `("", "inbox")` / `("", "inbox@<account>")` for the All accounts inbox.
+async fn focused_available(app: &Arc<App>, args: &Args) -> AppResult<Value> {
+    let account: String = args.get(0)?;
+    let mailbox: String = args.get(1)?;
+    let found = app
+        .blocking(move |a| {
+            let boxes = if account.is_empty() {
+                let (base, only) = super::unified::split_view_account(&mailbox);
+                let mut boxes = a.unified_mailboxes(base)?;
+                if !only.is_empty() {
+                    boxes.retain(|b| b.account_id == only);
+                }
+                boxes
+            } else {
+                vec![crate::store::MailboxRef { account_id: account, mailbox_id: mailbox }]
+            };
+            Ok(!a.store()?.filtered_emails(&boxes, &promotion_filter(true), 1, 0)?.is_empty())
+        })
+        .await?;
+    reply(found)
 }
 
 /// 按收件时间倒序分页取邮件; 本地缓存不完整时先让服务端补齐这一页。
@@ -91,6 +115,19 @@ async fn list_emails(app: &Arc<App>, args: &Args) -> AppResult<Value> {
     let mailbox: String = args.get(1)?;
     let (limit, offset) = page_bounds(args.get(2)?, args.get(3)?);
     app.store()?;
+    // Post: the focused inbox. `<inbox>#focused` lists the inbox without promotions, `<inbox>#other` only them
+    // (Mailflare's Promotions tags them `$promotion` when it is on for the mailbox).
+    if let Some((real, promoted)) = focus_split(&mailbox) {
+        let real = real.to_owned();
+        app.fill_mailbox_page(account.clone(), real.clone(), limit, offset).await;
+        let list = app
+            .blocking(move |a| {
+                let boxes = [crate::store::MailboxRef { account_id: account, mailbox_id: real }];
+                Ok(a.store()?.filtered_emails(&boxes, &promotion_filter(promoted), limit, offset)?)
+            })
+            .await?;
+        return reply(list);
+    }
     app.fill_mailbox_page(account.clone(), mailbox.clone(), limit, offset)
         .await;
     let list = app
@@ -100,6 +137,25 @@ async fn list_emails(app: &Arc<App>, args: &Args) -> AppResult<Value> {
         })
         .await?;
     reply(list)
+}
+
+/// Post: a focused-inbox view name: `<view>#focused` → (view, false), `<view>#other` → (view, true).
+pub(super) fn focus_split(view: &str) -> Option<(&str, bool)> {
+    if let Some(v) = view.strip_suffix("#focused") {
+        Some((v, false))
+    } else {
+        view.strip_suffix("#other").map(|v| (v, true))
+    }
+}
+
+/// Mail Mailflare tagged as a promotion, or everything else.
+pub(super) fn promotion_filter(promoted: bool) -> crate::store::EmailFilter {
+    let tag = vec!["$promotion".to_owned()];
+    if promoted {
+        crate::store::EmailFilter { keywords: tag, ..Default::default() }
+    } else {
+        crate::store::EmailFilter { not_keywords: tag, ..Default::default() }
+    }
 }
 
 /// 读单封邮件。`bodyFetched` 为 false 时正文尚未缓存, 前端应接着调用 FetchBody。
