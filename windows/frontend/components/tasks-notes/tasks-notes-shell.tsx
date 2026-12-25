@@ -231,6 +231,14 @@ function NotesView({ view, labels }: { view: Extract<View, { kind: "notes" }>; l
     const sp: tn.Space = view.scope === "fam" ? "fam" : "my";
     setOpen(tn.addNote(sp, "", view.label));
   }
+  // Post: "New note" from the home page.
+  const newNoteRef = useRef(newNote);
+  newNoteRef.current = newNote;
+  useEffect(() => {
+    const on = () => newNoteRef.current();
+    window.addEventListener("post:new-note", on);
+    return () => window.removeEventListener("post:new-note", on);
+  }, []);
 
   return (
     <div className="flex h-full flex-col">

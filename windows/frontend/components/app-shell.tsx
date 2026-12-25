@@ -4,13 +4,14 @@ import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AlarmClock, Bot, CalendarCheck, Video, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
+import { AlarmClock, Bot, CalendarCheck, House, Video, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
 import { TasksNotesShell } from "@/components/tasks-notes/tasks-notes-shell";
 import { ClockShell } from "@/components/clock/clock-shell";
 import { CallsShell } from "@/components/calls/calls-shell";
 import { BookingShell } from "@/components/booking/booking-shell";
+import { HomeShell } from "@/components/home/home-shell";
 import { MAILFLARE_PLUGINS, useMailflareOrigin } from "@/lib/mailflare";
 import { flushNotes, noteApi, noteEvents, type NoteConfig } from "@/lib/notes/api";
 
@@ -291,6 +292,8 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   const nav = getNav()
     .filter((item) => (item.id !== "notes" || notesEnabled) && !hidden.has(item.id))
     .map((item) => (item.id === "files" && mfOrigin ? { ...item, label: "Drive", icon: HardDrive } : item));
+  // Post: the home page (Google-style: search all of Post, ask the assistant, quick-create) comes first.
+  nav.unshift({ id: "home", label: "Home", icon: House, shortcut: "" });
   // Post: signed in to Mailflare, the rail also holds Tasks & Notes (native) and Mailflare's plugins.
   if (mfOrigin) {
     nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotebookPen, shortcut: `${MOD}6` });
@@ -303,7 +306,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     for (const p of MAILFLARE_PLUGINS) {
       if (p.id === "calendar" && nativeCalendar) continue;
       if (p.id === "contacts" && nativeContacts) continue;
-      if (p.id === "drive" || p.id === "clock" || p.id === "calls" || p.id === "booking") continue;
+      if (p.id === "drive" || p.id === "clock" || p.id === "calls" || p.id === "booking" || p.id === "apps") continue;
       nav.push({ id: `plugin:${p.id}`, label: p.label, icon: p.icon, shortcut: "" });
     }
   }
@@ -371,6 +374,9 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         )}
         {notesEnabled && visited.has("notes") && (
           <Pane show={module === "notes"}><NotesShell active={module === "notes"} /></Pane>
+        )}
+        {visited.has("home") && (
+          <Pane show={module === "home"}><HomeShell active={module === "home"} origin={mfOrigin} email={(accounts ?? []).find((a) => a.isPersonal)?.name ?? ""} /></Pane>
         )}
         {mfOrigin && visited.has("booking") && (
           <Pane show={module === "booking"}><BookingShell active={module === "booking"} origin={mfOrigin} /></Pane>

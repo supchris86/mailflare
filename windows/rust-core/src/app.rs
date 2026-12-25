@@ -123,6 +123,7 @@ mod mail_import;
 mod clock_api;
 mod calls_api;
 mod booking_api;
+mod agent_api;
 #[cfg_attr(not(windows), allow(unused_imports))]
 pub(crate) use clock_api::clock_tag;
 mod eml_drag;
@@ -316,6 +317,9 @@ impl App {
         }
         #[cfg(feature = "local-gateway")]
         if let Some(result) = local_gateway::dispatch(self, method, args).await {
+            return Some(result);
+        }
+        if let Some(result) = agent_api::dispatch(self, method, args).await {
             return Some(result);
         }
         if let Some(result) = booking_api::dispatch(self, method, args).await {

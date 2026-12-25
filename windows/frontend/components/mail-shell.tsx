@@ -263,6 +263,12 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
   const [revision, setRevision] = useState(0);
 
   const [query, setQuery] = useState("");
+  // Post: "Search all mail for …" on the home page.
+  useEffect(() => {
+    const on = (e: Event) => setQuery(String((e as CustomEvent).detail ?? ""));
+    window.addEventListener("post:mail-search", on);
+    return () => window.removeEventListener("post:mail-search", on);
+  }, []);
   const [searching, setSearching] = useState(false);
   // 本地结果已出、正在等服务端全文检索补齐。
   const [searchingServer, setSearchingServer] = useState(false);
