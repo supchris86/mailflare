@@ -59,6 +59,15 @@ class_name = "EarthStore"
 tag = "earth-v1"
 new_sqlite_classes = ["EarthStore"]
 
+# Package Tracking: one Durable Object per family member keeps the packages found in their shipping emails.
+[[durable_objects.bindings]]
+name = "PACKAGES"
+class_name = "PackageStore"
+
+[[migrations]]
+tag = "packages-v1"
+new_sqlite_classes = ["PackageStore"]
+
 # Mail that Mailflare can't take right now waits here; the cron job delivers it as soon as Mailflare answers.
 [[kv_namespaces]]
 binding = "MAIL_QUEUE"

@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#202124" media="(prefers-color-scheme: dark)">
+<title>Packages</title>
+<link rel="icon" href="/packages/icon.svg">
+<style>
+:root { --bg: #f6f8fc; --fg: #202124; --card: #fff; --muted: #eef1f6; --line: #dadce0; --sub: #5f6368; --primary: #0b57d0; --ok: #188038; --warn: #c5221f; --amber: #e37400; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1f1f1f; --fg: #e8eaed; --card: #2a2a2c; --muted: #303134; --line: #3c4043; --sub: #9aa0a6; --primary: #8ab4f8; --ok: #81c995; --warn: #f28b82; --amber: #fdd663; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--primary); }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--bg); }
+header .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-size: 20px; font-weight: 600; }
+header .brand img { width: 36px; height: 36px; border-radius: 9px; }
+header .grow { flex: 1; }
+.pill-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; font-size: 14px; }
+.pill-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
+@media (prefers-color-scheme: dark) { .pill-btn.primary { color: #062e6f; } }
+.pill-btn:disabled { opacity: .6; cursor: default; }
+main { max-width: 820px; margin: 0 auto; padding: 4px 20px 60px; }
+.summary { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 6px 0 20px; }
+.summary div { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.summary b { display: block; font-size: 24px; font-weight: 600; }
+.summary span { color: var(--sub); font-size: 13px; }
+h2 { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: var(--sub); margin: 22px 4px 8px; font-weight: 600; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; margin-bottom: 10px; }
+.row { display: flex; align-items: flex-start; gap: 12px; }
+.badge { flex: none; width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; color: #fff; }
+.b-ups { background: #4e2a1e; color: #ffb500; } .b-usps { background: #333366; } .b-fedex { background: #4d148c; color: #ff6600; } .b-dhl { background: #ffcc00; color: #d40511; } .b-amazon { background: #232f3e; color: #ff9900; } .b-ontrac, .b-lasership { background: #0066b3; }
+.main { flex: 1; min-width: 0; }
+.title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { color: var(--sub); font-size: 13px; margin-top: 1px; }
+.status { flex: none; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--muted); }
+.s-delivered { color: var(--ok); } .s-out_for_delivery { color: var(--primary); } .s-exception { color: var(--warn); } .s-in_transit { color: var(--amber); }
+.track { display: flex; gap: 4px; margin: 12px 0 8px; }
+.track i { flex: 1; height: 5px; border-radius: 3px; background: var(--muted); }
+.track i.on { background: var(--primary); } .track.done i.on { background: var(--ok); } .track.bad i.on { background: var(--warn); }
+.steps { display: flex; justify-content: space-between; font-size: 11px; color: var(--sub); }
+.foot { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+.num { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12px; color: var(--sub); }
+.foot .grow { flex: 1; }
+.icon-btn { border: 0; background: transparent; border-radius: 999px; padding: 6px 10px; color: var(--sub); font-size: 13px; }
+.icon-btn:hover { background: var(--muted); color: var(--fg); }
+.events { margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); font-size: 13px; color: var(--sub); display: none; }
+.card.open .events { display: block; }
+.events li { list-style: none; margin: 0 0 6px; }
+.empty { text-align: center; color: var(--sub); padding: 60px 20px; }
+.empty svg { width: 72px; height: 72px; opacity: .8; }
+dialog { border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--fg); padding: 20px; width: min(420px, 92vw); }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--fg); font: inherit; margin: 6px 0 12px; }
+dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+.signin { text-align: center; padding: 80px 20px; }
+details summary { cursor: pointer; color: var(--sub); margin: 22px 4px 8px; font-size: 13px; }
+@media (max-width: 560px) { .summary { grid-template-columns: repeat(3, 1fr); } .summary b { font-size: 20px; } header { padding: 10px 14px; } main { padding: 0 12px 60px; } }
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="/launch" title="All apps"><img src="/packages/icon.svg" alt="">Packages</a>
+  <span class="grow"></span>
+  <button class="pill-btn" id="scan" title="Look through your recent mail for shipping emails">Refresh</button>
+  <button class="pill-btn primary" id="add">+ Add</button>
+</header>
+<main id="app"><div class="empty">Loading…</div></main>
+<dialog id="addDialog">
+  <form method="dialog" id="addForm">
+    <h3 style="margin:0 0 10px">Track a package</h3>
+    <label>Tracking number<input id="addNumber" required autocomplete="off" placeholder="1Z…, 9400…, TBA…"></label>
+    <label>Name (optional)<input id="addTitle" autocomplete="off" placeholder="New headphones"></label>
+    <div class="acts"><button class="pill-btn" value="cancel" formnovalidate>Cancel</button><button class="pill-btn primary" value="ok">Track</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s) { return document.querySelector(s); };
+  var STEPS = ["ordered", "in_transit", "out_for_delivery", "delivered"];
+  var STEP_TEXT = ["Ordered", "Shipped", "Out for delivery", "Delivered"];
+  var LABEL = { ups: "UPS", usps: "USPS", fedex: "FedEx", dhl: "DHL", amazon: "amzn", ontrac: "OnTrac", lasership: "LS" };
+  var state = { packages: [] };
+  var toastTimer;
+
+  function toast(msg) { var t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("on"); }, 2600); }
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) { if (k === "text") e.textContent = attrs[k]; else if (k === "class") e.className = attrs[k]; else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), attrs[k]); else if (attrs[k] != null) e.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function api(path, body) {
+    return fetch("/packages/api/" + path, body ? { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : { credentials: "same-origin" })
+      .then(function (r) {
+        if (r.status === 401) { signedOut(); throw new Error("signed out"); }
+        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Something went wrong"); return j; });
+      });
+  }
+  function signedOut() { $("#app").innerHTML = ""; $("#app").appendChild(el("div", { class: "signin" }, [el("p", { text: "Sign in to Mailflare to see your packages." }), el("a", { href: "/", text: "Sign in" })])); }
+
+  function dayText(ms) {
+    if (!ms) return "";
+    var d = new Date(ms), now = new Date();
+    var local = new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var diff = Math.round((local - today) / 86400000);
+    if (diff === 0) return "today"; if (diff === 1) return "tomorrow"; if (diff === -1) return "yesterday";
+    return local.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  }
+  function whenText(ms) { var d = new Date(ms); return d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  function arrivingToday(p) {
+    if (p.status === "out_for_delivery") return true;
+    return p.status !== "delivered" && p.eta && dayText(p.eta) === "today";
+  }
+
+  function card(p) {
+    var step = p.status === "exception" ? 1 : STEPS.indexOf(p.status);
+    var bar = el("div", { class: "track" + (p.status === "delivered" ? " done" : p.status === "exception" ? " bad" : "") }, STEPS.map(function (_, i) { return el("i", { class: i <= step ? "on" : "" }); }));
+    var sub = [p.store, p.carrierName].filter(Boolean).join(" · ");
+    var etaLine = p.status === "delivered" ? "Delivered " + dayText(p.deliveredAt || p.updated) : p.eta ? "Arriving " + dayText(p.eta) : p.status === "exception" ? "There's a delay" : "";
+    var c = el("div", { class: "card" }, [
+      el("div", { class: "row" }, [
+        el("div", { class: "badge b-" + p.carrier, text: LABEL[p.carrier] || "?" }),
+        el("div", { class: "main" }, [el("div", { class: "title", text: p.title || "Package", title: p.title }), el("div", { class: "meta", text: [sub, etaLine].filter(Boolean).join(" — ") })]),
+        el("span", { class: "status s-" + p.status, text: p.statusText }),
+      ]),
+      bar,
+      el("div", { class: "steps" }, STEP_TEXT.map(function (t) { return el("span", { text: t }); })),
+      el("div", { class: "foot" }, [
+        el("span", { class: "num", text: p.number }),
+        el("span", { class: "grow" }),
+        p.events && p.events.length ? el("button", { class: "icon-btn", text: "History", onclick: function () { c.classList.toggle("open"); } }) : null,
+        el("button", { class: "icon-btn", text: "Rename", onclick: function () { var t = prompt("Name this package", p.title || ""); if (t && t.trim()) api("update", { id: p.id, title: t.trim() }).then(render).catch(fail); } }),
+        el("button", { class: "icon-btn", text: p.archived ? "Unarchive" : "Archive", onclick: function () { api("update", { id: p.id, archived: !p.archived }).then(render).catch(fail); } }),
+        el("button", { class: "icon-btn", text: "Delete", onclick: function () { if (confirm("Stop tracking " + (p.title || "this package") + "?")) api("delete", { id: p.id }).then(render).catch(fail); } }),
+        p.url ? el("a", { class: "pill-btn", href: p.url, target: "_blank", rel: "noopener noreferrer", text: "Track" }) : null,
+      ]),
+      el("ul", { class: "events" }, (p.events || []).slice().reverse().map(function (e) { return el("li", { text: whenText(e.at) + " — " + e.text }); })),
+    ]);
+    return c;
+  }
+
+  function render(s) {
+    if (s) state = s;
+    var app = $("#app"); app.innerHTML = "";
+    var live = state.packages.filter(function (p) { return !p.archived; });
+    var today = live.filter(arrivingToday);
+    var onWay = live.filter(function (p) { return !arrivingToday(p) && p.status !== "delivered"; });
+    var delivered = live.filter(function (p) { return p.status === "delivered"; });
+    var archived = state.packages.filter(function (p) { return p.archived; });
+    if (!state.packages.length) {
+      app.appendChild(el("div", { class: "empty" }, [
+        el("p", { text: "No packages yet." }),
+        el("p", { text: "Shipping emails that arrive from now on show up here by themselves. You can also add a tracking number with + Add." }),
+      ]));
+      return;
+    }
+    app.appendChild(el("div", { class: "summary" }, [
+      el("div", {}, [el("b", { text: String(today.length) }), el("span", { text: "Arriving today" })]),
+      el("div", {}, [el("b", { text: String(onWay.length) }), el("span", { text: "On the way" })]),
+      el("div", {}, [el("b", { text: String(delivered.length) }), el("span", { text: "Delivered" })]),
+    ]));
+    var section = function (title, list) { if (!list.length) return; app.appendChild(el("h2", { text: title })); list.forEach(function (p) { app.appendChild(card(p)); }); };
+    var byEta = function (a, b) { return (a.eta || 9e15) - (b.eta || 9e15); };
+    section("Arriving today", today.sort(byEta));
+    section("On the way", onWay.sort(byEta));
+    section("Delivered", delivered.sort(function (a, b) { return (b.deliveredAt || b.updated) - (a.deliveredAt || a.updated); }));
+    if (archived.length) {
+      var d = el("details", {}, [el("summary", { text: "Archived (" + archived.length + ")" })]);
+      archived.forEach(function (p) { d.appendChild(card(p)); });
+      app.appendChild(d);
+    }
+  }
+  function fail(e) { if (e && e.message !== "signed out") toast(e.message || "Something went wrong"); }
+
+  $("#scan").addEventListener("click", function () {
+    var b = $("#scan"); b.disabled = true; b.textContent = "Looking…";
+    api("scan", {}).then(function (s) { render(s); toast(s.added ? s.added + " new package" + (s.added === 1 ? "" : "s") + " found" : "No new packages in recent mail"); }).catch(fail)
+      .then(function () { b.disabled = false; b.textContent = "Refresh"; });
+  });
+  $("#add").addEventListener("click", function () { $("#addNumber").value = ""; $("#addTitle").value = ""; $("#addDialog").showModal(); });
+  $("#addForm").addEventListener("submit", function (ev) {
+    if (ev.submitter && ev.submitter.value === "cancel") return;
+    api("add", { number: $("#addNumber").value, title: $("#addTitle").value }).then(function (s) { render(s); toast("Tracking it"); }).catch(fail);
+  });
+
+  $("#app").innerHTML = "";
+  $("#app").appendChild(el("div", { class: "empty", text: "Looking through your mail for packages…" }));
+  api("list").then(render).catch(fail);
+  setInterval(function () { if (!document.hidden) api("list").then(render).catch(function () {}); }, 120000);
+})();
+</script>
+</body>
+</html>

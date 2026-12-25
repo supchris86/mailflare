@@ -55,7 +55,8 @@ function retiredAppRedirect(url) {
 // app read it). An unknown labelKey shows as written, so the names go in as they are. Order puts them after Calls.
 const WORKER_APPS = [
   { id: "worker-tasks-notes", href: "/tasks-notes", labelKey: "Tasks & Notes", icon: "/tasks-notes/icon-192.png", menu: true, order: 70 },
-  { id: "worker-clock", href: "/clock", labelKey: "Clock", icon: "/clock/icon-192.png", menu: true, order: 72 }
+  { id: "worker-clock", href: "/clock", labelKey: "Clock", icon: "/clock/icon-192.png", menu: true, order: 72 },
+  { id: "worker-packages", href: "/packages", labelKey: "Packages", icon: "/packages/icon.svg", menu: true, order: 74 }
 ];
 
 /** Mailflare's /api/apps answer with the Worker's apps added (only for a signed-in answer that lists apps). */
@@ -112,6 +113,9 @@ const NOTIFY_BUTTON_INFO = {
 // holds its JMAP token; topicEnv (optional): a variable that overrides the topic. FAMILY is read on first use, from the
 // Worker's environment (cloudflare:workers), so every handler and Durable Object sees the same list.
 import { env as WORKER_ENV } from "cloudflare:workers";
+// Package Tracking (worker/packages.js): shipping emails become packages at mail.williamsfyi.com/packages.
+import { PackageStore, handlePackages, packagesOnInbound } from "./packages.js";
+export { PackageStore };
 
 function parseFamily(raw) {
   try {
@@ -775,6 +779,8 @@ const WORKER_ENTRY = {
     if (decision.action === "store" && ntfyBase(env)) {
       ctx.waitUntil(sendNtfyNotification(message, env, base));
     }
+    // Package Tracking: shipping emails become (or update) the recipient's packages.
+    if (decision.action === "store") ctx.waitUntil(packagesOnInbound(env, message.to, raw, getFamilyRoute));
   },
 
   // 2. HTTP: web app proxy + gestures, notification buttons, Mailflare webhook, Pebble pins
@@ -799,6 +805,9 @@ const WORKER_ENTRY = {
       if (url.hostname === EARTH_HOST) return handleEarthSite(request, url);
       if (url.hostname === SITE_HOST) return handlePostPrivacy(request, url);
       if (url.hostname === POST_HOST) return handlePostSite(request, url);
+      if (url.hostname === APP_HOST && (url.pathname === "/packages" || url.pathname.startsWith("/packages/"))) {
+        return await handlePackages(request, env, url, { env, json, deny, notFound, methodNotAllowed, SECURITY_HEADERS, APP_ORIGIN, getFamilyRoute, verifyAppUser });
+      }
       if (url.hostname === APP_HOST) {
         const res = await handleAppHost(request, env, url);
         if (ctx && res.ok && changesCalendarOrContacts(request, url, null)) ctx.waitUntil(wakePostDav(request, env, url, null));
