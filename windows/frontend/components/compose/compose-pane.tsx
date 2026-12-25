@@ -16,6 +16,7 @@ import {
   Pencil,
   PanelLeftClose,
   PanelLeftOpen,
+  HardDrive,
   Paperclip,
   Send,
   ShieldCheck,
@@ -28,6 +29,8 @@ import {
 import { toast } from "sonner";
 
 import { QuoteDialog } from "@/components/compose/quote-dialog";
+import { DrivePicker } from "@/components/compose/drive-picker";
+import { useMailflareOrigin } from "@/lib/mailflare";
 import { RichEditor } from "@/components/compose/rich-editor";
 import { useInlineImages } from "@/components/compose/inline-images";
 import { SignatureMenu, SignaturePreview, signatureOf, type SignatureOverride } from "@/components/compose/signature-block";
@@ -192,6 +195,9 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
   const [subject, setSubject] = useState(draft.subject);
   const [html, setHtml] = useState(draft.html);
   const [attachments, setAttachments] = useState<UploadedAttachment[]>(draft.attachments ?? []);
+  // Post: on Mailflare, attach straight from Drive.
+  const mfOrigin = useMailflareOrigin();
+  const [drivePicker, setDrivePicker] = useState(false);
   const [receipt, setReceipt] = useState(false);
   const [separately, setSeparately] = useState(false);
   // 用户对 S/MIME 签名开关的选择, 只对选择时的发件地址有效; 换了发件人就回到该地址的默认值。
@@ -1039,6 +1045,24 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
         <IconBtn label={uploading ? t("上传中") : t("添加附件")} onClick={addAttachments} disabled={uploading}>
           {uploading ? <Loader2 className="animate-spin" /> : <Paperclip />}
         </IconBtn>
+        {mfOrigin && (
+          <IconBtn label="Attach from Drive" onClick={() => setDrivePicker(true)} disabled={uploading}>
+            <HardDrive />
+          </IconBtn>
+        )}
+        {mfOrigin && (
+          <DrivePicker
+            open={drivePicker}
+            onOpenChange={setDrivePicker}
+            accountId={sendAccount}
+            onAttached={(list) => {
+              if (!list.length) return;
+              setAttachments((prev) => [...prev, ...list]);
+              markDirty();
+              toast.success(t("已添加 {0} 个附件", list.length));
+            }}
+          />
+        )}
         <SignatureMenu
           accountId={sendAccount}
           identity={identity}

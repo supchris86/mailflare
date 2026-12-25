@@ -124,7 +124,7 @@ export function TasksNotesShell({ active, origin }: { active: boolean; origin: s
 
 // ── Sign-in to Drive ──
 
-function DriveSignIn({ email, onDone }: { email: string; onDone: () => void }) {
+export function DriveSignIn({ email, onDone, title = "Tasks & Notes", blurb }: { email: string; onDone: () => void; title?: string; blurb?: string }) {
   const [password, setPassword] = useState("");
   const [challenge, setChallenge] = useState("");
   const [code, setCode] = useState("");
@@ -150,9 +150,9 @@ function DriveSignIn({ email, onDone }: { email: string; onDone: () => void }) {
     <Centered>
       <form onSubmit={submit} className="flex w-full max-w-sm flex-col gap-4">
         <NotebookPen className="text-primary mx-auto size-12" />
-        <h1 className="text-center text-2xl font-semibold tracking-tight">Tasks & Notes</h1>
+        <h1 className="text-center text-2xl font-semibold tracking-tight">{title}</h1>
         <p className="text-muted-foreground text-center text-sm">
-          Your notes and reminders live in Mailflare Drive. Sign in once to reach them; Mailflare keeps you signed in for 30 days.
+          {blurb ?? "Your notes and reminders live in Mailflare Drive. Sign in once to reach them; Mailflare keeps you signed in for 30 days."}
         </p>
         {!challenge ? (
           <Input type="password" autoFocus placeholder={`Password for ${email}`} value={password} onChange={(e) => setPassword(e.target.value)} disabled={busy} />

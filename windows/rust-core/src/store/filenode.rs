@@ -12,8 +12,8 @@ use super::{
 };
 
 /// 文件或目录。
-#[derive(Debug, Clone, Default, PartialEq, Serialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase", default)]
 pub struct FileNode {
     pub account_id: String,
     pub id: String,

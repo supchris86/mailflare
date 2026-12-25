@@ -32,6 +32,9 @@ export const MAILFLARE_PLUGINS: MailflarePlugin[] = [
   { id: "apps", label: "All apps", path: "/launch", icon: LayoutGrid },
 ];
 
+/** The Files module's account id for Mailflare Drive (answered by the core from Drive's API). */
+export const DRIVE_ACCOUNT = "mailflare-drive";
+
 export const pluginById = (id: string) => MAILFLARE_PLUGINS.find((p) => p.id === id);
 
 /** The signed-in Mailflare's https origin, or "" when the primary sign-in isn't Mailflare. */

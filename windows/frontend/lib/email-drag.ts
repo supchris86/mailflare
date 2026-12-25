@@ -3,6 +3,7 @@ import type { DragEvent } from "react";
 import { t } from "@/lib/i18n";
 import type { EmailSummary, Mailbox } from "@/lib/api";
 import { emailKey } from "@/lib/email-key";
+import { native } from "@/lib/mailflare";
 
 /**
  * 把邮件从列表拖到侧栏文件夹上移动。
@@ -29,8 +30,35 @@ function publish(items: DraggedEmail[] | null) {
   for (const fn of listeners) fn(items);
 }
 
+// Post: dragging one email out of Post (to the desktop or an Explorer folder) drops it as an .eml file.
+// The drag carries a DownloadURL on the core's 127.0.0.1 helper (rust-core/src/app/eml_drag.rs).
+let emlPort = 0;
+let emlPortAsked = false;
+function warmEmlDrag() {
+  if (emlPortAsked || typeof window === "undefined") return;
+  emlPortAsked = true;
+  native<number>("EmlDragPort")
+    .then((p) => {
+      emlPort = p || 0;
+    })
+    .catch(() => {});
+}
+
+function emlFileName(subject: string): string {
+  const base = (subject || "Message").replace(/[\\/:*?"<>|\u0000-\u001f]+/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+  return `${base || "Message"}.eml`;
+}
+
+function addEmlDownload(e: DragEvent, email: EmailSummary) {
+  if (!emlPort || typeof crypto === "undefined" || !crypto.randomUUID) return;
+  const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().replace(/-/g, "");
+  void native("RegisterEmlDrag", token, email.accountId, email.id).catch(() => {});
+  e.dataTransfer.setData("DownloadURL", `message/rfc822:${emlFileName(email.subject)}:http://127.0.0.1:${emlPort}/eml/${token}`);
+}
+
 /** 拖动开始、结束时回调, 供列表把拖走的行变淡、侧栏展开收起的分组。 */
 export function onEmailDrag(fn: (items: DraggedEmail[] | null) => void): () => void {
+  warmEmlDrag();
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
@@ -58,9 +86,11 @@ export function keysToMove(items: DraggedEmail[], boxId: string): string[] {
 
 export function startEmailDrag(e: DragEvent, emails: EmailSummary[], member = false) {
   const items = emails.map((m) => ({ key: emailKey(m), accountId: m.accountId, mailboxIds: m.mailboxIds ?? [], member }));
-  e.dataTransfer.effectAllowed = "move";
+  // copyMove: folders in Post move; the desktop and Explorer copy (the .eml below).
+  e.dataTransfer.effectAllowed = "copyMove";
   // 只放自有类型: 带上 text/plain 的话, 松手在写信的正文里会插进一段文字。
   e.dataTransfer.setData(EMAIL_DRAG_TYPE, items.map((i) => i.key).join("\n"));
+  if (emails.length === 1) addEmlDownload(e, emails[0]);
   const ghost = dragGhost(emails);
   document.body.appendChild(ghost);
   // 指针落在卡片左上角外侧, 卡片在指针右下方, 不挡住指针下面要放的文件夹。

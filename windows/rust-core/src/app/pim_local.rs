@@ -121,16 +121,23 @@ fn favorite_keys(a: &App) -> Vec<String> {
 
 fn file_favorites(a: &App) -> AppResult<Option<Vec<FileNode>>> {
     let store = a.store()?;
+    let drive = super::drive_files::drive_favorites(a);
     let out: Vec<FileNode> = favorite_keys(a)
         .iter()
         .filter_map(|k| k.split_once('/'))
-        .filter_map(|(acc, id)| store.file_node_by_id(acc, id).ok())
+        .filter_map(|(acc, id)| {
+            if acc == super::drive_files::DRIVE_ACCOUNT {
+                drive.iter().find(|n| n.id == id).cloned()
+            } else {
+                store.file_node_by_id(acc, id).ok()
+            }
+        })
         .collect();
     Ok((!out.is_empty()).then_some(out))
 }
 
 /// 收藏或取消收藏。
-fn set_file_favorite(a: &App, account_id: &str, id: &str, favorite: bool) -> AppResult<()> {
+pub(super) fn set_file_favorite(a: &App, account_id: &str, id: &str, favorite: bool) -> AppResult<()> {
     let store = a.store()?;
     let key = format!("{account_id}/{id}");
     let mut next: Vec<String> = favorite_keys(a).into_iter().filter(|k| *k != key).collect();

@@ -4,7 +4,7 @@ import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bot, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
+import { Bot, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
 import { TasksNotesShell } from "@/components/tasks-notes/tasks-notes-shell";
@@ -94,6 +94,8 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   const mfOrigin = useMailflareOrigin();
   const hidden = useMemo(() => {
     const out = new Set((Object.keys(MODULE_FEATURE) as Module[]).filter((m) => !anyAccountSupports(accounts, MODULE_FEATURE[m]!)));
+    // Post: Mailflare Drive is native, in Files.
+    if (mfOrigin) out.delete("files");
     // Post: on Mailflare, tasks live in Tasks & Notes (Drive), not in the calendar.
     if (mfOrigin) out.add("todo");
     return out;
@@ -283,7 +285,9 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     };
   }, [go, install]);
 
-  const nav = getNav().filter((item) => (item.id !== "notes" || notesEnabled) && !hidden.has(item.id));
+  const nav = getNav()
+    .filter((item) => (item.id !== "notes" || notesEnabled) && !hidden.has(item.id))
+    .map((item) => (item.id === "files" && mfOrigin ? { ...item, label: "Drive", icon: HardDrive } : item));
   // Post: signed in to Mailflare, the rail also holds Tasks & Notes (native) and Mailflare's plugins.
   if (mfOrigin) {
     nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotebookPen, shortcut: `${MOD}6` });
@@ -293,6 +297,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     for (const p of MAILFLARE_PLUGINS) {
       if (p.id === "calendar" && nativeCalendar) continue;
       if (p.id === "contacts" && nativeContacts) continue;
+      if (p.id === "drive") continue;
       nav.push({ id: `plugin:${p.id}`, label: p.label, icon: p.icon, shortcut: "" });
     }
   }

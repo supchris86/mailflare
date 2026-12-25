@@ -658,7 +658,7 @@ impl App {
     }
 
     /// 邮件的主题: .eml 从内存取, 其余从缓存库取 (Go 的 `emailDetail`)。
-    async fn email_subject(self: &Arc<Self>, account: &str, id: &str) -> AppResult<String> {
+    pub(super) async fn email_subject(self: &Arc<Self>, account: &str, id: &str) -> AppResult<String> {
         if eml::is_eml_id(id) {
             let d = self.eml_detail(id)?;
             return Ok(d["subject"].as_str().unwrap_or_default().to_owned());

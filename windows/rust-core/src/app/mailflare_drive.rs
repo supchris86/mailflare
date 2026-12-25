@@ -128,7 +128,7 @@ impl App {
         Ok(Value::String(url.into()))
     }
 
-    async fn forget_drive_token(&self) {
+    pub(super) async fn forget_drive_token(&self) {
         let kc = self.credentials.keychain().clone();
         let _ = tokio::task::spawn_blocking(move || kc.delete_if_exists(TOKEN_KEY)).await;
     }

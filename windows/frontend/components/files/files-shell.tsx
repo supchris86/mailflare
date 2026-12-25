@@ -91,6 +91,8 @@ import { primaryPersonal, withFeature } from "@/lib/account-features";
 import { fileIcon } from "@/lib/file-icon";
 import { dateTime, fileSize } from "@/lib/format";
 import { onFileDrop } from "@/lib/file-drop";
+import { DRIVE_ACCOUNT, drive, useMailflareOrigin } from "@/lib/mailflare";
+import { DriveSignIn } from "@/components/tasks-notes/tasks-notes-shell";
 
 type Prompt =
   | { kind: "newFolder" }
@@ -102,8 +104,17 @@ type Prompt =
 
 export function FilesShell({ active }: { active: boolean }) {
   useI18n();
-  const [accounts, setAccounts] = useState<Account[]>([]);
+  const [rawAccounts, setAccounts] = useState<Account[]>([]);
   const [accountId, setAccountId] = useState("");
+  // Post: signed in to Mailflare, Drive is the first "account" here (answered by the core from Drive's API).
+  const mfOrigin = useMailflareOrigin();
+  const accounts = useMemo(
+    () => (mfOrigin ? [{ id: DRIVE_ACCOUNT, name: "Mailflare Drive", isPersonal: true } as Account, ...rawAccounts] : rawAccounts),
+    [mfOrigin, rawAccounts],
+  );
+  const [driveSignedIn, setDriveSignedIn] = useState<boolean | null>(null);
+  const [driveEmail, setDriveEmail] = useState("");
+  const onDrive = accountId === DRIVE_ACCOUNT;
   const [folderId, setFolderId] = useState("");
   const [path, setPath] = useState<FileNode[]>([]);
   const [nodes, setNodes] = useState<FileNode[]>([]);
@@ -140,18 +151,36 @@ export function FilesShell({ active }: { active: boolean }) {
   );
 
   useEffect(() => {
-    if (!active || accountId) return;
+    if (!active) return;
     api
       .listAccounts()
       .then((all) => {
         // 只列服务器公布了文件存储 (FileNode) 的账号。
-        const list = withFeature(all ?? [], "files");
-        setAccounts(list);
-        const personal = primaryPersonal(list) ?? list.find((a) => a.isPersonal) ?? list[0];
-        if (personal) setAccountId(personal.id);
+        setAccounts(withFeature(all ?? [], "files"));
       })
       .catch((err) => toast.error(errorMessage(err)));
-  }, [active, accountId]);
+  }, [active]);
+
+  // The first time (or when the account went away): Drive when there is one, else the personal account.
+  useEffect(() => {
+    if (accountId && accounts.some((a) => a.id === accountId)) return;
+    const pick = mfOrigin ? accounts[0] : (primaryPersonal(accounts) ?? accounts.find((a) => a.isPersonal) ?? accounts[0]);
+    if (pick) {
+      setAccountId(pick.id);
+      setFolderId("");
+    }
+  }, [accounts, accountId, mfOrigin]);
+
+  useEffect(() => {
+    if (!active || !onDrive) return;
+    drive
+      .status()
+      .then((st) => {
+        setDriveSignedIn(!!st.signedIn);
+        setDriveEmail(st.email ?? "");
+      })
+      .catch(() => setDriveSignedIn(false));
+  }, [active, onDrive]);
 
   // 运行中新共享或撤销的账号: 更新账号列表; 正在看的账号没了就回到个人网盘。
   useEffect(() => {
@@ -161,7 +190,6 @@ export function FilesShell({ active }: { active: boolean }) {
         .then((all) => {
           const list = withFeature(all ?? [], "files");
           setAccounts(list);
-          setAccountId((cur) => (list.some((a) => a.id === cur) ? cur : ""));
         })
         .catch(() => {});
     });
@@ -169,6 +197,7 @@ export function FilesShell({ active }: { active: boolean }) {
 
   const load = useCallback(async () => {
     if (!accountId) return;
+    if (accountId === DRIVE_ACCOUNT && driveSignedIn !== true) return;
     setLoading(true);
     try {
       const q = query.trim();
@@ -189,11 +218,12 @@ export function FilesShell({ active }: { active: boolean }) {
           ),
       );
     } catch (err) {
-      toast.error(errorMessage(err));
+      if (driveSignedOut(err)) setDriveSignedIn(false);
+      else toast.error(errorMessage(err));
     } finally {
       setLoading(false);
     }
-  }, [accountId, folderId, query, favView]);
+  }, [accountId, folderId, query, favView, driveSignedIn]);
 
   useEffect(() => {
     if (!active) return;
@@ -218,7 +248,8 @@ export function FilesShell({ active }: { active: boolean }) {
     try {
       await fn();
     } catch (err) {
-      toast.error(errorMessage(err));
+      if (driveSignedOut(err)) setDriveSignedIn(false);
+      else toast.error(errorMessage(err));
     } finally {
       setBusy("");
     }
@@ -329,6 +360,20 @@ export function FilesShell({ active }: { active: boolean }) {
   const targetsFor = (n: FileNode) =>
     selected.has(n.id) && selectedNodes.length > 1 ? selectedNodes : [n];
 
+  if (onDrive && driveSignedIn === false) {
+    return (
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="titlebar h-9 shrink-0" />
+        <DriveSignIn
+          email={driveEmail}
+          title="Drive"
+          blurb="Your files live in Mailflare Drive. Sign in once to reach them here; Mailflare keeps you signed in for 30 days."
+          onDone={() => setDriveSignedIn(true)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="@container flex h-full min-h-0 flex-col">
       <div className="titlebar border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
@@ -354,7 +399,7 @@ export function FilesShell({ active }: { active: boolean }) {
             </SelectContent>
           </Select>
         ) : (
-          <span className="text-sm font-medium">{t("文件")}</span>
+          <span className="text-sm font-medium">{onDrive ? "Drive" : t("文件")}</span>
         )}
 
         <nav
@@ -880,7 +925,9 @@ export function FilesShell({ active }: { active: boolean }) {
               {prompt?.kind === "delete" && prompt.nodes.length === 1
                 ? t("确定删除「{0}」？", prompt.nodes[0].name)
                 : t("确定删除选中的 {0} 项？", prompt?.kind === "delete" ? prompt.nodes.length : 0)}
-              {t("文件夹会连同其中的内容一起删除，无法撤销。")}</AlertDialogDescription>
+              {onDrive
+                ? " They go to Drive's trash, where you can restore them on the web for 30 days."
+                : t("文件夹会连同其中的内容一起删除，无法撤销。")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel>{t("取消")}</AlertDialogCancel>
@@ -1158,4 +1205,9 @@ function iconFor(n: FileNode) {
 function formatTime(unix: number): string {
   if (!unix) return "";
   return dateTime(new Date(unix * 1000), { year: "always" });
+}
+
+/** Post: Drive's session ended (the core's code 2260); Files asks to sign in again instead of showing an error. */
+function driveSignedOut(err: unknown): boolean {
+  return /\b2260\b/.test(String(err instanceof Error ? err.message : err));
 }

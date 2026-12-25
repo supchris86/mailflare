@@ -116,9 +116,11 @@ mod signature_library;
 mod signin;
 mod signin_connect;
 mod signin_hint;
+mod drive_files;
 mod mailflare_drive;
 mod mailflare_settings;
 mod mail_import;
+mod eml_drag;
 #[cfg(feature = "local-gateway")]
 mod local_gateway;
 mod mailflare_dav;
@@ -285,6 +287,10 @@ impl App {
         if let Some(result) = system::dispatch(self, method, &args).await {
             return result;
         }
+        // Post: Mailflare Drive answers the Files methods for its own account before the local store does.
+        if let Some(result) = drive_files::dispatch(self, method, &args).await {
+            return result;
+        }
         if let Some(local) = local_method(method) {
             return self.run_local(&args, local).await;
         }
@@ -305,6 +311,9 @@ impl App {
         }
         #[cfg(feature = "local-gateway")]
         if let Some(result) = local_gateway::dispatch(self, method, args).await {
+            return Some(result);
+        }
+        if let Some(result) = eml_drag::dispatch(self, method, args).await {
             return Some(result);
         }
         if let Some(result) = mail_import::dispatch(self, method, args).await {

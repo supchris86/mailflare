@@ -47,23 +47,24 @@ export const DEFAULT_SHORTCUTS: ShortcutMap = {
   // 同 Outlook: → 展开选中的会话, ← 收起 (选中的是会话里的一封时回到会话行)。
   expandThread: ["ArrowRight"],
   collapseThread: ["ArrowLeft"],
-  compose: ["c"],
+  // Post: Outlook's keys work too (Ctrl+N, Ctrl+R, Ctrl+Shift+R, Ctrl+F, Ctrl+Q/U, Insert, Ctrl+E, Backspace).
+  compose: ["c", "Ctrl+n"],
   // 写信面板里的「发送」。不用 Ctrl+Enter: 有人习惯用它换行, 误触会直接把信发出去; Shift+Meta+Enter 是 macOS 的 ⌘⇧↩。
   send: ["Ctrl+Shift+Enter", "Shift+Meta+Enter"],
-  reply: ["r"],
-  replyAll: ["a"],
-  forward: ["f"],
-  archive: ["e"],
+  reply: ["r", "Ctrl+r"],
+  replyAll: ["a", "Ctrl+Shift+r"],
+  forward: ["f", "Ctrl+f"],
+  archive: ["e", "Backspace"],
   trash: ["#", "Delete"],
   // 同 Outlook: Shift+Delete 不经回收站直接彻底删除, 删除前总要确认。
   trashForever: ["Shift+Delete"],
-  toggleFlag: ["s"],
-  markRead: ["q"],
-  markUnread: ["u"],
+  toggleFlag: ["s", "Insert"],
+  markRead: ["q", "Ctrl+q"],
+  markUnread: ["u", "Ctrl+u"],
   toggleRead: ["m"],
-  junk: ["!"],
+  junk: ["!", "Ctrl+Alt+j"],
   undo: ["Ctrl+z", "Meta+z"], // Meta+z 是 macOS 的 ⌘Z
-  search: ["/"],
+  search: ["/", "Ctrl+e", "F3"],
   help: ["?"],
 };
 
