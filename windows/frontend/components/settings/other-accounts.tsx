@@ -199,6 +199,9 @@ function AddAccountDialog({ open, onOpenChange, onAdded }: { open: boolean; onOp
   const testProblem = (r: Record<string, unknown>): string => {
     for (const key of ["imap", "smtp"]) {
       const part = r[key] as { ok?: boolean; msg?: string; detail?: string; code?: number } | undefined;
+      if (part && part.ok === false && /application-specific password required/i.test(part.detail ?? "")) {
+        return "Gmail turned down your regular Google password: it only accepts an app password. Turn on 2-Step Verification, create one at myaccount.google.com/apppasswords, and paste its 16 letters here.";
+      }
       if (part && part.ok === false) {
         const what = key === "imap" ? "Reading mail (IMAP)" : "Sending mail (SMTP)";
         const why =

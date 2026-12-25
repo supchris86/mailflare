@@ -247,7 +247,8 @@ type OrderItem = { signIn: string; id?: string; personal?: boolean };
 function groupBySignIn(list: Account[]) {
   return [...new Set(list.map((a) => a.signIn))].map((signIn) => {
     const own = list.filter((a) => a.signIn === signIn);
-    return { signIn, host: own[0].signInHost || signIn, list: own };
+    const host = own[0].signInHost || signIn;
+    return { signIn, host: /localhost:47823\/?$/i.test(host) ? "Other accounts" : host, list: own };
   });
 }
 

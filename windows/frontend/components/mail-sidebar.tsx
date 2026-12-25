@@ -251,7 +251,10 @@ export function MailSidebar({
       own,
       shared: list.filter((a) => !a.isPersonal),
       // 用户在设置里给这个登录起了名字就用它 (服务器地址如 http://localhost:18090 说明不了是哪个邮箱)。
-      title: looks[signInLookKey(id)]?.name || (grouped && host ? host : accountName(own[0] ?? list[0], looks)),
+      // Post: the accounts service inside Post (other email accounts) shows as "Other accounts", not its address.
+      title:
+        looks[signInLookKey(id)]?.name ||
+        (host && /localhost:47823\/?$/i.test(host) ? "Other accounts" : grouped && host ? host : accountName(own[0] ?? list[0], looks)),
     };
   });
   const sumInbox = (list: Account[]) =>

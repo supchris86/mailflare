@@ -178,7 +178,7 @@ export function SignInsCard({
                   {s.signInRequired && (
                     <AlertTriangle className="text-destructive size-4 shrink-0" />
                   )}
-                  <span className="truncate">{s.username}</span>
+                  <span className="truncate">{/localhost:47823\/?$/i.test(s.server ?? "") ? "Other email accounts" : s.username}</span>
                   {s.primary && list.length > 1 && (
                     <span className="text-muted-foreground shrink-0 text-xs font-normal">
                       {t("主登录")}
@@ -188,7 +188,9 @@ export function SignInsCard({
                 <p className="text-muted-foreground mt-0.5 flex items-start gap-1 text-xs leading-relaxed">
                   <Server className="mt-0.5 size-3 shrink-0" />
                   <span className="min-w-0 [overflow-wrap:anywhere]">
-                    {t("服务器 {0} · {1}", s.server, statusText(s))}
+                    {/localhost:47823\/?$/i.test(s.server ?? "")
+                      ? `Built into Post · ${statusText(s)} · add or remove them under Other email accounts`
+                      : t("服务器 {0} · {1}", s.server, statusText(s))}
                   </span>
                 </p>
               </div>
