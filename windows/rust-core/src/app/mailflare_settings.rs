@@ -14,7 +14,7 @@ use crate::{AppError, AppResult};
 impl App {
     /// One call to Mailflare's own API with the signed-in session. Only the mailbox settings are reachable this way.
     pub(super) async fn mailflare_api(&self, method: &str, path: &str, body: Option<Value>) -> AppResult<Value> {
-        if !(path.starts_with("/api/mailboxes") || path.starts_with("/api/routing-rules")) || path.contains("..") || path.contains("://") {
+        if !(path.starts_with("/api/mailboxes") || path.starts_with("/api/routing-rules") || path.starts_with("/api/templates")) || path.contains("..") || path.contains("://") {
             return Err(AppError::new(2086, "only Mailflare's mailbox settings and rules can be reached this way"));
         }
         let (origin, _) = self.drive_target().ok_or_else(|| AppError::new(2083, "Sign in to Mailflare first."))?;
@@ -333,6 +333,121 @@ fn same_rule(old: &Value, body: &Value) -> bool {
     let s = |v: &Value, k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
     ["matchField", "matchOperator", "matchValue", "action", "folderId", "forwardTo"].iter().all(|k| s(old, k) == s(body, k))
         && old.get("priority").and_then(Value::as_i64) == body.get("priority").and_then(Value::as_i64)
+}
+
+/// Templates: Post's templates (synced between Post installs through Drive) and the Mailflare web app's template list
+/// kept the same. Mailflare's templates are a title and a body, made and deleted but never edited, so a changed template
+/// is replaced there; a template's subject line stays in Post. Which Post template is which Mailflare one, and what it
+/// looked like when last matched, is kept in `mailflare-templates.json` in Post's data folder.
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+struct TemplateLinks {
+    /// Post template id → (Mailflare template id, fingerprint of name and body when last matched).
+    links: std::collections::BTreeMap<String, (String, String)>,
+}
+
+static TEMPLATE_SYNC: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+fn template_links_path() -> AppResult<std::path::PathBuf> {
+    Ok(crate::paths::data_dir()?.join("mailflare-templates.json"))
+}
+
+fn fingerprint(name: &str, body: &str) -> String {
+    use sha2::{Digest as _, Sha256};
+    Sha256::digest(format!("{name}\u{1}{body}").as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
+}
+
+impl App {
+    /// After a template is saved or deleted in Post: sync with Mailflare in the background (if there is a runtime and a
+    /// Mailflare account; the 5-minute sync catches up otherwise).
+    pub(super) fn mailflare_templates_soon(&self) {
+        let (Ok(rt), Some(app)) = (tokio::runtime::Handle::try_current(), self.arc()) else { return };
+        if app.drive_target().is_none() {
+            return;
+        }
+        rt.spawn(async move {
+            if let Err(err) = app.mailflare_sync_templates().await {
+                tracing::warn!(error = %err, "mailflare templates");
+            }
+        });
+    }
+
+    pub(super) async fn mailflare_sync_templates(self: &std::sync::Arc<Self>) -> AppResult<()> {
+        let _one = TEMPLATE_SYNC.lock().await;
+        let remote = self.mailflare_api("GET", "/api/templates", None).await?;
+        let remote: Vec<Value> = remote.get("templates").and_then(Value::as_array).cloned().unwrap_or_default();
+        let remote_ids: std::collections::HashSet<String> =
+            remote.iter().filter_map(|t| t.get("id").and_then(Value::as_str).map(str::to_owned)).collect();
+        let local = self.blocking(|a| Ok(a.store()?.templates()?)).await?;
+        let path = template_links_path()?;
+        let mut links: TemplateLinks = std::fs::read(&path).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+        let mut changed = false;
+
+        // Templates deleted in Post: delete them on Mailflare.
+        let local_ids: std::collections::HashSet<&str> = local.iter().map(|t| t.id.as_str()).collect();
+        let gone: Vec<String> = links.links.keys().filter(|k| !local_ids.contains(k.as_str())).cloned().collect();
+        for pid in gone {
+            if let Some((mid, _)) = links.links.remove(&pid) {
+                if remote_ids.contains(&mid) {
+                    let _ = self.mailflare_api("DELETE", &format!("/api/templates/{mid}"), None).await;
+                }
+                changed = true;
+            }
+        }
+
+        for t in &local {
+            let fp = fingerprint(&t.name, &t.body);
+            match links.links.get(&t.id).cloned() {
+                // Deleted in the web app: delete it in Post too.
+                Some((mid, _)) if !remote_ids.contains(&mid) => {
+                    let (a, id) = (std::sync::Arc::clone(self), t.id.clone());
+                    links.links.remove(&t.id);
+                    changed = true;
+                    self.blocking(move |_| super::templates::delete(&a, &id)).await?;
+                }
+                Some((_, old)) if old == fp => {}
+                // New in Post, or changed since: (re)create it on Mailflare.
+                link => {
+                    let (html, text) = if t.is_html { (t.body.clone(), String::new()) } else { (String::new(), t.body.clone()) };
+                    if t.body.trim().is_empty() {
+                        continue;
+                    }
+                    let made = self
+                        .mailflare_api("POST", "/api/templates", Some(json!({ "title": t.name, "html": html, "text": text })))
+                        .await?;
+                    let Some(mid) = made.pointer("/template/id").and_then(Value::as_str).map(str::to_owned) else { continue };
+                    if let Some((old_mid, _)) = link
+                        && remote_ids.contains(&old_mid)
+                    {
+                        let _ = self.mailflare_api("DELETE", &format!("/api/templates/{old_mid}"), None).await;
+                    }
+                    links.links.insert(t.id.clone(), (mid, fp));
+                    changed = true;
+                }
+            }
+        }
+
+        // New in the web app: add them to Post.
+        let linked: std::collections::HashSet<String> = links.links.values().map(|(m, _)| m.clone()).collect();
+        for r in remote.iter().filter(|r| r.get("id").and_then(Value::as_str).is_some_and(|id| !linked.contains(id))) {
+            let s = |k: &str| r.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+            let (html, text) = (s("htmlBody"), s("textBody"));
+            let is_html = !html.trim().is_empty();
+            let body = if is_html { html } else { text };
+            let name = if s("subject").trim().is_empty() { "Template".to_owned() } else { s("subject") };
+            let fp = fingerprint(&name, &body);
+            let t = crate::store::Template { name, body, is_html, ..Default::default() };
+            let a = std::sync::Arc::clone(self);
+            let pid = self.blocking(move |_| super::templates::save(&a, t)).await?;
+            links.links.insert(pid, (s("id"), fp));
+            changed = true;
+        }
+
+        if changed {
+            let _ = std::fs::write(&path, serde_json::to_vec(&links).unwrap_or_default());
+            self.emit("templates:changed", vec![]);
+        }
+        Ok(())
+    }
 }
 
 /// Mailflare sends dates as ISO strings with milliseconds; Post's form takes `YYYY-MM-DDTHH:MM:SSZ`.

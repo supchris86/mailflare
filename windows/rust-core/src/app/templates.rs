@@ -49,7 +49,7 @@ pub(super) fn new_id() -> AppResult<String> {
 }
 
 /// 新建或更新模板。ID 为空时自动生成。
-fn save(a: &App, mut t: Template) -> AppResult<String> {
+pub(super) fn save(a: &App, mut t: Template) -> AppResult<String> {
     let store = a.store()?;
     if t.name.is_empty() {
         return Err(AppError::new(2040, "template name is required"));
@@ -59,12 +59,14 @@ fn save(a: &App, mut t: Template) -> AppResult<String> {
     }
     store.write(|tx| save_template(tx, &t))?;
     a.hooks.drive_file_changed(DriveFile::Templates);
+    a.mailflare_templates_soon();
     Ok(t.id)
 }
 
-fn delete(a: &App, id: &str) -> AppResult<()> {
+pub(super) fn delete(a: &App, id: &str) -> AppResult<()> {
     a.store()?.write(|tx| delete_template(tx, id))?;
     a.hooks.drive_file_changed(DriveFile::Templates);
+    a.mailflare_templates_soon();
     Ok(())
 }
 

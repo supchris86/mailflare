@@ -27,6 +27,19 @@ impl App {
         // Post: automatic replies and signatures of this account go through Mailflare's API (mailflare_settings).
         crate::davreg::set_mailflare(&account, true);
         self.emit(super::sync_events::EVENT_ACCOUNTS_CHANGED, vec![]);
+        // One template sync loop per run, however often the Mailflare session reconnects.
+        static TEMPLATE_LOOP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let templates = Arc::clone(&self);
+        if !TEMPLATE_LOOP.swap(true, std::sync::atomic::Ordering::AcqRel) {
+        tokio::spawn(async move {
+            loop {
+                if let Err(err) = templates.mailflare_sync_templates().await {
+                    tracing::warn!(error = %err, "mailflare templates");
+                }
+                tokio::time::sleep(DAV_INTERVAL).await;
+            }
+        });
+        }
         let mut attached = false;
         // Imported contacts reach CardDAV through Mailflare's copying; restart it once per run (patched server).
         if let Some(session) = self.drive_token_for_dav().await {
