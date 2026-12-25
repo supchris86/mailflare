@@ -44,6 +44,8 @@ impl App {
         self.clock_ringer();
         // Post: new bookings show as Windows notifications too.
         self.booking_watch();
+        // Post: packages going out for delivery, delivered or delayed show as Windows notifications too.
+        self.packages_watch();
         let mut attached = false;
         // Imported contacts reach CardDAV through Mailflare's copying; restart it once per run (patched server).
         if let Some(session) = self.drive_token_for_dav().await {

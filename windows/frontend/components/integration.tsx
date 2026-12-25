@@ -78,6 +78,9 @@ export function Integration() {
         } else if (r.kind === "booking") {
           // Post: a new-booking notification clicked.
           send("navigate", { module: "booking" });
+        } else if (r.kind === "packages") {
+          // Post: a package notification clicked.
+          send("navigate", { module: "packages" });
         } else if (r.kind === "clock") {
           // Post: a Clock alarm notification clicked.
           send("navigate", { module: "clock" });

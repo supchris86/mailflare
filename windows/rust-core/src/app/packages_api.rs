@@ -1,17 +1,29 @@
 //! Post: Package Tracking (the Worker's app at mail.williamsfyi.com/packages), natively. The Packages screen and the
 //! home page's card read and change the same packages as the web app, through the Worker's API with Post's Mailflare
-//! session (`/packages/api/…`, Bearer).
+//! session (`/packages/api/…`, Bearer). A small loop here also tells you, with a Windows notification, when a package
+//! goes out for delivery, is delivered or is delayed (clicking it opens Packages).
 
-use std::{sync::Arc, time::Duration};
+use std::{
+    collections::HashMap,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 use reqwest::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE};
 use serde_json::Value;
 
 use super::{App, Args};
-use crate::{AppError, AppResult};
+use crate::{AppError, AppResult, notify::Notification};
 
 pub(super) const ASYNC_METHODS: &[&str] = &["PackagesCall"];
 const OPS: &[&str] = &["list", "scan", "add", "update", "delete"];
+/// Each package's status last seen on this PC (so a change is announced once, also across restarts).
+const SETTING_SEEN: &str = "post.packagesSeen";
+const WATCH_EVERY: Duration = Duration::from_secs(180);
+static WATCHING: AtomicBool = AtomicBool::new(false);
 
 pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &Args) -> Option<AppResult<Value>> {
     if !ASYNC_METHODS.contains(&method) {
@@ -25,7 +37,11 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &Args) -> Optio
                 return Err(AppError::bad_arguments(method));
             }
             let body = s(1)?;
-            app.packages_call(&op, if body.is_empty() { None } else { Some(body) }).await
+            let v = app.packages_call(&op, if body.is_empty() { None } else { Some(body) }).await?;
+            // What the screen just saw counts as seen: no notification for a change you're looking at.
+            app.packages_announce(&v, false);
+            app.packages_watch();
+            Ok(v)
         }
         .await,
     )
@@ -62,3 +78,82 @@ impl App {
         Ok(v)
     }
 }
+
+/// The notification a status change calls for (title, body), or None.
+fn alert(status: &str, title: &str, carrier: &str) -> Option<(String, String)> {
+    let with = |s: &str| if carrier.is_empty() { s.to_owned() } else { format!("{s} · {carrier}") };
+    match status {
+        "out_for_delivery" => Some(("Out for delivery".into(), with(&format!("{title} · arriving today")))),
+        "delivered" => Some(("Delivered".into(), with(&format!("{title} was delivered")))),
+        "exception" => Some(("Package delayed".into(), with(&format!("{title} is delayed")))),
+        _ => None,
+    }
+}
+
+impl App {
+    /// Starts watching packages once (signed in to Mailflare).
+    pub(super) fn packages_watch(&self) {
+        if self.drive_target().is_none() || WATCHING.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let (Ok(rt), Some(app)) = (tokio::runtime::Handle::try_current(), self.arc()) else {
+            WATCHING.store(false, Ordering::Release);
+            return;
+        };
+        rt.spawn(async move {
+            loop {
+                if let Ok(v) = app.packages_call("list", None).await {
+                    app.packages_announce(&v, true);
+                }
+                tokio::time::sleep(WATCH_EVERY).await;
+            }
+        });
+    }
+
+    /// Compares the packages with what this PC saw last; with `tell`, shows a notification for each that changed to
+    /// out for delivery, delivered or delayed. The first look ever only remembers.
+    fn packages_announce(&self, v: &Value, tell: bool) {
+        let Some(list) = v.get("packages").and_then(Value::as_array) else { return };
+        let Ok(store) = self.store() else { return };
+        let raw = store.string_setting(SETTING_SEEN).ok();
+        let first = raw.as_deref().is_none_or(str::is_empty);
+        let mut seen: HashMap<String, String> = raw.and_then(|r| serde_json::from_str(&r).ok()).unwrap_or_default();
+        let mut now: HashMap<String, String> = HashMap::new();
+        let mut changed = false;
+        for p in list {
+            let id = p.get("id").and_then(Value::as_str).unwrap_or_default();
+            let status = p.get("status").and_then(Value::as_str).unwrap_or_default();
+            if id.is_empty() || status.is_empty() {
+                continue;
+            }
+            now.insert(id.to_owned(), status.to_owned());
+            let before = seen.remove(id);
+            changed |= before.as_deref() != Some(status);
+            if !tell || first || before.as_deref() == Some(status) || p.get("archived").and_then(Value::as_bool) == Some(true) {
+                continue;
+            }
+            let title = p.get("title").and_then(Value::as_str).filter(|t| !t.is_empty()).unwrap_or("Your package");
+            let carrier = p.get("carrierName").and_then(Value::as_str).unwrap_or_default();
+            if let Some((title, body)) = alert(status, title, carrier) {
+                self.send_notification(&Notification { title, body, action_id: "packages:".to_owned() });
+            }
+        }
+        // Anything left in `seen` is gone from the list (deleted, or cleared after a month).
+        if first || changed || !seen.is_empty() {
+            let _ = store.set_string_setting(SETTING_SEEN, &serde_json::to_string(&now).unwrap_or_else(|_| "{}".into()));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::alert;
+
+    #[test]
+    fn package_alerts() {
+        assert_eq!(alert("out_for_delivery", "Headphones", "UPS").unwrap().1, "Headphones · arriving today · UPS");
+        assert_eq!(alert("delivered", "Book", "").unwrap().0, "Delivered");
+        assert!(alert("in_transit", "Book", "USPS").is_none());
+    }
+}
+
