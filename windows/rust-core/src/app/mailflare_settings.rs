@@ -14,7 +14,7 @@ use crate::{AppError, AppResult};
 impl App {
     /// One call to Mailflare's own API with the signed-in session. Only the mailbox settings are reachable this way.
     pub(super) async fn mailflare_api(&self, method: &str, path: &str, body: Option<Value>) -> AppResult<Value> {
-        if !(path.starts_with("/api/mailboxes") || path.starts_with("/api/routing-rules") || path.starts_with("/api/templates")) || path.contains("..") || path.contains("://") {
+        if !(path.starts_with("/api/mailboxes") || path.starts_with("/api/routing-rules") || path.starts_with("/api/templates") || path.starts_with("/api/folders")) || path.contains("..") || path.contains("://") {
             return Err(AppError::new(2086, "only Mailflare's mailbox settings and rules can be reached this way"));
         }
         let (origin, _) = self.drive_target().ok_or_else(|| AppError::new(2083, "Sign in to Mailflare first."))?;
@@ -51,7 +51,7 @@ impl App {
     }
 
     /// The Mailflare mailbox behind an account: the personal one with the sign-in address, else the first personal one.
-    async fn mailflare_mailbox(&self) -> AppResult<Value> {
+    pub(super) async fn mailflare_mailbox(&self) -> AppResult<Value> {
         let username = self.drive_target().map(|(_, u)| u.to_ascii_lowercase()).unwrap_or_default();
         let list = self.mailflare_api("GET", "/api/mailboxes?view=selection", None).await?;
         let boxes = list.get("mailboxes").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -65,7 +65,7 @@ impl App {
             .ok_or_else(|| AppError::new(2087, "No Mailflare mailbox found for this account."))
     }
 
-    fn mailbox_id(m: &Value) -> AppResult<String> {
+    pub(super) fn mailbox_id(m: &Value) -> AppResult<String> {
         m.get("id")
             .and_then(Value::as_str)
             .map(str::to_owned)

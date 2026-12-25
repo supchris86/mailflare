@@ -158,6 +158,25 @@ impl Syncer {
         first_set_error(&res.not_created)
     }
 
+    /// Post: imports a message keeping its read and flagged state (Import from Outlook / Thunderbird).
+    pub async fn import_message_as(&self, account_id: &str, mailbox_id: &str, raw: Vec<u8>, read: bool, flagged: bool) -> SyncResult<()> {
+        let up = self.upload(account_id, "message/rfc822", raw, "upload message").await?;
+        let mut keywords = Map::new();
+        if read {
+            keywords.insert("$seen".into(), Value::Bool(true));
+        }
+        if flagged {
+            keywords.insert("$flagged".into(), Value::Bool(true));
+        }
+        let mut emails = Map::new();
+        emails.insert("imp".into(), json!({ "blobId": up.blob_id, "mailboxIds": {mailbox_id: true}, "keywords": keywords }));
+        let mut req = Request::new();
+        let h = req.invoke(Call::email_import(&self.server(account_id), emails));
+        let resp = self.call(&req).await?;
+        let res: ImportResponse = resp.get(&h).map_err(|_| SyncError::Unhandled("unexpected response to Email/import"))?;
+        first_set_error(&res.not_created)
+    }
+
     /// 设置或清除任意关键字 (即标签)。
     pub async fn set_keyword(
         &self,

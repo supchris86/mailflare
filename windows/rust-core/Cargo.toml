@@ -10,6 +10,8 @@ publish.workspace = true
 workspace = true
 
 [dependencies]
+# Post: reading Outlook data files (.pst) for Import from Outlook (Microsoft's own reader, MIT).
+outlook-pst = "1.2.0"
 # Post: the czlmail gateway (AGPL-3.0, like Post), run inside Post on this PC to serve Gmail, Outlook and IMAP mailboxes
 # over JMAP. Pinned to one commit; see app/local_gateway.rs.
 czlmail-gateway = { git = "https://github.com/woodchen-ink/czlmail-gateway", rev = "b30e407da2a8ad64ec71ceadaefe927e89f3216d", optional = true }

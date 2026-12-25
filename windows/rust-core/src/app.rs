@@ -118,6 +118,7 @@ mod signin_connect;
 mod signin_hint;
 mod mailflare_drive;
 mod mailflare_settings;
+mod mail_import;
 #[cfg(feature = "local-gateway")]
 mod local_gateway;
 mod mailflare_dav;
@@ -304,6 +305,9 @@ impl App {
         }
         #[cfg(feature = "local-gateway")]
         if let Some(result) = local_gateway::dispatch(self, method, args).await {
+            return Some(result);
+        }
+        if let Some(result) = mail_import::dispatch(self, method, args).await {
             return Some(result);
         }
         if let Some(result) = mail_local::dispatch(self, method, args).await {

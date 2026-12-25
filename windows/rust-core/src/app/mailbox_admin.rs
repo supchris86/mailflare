@@ -116,7 +116,7 @@ async fn delete_mailbox(app: &Arc<App>, args: &Args) -> AppResult<()> {
 
 impl App {
     /// 发一个 Mailbox/set, 显式检查逐项失败; 成功后同步这个账号, 新文件夹立刻出现在侧栏。
-    async fn set_mailbox(
+    pub(super) async fn set_mailbox(
         &self,
         account_id: &str,
         build: impl FnOnce(Call) -> Call,

@@ -1116,6 +1116,7 @@ dependencies = [
  "mail-parser 1.0.5",
  "mime_guess",
  "opener",
+ "outlook-pst",
  "p12-keystore",
  "p256",
  "p384",
@@ -3691,6 +3692,15 @@ checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
 dependencies = [
  "futures-core",
  "pin-project-lite",
+]
+
+[[package]]
+name = "outlook-pst"
+version = "1.2.0"
+dependencies = [
+ "byteorder",
+ "thiserror 2.0.21",
+ "tracing",
 ]
 
 [[package]]

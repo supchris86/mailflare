@@ -43,3 +43,7 @@ opt-level = 3
 
 [profile.dev.package.blake2]
 opt-level = 3
+
+# Post: outlook-pst with one too-strict check relaxed (see vendor/outlook-pst/POST-CHANGES.md).
+[patch.crates-io]
+outlook-pst = { path = "vendor/outlook-pst" }
