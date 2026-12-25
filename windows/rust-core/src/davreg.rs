@@ -32,3 +32,20 @@ pub fn set_contacts(account: &str, on: bool) {
 pub fn contacts(account: &str) -> bool {
     CONTACTS.read().unwrap_or_else(std::sync::PoisonError::into_inner).contains(account)
 }
+
+/// Post: the primary Mailflare account, whose automatic reply and signatures go through Mailflare's own API
+/// (see `app::mailflare_settings`).
+static MAILFLARE: LazyLock<RwLock<HashSet<String>>> = LazyLock::new(|| RwLock::new(HashSet::new()));
+
+pub fn set_mailflare(account: &str, on: bool) {
+    let mut s = MAILFLARE.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    if on {
+        s.insert(account.to_owned());
+    } else {
+        s.remove(account);
+    }
+}
+
+pub fn mailflare(account: &str) -> bool {
+    MAILFLARE.read().unwrap_or_else(std::sync::PoisonError::into_inner).contains(account)
+}

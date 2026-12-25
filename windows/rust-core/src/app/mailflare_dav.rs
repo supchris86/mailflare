@@ -24,6 +24,9 @@ impl App {
         let Some((origin, username, account)) = self.dav_target() else {
             return;
         };
+        // Post: automatic replies and signatures of this account go through Mailflare's API (mailflare_settings).
+        crate::davreg::set_mailflare(&account, true);
+        self.emit(super::sync_events::EVENT_ACCOUNTS_CHANGED, vec![]);
         let mut attached = false;
         // Imported contacts reach CardDAV through Mailflare's copying; restart it once per run (patched server).
         if let Some(session) = self.drive_token_for_dav().await {

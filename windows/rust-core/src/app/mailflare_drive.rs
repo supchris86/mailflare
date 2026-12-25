@@ -73,7 +73,7 @@ fn explain(status: u16, j: &Value) -> String {
 
 impl App {
     /// The primary sign-in's Mailflare origin and email, when it is a Mailflare sign-in.
-    fn drive_target(&self) -> Option<(String, String)> {
+    pub(super) fn drive_target(&self) -> Option<(String, String)> {
         let st = self.read_state();
         let si = st.sign_in(accountid::PRIMARY)?;
         if si.cfg.auth_method != AUTH_MAILFLARE {

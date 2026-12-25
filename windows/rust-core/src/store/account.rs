@@ -43,6 +43,10 @@ impl CachedAccount {
         if crate::davreg::contacts(&self.account.id) {
             f.contacts = true;
         }
+        // Post: Mailflare keeps an automatic reply per mailbox, reached through its own API.
+        if crate::davreg::mailflare(&self.account.id) {
+            f.vacation = true;
+        }
         f
     }
 

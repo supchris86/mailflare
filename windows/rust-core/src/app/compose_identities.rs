@@ -125,7 +125,8 @@ impl App {
     /// 该账号可用的发件身份。
     pub(super) async fn list_identities(&self, account_id: &str) -> AppResult<Vec<Identity>> {
         let s = self.route(account_id).await?.syncer()?;
-        Ok(s.identities(account_id)
+        let mut list: Vec<Identity> = s
+            .identities(account_id)
             .await?
             .into_iter()
             .map(|id| Identity {
@@ -135,7 +136,23 @@ impl App {
                 text_signature: id.text_signature,
                 html_signature: id.html_signature,
             })
-            .collect())
+            .collect();
+        // Post: a Mailflare account's signatures are its mailboxes' (Mailflare's identities carry none).
+        if crate::davreg::mailflare(account_id) {
+            match self.mailflare_signatures().await {
+                Ok(sigs) => {
+                    for id in &mut list {
+                        let mailbox = id.id.split_once('~').map(|(m, _)| m).unwrap_or_default();
+                        if let Some((_, text, html)) = sigs.iter().find(|(m, _, _)| m == mailbox) {
+                            id.text_signature.clone_from(text);
+                            id.html_signature.clone_from(html);
+                        }
+                    }
+                }
+                Err(err) => tracing::warn!(error = %err, "mailflare signatures"),
+            }
+        }
+        Ok(list)
     }
 
     async fn accounts_sorted(self: &Arc<Self>) -> AppResult<Vec<session::Account>> {
@@ -230,6 +247,9 @@ impl App {
         text: &str,
         html: &str,
     ) -> AppResult<()> {
+        if crate::davreg::mailflare(account_id) {
+            return self.mailflare_update_signature(identity_id, text, html).await;
+        }
         let s = self.route(account_id).await?.syncer()?;
         match s
             .update_signature(account_id, identity_id, text, html)

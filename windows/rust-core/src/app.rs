@@ -117,6 +117,7 @@ mod signin;
 mod signin_connect;
 mod signin_hint;
 mod mailflare_drive;
+mod mailflare_settings;
 #[cfg(feature = "local-gateway")]
 mod local_gateway;
 mod mailflare_dav;

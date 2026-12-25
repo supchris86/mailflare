@@ -218,6 +218,9 @@ fn vacation_date(raw: Option<String>) -> String {
 
 async fn get_vacation(app: &Arc<App>, args: &Args) -> AppResult<Value> {
     let account: String = args.get(0)?;
+    if crate::davreg::mailflare(&account) {
+        return app.mailflare_get_vacation().await;
+    }
     let s = app.mail_syncer(&account).await?;
     s.require(&account, capability::VACATION_RESPONSE)?;
     let mut req = Request::new();
@@ -244,6 +247,10 @@ async fn get_vacation(app: &Arc<App>, args: &Args) -> AppResult<Value> {
 
 async fn save_vacation(app: &Arc<App>, args: &Args) -> AppResult<()> {
     let account: String = args.get(0)?;
+    if crate::davreg::mailflare(&account) {
+        let raw: Value = args.get::<Option<Value>>(1)?.unwrap_or(Value::Null);
+        return app.mailflare_save_vacation(&raw).await;
+    }
     let v: Vacation = args.get::<Option<Vacation>>(1)?.unwrap_or_default();
     let blank = |s: &str| {
         if s.trim().is_empty() {
