@@ -51,6 +51,8 @@ impl Platform {
     pub(super) fn on_activated(&self, f: Callback) {
         ACTIVATED.set(f);
     }
+
+    pub(super) fn withdraw(&self, _tag: &str) {}
 }
 
 #[cfg(target_os = "macos")]

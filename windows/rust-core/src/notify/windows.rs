@@ -57,6 +57,11 @@ impl Platform {
         let doc = XmlDocument::new().map_err(NotifyError::Push)?;
         doc.LoadXml(&HSTRING::from(toast_xml(n))).map_err(NotifyError::Push)?;
         let toast = ToastNotification::CreateToastNotification(&doc).map_err(NotifyError::Push)?;
+        // Post: a Clock ring carries a tag, so it can be taken away when it's stopped on another device.
+        if let Some(key) = clock_ring(&n.action_id).map(|r| r.2) {
+            let _ = toast.SetTag(&HSTRING::from(crate::app::clock_tag(key)));
+            let _ = toast.SetGroup(&HSTRING::from("clock"));
+        }
         ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(&self.app_id))
             .and_then(|notifier| notifier.Show(&toast))
             .map_err(NotifyError::Push)
@@ -65,6 +70,50 @@ impl Platform {
     pub(super) fn on_activated(&self, f: Callback) {
         self.slot.set(f);
     }
+
+    /// Post: takes a Clock ring away (by its tag).
+    pub(super) fn withdraw(&self, tag: &str) {
+        if let Ok(history) = ToastNotificationManager::History() {
+            let _ = history.RemoveGroupedTagWithId(&HSTRING::from(tag), &HSTRING::from("clock"), &HSTRING::from(&self.app_id));
+        }
+    }
+}
+
+/// Post: a Clock ring's ActionID (`clock:<s|n>:<sound>:<key>`) as (snooze, sound, key).
+fn clock_ring(action_id: &str) -> Option<(bool, &str, &str)> {
+    let rest = action_id.strip_prefix("clock:")?;
+    let (s, rest) = rest.split_once(':')?;
+    let (sound, key) = rest.split_once(':')?;
+    (!key.is_empty()).then_some((s == "s", sound, key))
+}
+
+/// Post: one of Windows' looping alarm sounds for a Clock sound name (the web Clock's own tones aren't in Windows).
+fn alarm_sound(name: &str) -> String {
+    let n = name.bytes().fold(0u32, |h, b| h.wrapping_mul(31).wrapping_add(u32::from(b))) % 10;
+    if n == 0 { "ms-winsoundevent:Notification.Looping.Alarm".into() } else { format!("ms-winsoundevent:Notification.Looping.Alarm{}", n + 1) }
+}
+
+/// Post: a Clock ring stays on screen and keeps sounding until Snooze or Stop, like an alarm clock.
+fn clock_toast_xml(n: &Notification, snooze: bool, sound: &str, key: &str) -> String {
+    let button = |label: &str, action: &str| {
+        format!(
+            r#"<action content="{label}" activationType="protocol" arguments="{}"/>"#,
+            xml_escape(&format!("{}://notify-action/{action}/{}", crate::platform::LINK_SCHEME, encode(key)))
+        )
+    };
+    let snooze = if snooze { button("Snooze", "clock-snooze") } else { String::new() };
+    let audio = if sound == "None" || sound == "Stop Playing" {
+        r#"<audio silent="true"/>"#.to_owned()
+    } else {
+        format!(r#"<audio src="{}" loop="true"/>"#, alarm_sound(sound))
+    };
+    format!(
+        r#"<toast scenario="alarm" launch="{}" activationType="protocol"><visual><binding template="ToastGeneric"><text>{}</text><text>{}</text></binding></visual>{audio}<actions>{snooze}{}</actions></toast>"#,
+        xml_escape(&notify_link(&n.action_id)),
+        xml_escape(&n.title),
+        xml_escape(&n.body),
+        button("Stop", "clock-stop"),
+    )
 }
 
 /// 写入通知上显示的名字与图标, 并清掉 Go 版登记的 COM 唤起 (见模块说明)。
@@ -126,6 +175,9 @@ fn ignore_not_found(result: windows_result::Result<()>) -> windows_result::Resul
 /// Post: the toast as XML. A click opens `czlmail://notify/<ActionID>` (protocol activation), which works whether or not
 /// Post is running; the ActionID is percent-encoded so it stays one path segment.
 pub(super) fn toast_xml(n: &Notification) -> String {
+    if let Some((snooze, sound, key)) = clock_ring(&n.action_id) {
+        return clock_toast_xml(n, snooze, sound, key);
+    }
     // Post: a new-mail notification (`<account>/<email id>`) gets buttons, each done in the background by
     // `czlmail://notify-action/<action>/<ActionID>`, as on Post's phone and web notifications.
     let actions = if is_mail(&n.action_id) {

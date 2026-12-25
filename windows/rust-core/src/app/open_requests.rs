@@ -71,6 +71,14 @@ impl App {
     pub(crate) fn handle_args(&self, args: &[String]) -> bool {
         // Post: a button on a Windows mail notification (`czlmail://notify-action/<action>/<ActionID>`) is done in
         // the background, without bringing up the window; a cold start waits for the account's session first.
+        // Post: Stop / Snooze on a Clock alarm notification (`czlmail://notify-action/clock-stop/<key>`).
+        let clock: Vec<(String, String)> = args.iter().filter_map(|a| parse_clock_link(a)).collect();
+        for (what, key) in clock.iter().cloned() {
+            self.clock_button(what, key);
+        }
+        if !clock.is_empty() && clock.len() == args.len() {
+            return true;
+        }
         let actions: Vec<(String, String, String)> = args.iter().filter_map(|a| parse_action_link(a)).collect();
         for (action, account, id) in actions.iter().cloned() {
             self.run_notification_action(action, account, id);
@@ -159,6 +167,11 @@ impl App {
             self.emit(EVENT_OPEN_UPDATE, vec![Value::from("")]);
             return;
         }
+        // Post: a Clock ring clicked: open Clock.
+        if action_id.starts_with("clock:") {
+            self.queue_open_requests(vec![OpenRequest::target("clock", "", "")]);
+            return;
+        }
         if let Some(r) = action_id.strip_prefix("event:") {
             // Post: queued like mail, so a reminder clicked while Post was closed still opens its event once the
             // window has loaded (an event sent now would arrive before anything listens).
@@ -227,6 +240,19 @@ fn parse_arg(arg: &str) -> Option<OpenRequest> {
         path: abs.to_string_lossy().into_owned(),
         ..OpenRequest::default()
     })
+}
+
+/// Post: `czlmail://notify-action/<clock-stop|clock-snooze>/<percent-encoded ring key>` as ("stop" | "snooze", key).
+fn parse_clock_link(arg: &str) -> Option<(String, String)> {
+    let prefix = format!("{LINK_SCHEME}://notify-action/clock-");
+    let rest = arg.get(..prefix.len()).filter(|p| p.eq_ignore_ascii_case(&prefix)).and(arg.get(prefix.len()..))?;
+    let (what, encoded) = rest.split_once('/')?;
+    let what = what.to_ascii_lowercase();
+    if what != "stop" && what != "snooze" {
+        return None;
+    }
+    let key = path_unescape(encoded.trim_end_matches('/'))?;
+    (!key.is_empty()).then_some((what, key))
 }
 
 /// Post: `czlmail://notify-action/<read|archive|delete|star>/<percent-encoded ActionID>` from a notification button,
@@ -353,6 +379,14 @@ mod tests {
 
     use super::*;
     use crate::app::testing::TestApp;
+
+    #[test]
+    fn clock_links() {
+        assert_eq!(parse_clock_link("czlmail://notify-action/clock-snooze/alarm%3Aa1"), Some(("snooze".into(), "alarm:a1".into())));
+        assert_eq!(parse_clock_link("czlmail://notify-action/clock-stop/timer"), Some(("stop".into(), "timer".into())));
+        assert!(parse_clock_link("czlmail://notify-action/clock-boom/timer").is_none());
+        assert!(parse_action_link("czlmail://notify-action/clock-stop/timer").is_none());
+    }
 
     #[test]
     fn action_links() {

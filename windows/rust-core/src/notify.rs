@@ -110,6 +110,11 @@ impl Notifier {
         self.inner.notify(n)
     }
 
+    /// Post: takes away a shown notification by its tag (Clock rings; Windows only).
+    pub fn withdraw(&self, tag: &str) {
+        self.inner.withdraw(tag);
+    }
+
     /// 注册点击回调, 替换之前的。
     pub fn on_activated(&self, f: impl Fn(String) + Send + Sync + 'static) {
         self.inner.on_activated(Arc::new(f));

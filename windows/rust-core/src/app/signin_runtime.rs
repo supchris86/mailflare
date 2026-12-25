@@ -21,6 +21,8 @@ use crate::{
 pub(crate) trait NotifySink: Send + Sync {
     /// 发一条通知。失败只记日志 —— 用户可能在系统设置里关掉了通知, 那是他的选择。
     fn notify(&self, n: &Notification);
+    /// Post: takes a shown notification away by its tag (Clock rings).
+    fn withdraw(&self, _tag: &str) {}
 }
 
 impl NotifySink for notify::Notifier {
@@ -28,6 +30,10 @@ impl NotifySink for notify::Notifier {
         if let Err(err) = notify::Notifier::notify(self, n) {
             tracing::debug!(error = %err, "send notification");
         }
+    }
+
+    fn withdraw(&self, tag: &str) {
+        notify::Notifier::withdraw(self, tag);
     }
 }
 
@@ -166,6 +172,13 @@ impl App {
     pub(super) fn send_notification(&self, n: &Notification) {
         if let Some(notifier) = self.sessions.notifier() {
             notifier.notify(n);
+        }
+    }
+
+    /// Post: takes a shown notification away again (a Clock ring stopped on another device).
+    pub(super) fn withdraw_notification(&self, tag: &str) {
+        if let Some(notifier) = self.sessions.notifier() {
+            notifier.withdraw(tag);
         }
     }
 }

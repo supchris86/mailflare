@@ -75,6 +75,9 @@ export function Integration() {
           const end = new Date(start.getTime() + 60 * 60 * 1000);
           const day = `${start.getFullYear()}-${String(start.getMonth() + 1).padStart(2, "0")}-${String(start.getDate()).padStart(2, "0")}`;
           requestCalendarOpen({ day, target: { kind: "new", start: start.toISOString(), end: end.toISOString(), allDay: false } });
+        } else if (r.kind === "clock") {
+          // Post: a Clock alarm notification clicked.
+          send("navigate", { module: "clock" });
         } else if (r.kind === "new-contact") {
           requestOpenContact({ accountId: "", id: "new" });
         } else if (r.kind === "task" && r.accountId && r.id) {

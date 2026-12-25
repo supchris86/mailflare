@@ -40,6 +40,8 @@ impl App {
             }
         });
         }
+        // Post: Clock rings on this PC (a Windows alarm notification) while Post is running.
+        self.clock_ringer();
         let mut attached = false;
         // Imported contacts reach CardDAV through Mailflare's copying; restart it once per run (patched server).
         if let Some(session) = self.drive_token_for_dav().await {
