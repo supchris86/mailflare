@@ -114,7 +114,7 @@ const NOTIFY_BUTTON_INFO = {
 // Worker's environment (cloudflare:workers), so every handler and Durable Object sees the same list.
 import { env as WORKER_ENV } from "cloudflare:workers";
 // Package Tracking (worker/packages.js): shipping emails become packages at mail.williamsfyi.com/packages.
-import { PackageStore, handlePackages, packagesOnInbound } from "./packages.js";
+import { PackageStore, handlePackages, packagesOnInbound, packagePinsFor } from "./packages.js";
 export { PackageStore };
 
 function parseFamily(raw) {
@@ -780,7 +780,8 @@ const WORKER_ENTRY = {
       ctx.waitUntil(sendNtfyNotification(message, env, base));
     }
     // Package Tracking: shipping emails become (or update) the recipient's packages.
-    if (decision.action === "store") ctx.waitUntil(packagesOnInbound(env, message.to, raw, getFamilyRoute));
+    // Going out for delivery, delivered or delayed is told to the person: Chrome first, ntfy if no browser took it.
+    if (decision.action === "store") ctx.waitUntil(packagesOnInbound(env, message.to, raw, getFamilyRoute, { ntfyBase, clockStub }));
   },
 
   // 2. HTTP: web app proxy + gestures, notification buttons, Mailflare webhook, Pebble pins
@@ -3806,6 +3807,14 @@ export class ClockStore {
       const sent = await this.webPush({ type: "test", title: "Clock notifications are on", body: "Alarms and timers will ring here, even with Clock closed.", tag: "clock-test" }, "normal");
       return json({ ok: true, devices: sent });
     }
+    if (op === "push-note") {
+      // Another of the Worker's apps (Package Tracking) telling the person something on the same Chrome devices.
+      // Tapping it opens `url` (same site only).
+      const url = typeof body.url === "string" && /^\/[a-z0-9/_-]*$/i.test(body.url) ? body.url : "/";
+      const icon = typeof body.icon === "string" && /^\/[a-z0-9/._-]*\.png$/i.test(body.icon) ? body.icon : undefined;
+      const sent = await this.webPush({ type: "note", tag: cleanStr(body.tag, 80) || "note", title: cleanStr(body.title, 120), body: cleanStr(body.body, 300), url, icon, at: Date.now() }, "high");
+      return json({ ok: true, devices: sent });
+    }
     return notFound();
   }
 
@@ -4192,10 +4201,11 @@ self.addEventListener("push", (event) => {
     for (const old of await self.registration.getNotifications()) if (old.tag.indexOf(base + "#") === 0) old.close();
     await self.registration.showNotification(m.title || "Clock", {
       body: m.body || "", tag: base, renotify: true, requireInteraction: ringing,
-      icon: "/clock/icon-192.png", badge: "/clock/icon-192.png", vibrate: ringing ? [600, 300, 600, 300, 600, 300, 600] : [200],
+      icon: m.icon || "/clock/icon-192.png", badge: m.icon || "/clock/icon-192.png", vibrate: ringing ? [600, 300, 600, 300, 600, 300, 600] : [200],
       timestamp: m.at || Date.now(), actions, data: { actions: m.actions || {}, url: m.url || "/clock", key: m.key }
     });
-    if (!ringing || n === 1) await tellPages({ type: "clock-changed" });
+    if (m.type === "note") return;
+    if (!ringing || (m.alert || 1) === 1) await tellPages({ type: "clock-changed" });
   })());
 });
 self.addEventListener("notificationclick", (event) => {
@@ -4235,9 +4245,12 @@ self.addEventListener("notificationclick", (event) => {
   })());
 });
 async function openClock(url) {
+  // Clock's own notifications open Clock; another app's (Packages) opens that app, reusing its window if one is open.
+  const target = new URL(url || self.registration.scope, self.location.origin).href;
+  const home = target.startsWith(self.registration.scope) ? self.registration.scope : target;
   const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  for (const w of wins) if (w.url.startsWith(self.registration.scope)) return w.focus().catch(() => {});
-  return self.clients.openWindow(url || self.registration.scope).catch(() => {});
+  for (const w of wins) if (w.url.startsWith(home)) return w.focus().catch(() => {});
+  return self.clients.openWindow(target).catch(() => {});
 }
 `;
 
@@ -4367,7 +4380,9 @@ async function handleTimelinePins(request, env, url) {
 
   const limit = Math.min(Math.max(Number.parseInt(url.searchParams.get("limit") || "10", 10) || 10, 1), 25);
   const { accountId, apiUrl } = await getJmapSession(mailflareBase(env), route.jmapToken);
-  return json(await getTimelinePins(apiUrl, route.jmapToken, accountId, limit));
+  // Package Tracking's pins (arriving, out for delivery, just delivered) ride along with the mail pins.
+  const [mail, packages] = await Promise.all([getTimelinePins(apiUrl, route.jmapToken, accountId, limit), packagePinsFor(env, route.address)]);
+  return json(mail.concat(packages));
 }
 
 // ---------------------------------------------------------------------------------------------
