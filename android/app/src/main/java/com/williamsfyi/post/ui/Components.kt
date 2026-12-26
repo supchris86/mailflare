@@ -1,5 +1,7 @@
 package com.williamsfyi.post.ui
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -64,9 +66,41 @@ fun Avatar(name: String?, key: String?, size: Dp = 40.dp, shape: Shape = CircleS
     val palette = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) avatarDark else avatarLight
     val color = palette[Math.floorMod((key ?: label).lowercase().hashCode(), palette.size)]
     val ink = if (color.luminance() > 0.33f) Color(0xFF101A1C) else Color.White
-    Box(modifier.size(size).clip(shape).background(color), contentAlignment = Alignment.Center) {
-        Text(initial, color = ink, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.42f).sp)
+    val logo = if (LocalSenderLogos.current) SenderLogo.url(key) else null
+    var shown by androidx.compose.runtime.remember(logo) { androidx.compose.runtime.mutableStateOf(false) }
+    Box(modifier.size(size).clip(shape).background(if (shown) Color.White else color), contentAlignment = Alignment.Center) {
+        if (!shown) Text(initial, color = ink, fontWeight = FontWeight.Medium, fontSize = (size.value * 0.42f).sp)
+        if (logo != null) coil3.compose.AsyncImage(
+            model = logo, contentDescription = null,
+            modifier = Modifier.fillMaxSize().padding(size * 0.16f),
+            onSuccess = { s -> shown = s.result.image.width >= 32 },
+            onError = { shown = false },
+        )
     }
+}
+
+/** Whether avatars may show company logos (Settings → Sender logos). */
+val LocalSenderLogos = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/** A business's logo for an email address: its site's icon. People's mail services keep initials. */
+object SenderLogo {
+    private val personal = setOf(
+        "gmail.com", "googlemail.com", "outlook.com", "hotmail.com", "live.com", "msn.com", "icloud.com", "me.com", "mac.com",
+        "aol.com", "proton.me", "protonmail.com", "pm.me", "mail.com", "zoho.com", "fastmail.com", "hey.com", "comcast.net",
+        "att.net", "sbcglobal.net", "verizon.net", "charter.net", "cox.net", "bellsouth.net", "earthlink.net", "williamsfyi.com",
+        "tutanota.com", "tuta.io", "duck.com", "privaterelay.appleid.com", "users.noreply.github.com",
+    )
+    private val personalPrefixes = listOf("yahoo.", "ymail.", "gmx.", "yandex.", "web.de", "hotmail.", "outlook.", "live.")
+
+    fun domain(address: String?): String? {
+        val host = address?.substringAfterLast('@', "")?.lowercase()?.trim()?.takeIf { it.contains('.') } ?: return null
+        if (host in personal || personalPrefixes.any { host.startsWith(it) }) return null
+        val parts = host.split('.')
+        val base = if (parts.size >= 3 && parts.last().length == 2 && parts[parts.size - 2] in setOf("co", "com", "org", "net", "ac", "gov")) parts.takeLast(3) else parts.takeLast(2)
+        return base.joinToString(".").takeIf { it !in personal }
+    }
+
+    fun url(address: String?): String? = domain(address)?.let { "https://www.google.com/s2/favicons?domain=$it&sz=128" }
 }
 
 private val timeFormat = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)

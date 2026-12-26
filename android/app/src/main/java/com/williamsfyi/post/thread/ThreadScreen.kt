@@ -1,5 +1,10 @@
 package com.williamsfyi.post.thread
 
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.material.icons.outlined.LightMode
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Unsubscribe
@@ -114,6 +119,7 @@ fun ThreadScreen(
     onBack: () -> Unit,
     onCompose: (ComposeAction, String) -> Unit,
     onOpenPackages: () -> Unit = {},
+    onQuickReply: (String, String) -> Unit = { _, _ -> },
 ) {
     val app = LocalContext.current.applicationContext as Application
     val vm: ThreadViewModel = viewModel(key = "t-$accountId-$threadId", factory = ThreadViewModel.Factory(app, accountId, threadId, label))
@@ -170,6 +176,8 @@ fun ThreadScreen(
         if (ids.isNotEmpty()) unsub = runCatching { extras.unsubscribe(ids) }.getOrNull()
     }
     var pinned by remember(threadId) { mutableStateOf(false) }
+    var mine by remember(accountId) { mutableStateOf(emptyList<String>()) }
+    LaunchedEffect(accountId) { mine = runCatching { extras.identities().map { it.email } }.getOrDefault(emptyList()) }
     LaunchedEffect(emails.size) {
         val ids = (0 until emails.size).mapNotNull { emails.peek(it)?.id }
         if (ids.isNotEmpty()) pinned = runCatching { com.williamsfyi.post.data.Pins.KEYWORD in extras.keywordsOf(ids) }.getOrDefault(pinned)
@@ -405,6 +413,19 @@ fun ThreadScreen(
                         )
                     }
                 }
+                // Smart replies for the newest message from someone else (not newsletters).
+                val last = if (emails.size > 0) emails.peek(emails.size - 1) else null
+                if (settings.smartReplies && last != null && !last.isDraft && !last.isEncrypted && unsub == null && (last.firstFrom as? From.Named)?.email?.let { addr -> mine.none { it.equals(addr, true) } } == true) {
+                    item(key = "smart-replies") {
+                        val ideas = remember(last.id) { com.williamsfyi.post.data.SmartReply.suggest(last.textBodies.joinToString("\n").ifBlank { last.preview.preview }) }
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            ideas.forEach { t ->
+                                androidx.compose.material3.SuggestionChip(onClick = { onQuickReply(last.id, t) }, label = { Text(t) },
+                                    shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
+                            }
+                        }
+                    }
+                }
             }
             // The expressive floating toolbar: reply, reply all and forward on the newest message.
             val newest = emails.peek(emails.size - 1)
@@ -580,9 +601,18 @@ private fun Body(email: EmailWithBodies, extras: JmapExtras, settings: Settings,
                 }
             }
             val ctx = LocalContext.current
-            HtmlView(body, allow, loadInline = { cid ->
+            // In dark theme, a message can be shown as it was designed (light), like Gmail's "View in light theme".
+            val darkUi = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+            var light by remember(email.id) { mutableStateOf(false) }
+            if (darkUi) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton(onClick = { light = !light }) {
+                    Icon(if (light) androidx.compose.material.icons.Icons.Outlined.DarkMode else androidx.compose.material.icons.Icons.Outlined.LightMode, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp)); Text(if (light) "View in dark" else "View in light", style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            HtmlView(body, allow, forceLight = light, loadInline = { cid ->
                 body.inline[cid]?.let { part -> runCatching { runBlocking { extras.downloadBytes(part) } }.getOrNull() }
-            }, modifier = Modifier.fillMaxWidth(), textZoom = settings.textSize, onLink = { Links.request(ctx, it, settings.confirmLinks, settings.cleanLinks) })
+            }, modifier = Modifier.fillMaxWidth().then(if (light) Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White) else Modifier), textZoom = settings.textSize, onLink = { Links.request(ctx, it, settings.confirmLinks, settings.cleanLinks) })
         }
         else -> SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge.let { it.copy(fontSize = it.fontSize * (settings.textSize / 100f), lineHeight = it.lineHeight * (settings.textSize / 100f)) }) }
     }

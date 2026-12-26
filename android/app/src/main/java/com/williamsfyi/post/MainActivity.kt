@@ -105,6 +105,7 @@ class MainActivity : FragmentActivity() {
             val prefs = remember { AppPrefs.get(applicationContext) }
             val settings by prefs.settings.collectAsState(initial = Settings())
             PostTheme(mode = settings.theme, dynamicColor = settings.dynamicColor) {
+              androidx.compose.runtime.CompositionLocalProvider(com.williamsfyi.post.ui.LocalSenderLogos provides settings.senderLogos) {
                 val isLocked by locked.collectAsState()
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
@@ -114,7 +115,8 @@ class MainActivity : FragmentActivity() {
                     }
                 }
             }
-        }
+          }
+            }
     }
 
     override fun onStart() {
@@ -243,10 +245,11 @@ private fun MailNav(
                 accountId = accountId, threadId = thread, label = label, settings = settings,
                 onBack = { nav.popBackStack() },
                 onCompose = { action, emailId -> nav.navigate("compose?action=${action.name}&email=${Uri.encode(emailId)}") },
+                onQuickReply = { emailId, text -> nav.navigate("compose?action=REPLY&email=${Uri.encode(emailId)}&body=${Uri.encode(text)}") },
                 onOpenPackages = { nav.navigate("packages") { launchSingleTop = true } },
             )
         }
-        composable("compose?action={action}&email={email}&mailto={mailto}&restore={restore}") { entry ->
+        composable("compose?action={action}&email={email}&mailto={mailto}&restore={restore}&body={body}") { entry ->
             val a = entry.arguments
             val args = ComposeArgs(
                 action = ComposeAction.of(a?.getString("action")?.ifEmpty { null }),
@@ -255,6 +258,7 @@ private fun MailNav(
                 mailto = a?.getString("mailto")?.ifEmpty { null },
                 shared = SharedUris.take(),
                 restore = a?.getString("restore") == "true",
+                body = a?.getString("body")?.ifEmpty { null },
             )
             ComposeScreen(args, accountId, settings.undoSendSeconds) { text ->
                 nav.popBackStack()

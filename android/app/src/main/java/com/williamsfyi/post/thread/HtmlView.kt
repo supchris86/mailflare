@@ -25,8 +25,8 @@ import java.io.ByteArrayInputStream
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun HtmlView(body: HtmlBody, allowRemote: Boolean, loadInline: (String) -> ByteArray?, modifier: Modifier = Modifier, textZoom: Int = 100, onLink: ((Uri) -> Unit)? = null) {
-    val dark = isSystemInDarkTheme()
+fun HtmlView(body: HtmlBody, allowRemote: Boolean, forceLight: Boolean = false, loadInline: (String) -> ByteArray?, modifier: Modifier = Modifier, textZoom: Int = 100, onLink: ((Uri) -> Unit)? = null) {
+    val dark = isSystemInDarkTheme() && !forceLight
     val page = remember(body.html) { wrap(body.html) }
     AndroidView(
         modifier = modifier,
@@ -53,6 +53,9 @@ fun HtmlView(body: HtmlBody, allowRemote: Boolean, loadInline: (String) -> ByteA
             }
         },
         update = { web ->
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
+                WebSettingsCompat.setAlgorithmicDarkeningAllowed(web.settings, dark)
+            }
             web.settings.blockNetworkImage = !allowRemote
             if (web.settings.textZoom != textZoom) web.settings.textZoom = textZoom
             web.settings.loadsImagesAutomatically = true

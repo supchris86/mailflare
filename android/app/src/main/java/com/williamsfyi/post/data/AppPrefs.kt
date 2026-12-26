@@ -53,6 +53,10 @@ data class Settings(
     val readReceipts: Boolean = true,
     /** Download the newest messages' full text ahead of time, on Wi-Fi, for reading offline. */
     val downloadAhead: Boolean = false,
+    /** Company logos instead of initials for businesses (their site's icon). */
+    val senderLogos: Boolean = true,
+    /** Suggested replies under the newest message. */
+    val smartReplies: Boolean = true,
 )
 
 /** The app's own settings, kept on the phone (DataStore). */
@@ -79,6 +83,8 @@ class AppPrefs(private val context: Context) {
         val markReadOnOpen = booleanPreferencesKey("mark_read_on_open")
         val readReceipts = booleanPreferencesKey("read_receipts")
         val downloadAhead = booleanPreferencesKey("download_ahead")
+        val senderLogos = booleanPreferencesKey("sender_logos")
+        val smartReplies = booleanPreferencesKey("smart_replies")
         fun mailflare(accountId: Long) = stringPreferencesKey("mailflare_origin_$accountId")
         fun keyId(accountId: Long) = stringPreferencesKey("mailflare_key_id_$accountId")
     }
@@ -106,6 +112,8 @@ class AppPrefs(private val context: Context) {
             markReadOnOpen = p[K.markReadOnOpen] ?: true,
             readReceipts = p[K.readReceipts] ?: true,
             downloadAhead = p[K.downloadAhead] ?: false,
+            senderLogos = p[K.senderLogos] ?: true,
+            smartReplies = p[K.smartReplies] ?: true,
         )
     }
 
@@ -139,6 +147,8 @@ class AppPrefs(private val context: Context) {
             p[K.markReadOnOpen] = next.markReadOnOpen
             p[K.readReceipts] = next.readReceipts
             p[K.downloadAhead] = next.downloadAhead
+            p[K.senderLogos] = next.senderLogos
+            p[K.smartReplies] = next.smartReplies
         }
     }
 

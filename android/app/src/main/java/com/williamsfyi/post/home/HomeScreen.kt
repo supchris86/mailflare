@@ -204,7 +204,7 @@ fun HomeScreen(
     // Pinned conversations sit above the inbox (all of the inbox, or the Focused tab).
     val showPins = (view as? MailView.Mailbox)?.let { it.role == Role.INBOX || it.id == null } == true && filters.isDefault && (!focusOn || focus == FilteredQueryViewModel.FOCUS_FOCUSED)
     val pinnedQuery: KeywordQueryViewModel? = if (showPins) viewModel<KeywordQueryViewModel>(
-        key = "pin-$accountId", factory = KeywordQueryViewModel.Factory(app, accountId, KeywordLabel.of(com.williamsfyi.post.data.Pins.KEYWORD)),
+        key = "pin-$accountId", factory = KeywordQueryViewModel.Factory(app, accountId, rs.ltt.jmap.mua.util.PostKeywordLabels.custom(com.williamsfyi.post.data.Pins.KEYWORD)),
     ) else null
     val pinnedPaged = pinnedQuery?.threadOverviewItems?.collectAsPagedState()
     val pinnedItems = pinnedPaged?.let { p -> (0 until minOf(p.size, 20)).mapNotNull { p.peek(it) }.filter { it.anyHasKeyword(com.williamsfyi.post.data.Pins.KEYWORD) } }.orEmpty()

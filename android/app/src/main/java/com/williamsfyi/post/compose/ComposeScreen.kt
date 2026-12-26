@@ -80,6 +80,8 @@ data class ComposeArgs(
     val mailto: String? = null,
     val shared: List<Uri> = emptyList(),
     val restore: Boolean = false,
+    /** A smart reply to start the message with. */
+    val body: String? = null,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -106,6 +108,15 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
     val subject by vm.subject.observeAsState("")
     val body by vm.body.observeAsState("")
     var templating by remember { mutableStateOf(false) }
+    // A smart reply goes in once the reply (subject, quote, signature) has been set up.
+    var pendingReply by remember { mutableStateOf(args.body) }
+    LaunchedEffect(subject, pendingReply) {
+        val text = pendingReply ?: return@LaunchedEffect
+        if (subject.isNullOrEmpty()) return@LaunchedEffect
+        kotlinx.coroutines.delay(150)
+        vm.body.value = Templates.insert(vm.body.value.orEmpty(), Template("", text))
+        pendingReply = null
+    }
     if (templating) TemplatesSheet(body.orEmpty(), subject.orEmpty(), onDismiss = { templating = false }) { t ->
         templating = false
         vm.body.value = Templates.insert(body.orEmpty(), t)

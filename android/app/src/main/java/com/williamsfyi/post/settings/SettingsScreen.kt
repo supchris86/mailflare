@@ -1,5 +1,7 @@
 package com.williamsfyi.post.settings
 
+import androidx.compose.material.icons.outlined.Quickreply
+import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Unsubscribe
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -231,6 +233,18 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Outlined.MarkEmailRead, null) },
                 trailingContent = { Switch(settings.markReadOnOpen, { v -> set { it.copy(markReadOnOpen = v) } }) },
                 modifier = Modifier.clickable { set { it.copy(markReadOnOpen = !it.markReadOnOpen) } },
+            )
+            ListItem(
+                headlineContent = { Text("Sender logos") }, supportingContent = { Text("Show companies' logos instead of initials (fetched from Google's icon service)") },
+                leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.Storefront, null) },
+                trailingContent = { Switch(settings.senderLogos, { v -> set { it.copy(senderLogos = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(senderLogos = !it.senderLogos) } },
+            )
+            ListItem(
+                headlineContent = { Text("Smart replies") }, supportingContent = { Text("Quick reply suggestions under the newest message, made on your phone") },
+                leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.Quickreply, null) },
+                trailingContent = { Switch(settings.smartReplies, { v -> set { it.copy(smartReplies = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(smartReplies = !it.smartReplies) } },
             )
             ListItem(
                 headlineContent = { Text("Read receipts") }, supportingContent = { Text("Ask before sending one when a sender requests it") },
