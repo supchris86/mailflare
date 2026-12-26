@@ -572,7 +572,16 @@ private fun MailDrawer(
             // Inbox, Starred, Sent… first, then the account's own labels under a heading, like Gmail.
             // Mailflare's per-address mailbox holds Inbox, Sent… itself: it is the account, not a label.
             val containers = remember(mailboxes) { mailboxes.containerIds() }
-            labels.filter { it.role != null || it !is MailboxOverviewItem }.forEach { label -> DrawerLabel(label, current, onSelect) }
+            val top = labels.filter { it.role != null || it !is MailboxOverviewItem }
+            val starredAt = top.indexOfFirst { (it as? rs.ltt.jmap.mua.util.KeywordLabel)?.keyword == "\$flagged" }.let { if (it < 0) 0 else it }
+            top.forEachIndexed { i, label ->
+                DrawerLabel(label, current, onSelect)
+                // Snoozed and Scheduled sit under Starred, like Gmail.
+                if (i == starredAt) {
+                    NavigationDrawerItem(label = { Text("Snoozed") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, null) }, selected = false, onClick = { onLater(false) })
+                    NavigationDrawerItem(label = { Text("Scheduled") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, selected = false, onClick = { onLater(true) })
+                }
+            }
             Text(
                 "Labels", style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 4.dp),
@@ -580,8 +589,6 @@ private fun MailDrawer(
             labels.filter { it is MailboxOverviewItem && it.isLabel(containers) }.forEach { label -> DrawerLabel(label, current, onSelect) }
             NavigationDrawerItem(label = { Text("New label") }, icon = { Icon(Icons.Outlined.Add, null) }, selected = false, onClick = onNewLabel)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
-            NavigationDrawerItem(label = { Text("Snoozed") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, null) }, selected = false, onClick = { onLater(false) })
-            NavigationDrawerItem(label = { Text("Scheduled") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, selected = false, onClick = { onLater(true) })
             if (onPackages != null) NavigationDrawerItem(
                 label = { Text("Packages") },
                 icon = { Icon(androidx.compose.material.icons.Icons.Outlined.LocalShipping, null) },
