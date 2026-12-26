@@ -100,6 +100,7 @@ pub(super) const ASYNC_METHODS: &[&str] = &[
     "RenameFile",
     "UploadPaths",
     "OpenFile",
+    "ReadFileBytes",
     "SaveFileAs",
     "UploadFiles",
     "UploadFolder",

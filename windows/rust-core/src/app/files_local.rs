@@ -35,6 +35,15 @@ pub(super) async fn dispatch(
             }
             .await
         }
+        "ReadFileBytes" => {
+            async {
+                let Some(a) = app.arc() else { return Err(AppError::new(2996, "internal task failed")) };
+                let root = a.blocking(|x| x.local_data_dir(FILES_DIR_NAME)).await?;
+                let path = app.local_file(&root, &args.get::<String>(0)?, &args.get::<String>(1)?).await?;
+                reply(read_for_viewer(&path)?)
+            }
+            .await
+        }
         "SaveFileAs" => {
             async {
                 reply(
@@ -229,4 +238,15 @@ mod tests {
         assert!(is_dangerous(Path::new("setup.EXE")));
         assert!(!is_dangerous(Path::new("report.pdf")));
     }
+}
+
+/// Post's PDF viewer: a downloaded file's bytes as base64 (up to 100 MB; bigger files open in the PC's own app).
+pub(super) fn read_for_viewer(path: &std::path::Path) -> AppResult<String> {
+    use base64::Engine as _;
+    let meta = std::fs::metadata(path).map_err(|_| AppError::new(2084, "open file"))?;
+    if meta.len() > 100 * 1024 * 1024 {
+        return Err(AppError::new(2085, "This file is too large to show here. Open it in another app."));
+    }
+    let bytes = std::fs::read(path).map_err(|_| AppError::new(2084, "open file"))?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(bytes))
 }

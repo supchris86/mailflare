@@ -1,5 +1,6 @@
 "use client";
 
+import { PdfViewer } from "@/components/files/pdf-viewer";
 import { t } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
@@ -123,6 +124,16 @@ export function FilesShell({ active }: { active: boolean }) {
   const [loading, setLoading] = useState(false);
   const [busy, setBusy] = useState("");
   const [prompt, setPrompt] = useState<Prompt | null>(null);
+  // Post: PDFs open in Post's own viewer (after GrapheneOS PdfViewer).
+  const [pdf, setPdf] = useState<FileNode | null>(null);
+  const loadPdf = useCallback(async () => {
+    if (!pdf) return new Uint8Array();
+    const b64 = await api.readFileBytes(pdf.accountId, pdf.id);
+    const bin = atob(b64);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }, [pdf]);
   const [layout, setLayout] = useState<"list" | "grid">(() => readLayout());
   const [favView, setFavView] = useState(false);
   const [favorites, setFavorites] = useState<FileNode[]>([]);
@@ -309,6 +320,10 @@ export function FilesShell({ active }: { active: boolean }) {
       setSelected(new Set());
       return;
     }
+    if (isPdf(n)) {
+      setPdf(n);
+      return;
+    }
     void run(n.id, async () => {
       const res = await api.openFile(n.accountId, n.id);
       if (res.revealed)
@@ -376,6 +391,21 @@ export function FilesShell({ active }: { active: boolean }) {
 
   return (
     <div className="@container flex h-full min-h-0 flex-col">
+      {pdf && (
+        <PdfViewer
+          name={pdf.name}
+          load={loadPdf}
+          onClose={() => setPdf(null)}
+          onSaveAs={() => saveAs(pdf)}
+          onOpenExternally={() => {
+            const n = pdf;
+            setPdf(null);
+            void run(n.id, async () => {
+              await api.openFile(n.accountId, n.id);
+            });
+          }}
+        />
+      )}
       <div className="titlebar border-border flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
         <HardDrive className="text-muted-foreground size-4" />
         {accounts.length > 1 ? (
@@ -1197,6 +1227,10 @@ function MoveDialog({
 }
 
 /** 文件夹用文件夹图标; 文件与附件共用同一套类型图标和颜色。 */
+function isPdf(n: FileNode) {
+  return !n.isDirectory && (n.contentType === "application/pdf" || n.name.toLowerCase().endsWith(".pdf"));
+}
+
 function iconFor(n: FileNode) {
   if (n.isDirectory) return { icon: Folder, className: "text-folder-archive" };
   return fileIcon(n.name, n.contentType);

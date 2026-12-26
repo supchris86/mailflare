@@ -308,6 +308,8 @@ export const api = {
   moveFiles: guard(App.MoveFiles),
   deleteFiles: guard(App.DeleteFiles),
   openFile: guard(App.OpenFile),
+  /** A Drive or local file's bytes (base64), for Post's PDF viewer. */
+  readFileBytes: guard(App.ReadFileBytes),
   saveFileAs: guard(App.SaveFileAs),
 
   updateSignature: guard(App.UpdateSignature),

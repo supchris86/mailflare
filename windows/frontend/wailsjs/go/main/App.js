@@ -562,6 +562,10 @@ export function OpenEmlFile(arg1) {
   return window['go']['main']['App']['OpenEmlFile'](arg1);
 }
 
+export function ReadFileBytes(arg1, arg2) {
+  return window['go']['main']['App']['ReadFileBytes'](arg1, arg2);
+}
+
 export function OpenFile(arg1, arg2) {
   return window['go']['main']['App']['OpenFile'](arg1, arg2);
 }

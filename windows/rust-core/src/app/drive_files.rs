@@ -45,6 +45,7 @@ const METHODS: &[&str] = &[
     "DuplicateFile",
     "UploadPaths",
     "OpenFile",
+    "ReadFileBytes",
     "SaveFileAs",
     "UploadFiles",
     "UploadFolder",
@@ -169,6 +170,12 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &Args) -> Optio
                     reply(n)
                 }
                 "OpenFile" => reply(d.open(&s(1)?).await?),
+                // Post's PDF viewer: the file's bytes (base64), from the same cache as Open.
+                "ReadFileBytes" => {
+                    let n = find(app, &s(1)?)?;
+                    let path = d.local(&n, "files").await?;
+                    reply(super::files_local::read_for_viewer(&path)?)
+                }
                 "SaveFileAs" => reply(d.save_as(&s(1)?).await?),
                 "UploadFiles" => {
                     let dialog = FileDialog { title: app.t("上传文件", &[]), ..FileDialog::default() };

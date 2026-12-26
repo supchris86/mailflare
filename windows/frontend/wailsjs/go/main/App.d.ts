@@ -289,6 +289,8 @@ export function OpenEmlFile(arg1:string):Promise<store.EmailDetail>;
 
 export function OpenFile(arg1:string,arg2:string):Promise<main.LocalAttachment>;
 
+export function ReadFileBytes(arg1:string,arg2:string):Promise<string>;
+
 export function OpenJournal(arg1:string,arg2:string,arg3:string):Promise<notes.Entry>;
 
 export function OpenLink(arg1:string):Promise<void>;
