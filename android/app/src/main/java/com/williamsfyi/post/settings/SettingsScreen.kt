@@ -164,7 +164,7 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Outlined.FilterAlt, null) }, modifier = Modifier.clickable { onOpen("rules") })
             var smimeAlias by remember(accountId) { mutableStateOf(com.williamsfyi.post.smime.SMime.alias(context, accountId)) }
             ListItem(headlineContent = { Text("S/MIME certificate") },
-                supportingContent = { Text(smimeAlias?.let { "Using “$it” to decrypt and sign" } ?: "Choose a certificate installed in Android's settings, to read and send S/MIME mail") },
+                supportingContent = { Text(smimeAlias?.let { "Using “$it” to decrypt and sign" } ?: "Choose a certificate installed in Android's settings, to read S/MIME mail (and send it, where the server sends mail unchanged; Mailflare doesn't)") },
                 leadingContent = { Icon(Icons.Outlined.VerifiedUser, null) },
                 trailingContent = { if (smimeAlias != null) TextButton(onClick = { com.williamsfyi.post.smime.SMime.setAlias(context, accountId, null); smimeAlias = null }) { Text("Remove") } },
                 modifier = Modifier.clickable {

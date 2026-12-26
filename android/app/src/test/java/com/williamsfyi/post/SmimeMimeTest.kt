@@ -46,4 +46,22 @@ class SmimeMimeTest {
         assertTrue(signed.signerInfos.signers.first().verify(JcaSimpleSignerInfoVerifierBuilder().build(cert)))
         assertEquals("Hello \u2713 there\r\n", MimePart(parts[0].raw).text())
     }
+
+    @Test
+    fun builtMessageSignsAndVerifies() {
+        val kp = KeyPairGenerator.getInstance("RSA").apply { initialize(2048) }.generateKeyPair()
+        val name = X500Name("CN=Me, E=me@example.com")
+        val holder = JcaX509v3CertificateBuilder(name, BigInteger.TEN, Date(System.currentTimeMillis() - 3600_000), Date(System.currentTimeMillis() + 3600_000), name, kp.public)
+            .build(JcaContentSignerBuilder("SHA256withRSA").build(kp.private))
+        val cert = JcaX509CertificateConverter().getCertificate(holder)
+        val raw = com.williamsfyi.post.smime.SmimeSend.build("me@example.com", "Me", listOf("you@example.com"), emptyList(), "Hi \u2713", "Line one\nFrom here = done ",
+            listOf(com.williamsfyi.post.smime.SmimeSend.Part("a.txt", "text/plain", "attached".toByteArray())), kp.private, arrayOf(cert), com.williamsfyi.post.smime.SmimeSend.Mode.SIGN, emptyList())
+        val parts = MimePart(raw).parts()
+        assertEquals(2, parts.size)
+        val signed = CMSSignedData(CMSProcessableByteArray(parts[0].raw), parts[1].decoded())
+        assertTrue(signed.signerInfos.signers.first().verify(JcaSimpleSignerInfoVerifierBuilder().build(cert)))
+        val inner = MimePart(parts[0].raw)
+        assertEquals("Line one\r\nFrom here = done \r\n", inner.parts()[0].text())
+        assertEquals(listOf("a.txt"), inner.attachmentNames())
+    }
 }

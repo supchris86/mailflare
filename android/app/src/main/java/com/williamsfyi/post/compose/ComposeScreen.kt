@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.AttachFile
@@ -150,6 +151,40 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
 
     val prefs by remember { com.williamsfyi.post.data.AppPrefs.get(app).settings }.collectAsState(com.williamsfyi.post.data.Settings())
     var warnings by remember { mutableStateOf<List<String>?>(null) }
+    var smime by remember { mutableStateOf<com.williamsfyi.post.smime.SmimeSend.Mode?>(null) }
+    val smimeReady = canEncrypt && remember(currentAccountId) { com.williamsfyi.post.smime.SMime.alias(app, currentAccountId) != null }
+    var smimeSending by remember { mutableStateOf(false) }
+    /** S/MIME sends right away (no undo): put together, signed (and encrypted) on the phone, sent as it is. */
+    fun sendSmime(mode: com.williamsfyi.post.smime.SmimeSend.Mode) {
+        val identity = vm.currentIdentity() ?: return
+        smimeSending = true
+        kotlinx.coroutines.MainScope().launch {
+            try {
+                val (key, chain) = com.williamsfyi.post.smime.SMime.myKey(app, currentAccountId) ?: error("Choose your S/MIME certificate in Settings first")
+                val toList = EmailAddressUtil.parse(to.orEmpty()).map { it.email }
+                val ccList = EmailAddressUtil.parse(cc.orEmpty()).map { it.email }
+                val certs = if (mode == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN) emptyList() else {
+                    val missing = (toList + ccList).filter { com.williamsfyi.post.smime.SMime.certificateFor(app, it) == null }
+                    if (missing.isNotEmpty()) throw com.williamsfyi.post.smime.SmimeSend.MissingCertificates(missing)
+                    (toList + ccList).mapNotNull { com.williamsfyi.post.smime.SMime.certificateFor(app, it) }
+                }
+                val extras = com.williamsfyi.post.data.JmapExtras(app, currentAccountId)
+                val parts = attachments.map { a ->
+                    val bytes = if (a is rs.ltt.android.cache.LocalAttachment) rs.ltt.android.cache.LocalAttachment.asFile(app, a).readBytes() else extras.download(a)
+                    com.williamsfyi.post.smime.SmimeSend.Part(a.name ?: "attachment", a.type ?: "application/octet-stream", bytes)
+                }
+                val raw = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                    com.williamsfyi.post.smime.SmimeSend.build(identity.email, identity.name, toList, ccList, subject.orEmpty(), body.orEmpty(), parts, key, chain, mode, certs)
+                }
+                com.williamsfyi.post.smime.SmimeSend.send(app, currentAccountId, identity, raw)
+                vm.discard()
+                onClose(if (mode == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN) "Sent, signed" else "Sent, signed and encrypted")
+            } catch (e: Exception) {
+                smimeSending = false
+                snackbar.showSnackbar(e.message ?: "Couldn't send with S/MIME")
+            }
+        }
+    }
     fun send(force: Boolean = false) {
         val recipients = EmailAddressUtil.parse(to.orEmpty())
         val bad = recipients.firstOrNull { !EmailAddressUtil.isValid(it) }
@@ -169,6 +204,7 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                 val count = recipients.size + EmailAddressUtil.parse(cc.orEmpty()).size
                 if (prefs.manyRecipients in 1..count) warns += "This message goes to $count people."
                 if (warns.isNotEmpty() && !force) { warnings = warns; return }
+                smime?.let { if (!smimeSending) sendSmime(it); return }
                 UndoSend.schedule(vm, undoSeconds); onClose(null)
             }
         }
@@ -210,6 +246,12 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                     IconButton(onClick = { send() }) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = MaterialTheme.colorScheme.primary) }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        // S/MIME (like Sterna), for accounts whose server sends messages as they are (not Mailflare).
+                        if (smimeReady) {
+                            DropdownMenuItem(text = { Text("S/MIME: off") }, trailingIcon = { if (smime == null) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) }, onClick = { menu = false; smime = null })
+                            DropdownMenuItem(text = { Text("S/MIME: sign") }, trailingIcon = { if (smime == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) }, onClick = { menu = false; smime = com.williamsfyi.post.smime.SmimeSend.Mode.SIGN })
+                            DropdownMenuItem(text = { Text("S/MIME: sign and encrypt") }, trailingIcon = { if (smime == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN_AND_ENCRYPT) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) }, onClick = { menu = false; smime = com.williamsfyi.post.smime.SmimeSend.Mode.SIGN_AND_ENCRYPT })
+                        }
                         DropdownMenuItem(text = { Text("Schedule send") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, onClick = {
                             menu = false; scheduling = true
                         })
