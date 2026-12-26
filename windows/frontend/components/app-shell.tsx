@@ -3,7 +3,7 @@
 import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AlarmClock, Bot, CalendarCheck, House, Package, Video, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
@@ -52,6 +52,7 @@ import { useMessageMarksState } from "@/lib/message-tags";
 import { Events, api, errorMessage, onEvent, type UpdateInfo } from "@/lib/api";
 import { listen, send, type Module } from "@/lib/app-bus";
 import { nativePlatform } from "@/lib/native-bridge";
+import { setRailNeed, startDisplaySize } from "@/lib/display-size";
 import {
   PANEL_SECTIONS,
   sectionLabel,
@@ -163,6 +164,24 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     else setPeek(false);
   }, [roomy]);
   const togglePanelRef = useRef(togglePanel);
+  // Post: size the window's content to the screen (Settings → Appearance → Display size).
+  useEffect(() => startDisplaySize(), []);
+  // The rail's full height at 100%, so Auto size can keep every button (and Settings) on screen without scrolling.
+  const railList = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const r = rail.current, list = railList.current;
+    if (!r || !list) return;
+    // The buttons' own height (not the list's, which stretches to fill the rail), plus the rest of the rail.
+    const measure = () => {
+      const first = list.firstElementChild as HTMLElement | null, last = list.lastElementChild as HTMLElement | null;
+      const buttons = first && last ? last.offsetTop + last.offsetHeight - first.offsetTop : 0;
+      setRailNeed(buttons + (r.clientHeight - list.clientHeight) + 12);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(r);
+    return () => ro.disconnect();
+  });
   useEffect(() => {
     togglePanelRef.current = panelToggleShown ? togglePanel : () => {};
   }, [togglePanel, panelToggleShown]);
@@ -329,16 +348,18 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         <img src="/post-icon.png" alt="Post" className="mb-3 size-8 dark:hidden" />
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/post-icon.png" alt="Post" className="mb-3 hidden size-8 dark:block" />
-        {nav.map((item) => (
-          <RailButton
-            key={item.id}
-            item={item}
-            active={module === item.id}
-            onClick={() => go(item.id)}
-            count={item.id === "mail" ? unread : 0}
-          />
-        ))}
-        <div className="flex-1" />
+        {/* Post: Auto display size keeps the whole rail on screen; scrolling is only a fallback below 70%. */}
+        <div ref={railList} className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none]">
+          {nav.map((item) => (
+            <RailButton
+              key={item.id}
+              item={item}
+              active={module === item.id}
+              onClick={() => go(item.id)}
+              count={item.id === "mail" ? unread : 0}
+            />
+          ))}
+        </div>
         {update?.available && (
           <UpdateRailButton version={update.release?.version ?? ""} busy={installing} onClick={install} />
         )}

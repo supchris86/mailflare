@@ -123,6 +123,18 @@ pub(crate) async fn czl_call(
             #[cfg(not(windows))]
             return Ok(Value::Bool(false));
         }
+        // Post: the display size (zoom) the page picked for this screen; the window's plugin views follow it.
+        "SetUiZoom" => {
+            let zoom = args.first().and_then(Value::as_f64).unwrap_or(1.0).clamp(0.5, 2.0);
+            webview.set_zoom(zoom).map_err(|err| {
+                tracing::warn!(%err, "set zoom");
+                "2996 window action failed".to_owned()
+            })?;
+            if window.label() == window::LABEL {
+                plugins::set_ui_zoom(&window, zoom);
+            }
+            return Ok(Value::Null);
+        }
         // Post: the page's light/dark choice, so Mica's tint matches it.
         "SetWindowTheme" => {
             let theme = match args.first().and_then(Value::as_str) {

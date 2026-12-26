@@ -51,9 +51,25 @@ fn park(view: &Webview) {
     let _ = view.set_size(LogicalSize::new(1.0, 1.0));
 }
 
+/// The page's size (Post's "Display size": its zoom). The page reports plugin bounds in its own (zoomed) pixels.
+static UI_ZOOM: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0x3FF0_0000_0000_0000); // 1.0
+
+pub(crate) fn ui_zoom() -> f64 {
+    f64::from_bits(UI_ZOOM.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// The page changed its zoom: plugin views take the same zoom.
+pub(crate) fn set_ui_zoom(window: &tauri::Window, zoom: f64) {
+    UI_ZOOM.store(zoom.to_bits(), std::sync::atomic::Ordering::Relaxed);
+    for view in plugin_views(window) {
+        let _ = view.set_zoom(zoom);
+    }
+}
+
 fn bounds(args: &[Value], from: usize) -> Option<(f64, f64, f64, f64)> {
     let n = |i: usize| args.get(from + i).and_then(Value::as_f64);
-    Some((n(0)?, n(1)?, n(2)?.max(1.0), n(3)?.max(1.0)))
+    let z = ui_zoom();
+    Some((n(0)? * z, n(1)? * z, (n(2)? * z).max(1.0), (n(3)? * z).max(1.0)))
 }
 
 fn plugin_views(window: &tauri::Window) -> Vec<Webview> {
@@ -108,6 +124,7 @@ pub(crate) fn show(window: &tauri::Window, args: &[Value]) -> Result<(), String>
             if payload.event() != PageLoadEvent::Finished {
                 return;
             }
+            let _ = view.set_zoom(ui_zoom());
             std::thread::spawn(move || {
                 std::thread::sleep(SETTLE);
                 let label = view.label().to_owned();

@@ -15,6 +15,7 @@ import { OptionSelect } from "@/components/option-select";
 import { Card, Divider, Row, SectionTitle, useSettings } from "@/components/settings/ui";
 import { api, errorMessage, type Account, type IntegrationStatus } from "@/lib/api";
 import { useAppearance, type ThemePreference } from "@/lib/theme";
+import { useDisplaySize, type DisplaySize } from "@/lib/display-size";
 import { isNative } from "@/lib/native-bridge";
 import { clearAvatarCache } from "@/lib/avatar-cache";
 import { primaryPersonal, useAccounts as useAllAccounts } from "@/lib/account-features";
@@ -24,6 +25,22 @@ import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMe
 import { czechLayoutSetting, setCzechLayout, type CzechLayoutSetting } from "@/lib/keyboard-layout";
 import { PANEL_SECTIONS, sectionLabel, setSectionShown, useSidePanel } from "@/lib/side-panel";
 import { clearConversationFolders, useConversationFolders } from "@/lib/conversation-view";
+
+/** Post: how big everything is. Auto fits the screen (small laptops get a smaller Post, big monitors a larger one). */
+function DisplaySizeRow() {
+  const [size, zoom, setSize] = useDisplaySize();
+  if (typeof document !== "undefined" && !document.documentElement.classList.contains("win")) return null;
+  return (
+    <Row title="Display size" desc={size === "auto" ? `Fits this screen (now ${Math.round(zoom * 100)}%)` : `${Math.round(zoom * 100)}% on every screen`}>
+      <ToggleGroup type="single" variant="outline" size="sm" value={size} onValueChange={(v) => v && setSize(v as DisplaySize)}>
+        <ToggleGroupItem value="auto" className="px-2 text-xs">Auto</ToggleGroupItem>
+        <ToggleGroupItem value="0.85" className="px-2 text-xs">Smaller</ToggleGroupItem>
+        <ToggleGroupItem value="1" className="px-2 text-xs">Normal</ToggleGroupItem>
+        <ToggleGroupItem value="1.15" className="px-2 text-xs">Larger</ToggleGroupItem>
+      </ToggleGroup>
+    </Row>
+  );
+}
 
 export function AppearanceSection({ active }: { active: boolean }) {
   useI18n();
@@ -51,6 +68,8 @@ export function AppearanceSection({ active }: { active: boolean }) {
             </ToggleGroupItem>
           </ToggleGroup>
         </Row>
+        <Divider />
+        <DisplaySizeRow />
         <Divider />
         <Row title={t("邮件正文始终亮色")} desc={t("多数营销与通知邮件按白底设计，暗色主题下也用白色纸面显示正文")}>
           <Switch checked={bodyAppearance === "light"} onCheckedChange={(on) => setBodyAppearance(on ? "light" : "follow")} />
