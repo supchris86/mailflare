@@ -106,15 +106,31 @@ fun ThreadRow(
     labels: List<String> = emptyList(),
 ) {
     val unread = !item.everyHasSeenKeyword()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val view = androidx.compose.ui.platform.LocalView.current
+    val haptics = androidx.compose.runtime.remember(view) { SwipeHaptics(context, view) }
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> { onSwipe(swipeStart); swipeStart == SwipeAction.ARCHIVE || swipeStart == SwipeAction.DELETE }
-                SwipeToDismissBoxValue.EndToStart -> { onSwipe(swipeEnd); swipeEnd == SwipeAction.ARCHIVE || swipeEnd == SwipeAction.DELETE }
+                SwipeToDismissBoxValue.StartToEnd -> { haptics.done(); onSwipe(swipeStart); swipeStart == SwipeAction.ARCHIVE || swipeStart == SwipeAction.DELETE }
+                SwipeToDismissBoxValue.EndToStart -> { haptics.done(); onSwipe(swipeEnd); swipeEnd == SwipeAction.ARCHIVE || swipeEnd == SwipeAction.DELETE }
                 SwipeToDismissBoxValue.Settled -> true
             }
         },
     )
+    // A tick as the swipe starts, a heavy click once letting go would act, a light one if pulled back.
+    androidx.compose.runtime.LaunchedEffect(state) {
+        var moving = false
+        var armed = false
+        androidx.compose.runtime.snapshotFlow { state.dismissDirection to state.targetValue }.collect { (dir, target) ->
+            val nowMoving = dir != SwipeToDismissBoxValue.Settled
+            val nowArmed = nowMoving && target != SwipeToDismissBoxValue.Settled
+            if (nowMoving && !moving) haptics.start()
+            if (nowArmed && !armed) haptics.armed()
+            if (!nowArmed && armed && nowMoving) haptics.disarmed()
+            moving = nowMoving; armed = nowArmed
+        }
+    }
     Column {
         SwipeToDismissBox(
             state = state,
