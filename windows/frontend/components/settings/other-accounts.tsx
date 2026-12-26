@@ -19,6 +19,8 @@ import { errorMessage } from "@/lib/api";
 import { native } from "@/lib/mailflare";
 
 type Tls = "tls" | "starttls" | "none";
+/** The gateway's names for connection security: "tls", "starttls", or "plain" (no encryption). */
+const gwTls = (t: Tls) => (t === "none" ? "plain" : t);
 interface Endpoint {
   host: string;
   port: number;
@@ -260,14 +262,14 @@ function AddAccountDialog({
           // The gateway reads it as IMAP from Post's POP3 store (127.0.0.1:47824), with the POP3 server in the user name.
           name: name.trim() || email.trim(),
           email: email.trim(),
-          imap: { host: "127.0.0.1", port: 47824, tls: "none", username: `${email.trim()}|${imap.host.trim()}|${Number(imap.port)}|${imap.tls}`, password },
-          smtp: { host: smtp.host.trim(), port: Number(smtp.port), tls: smtp.tls, username: email.trim(), password },
+          imap: { host: "127.0.0.1", port: 47824, tls: "plain", username: `${email.trim()}|${imap.host.trim()}|${Number(imap.port)}|${imap.tls}`, password },
+          smtp: { host: smtp.host.trim(), port: Number(smtp.port), tls: gwTls(smtp.tls), username: email.trim(), password },
         }
       : {
           name: name.trim() || email.trim(),
           email: email.trim(),
-          imap: { host: imap.host.trim(), port: Number(imap.port), tls: imap.tls, username: email.trim(), password },
-          smtp: { host: smtp.host.trim(), port: Number(smtp.port), tls: smtp.tls },
+          imap: { host: imap.host.trim(), port: Number(imap.port), tls: gwTls(imap.tls), username: email.trim(), password },
+          smtp: { host: smtp.host.trim(), port: Number(smtp.port), tls: gwTls(smtp.tls) },
         };
 
   /** The gateway's connection test reports IMAP and SMTP separately; the first failure, in words. */

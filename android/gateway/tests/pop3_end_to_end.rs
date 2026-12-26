@@ -71,7 +71,7 @@ fn config(pop3_port: u16, pass: &str) -> Config {
     cfg.imap = Endpoint {
         host: post_pop3::HOST.into(),
         port: post_pop3::PORT,
-        tls: "none".into(),
+        tls: "plain".into(),
         username: post_pop3::login_name("sarah", "127.0.0.1", pop3_port, "none"),
         password: pass.into(),
     };

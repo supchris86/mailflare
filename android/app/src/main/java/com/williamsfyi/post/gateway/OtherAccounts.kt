@@ -74,7 +74,7 @@ object OtherAccounts {
 
     /** What the gateway wants for a new IMAP + SMTP mailbox. */
     fun body(name: String, email: String, user: String, password: String, imap: Endpoint, smtp: Endpoint): JSONObject {
-        fun ep(e: Endpoint) = JSONObject().put("host", e.host.trim()).put("port", e.port).put("tls", e.tls).put("username", user.trim().ifEmpty { email.trim() }).put("password", password)
+        fun ep(e: Endpoint) = JSONObject().put("host", e.host.trim()).put("port", e.port).put("tls", gatewayTls(e.tls)).put("username", user.trim().ifEmpty { email.trim() }).put("password", password)
         return JSONObject().put("name", name.trim().ifEmpty { email.trim() }).put("email", email.trim()).put("imap", ep(imap)).put("smtp", ep(smtp))
     }
 
@@ -84,15 +84,18 @@ object OtherAccounts {
 
     fun isPop3Port(port: Int) = port == 110 || port == 995
 
+    /** The gateway's names for connection security: "tls", "starttls", or "plain" (no encryption). */
+    fun gatewayTls(t: String) = if (t == "none") "plain" else t
+
     /**
      * A POP3 mailbox: the gateway's IMAP side points at Post's POP3 store, with the POP3 server in the user name
      * (user|host|port|tls) and the POP3 password; sending goes to the real SMTP server.
      */
     fun pop3Body(name: String, email: String, user: String, password: String, pop3: Endpoint, smtp: Endpoint): JSONObject {
         val login = user.trim().ifEmpty { email.trim() }
-        val imap = JSONObject().put("host", POP3_STORE_HOST).put("port", POP3_STORE_PORT).put("tls", "none")
+        val imap = JSONObject().put("host", POP3_STORE_HOST).put("port", POP3_STORE_PORT).put("tls", "plain")
             .put("username", "$login|${pop3.host.trim()}|${pop3.port}|${pop3.tls}").put("password", password)
-        val out = JSONObject().put("host", smtp.host.trim()).put("port", smtp.port).put("tls", smtp.tls).put("username", login).put("password", password)
+        val out = JSONObject().put("host", smtp.host.trim()).put("port", smtp.port).put("tls", gatewayTls(smtp.tls)).put("username", login).put("password", password)
         return JSONObject().put("name", name.trim().ifEmpty { email.trim() }).put("email", email.trim()).put("imap", imap).put("smtp", out)
     }
 

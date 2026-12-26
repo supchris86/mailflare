@@ -65,7 +65,7 @@ pub fn parse_login(name: &str) -> Option<Server> {
     let port: u16 = it.next()?.parse().ok()?;
     let host = it.next()?.trim().to_owned();
     let user = it.next()?.to_owned();
-    if host.is_empty() || user.is_empty() || !matches!(tls.as_str(), "tls" | "ssl" | "starttls" | "none") {
+    if host.is_empty() || user.is_empty() || !matches!(tls.as_str(), "tls" | "ssl" | "starttls" | "none" | "plain") {
         return None;
     }
     Some(Server { host, port, tls, user })
