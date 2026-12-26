@@ -235,7 +235,18 @@ private fun MailNav(
                 onSettings = { nav.navigate("settings") },
                 onPackages = { nav.navigate("packages") },
                 onLater = { scheduled -> nav.navigate(if (scheduled) "scheduled" else "snoozed") },
+                onAllInboxes = { vip -> nav.navigate("all-inboxes?vip=$vip") },
                 message = message, onMessageShown = onMessageShown,
+            )
+        }
+        composable("all-inboxes?vip={vip}") { entry ->
+            com.williamsfyi.post.home.AllInboxesScreen(
+                vip = entry.arguments?.getString("vip") == "true", settings = settings,
+                onBack = { nav.popBackStack() },
+                onOpen = { id, thread ->
+                    if (id != accountId) onAccount(id)
+                    nav.navigate("thread/${Uri.encode(thread)}?label=")
+                },
             )
         }
         composable("thread/{thread}?label={label}") { entry ->

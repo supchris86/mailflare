@@ -1,5 +1,7 @@
 package com.williamsfyi.post.home
 
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.AllInbox
 import rs.ltt.android.entity.ThreadOverviewItem
 import androidx.compose.material.icons.outlined.PushPin
 import android.app.Application
@@ -143,6 +145,7 @@ fun HomeScreen(
     onSettings: () -> Unit,
     onPackages: () -> Unit = {},
     onLater: (Boolean) -> Unit = {},
+    onAllInboxes: (vip: Boolean) -> Unit = {},
     message: AppMessage? = null,
     onMessageShown: () -> Unit = {},
 ) {
@@ -297,6 +300,7 @@ fun HomeScreen(
                 account = account, accounts = accounts, mailboxes = mailboxes, current = view,
                 onSelect = { v -> view = v; selection.clear(); scope.launch { drawer.close() } },
                 onSwitchAccount = { id -> scope.launch { drawer.close() }; onSwitchAccount(id) },
+                onAllInboxes = { vip -> scope.launch { drawer.close() }; onAllInboxes(vip) },
                 onAddAccount = { scope.launch { drawer.close() }; onAddAccount() },
                 onSettings = { scope.launch { drawer.close() }; onSettings() },
                 onPackages = if (hasPackages) ({ scope.launch { drawer.close() }; onPackages() }) else null,
@@ -625,6 +629,7 @@ private fun MailDrawer(
     onSelect: (MailView) -> Unit, onSwitchAccount: (Long) -> Unit, onAddAccount: () -> Unit, onSettings: () -> Unit,
     onNewLabel: () -> Unit, onPackages: (() -> Unit)? = null, packagesToday: Int = 0,
     onLater: (Boolean) -> Unit = {},
+    onAllInboxes: (Boolean) -> Unit = {},
 ) {
     var showAccounts by remember { mutableStateOf(false) }
     ModalDrawerSheet(modifier = Modifier.width(304.dp)) {
@@ -658,6 +663,12 @@ private fun MailDrawer(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            // Across accounts: every inbox together, and mail from VIPs (Sterna, Apple Mail).
+            if (accounts.size > 1) NavigationDrawerItem(label = { Text("All inboxes") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.AllInbox, null) },
+                selected = false, onClick = { onAllInboxes(false) })
+            NavigationDrawerItem(label = { Text("VIPs") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.StarBorder, null) },
+                selected = false, onClick = { onAllInboxes(true) })
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             val labels = remember(mailboxes) { rs.ltt.jmap.mua.util.LabelUtil.fillUpAndSort(mailboxes) }
             // Inbox, Starred, Sent… first, then the account's own labels under a heading, like Gmail.
             // Mailflare's per-address mailbox holds Inbox, Sent… itself: it is the account, not a label.

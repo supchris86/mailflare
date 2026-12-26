@@ -85,6 +85,24 @@ public class EmailNotification extends AbstractNotification {
         notificationManager.createNotificationChannel(notificationChannel);
     }
 
+    /** Post: VIP mail, across accounts. */
+    public static final String VIP_CHANNEL_ID = "vip-mail";
+
+    public static void createVipChannel(final Context context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+            return;
+        }
+        final NotificationManager nm = context.getSystemService(NotificationManager.class);
+        if (nm.getNotificationChannel(VIP_CHANNEL_ID) != null) {
+            return;
+        }
+        final NotificationChannel channel =
+                new NotificationChannel(VIP_CHANNEL_ID, "VIP mail", NotificationManager.IMPORTANCE_HIGH);
+        channel.setDescription("Mail from people you've marked as VIPs, in every account");
+        channel.setShowBadge(true);
+        nm.createNotificationChannel(channel);
+    }
+
     public static void deleteChannel(final Context context, final Long accountId) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return;
@@ -278,8 +296,14 @@ public class EmailNotification extends AbstractNotification {
         }
         final NotificationCompat.BigTextStyle bigTextStyle =
                 new NotificationCompat.BigTextStyle().bigText(bigText);
+        // Post: mail from a VIP comes through the "VIP mail" channel (high importance: it pops up and rings).
+        final boolean vip =
+                from instanceof From.Named
+                        && com.williamsfyi.post.data.Vips.isVip(context, ((From.Named) from).getEmail());
+        if (vip) createVipChannel(context);
         final NotificationCompat.Builder builder =
-                new NotificationCompat.Builder(context, notificationChannelId(account.getId()));
+                new NotificationCompat.Builder(
+                        context, vip ? VIP_CHANNEL_ID : notificationChannelId(account.getId()));
         // Post: the account's own colour (Settings → Colour and photo).
         final Integer accountColor = com.williamsfyi.post.ui.AccountLook.color(context, account.getId());
         if (accountColor != null) builder.setColor(accountColor);

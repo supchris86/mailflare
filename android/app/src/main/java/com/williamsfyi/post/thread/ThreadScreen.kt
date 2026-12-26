@@ -1,5 +1,6 @@
 package com.williamsfyi.post.thread
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
@@ -331,6 +332,18 @@ fun ThreadScreen(
                                 text = { Text("Unsubscribe") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Unsubscribe, null) },
                                 onClick = { more = false; unsubAsk = true },
                             )
+                            if (newestSender != null) {
+                                val isVip = com.williamsfyi.post.data.Vips.flow(app).collectAsState().value.contains(newestSender.lowercase())
+                                androidx.compose.material3.DropdownMenuItem(
+                                    text = { Text(if (isVip) "Remove from VIPs" else "Add to VIPs") },
+                                    leadingIcon = { Icon(if (isVip) Icons.Filled.Star else Icons.Outlined.StarOutline, null) },
+                                    onClick = {
+                                        more = false
+                                        com.williamsfyi.post.data.Vips.set(app, newestSender, !isVip)
+                                        scope.launch { snackbar.showSnackbar(if (isVip) "Removed from VIPs" else "$newestSender is a VIP: their mail is in VIPs and notifies with priority") }
+                                    },
+                                )
+                            }
                             if (newestSender != null && junk != null) androidx.compose.material3.DropdownMenuItem(
                                 text = { Text("Block $newestSender", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
                                 leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Block, null) },
