@@ -1646,8 +1646,24 @@ dependencies = [
  "axum",
  "czlmail-gateway",
  "jni 0.21.1",
+ "post-pop3",
+ "sqlx",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "post-pop3"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "rustls",
+ "rustls-pki-types",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-rustls",
+ "webpki-roots",
 ]
 
 [[package]]

@@ -60,6 +60,8 @@ async fn start_inner(data_dir: String, master: String) -> Result<String, String>
     gateway.router = post_routes(gateway.router.clone());
     let setup_token = gateway.auth.accounts.issue_setup_token().await.map_err(|e| format!("check its owner: {e}"))?;
     let listener = czlmail_gateway::initapp::bind(LISTEN).await.map_err(|e| format!("listen on {LISTEN}: {e}"))?;
+    // POP3 mailboxes: served to the gateway as IMAP on 127.0.0.1:47824 (a failure here leaves IMAP accounts working).
+    let _ = post_pop3::start(std::path::PathBuf::from(&data_dir));
     tokio::spawn(async move {
         let _ = gateway.serve(listener, tokio_util::sync::CancellationToken::new()).await;
         gateway.close().await;

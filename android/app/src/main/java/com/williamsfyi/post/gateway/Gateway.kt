@@ -146,6 +146,9 @@ object Gateway {
         return (0 until arr.length()).map { arr.getJSONObject(it) }
     }
 
+    /** POP3 mailboxes are served by Post on this phone (127.0.0.1): the gateway may connect there. */
+    suspend fun allowLocal(c: Context) { call(c, "PATCH", "/api/admin/settings", JSONObject().put("security.allow_private_networks", true)) }
+
     suspend fun test(c: Context, body: JSONObject) { call(c, "POST", "/api/admin/upstreams/test", body) }
     suspend fun add(c: Context, body: JSONObject): Any? = call(c, "POST", "/api/admin/upstreams", body)
     suspend fun remove(c: Context, id: String) {

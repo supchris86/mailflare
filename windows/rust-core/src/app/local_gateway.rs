@@ -66,8 +66,16 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -
             match method {
                 "OtherAccountsList" => app.other_accounts().await,
                 "OtherAccountDetect" => Ok(serde_json::to_value(detect(&s(0)?).await).unwrap_or(Value::Null)),
-                "OtherAccountTest" => app.other_account_call("POST", "/api/admin/upstreams/test", Some(parse_body(&s(0)?)?)).await,
-                "OtherAccountAdd" => app.other_account_add(parse_body(&s(0)?)?).await,
+                "OtherAccountTest" => {
+                    let body = parse_body(&s(0)?)?;
+                    app.allow_pop3_store(&body).await?;
+                    app.other_account_call("POST", "/api/admin/upstreams/test", Some(body)).await
+                }
+                "OtherAccountAdd" => {
+                    let body = parse_body(&s(0)?)?;
+                    app.allow_pop3_store(&body).await?;
+                    app.other_account_add(body).await
+                }
                 "OtherAccountRemove" => {
                     let id = s(0)?;
                     if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
@@ -175,6 +183,10 @@ impl App {
             gateway.close().await;
         });
         tracing::info!(base = BASE, "local gateway started");
+        // POP3 mailboxes: Post's POP3 store serves them to the gateway as IMAP on 127.0.0.1:47824.
+        if let Err(err) = post_pop3::start(dir.clone()) {
+            tracing::warn!(error = %err, "POP3 store");
+        }
 
         if setup_token.is_empty() {
             let kc4 = kc.clone();
@@ -293,6 +305,17 @@ impl App {
                 .await?;
         }
         Ok(added)
+    }
+
+    /// A POP3 mailbox points the gateway at Post's POP3 store on this PC (127.0.0.1): let the gateway connect there.
+    async fn allow_pop3_store(self: &Arc<Self>, body: &Value) -> AppResult<()> {
+        let imap = body.get("imap");
+        let host = imap.and_then(|i| i.get("host")).and_then(Value::as_str).unwrap_or_default();
+        let port = imap.and_then(|i| i.get("port")).and_then(Value::as_u64).unwrap_or_default();
+        if host == post_pop3::HOST && port == u64::from(post_pop3::PORT) {
+            self.other_account_call("PATCH", "/api/admin/settings", Some(json!({ "security.allow_private_networks": true }))).await?;
+        }
+        Ok(())
     }
 
     fn has_gateway_sign_in(&self) -> bool {

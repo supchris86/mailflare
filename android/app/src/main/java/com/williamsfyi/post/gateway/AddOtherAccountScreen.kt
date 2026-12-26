@@ -70,9 +70,29 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
     var message by remember { mutableStateOf<String?>(null) }
     var ok by remember { mutableStateOf(false) }
     var provider by remember { mutableStateOf<String?>(null) }
+    // POP3 (some work and ISP mailboxes): incoming mail over POP3 instead of IMAP.
+    var pop3 by rememberSaveable { mutableStateOf(false) }
+    fun usePop3(on: Boolean) {
+        pop3 = on
+        if (on) {
+            servers = true
+            if (!OtherAccounts.isPop3Port(imapPort.toIntOrNull() ?: 0)) { imapPort = "995"; imapTls = "tls" }
+            val domain = email.substringAfterLast('@', "").trim()
+            imapHost = when {
+                imapHost.startsWith("imap.") -> "pop." + imapHost.removePrefix("imap.")
+                imapHost.isBlank() && domain.isNotEmpty() -> "pop.$domain"
+                else -> imapHost
+            }
+        } else if (OtherAccounts.isPop3Port(imapPort.toIntOrNull() ?: 0)) {
+            imapPort = "993"; imapTls = "tls"
+            if (imapHost.startsWith("pop.")) imapHost = "imap." + imapHost.removePrefix("pop.")
+        }
+    }
     provider?.let { p -> ProviderSignInSheet(p, email, onAdded = { id -> provider = null; onAdded(id) }, onDismiss = { provider = null }) }
 
-    fun body() = OtherAccounts.body(name, email, user, password,
+    fun body() = if (pop3) OtherAccounts.pop3Body(name, email, user, password,
+        OtherAccounts.Endpoint(imapHost, imapPort.toIntOrNull() ?: 995, imapTls), OtherAccounts.Endpoint(smtpHost, smtpPort.toIntOrNull() ?: 465, smtpTls))
+    else OtherAccounts.body(name, email, user, password,
         OtherAccounts.Endpoint(imapHost, imapPort.toIntOrNull() ?: 993, imapTls), OtherAccounts.Endpoint(smtpHost, smtpPort.toIntOrNull() ?: 465, smtpTls))
 
     suspend fun detectIfNeeded() {
@@ -80,7 +100,8 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
         if (!e.contains('@') || e == detectedFor) return
         busy = "Finding your mail servers…"
         val d = OtherAccounts.detect(e)
-        imapHost = d.imap.host; imapPort = d.imap.port.toString(); imapTls = d.imap.tls
+        if (!pop3) { imapHost = d.imap.host; imapPort = d.imap.port.toString(); imapTls = d.imap.tls }
+        else if (imapHost.isBlank()) imapHost = "pop." + e.substringAfterLast('@')
         smtpHost = d.smtp.host; smtpPort = d.smtp.port.toString(); smtpTls = d.smtp.tls
         note = d.note.ifBlank { null }
         if (d.source == "guess") servers = true
@@ -103,7 +124,7 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Gmail, Outlook.com, iCloud, Yahoo, Fastmail, your work's or any other IMAP mailbox. Post connects to it from this phone; your password stays here, encrypted.",
+            Text("Gmail, Outlook.com, iCloud, Yahoo, Fastmail, your work's or any other IMAP or POP3 mailbox. Post connects to it from this phone; your password stays here, encrypted.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 androidx.compose.material3.OutlinedButton(onClick = { provider = "google" }, modifier = Modifier.weight(1f)) { Text("Sign in with Google") }
@@ -127,8 +148,14 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
             AnimatedVisibility(servers) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(user, { user = it }, label = { Text("Username (if not your email)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                    Text("Incoming (IMAP)", style = MaterialTheme.typography.titleSmall)
-                    ServerRow(imapHost, { imapHost = it }, imapPort, { imapPort = it }, imapTls) { imapTls = it }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Incoming", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
+                        androidx.compose.material3.FilterChip(selected = !pop3, onClick = { usePop3(false) }, label = { Text("IMAP") })
+                        androidx.compose.material3.FilterChip(selected = pop3, onClick = { usePop3(true) }, label = { Text("POP3") })
+                    }
+                    ServerRow(imapHost, { imapHost = it }, imapPort, { p -> imapPort = p; if (!pop3 && OtherAccounts.isPop3Port(p.toIntOrNull() ?: 0)) usePop3(true) }, imapTls) { imapTls = it }
+                    if (pop3) Text("POP3 downloads your mail to this phone and leaves it on the server, so your other devices get it too. Folders and read status are kept on this phone.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text("Outgoing (SMTP)", style = MaterialTheme.typography.titleSmall)
                     ServerRow(smtpHost, { smtpHost = it }, smtpPort, { smtpPort = it }, smtpTls) { smtpTls = it }
                 }
@@ -142,13 +169,13 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
             Spacer(Modifier.height(4.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedButton(enabled = busy == null && email.contains('@') && password.isNotEmpty(), onClick = {
-                    run("Testing the connection…") { Gateway.test(app, body()); ok = true; message = "Connected: Post can read and send from this mailbox." }
+                    run("Testing the connection…") { if (pop3) Gateway.allowLocal(app); Gateway.test(app, body()); ok = true; message = "Connected: Post can read and send from this mailbox." }
                 }) { Text("Test connection") }
                 Button(enabled = busy == null && email.contains('@') && password.isNotEmpty(), onClick = {
-                    run("Adding your mailbox…") { val id = OtherAccounts.add(app, body()); onAdded(id) }
+                    run("Adding your mailbox…") { if (pop3) Gateway.allowLocal(app); val id = OtherAccounts.add(app, body()); onAdded(id) }
                 }) { Text("Add account") }
             }
-            Text("Gmail and Outlook.com sign-in come next. Until then, Gmail works here with an app password.",
+            Text("Work mail with POP3 only? Open Server settings and choose POP3.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
         }
     }

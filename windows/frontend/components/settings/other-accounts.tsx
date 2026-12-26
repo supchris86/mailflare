@@ -18,7 +18,7 @@ import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
 import { native } from "@/lib/mailflare";
 
-type Tls = "tls" | "starttls";
+type Tls = "tls" | "starttls" | "none";
 interface Endpoint {
   host: string;
   port: number;
@@ -131,7 +131,7 @@ export function OtherAccountsCard({ active }: { active: boolean }) {
         <div className="min-w-0">
           <div className="text-sm font-medium">Other email accounts</div>
           <p className="text-muted-foreground text-xs">
-            Gmail, Outlook.com, iCloud, Yahoo, Fastmail or any IMAP mailbox. Post connects to them directly from this PC.
+            Gmail, Outlook.com, iCloud, Yahoo, Fastmail or any IMAP or POP3 mailbox. Post connects to them directly from this PC.
           </p>
         </div>
         <div className="flex shrink-0 flex-wrap justify-end gap-2">
@@ -207,6 +207,21 @@ function AddAccountDialog({
   const [imap, setImap] = useState<Endpoint>({ host: "", port: 993, tls: "tls" });
   const [smtp, setSmtp] = useState<Endpoint>({ host: "", port: 465, tls: "tls" });
   const [showServers, setShowServers] = useState(false);
+  // POP3 (some work and ISP mailboxes): incoming mail over POP3, kept in Post's store on this PC.
+  const [pop3, setPop3] = useState(false);
+  const usePop3 = (on: boolean) => {
+    setPop3(on);
+    const domain = email.trim().split("@")[1] ?? "";
+    if (on) {
+      setImap((v) => ({
+        host: v.host.startsWith("imap.") ? "pop." + v.host.slice(5) : v.host || (domain ? `pop.${domain}` : ""),
+        port: v.port === 110 || v.port === 995 ? v.port : 995,
+        tls: v.port === 110 || v.port === 995 ? v.tls : "tls",
+      }));
+    } else {
+      setImap((v) => ({ host: v.host.startsWith("pop.") ? "imap." + v.host.slice(4) : v.host, port: v.port === 110 || v.port === 995 ? 993 : v.port, tls: "tls" }));
+    }
+  };
   const [busy, setBusy] = useState<"" | "detect" | "test" | "add">("");
   const [problem, setProblem] = useState("");
 
@@ -218,6 +233,7 @@ function AddAccountDialog({
     setPassword("");
     setDetected(null);
     setShowServers(false);
+    setPop3(false);
     setProblem("");
   }, [open]);
 
@@ -238,12 +254,21 @@ function AddAccountDialog({
     }
   };
 
-  const body = () => ({
-    name: name.trim() || email.trim(),
-    email: email.trim(),
-    imap: { host: imap.host.trim(), port: Number(imap.port), tls: imap.tls, username: email.trim(), password },
-    smtp: { host: smtp.host.trim(), port: Number(smtp.port), tls: smtp.tls },
-  });
+  const body = () =>
+    pop3
+      ? {
+          // The gateway reads it as IMAP from Post's POP3 store (127.0.0.1:47824), with the POP3 server in the user name.
+          name: name.trim() || email.trim(),
+          email: email.trim(),
+          imap: { host: "127.0.0.1", port: 47824, tls: "none", username: `${email.trim()}|${imap.host.trim()}|${Number(imap.port)}|${imap.tls}`, password },
+          smtp: { host: smtp.host.trim(), port: Number(smtp.port), tls: smtp.tls, username: email.trim(), password },
+        }
+      : {
+          name: name.trim() || email.trim(),
+          email: email.trim(),
+          imap: { host: imap.host.trim(), port: Number(imap.port), tls: imap.tls, username: email.trim(), password },
+          smtp: { host: smtp.host.trim(), port: Number(smtp.port), tls: smtp.tls },
+        };
 
   /** The gateway's connection test reports IMAP and SMTP separately; the first failure, in words. */
   const testProblem = (r: Record<string, unknown>): string => {
@@ -253,7 +278,7 @@ function AddAccountDialog({
         return "Gmail turned down your regular Google password: it only accepts an app password. Turn on 2-Step Verification, create one at myaccount.google.com/apppasswords, and paste its 16 letters here.";
       }
       if (part && part.ok === false) {
-        const what = key === "imap" ? "Reading mail (IMAP)" : "Sending mail (SMTP)";
+        const what = key === "imap" ? (pop3 ? "Reading mail (POP3)" : "Reading mail (IMAP)") : "Sending mail (SMTP)";
         const why =
           part.code === 40110
             ? "the address or password was refused"
@@ -299,7 +324,15 @@ function AddAccountDialog({
       </div>
       <div className="flex flex-col gap-1">
         <Label className="text-xs">Port</Label>
-        <Input value={String(v.port)} inputMode="numeric" onChange={(e) => set({ ...v, port: Number(e.target.value.replace(/\D/g, "")) || 0 })} />
+        <Input
+          value={String(v.port)}
+          inputMode="numeric"
+          onChange={(e) => {
+            const port = Number(e.target.value.replace(/\D/g, "")) || 0;
+            set({ ...v, port });
+            if (v === imap && !pop3 && (port === 110 || port === 995)) setPop3(true);
+          }}
+        />
       </div>
       <div className="flex flex-col gap-1">
         <Label className="text-xs">Security</Label>
@@ -310,6 +343,7 @@ function AddAccountDialog({
         >
           <option value="tls">SSL/TLS</option>
           <option value="starttls">STARTTLS</option>
+          <option value="none">None</option>
         </select>
       </div>
     </div>
@@ -380,7 +414,21 @@ function AddAccountDialog({
             </button>
             {showServers && (
               <div className="flex flex-col gap-3">
-                {server("Incoming (IMAP)", imap, setImap)}
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="text-muted-foreground mr-auto">Incoming mail</span>
+                  <Button size="sm" variant={pop3 ? "ghost" : "secondary"} className="h-7 px-2 text-xs" onClick={() => usePop3(false)}>
+                    IMAP
+                  </Button>
+                  <Button size="sm" variant={pop3 ? "secondary" : "ghost"} className="h-7 px-2 text-xs" onClick={() => usePop3(true)}>
+                    POP3
+                  </Button>
+                </div>
+                {server(pop3 ? "Incoming (POP3)" : "Incoming (IMAP)", imap, setImap)}
+                {pop3 && (
+                  <p className="text-muted-foreground text-xs">
+                    POP3 downloads your mail to this PC and leaves it on the server, so your other devices get it too. Folders and read status are kept on this PC.
+                  </p>
+                )}
                 {server("Outgoing (SMTP)", smtp, setSmtp)}
               </div>
             )}

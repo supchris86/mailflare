@@ -16,7 +16,12 @@ czlmail-gateway = { git = "https://github.com/woodchen-ink/czlmail-gateway", rev
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "sync", "time", "macros", "net"] }
 tokio-util = "0.7.20"
 jni = { version = "0.21.1", default-features = false }
+# POP3 mailboxes (served to the gateway as IMAP on localhost), shared with Post for Windows.
+post-pop3 = { path = "../../gateway-pop3" }
 axum = { version = "0.8.9", default-features = false, features = ["tokio", "http1", "query"] }
+
+[dev-dependencies]
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
 
 [profile.release]
 opt-level = "s"

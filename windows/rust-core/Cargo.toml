@@ -15,6 +15,8 @@ outlook-pst = "1.2.0"
 # Post: the czlmail gateway (AGPL-3.0, like Post), run inside Post on this PC to serve Gmail, Outlook and IMAP mailboxes
 # over JMAP. Pinned to one commit; see app/local_gateway.rs.
 czlmail-gateway = { git = "https://github.com/woodchen-ink/czlmail-gateway", rev = "b30e407da2a8ad64ec71ceadaefe927e89f3216d", optional = true }
+# POP3 mailboxes, served to the gateway as IMAP on 127.0.0.1:47824 (shared with Post for Android).
+post-pop3 = { path = "../../gateway-pop3", optional = true }
 tokio-util = { version = "0.7.20", optional = true }
 # Post: two routes of Post's own in front of the gateway (sign-in handoff and finish page); same version as the gateway's.
 axum = { version = "0.8.9", default-features = false, optional = true }
@@ -107,7 +109,7 @@ rustix = { version = "1.1.6", default-features = false, features = ["std", "proc
 
 [features]
 # Post: the czlmail gateway inside Post (Gmail, Outlook and IMAP accounts), desktop builds only.
-local-gateway = ["dep:czlmail-gateway", "dep:tokio-util", "dep:axum"]
+local-gateway = ["dep:czlmail-gateway", "dep:tokio-util", "dep:axum", "dep:post-pop3"]
 # 进程内的假 JMAP 服务器, 只给测试用。
 test-support = ["dep:hyper", "dep:hyper-util"]
 

@@ -78,6 +78,24 @@ object OtherAccounts {
         return JSONObject().put("name", name.trim().ifEmpty { email.trim() }).put("email", email.trim()).put("imap", ep(imap)).put("smtp", ep(smtp))
     }
 
+    /** Where Post's POP3 store listens (gateway-pop3: POP3 mail served to the gateway as IMAP on this phone). */
+    const val POP3_STORE_HOST = "127.0.0.1"
+    const val POP3_STORE_PORT = 47824
+
+    fun isPop3Port(port: Int) = port == 110 || port == 995
+
+    /**
+     * A POP3 mailbox: the gateway's IMAP side points at Post's POP3 store, with the POP3 server in the user name
+     * (user|host|port|tls) and the POP3 password; sending goes to the real SMTP server.
+     */
+    fun pop3Body(name: String, email: String, user: String, password: String, pop3: Endpoint, smtp: Endpoint): JSONObject {
+        val login = user.trim().ifEmpty { email.trim() }
+        val imap = JSONObject().put("host", POP3_STORE_HOST).put("port", POP3_STORE_PORT).put("tls", "none")
+            .put("username", "$login|${pop3.host.trim()}|${pop3.port}|${pop3.tls}").put("password", password)
+        val out = JSONObject().put("host", smtp.host.trim()).put("port", smtp.port).put("tls", smtp.tls).put("username", login).put("password", password)
+        return JSONObject().put("name", name.trim().ifEmpty { email.trim() }).put("email", email.trim()).put("imap", imap).put("smtp", out)
+    }
+
     /**
      * Adds the mailbox to the gateway, then to Post: the gateway's JMAP session gains an account for it, which Post signs
      * in to (with the gateway's app password). Returns Post's id for the new account.

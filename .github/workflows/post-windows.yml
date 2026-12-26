@@ -11,7 +11,7 @@ on:
         required: false
   push:
     branches: [main]
-    paths: ['windows/**', '.github/workflows/post-windows.yml']
+    paths: ['windows/**', 'gateway-pop3/**', '.github/workflows/post-windows.yml']
 
 permissions:
   contents: write
