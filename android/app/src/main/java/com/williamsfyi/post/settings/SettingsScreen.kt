@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.AlternateEmail
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.DoneAll
@@ -149,6 +150,8 @@ fun SettingsScreen(
                 )
             }
             ListItem(headlineContent = { Text("Add another account") }, leadingContent = { Icon(Icons.Outlined.PersonAdd, null) }, modifier = Modifier.clickable(onClick = onAddAccount))
+            if (com.williamsfyi.post.gateway.Gateway.available) ListItem(headlineContent = { Text("Add other email (IMAP)") }, supportingContent = { Text("iCloud, Yahoo, Fastmail, work mail and other IMAP mailboxes") },
+                leadingContent = { Icon(Icons.Outlined.AlternateEmail, null) }, modifier = Modifier.clickable { onOpen("other-account") })
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Section("This account")
@@ -326,6 +329,13 @@ fun SettingsScreen(
                             creds?.credentials?.let { c -> runCatching { MailflareAuth.revoke(origin, c.password) } }
                             // The session other Post apps signed in through goes too.
                             com.williamsfyi.post.signin.MailflareSso.forget(app)
+                        }
+                        // An IMAP mailbox (through the gateway inside Post) is removed from the gateway too.
+                        runCatching {
+                            val acc = AppDatabase.getInstance(app).accountDao().getAccountFuture(a.id).await()
+                            if (com.williamsfyi.post.gateway.Gateway.isGatewayHost(acc.credentials.sessionResource?.toString())) {
+                                com.williamsfyi.post.gateway.Gateway.remove(app, acc.accountId)
+                            }
                         }
                         runCatching { MainRepository(app).removeAccountAsync(a.id).await() }
                         prefs.forgetAccount(a.id)

@@ -263,7 +263,8 @@ private fun MailNav(
         }
         composable("signin") {
             val ctx = LocalContext.current
-            SignInScreen(onSignedIn = { id -> onAccount(id); com.williamsfyi.post.push.InstantMailService.start(ctx); nav.popBackStack("home", false) }, onCancel = { nav.popBackStack() })
+            SignInScreen(onSignedIn = { id -> onAccount(id); com.williamsfyi.post.push.InstantMailService.start(ctx); nav.popBackStack("home", false) }, onCancel = { nav.popBackStack() },
+                onOtherEmail = { nav.navigate("other-account") })
         }
         composable("settings") {
             SettingsScreen(
@@ -277,6 +278,13 @@ private fun MailNav(
         composable("folders") { FoldersScreen(accountId) { nav.popBackStack() } }
         composable("encryption") { com.williamsfyi.post.settings.EncryptionScreen(accountId) { nav.popBackStack() } }
         composable("about") { AboutScreen { nav.popBackStack() } }
+        composable("other-account") {
+            val ctx = LocalContext.current
+            com.williamsfyi.post.gateway.AddOtherAccountScreen(
+                onAdded = { id -> onAccount(id); com.williamsfyi.post.push.InstantMailService.start(ctx); nav.popBackStack("home", false) },
+                onCancel = { nav.popBackStack() },
+            )
+        }
         composable("rules") { com.williamsfyi.post.settings.InboxRulesScreen { nav.popBackStack() } }
         composable("snoozed") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = false) { nav.popBackStack() } }
         composable("scheduled") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = true) { nav.popBackStack() } }

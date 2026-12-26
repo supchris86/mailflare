@@ -1,0 +1,25 @@
+[package]
+name = "post-gateway"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "AGPL-3.0-only"
+description = "Post for Android: the czlmail gateway (IMAP, Gmail and Outlook mailboxes over JMAP), run inside Post on the phone"
+
+[lib]
+name = "postgateway"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+# The same gateway, at the same commit, as Post for Windows (rust-core/Cargo.toml).
+czlmail-gateway = { git = "https://github.com/woodchen-ink/czlmail-gateway", rev = "b30e407da2a8ad64ec71ceadaefe927e89f3216d" }
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "sync", "time", "macros", "net"] }
+tokio-util = "0.7.20"
+jni = { version = "0.21.1", default-features = false }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+codegen-units = 1
+strip = true
+panic = "unwind"

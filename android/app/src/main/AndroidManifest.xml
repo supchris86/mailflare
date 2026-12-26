@@ -32,6 +32,7 @@
     </queries>
 
     <application
+        android:networkSecurityConfig="@xml/network_security_config"
         android:name=".LttrsApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"

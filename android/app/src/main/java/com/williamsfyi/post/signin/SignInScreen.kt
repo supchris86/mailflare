@@ -59,7 +59,7 @@ import rs.ltt.android.R
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun SignInScreen(onSignedIn: (Long) -> Unit, onCancel: (() -> Unit)? = null, vm: SignInViewModel = viewModel()) {
+fun SignInScreen(onSignedIn: (Long) -> Unit, onCancel: (() -> Unit)? = null, onOtherEmail: (() -> Unit)? = null, vm: SignInViewModel = viewModel()) {
     LaunchedEffect(vm.signedInAccountId) { vm.signedInAccountId?.let(onSignedIn) }
     BackHandler(enabled = vm.step != SignInStep.ACCOUNT || onCancel != null) {
         if (!vm.back()) onCancel?.invoke()
@@ -84,7 +84,7 @@ fun SignInScreen(onSignedIn: (Long) -> Unit, onCancel: (() -> Unit)? = null, vm:
                 AnimatedContent(vm.step, label = "step") { step ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         when (step) {
-                            SignInStep.ACCOUNT -> AccountStep(vm)
+                            SignInStep.ACCOUNT -> AccountStep(vm, onOtherEmail)
                             SignInStep.CODE -> CodeStep(vm)
                             SignInStep.TOKEN -> TokenStep(vm)
                         }
@@ -134,7 +134,7 @@ private fun Heading(title: String, body: String) {
 }
 
 @Composable
-private fun AccountStep(vm: SignInViewModel) {
+private fun AccountStep(vm: SignInViewModel, onOtherEmail: (() -> Unit)? = null) {
     var reveal by remember { mutableStateOf(false) }
     Heading("Sign in", "Use your email address and password.")
     OutlinedTextField(
@@ -182,6 +182,7 @@ private fun AccountStep(vm: SignInViewModel) {
     if (!vm.showServer) {
         Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             TextButton(onClick = { vm.showServer = true }) { Text("Use a different server") }
+            if (com.williamsfyi.post.gateway.Gateway.available && onOtherEmail != null) TextButton(onClick = onOtherEmail) { Text("Other email (IMAP)") }
         }
     }
 }

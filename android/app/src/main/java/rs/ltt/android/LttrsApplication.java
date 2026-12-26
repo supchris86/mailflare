@@ -49,6 +49,8 @@ public class LttrsApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        // Post: other accounts (IMAP) run through the gateway inside Post; start it with Post when they're set up.
+        com.williamsfyi.post.gateway.Gateway.INSTANCE.startIfUsed(this);
         AttachmentNotification.createChannel(getApplicationContext());
         applyThemeSettings();
         // Post: keep the inbox widget in step with the mail on the phone.

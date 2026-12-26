@@ -7,3 +7,5 @@ keystore.properties
 .kotlin/
 app/build/
 google-services.json
+
+app/src/main/jniLibs/
