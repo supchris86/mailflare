@@ -45,8 +45,8 @@ android {
         applicationId = "com.post.email"
         minSdk = 26
         targetSdk = 37
-        versionCode = 40
-        versionName = "1.0.39"
+        versionCode = 41
+        versionName = "1.0.40"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FIREBASE", (firebase != null).toString())
         firebase?.let {
@@ -143,6 +143,8 @@ dependencies {
     implementation(libs.datastore)
     implementation(libs.webkit)
     implementation(libs.coil.compose)
+    // Coil 3 loads web images (sender logos) only with a network module.
+    implementation(libs.coil.network)
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 

@@ -119,7 +119,11 @@ class JmapExtras(private val app: Application, val accountId: Long) {
     /** How to unsubscribe from a mailing (List-Unsubscribe, RFC 2369; one-click POST, RFC 8058). */
     data class Unsubscribe(val emailId: String, val sender: String?, val senderName: String?, val oneClick: String?, val mailto: String?, val link: String?)
 
-    /** The first of [emailIds] (newest first) that can be unsubscribed from. */
+    /**
+     * The first of [emailIds] (newest first) that can be unsubscribed from. Mailflare doesn't hand out the
+     * List-Unsubscribe header over JMAP, so for the newest message Post also reads it from the message as received,
+     * and failing that looks for the unsubscribe link in the message itself.
+     */
     suspend fun unsubscribe(emailIds: List<String>): Unsubscribe? {
         if (emailIds.isEmpty()) return null
         val m = mua()
@@ -127,17 +131,45 @@ class JmapExtras(private val app: Application, val accountId: Long) {
         val byId = m.jmapClient.call(call).await().getMain(GetEmailMethodResponse::class.java).list.orEmpty().associateBy { it.id }
         for (id in emailIds) {
             val e = byId[id] ?: continue
-            val headers = e.headers.orEmpty()
-            val raw = headers.firstOrNull { it.name.equals("List-Unsubscribe", true) }?.value ?: continue
-            val urls = Regex("<([^>]+)>").findAll(raw.replace(Regex("\\s+"), "")).map { it.groupValues[1] }.toList()
-            val https = urls.firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) }
-            val mailto = urls.firstOrNull { it.startsWith("mailto:", true) }
-            val post = headers.firstOrNull { it.name.equals("List-Unsubscribe-Post", true) }?.value?.contains("One-Click", true) == true
-            if (https == null && mailto == null) continue
-            val f = e.from?.firstOrNull()
-            return Unsubscribe(id, f?.email, f?.name, if (post && https?.startsWith("https", true) == true) https else null, mailto, https)
+            val headers = e.headers.orEmpty().map { it.name to it.value }
+            listUnsubscribe(id, e.from?.firstOrNull(), headers)?.let { return it }
         }
+        // The newest message: its raw headers, then a link in its body.
+        val id = emailIds.first()
+        val from = byId[id]?.from?.firstOrNull()
+        val raw = runCatching { kotlinx.coroutines.withTimeout(10_000) { rawMessage(id) } }.getOrNull()
+        if (raw != null) listUnsubscribe(id, from, rawHeaders(raw))?.let { return it }
+        val html = runCatching { htmlBody(id)?.html }.getOrNull()
+        if (html != null) bodyLink(html)?.let { link -> return Unsubscribe(id, from?.email, from?.name, null, null, link) }
         return null
+    }
+
+    private fun listUnsubscribe(id: String, from: rs.ltt.jmap.common.entity.EmailAddress?, headers: List<Pair<String, String?>>): Unsubscribe? {
+        val raw = headers.firstOrNull { it.first.equals("List-Unsubscribe", true) }?.second ?: return null
+        val urls = Regex("<([^>]+)>").findAll(raw.replace(Regex("\\s+"), "")).map { it.groupValues[1] }.toList()
+        val https = urls.firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) }
+        val mailto = urls.firstOrNull { it.startsWith("mailto:", true) }
+        if (https == null && mailto == null) return null
+        val post = headers.firstOrNull { it.first.equals("List-Unsubscribe-Post", true) }?.second?.contains("One-Click", true) == true
+        return Unsubscribe(id, from?.email, from?.name, if (post && https?.startsWith("https", true) == true) https else null, mailto, https)
+    }
+
+    /** The header block of an RFC 822 message, unfolded. */
+    private fun rawHeaders(bytes: ByteArray): List<Pair<String, String?>> {
+        val text = String(bytes, 0, minOf(bytes.size, 128 * 1024), Charsets.ISO_8859_1)
+        val end = text.indexOf("\r\n\r\n").takeIf { it >= 0 } ?: text.indexOf("\n\n").takeIf { it >= 0 } ?: text.length
+        val unfolded = text.substring(0, end).replace(Regex("\r?\n[ \t]+"), " ")
+        return unfolded.lines().mapNotNull { l -> l.indexOf(':').takeIf { it > 0 }?.let { l.substring(0, it).trim() to l.substring(it + 1).trim() } }
+    }
+
+    /** An "Unsubscribe" link in the message (its text or address says unsubscribe / opt out / manage preferences). */
+    private fun bodyLink(html: String): String? {
+        val a = Regex("""(?is)<a\b[^>]*href\s*=\s*["']([^"']+)["'][^>]*>(.*?)</a>""")
+        val words = Regex("""(?i)unsubscribe|opt[ -]?out|email preferences|manage (your )?(email|subscription|preferences)""")
+        val links = a.findAll(html).map { it.groupValues[1].replace("&amp;", "&") to it.groupValues[2].replace(Regex("<[^>]+>"), " ") }
+            .filter { (href, _) -> href.startsWith("https://", true) || href.startsWith("http://", true) }.toList()
+        return links.firstOrNull { (_, text) -> Regex("(?i)unsubscribe").containsMatchIn(text) }?.first
+            ?: links.firstOrNull { (href, text) -> words.containsMatchIn(text) || Regex("(?i)unsubscribe|optout|opt-out").containsMatchIn(href) }?.first
     }
 
     /** Sends a short plain-text message, e.g. a mailto: unsubscribe request. */
