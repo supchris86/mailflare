@@ -48,6 +48,10 @@ jobs:
           f=src/design-system/primitives/dialog-replace-host.ts
           if [ -f "$f" ] && ! head -1 "$f" | grep -q 'use client'; then sed -i '1i "use client";' "$f"; fi
           head -2 "$f"
+      # Post: Attach from Drive in the web app's compose window (core source; the email card is patched in the Dockerfile).
+      - name: Patch compose (Attach from Drive)
+        working-directory: upstream
+        run: node ../ours/vps/patches/web/patch-post-catchup.mjs core . ../ours/vps/patches/web
       # Post: Next's own upgrade listener ended /api/realtime sockets before Mailflare's session check (502 at Caddy).
       - name: Patch realtime upgrade
         working-directory: upstream
@@ -87,7 +91,7 @@ jobs:
               "RUN node post-web/patch-email-push.mjs packages/plugin-app-email\n"
               "RUN node post-web/patch-launcher.mjs packages/plugin-app-launcher post-web/post-home-page.tsx\n"
               # Post: Attach from Drive in compose, and the package card on shipping emails (like Post for Windows).
-              "RUN node post-web/patch-post-catchup.mjs . packages/plugin-app-email post-web\n"
+              "RUN node post-web/patch-post-catchup.mjs email packages/plugin-app-email post-web\n"
           )
           anchor = "RUN node scripts/fetch-plugins.mjs\n"
           assert anchor in s, "fetch-plugins step not found"
