@@ -23,6 +23,7 @@ pub(super) const ASYNC_METHODS: &[&str] = &[
     "MailflareDriveSignOut",
     "MailflareDriveCall",
     "MailflareWebSignInUrl",
+    "MailflareDavStatus",
     "SearchAddresses",
 ];
 
@@ -40,6 +41,9 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -
                 "MailflareDriveSignOut" => app.drive_sign_out().await,
                 "MailflareDriveCall" => app.drive_call(&s(0)?, &s(1)?, &s(2)?, &s(3)?).await,
                 "MailflareWebSignInUrl" => app.web_sign_in_url(&s(0)?).await,
+                "MailflareDavStatus" => Ok(serde_json::json!({
+                    "attached": super::mailflare_dav::DAV_ATTACHED.load(std::sync::atomic::Ordering::Acquire),
+                })),
                 "SearchAddresses" => search_addresses(app, &s(0)?).await,
                 _ => Err(AppError::not_implemented(method)),
             }
@@ -98,7 +102,10 @@ impl App {
         tokio::task::spawn_blocking(move || kc.set(TOKEN_KEY, &token))
             .await
             .map_err(|_| AppError::new(2996, "internal task failed"))?
-            .map_err(|e| AppError::new(2081, format!("couldn't keep the Drive sign-in: {e}")))
+            .map_err(|e| AppError::new(2081, format!("couldn't keep the Drive sign-in: {e}")))?;
+        // Signed in to Mailflare again: Calendar and Contacts can connect now, not in up to five minutes.
+        super::mailflare_dav::DAV_WAKE.notify_one();
+        Ok(())
     }
 
     /// The session from "Sign in with Mailflare" (the same approval that gave the device key).

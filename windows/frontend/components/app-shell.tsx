@@ -7,6 +7,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AlarmClock, Bot, CalendarCheck, House, Package, Video, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
+import { MailflarePimGate } from "@/components/mailflare-pim-gate";
 import { TasksNotesShell } from "@/components/tasks-notes/tasks-notes-shell";
 import { ClockShell } from "@/components/clock/clock-shell";
 import { CallsShell } from "@/components/calls/calls-shell";
@@ -103,6 +104,8 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     if (mfOrigin) out.delete("files");
     // Post: on Mailflare, tasks live in Tasks & Notes (Drive), not in the calendar.
     if (mfOrigin) out.add("todo");
+    // Post: on Mailflare, Calendar and Contacts are always Post's own (a Connect card until CalDAV/CardDAV are in).
+    if (mfOrigin) { out.delete("calendar"); out.delete("contacts"); }
     return out;
   }, [accounts, mfOrigin]);
   const hiddenRef = useRef<Set<Module>>(hidden);
@@ -361,12 +364,16 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         )}
         {visited.has("calendar") && (
           <Pane show={module === "calendar"}>
-            <CalendarShell active={module === "calendar"} />
+            <MailflarePimGate active={module === "calendar"} what="Calendar" on={!!mfOrigin}>
+              <CalendarShell active={module === "calendar"} />
+            </MailflarePimGate>
           </Pane>
         )}
         {visited.has("contacts") && (
           <Pane show={module === "contacts"}>
-            <ContactsShell active={module === "contacts"} />
+            <MailflarePimGate active={module === "contacts"} what="Contacts" on={!!mfOrigin}>
+              <ContactsShell active={module === "contacts"} />
+            </MailflarePimGate>
           </Pane>
         )}
         {visited.has("files") && (

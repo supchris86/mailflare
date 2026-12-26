@@ -14,6 +14,11 @@ use super::App;
 use crate::{accountid, config::AUTH_MAILFLARE, syncer::Syncer};
 
 const DAV_KEY: &str = "post.mailflare-dav.key";
+
+/// Whether Mailflare's calendar and contacts are connected (the interface shows a "Connect" card until they are).
+pub(crate) static DAV_ATTACHED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Wakes the calendar loop at once (after signing in to Mailflare again), instead of in up to five minutes.
+pub(crate) static DAV_WAKE: tokio::sync::Notify = tokio::sync::Notify::const_new();
 const DAV_INTERVAL: Duration = Duration::from_secs(5 * 60);
 const CLIENT_ID: &str = "post-windows-dav";
 const REDIRECT: &str = "http://127.0.0.1/sso";
@@ -67,6 +72,7 @@ impl App {
                             let d = Arc::new(d);
                             syncer.set_dav(Some(Arc::clone(&d)));
                             attached = true;
+                            DAV_ATTACHED.store(true, std::sync::atomic::Ordering::Release);
                             self.emit(super::sync_events::EVENT_ACCOUNTS_CHANGED, vec![]);
                             // Mailflare copies contacts into CardDAV a batch per read: read until the count settles,
                             // so the whole list is there right after sign-in rather than over the next half hour.
@@ -84,7 +90,7 @@ impl App {
                         }
                         Err(e) => tracing::warn!(error = %e, "caldav client"),
                     },
-                    None => tracing::info!("mailflare calendar not available yet"),
+                    None => tracing::info!("mailflare calendar not available yet (no Mailflare session: sign in again)"),
                 }
             }
             if attached {
@@ -93,7 +99,10 @@ impl App {
                 syncer.resync_pim(&account, "AddressBook").await;
                 syncer.resync_pim(&account, "ContactCard").await;
             }
-            tokio::time::sleep(DAV_INTERVAL).await;
+            tokio::select! {
+                () = tokio::time::sleep(DAV_INTERVAL) => {}
+                () = DAV_WAKE.notified() => {}
+            }
         }
     }
 
