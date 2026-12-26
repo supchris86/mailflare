@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.DownloadForOffline
 import androidx.compose.material.icons.outlined.DoneAll
 import androidx.compose.material.icons.outlined.MarkEmailRead
@@ -161,6 +162,18 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, modifier = Modifier.clickable { onOpen("folders") })
             ListItem(headlineContent = { Text("Inbox rules") }, supportingContent = { Text("Mailflare's rules: sort, mark as spam or forward new mail") },
                 leadingContent = { Icon(Icons.Outlined.FilterAlt, null) }, modifier = Modifier.clickable { onOpen("rules") })
+            var smimeAlias by remember(accountId) { mutableStateOf(com.williamsfyi.post.smime.SMime.alias(context, accountId)) }
+            ListItem(headlineContent = { Text("S/MIME certificate") },
+                supportingContent = { Text(smimeAlias?.let { "Using “$it” to decrypt and sign" } ?: "Choose a certificate installed in Android's settings, to read and send S/MIME mail") },
+                leadingContent = { Icon(Icons.Outlined.VerifiedUser, null) },
+                trailingContent = { if (smimeAlias != null) TextButton(onClick = { com.williamsfyi.post.smime.SMime.setAlias(context, accountId, null); smimeAlias = null }) { Text("Remove") } },
+                modifier = Modifier.clickable {
+                    (context as? android.app.Activity)?.let { act ->
+                        android.security.KeyChain.choosePrivateKeyAlias(act, { alias ->
+                            if (alias != null) { com.williamsfyi.post.smime.SMime.setAlias(context, accountId, alias); smimeAlias = alias }
+                        }, null, null, null, -1, smimeAlias)
+                    }
+                })
             ListItem(headlineContent = { Text("Encryption") }, supportingContent = { Text("End-to-end encrypted mail and your key") },
                 leadingContent = { Icon(Icons.Outlined.Lock, null) }, modifier = Modifier.clickable { onOpen("encryption") })
 

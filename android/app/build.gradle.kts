@@ -45,8 +45,8 @@ android {
         applicationId = "com.post.email"
         minSdk = 26
         targetSdk = 37
-        versionCode = 30
-        versionName = "1.0.29"
+        versionCode = 31
+        versionName = "1.0.30"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FIREBASE", (firebase != null).toString())
         firebase?.let {
@@ -164,6 +164,8 @@ dependencies {
     implementation(libs.logback.android)
     implementation(libs.jmap.mua)
     implementation(libs.autocrypt.jmap)
+    // S/MIME: checking signatures, decrypting, signing and encrypting (CMS), like Sterna.
+    implementation("org.bouncycastle:bcpkix-jdk18on:1.80.2")
     implementation(libs.guava)
 
     testImplementation(libs.junit)

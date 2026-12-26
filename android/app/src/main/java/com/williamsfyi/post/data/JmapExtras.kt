@@ -87,6 +87,15 @@ class JmapExtras(private val app: Application, val accountId: Long) {
         }
     }
 
+    /** The whole message as it was received (RFC 822), for S/MIME. */
+    suspend fun rawMessage(emailId: String): ByteArray? {
+        val m = mua()
+        val call = GetEmailMethodCall.builder().accountId(m.accountId).ids(arrayOf(emailId)).properties(arrayOf("id", "blobId", "size")).build()
+        val e = m.jmapClient.call(call).await().getMain(GetEmailMethodResponse::class.java).list.firstOrNull() ?: return null
+        val blob = e.blobId ?: return null
+        return download(rs.ltt.android.entity.MessageAttachment(blob, "message.eml", e.size))
+    }
+
     /** A read receipt the sender asked for (Disposition-Notification-To) and that hasn't been answered yet. */
     data class ReceiptRequest(val emailId: String, val to: String, val subject: String, val keywords: Map<String, Boolean>)
 

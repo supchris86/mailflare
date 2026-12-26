@@ -371,11 +371,16 @@ private fun EmailCard(
             AnimatedVisibility(open) {
                 Column(Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)) {
                     Text(longDate(email.effectiveDate), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 8.dp))
-                    when (email.encryptionStatus) {
+                    val attachments = email.attachments
+                    // S/MIME (like Sterna): a signed message gets its signature checked; an encrypted one is decrypted here.
+                    val smimeSigned = attachments.any { com.williamsfyi.post.smime.SMime.isSigned(it.type) }
+                    val smimeEnveloped = attachments.any { com.williamsfyi.post.smime.SMime.isEnveloped(it.type) }
+                    var smimeShown by remember(email.id) { mutableStateOf(false) }
+                    if (smimeSigned || smimeEnveloped) com.williamsfyi.post.smime.SmimeBox(email.id, address, extras, settings) { smimeShown = it }
+                    if (!smimeShown) when (email.encryptionStatus) {
                         rs.ltt.android.entity.EncryptionStatus.CLEARTEXT -> Body(email, extras, settings, address, onTrustSender)
                         else -> EncryptedBody(email, settings, onRetryDecrypt)
                     }
-                    val attachments = email.attachments
                     attachments.firstOrNull { isInvite(it.type, it.name) }?.let { inv ->
                         Spacer(Modifier.height(8.dp))
                         InviteCard(inv, extras) { onAttachment(inv) }
