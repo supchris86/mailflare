@@ -1,5 +1,7 @@
 package com.williamsfyi.post.home
 
+import rs.ltt.android.entity.ThreadOverviewItem
+import androidx.compose.material.icons.outlined.PushPin
 import android.app.Application
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -199,6 +201,14 @@ fun HomeScreen(
         is MailView.Search -> viewModel<SearchQueryViewModel>(key = "s-$accountId-${v.term}", factory = SearchQueryViewModel.Factory(app, accountId, SearchSuggestion.userInput(v.term)))
         MailView.Unread -> viewModel<rs.ltt.android.ui.model.UnreadQueryViewModel>(key = "unread-$accountId", factory = rs.ltt.android.ui.model.UnreadQueryViewModel.Factory(app, accountId))
     }
+    // Pinned conversations sit above the inbox (all of the inbox, or the Focused tab).
+    val showPins = (view as? MailView.Mailbox)?.let { it.role == Role.INBOX || it.id == null } == true && filters.isDefault && (!focusOn || focus == FilteredQueryViewModel.FOCUS_FOCUSED)
+    val pinnedQuery: KeywordQueryViewModel? = if (showPins) viewModel<KeywordQueryViewModel>(
+        key = "pin-$accountId", factory = KeywordQueryViewModel.Factory(app, accountId, KeywordLabel.of(com.williamsfyi.post.data.Pins.KEYWORD)),
+    ) else null
+    val pinnedPaged = pinnedQuery?.threadOverviewItems?.collectAsPagedState()
+    val pinnedItems = pinnedPaged?.let { p -> (0 until minOf(p.size, 20)).mapNotNull { p.peek(it) }.filter { it.anyHasKeyword(com.williamsfyi.post.data.Pins.KEYWORD) } }.orEmpty()
+    val pinnedIds = pinnedItems.map { it.threadId }.toSet()
 
     val repo = remember(accountId) { LttrsRepository(app, accountId) }
     var labelling by remember(accountId) { mutableStateOf<List<String>?>(null) }
@@ -320,6 +330,15 @@ fun HomeScreen(
                         onFocusMove = if (focusOn) ({ moveFocus(selection.toList(), focus != FilteredQueryViewModel.FOCUS_OTHER); selection.clear() }) else null,
                         focusMoveLabel = if (focus == FilteredQueryViewModel.FOCUS_OTHER) "Move to Focused" else "Move to Other",
                         onSpam = if (view.role != Role.JUNK && mailboxes.any { it.role == Role.JUNK }) ({ reportSpam(selection.toList()); selection.clear() }) else null,
+                        onPin = {
+                            val ids = selection.toList()
+                            val unpin = ids.isNotEmpty() && ids.all { it in pinnedIds }
+                            com.williamsfyi.post.data.Pins.set(app, accountId, ids, !unpin)
+                            scope.launch { snackbar.showSnackbar(if (unpin) "Unpinned" else if (ids.size == 1) "Pinned to the top" else "${ids.size} pinned to the top") }
+                            pinnedQuery?.onRefresh()
+                            selection.clear()
+                        },
+                        pinLabel = if (selection.isNotEmpty() && selection.all { it in pinnedIds }) "Unpin" else "Pin to top",
                     )
                 } else {
                     Column {
@@ -359,7 +378,7 @@ fun HomeScreen(
         ) { padding ->
             ThreadList(
                 query = query, view = view, settings = settings, listState = listState,
-                padding = padding, selection = selection, swiped = swiped,
+                padding = padding, selection = selection, swiped = swiped, pinned = pinnedItems,
                 onOpen = { id -> onOpenThread(id, (view as? MailView.Mailbox)?.id ?: (view as? MailView.Keyword)?.label?.keyword) },
                 onStar = { id, on -> lttrs.toggleFlagged(id, on) },
                 onSwipe = { id, action -> act(listOf(id), action) },
@@ -416,6 +435,7 @@ private fun ThreadList(
     padding: PaddingValues,
     selection: MutableList<String>,
     swiped: List<String>,
+    pinned: List<ThreadOverviewItem> = emptyList(),
     onOpen: (String) -> Unit,
     onStar: (String, Boolean) -> Unit,
     onSwipe: (String, SwipeAction) -> Unit,
@@ -482,12 +502,34 @@ private fun ThreadList(
                         }
                     }
                 }
+                if (pinned.isNotEmpty()) {
+                    item(key = "pinned-header") { PinHeader("Pinned") }
+                    items(pinned.size, key = { "pin:" + pinned[it].threadId }) { i ->
+                        val item = pinned[i]
+                        ThreadRow(
+                            item = item,
+                            selected = item.threadId in selection,
+                            hidden = item.threadId in swiped,
+                            selectionMode = selection.isNotEmpty(),
+                            swipeStart = settings.swipeLeft,
+                            swipeEnd = settings.swipeRight,
+                            onOpen = { onOpen(item.threadId) },
+                            onToggleSelect = { if (item.threadId in selection) selection.remove(item.threadId) else selection.add(item.threadId) },
+                            onToggleStar = { onStar(item.threadId, !item.showAsFlagged()) },
+                            onSwipe = { a -> onSwipe(item.threadId, a) },
+                        )
+                    }
+                    item(key = "pinned-rest") { PinHeader("Everything else") }
+                }
+                val pinnedSet = pinned.map { it.threadId }.toSet()
                 items(
                     count = items.size,
                     key = { i -> items.peek(i)?.threadId ?: "placeholder-$i" },
                 ) { i ->
                     val item = items[i]
-                    if (item == null) {
+                    if (item != null && item.threadId in pinnedSet) {
+                        // Shown in Pinned above.
+                    } else if (item == null) {
                         Box(Modifier.fillMaxWidth().height(88.dp))
                     } else {
                         ThreadRow(
@@ -536,6 +578,7 @@ private fun SelectionBar(
     onUnread: () -> Unit, onStar: () -> Unit, onMove: (MailboxOverviewItem) -> Unit, onLabel: () -> Unit,
     onSnooze: () -> Unit = {}, onSpam: (() -> Unit)? = null,
     onFocusMove: (() -> Unit)? = null, focusMoveLabel: String = "",
+    onPin: (() -> Unit)? = null, pinLabel: String = "Pin to top",
 ) {
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
@@ -550,6 +593,7 @@ private fun SelectionBar(
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
             DropdownMenu(menu, onDismissRequest = { menu = false }) {
                 DropdownMenuItem(text = { Text("Mark unread") }, leadingIcon = { Icon(Icons.Outlined.MarkEmailUnread, null) }, onClick = { menu = false; onUnread() })
+                if (onPin != null) DropdownMenuItem(text = { Text(pinLabel) }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.PushPin, null) }, onClick = { menu = false; onPin() })
                 DropdownMenuItem(text = { Text("Add star") }, leadingIcon = { Icon(Icons.Outlined.StarOutline, null) }, onClick = { menu = false; onStar() })
                 DropdownMenuItem(text = { Text("Labels") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, onClick = { menu = false; onLabel() })
                 DropdownMenuItem(text = { Text("Move to") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) }, onClick = { menu = false; moving = true })
@@ -767,3 +811,13 @@ private val MailViewSaver = androidx.compose.runtime.saveable.Saver<MailView, Li
     },
 )
 
+
+
+@Composable
+private fun PinHeader(text: String) {
+    Row(Modifier.padding(start = 20.dp, top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (text == "Pinned") Icon(androidx.compose.material.icons.Icons.Outlined.PushPin, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = if (text == "Pinned") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = if (text == "Pinned") 6.dp else 0.dp))
+    }
+}

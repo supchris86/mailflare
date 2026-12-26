@@ -1,5 +1,6 @@
 package com.williamsfyi.post.compose
 
+import androidx.compose.material.icons.outlined.ShortText
 import android.app.Application
 import android.net.Uri
 import androidx.activity.compose.BackHandler
@@ -104,6 +105,11 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
     val cc by vm.cc.observeAsState("")
     val subject by vm.subject.observeAsState("")
     val body by vm.body.observeAsState("")
+    var templating by remember { mutableStateOf(false) }
+    if (templating) TemplatesSheet(body.orEmpty(), subject.orEmpty(), onDismiss = { templating = false }) { t ->
+        templating = false
+        vm.body.value = Templates.insert(body.orEmpty(), t)
+    }
     val identities by vm.identities.observeAsState(emptyList())
     val attachments by vm.attachments.observeAsState(emptyList())
     val errors by vm.errorMessage.observeAsState()
@@ -252,6 +258,9 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                             DropdownMenuItem(text = { Text("S/MIME: sign") }, trailingIcon = { if (smime == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) }, onClick = { menu = false; smime = com.williamsfyi.post.smime.SmimeSend.Mode.SIGN })
                             DropdownMenuItem(text = { Text("S/MIME: sign and encrypt") }, trailingIcon = { if (smime == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN_AND_ENCRYPT) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) }, onClick = { menu = false; smime = com.williamsfyi.post.smime.SmimeSend.Mode.SIGN_AND_ENCRYPT })
                         }
+                        DropdownMenuItem(text = { Text("Templates") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.ShortText, null) }, onClick = {
+                            menu = false; templating = true
+                        })
                         DropdownMenuItem(text = { Text("Schedule send") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, onClick = {
                             menu = false; scheduling = true
                         })

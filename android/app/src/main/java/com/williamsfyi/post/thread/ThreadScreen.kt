@@ -1,5 +1,6 @@
 package com.williamsfyi.post.thread
 
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Unsubscribe
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -168,6 +169,11 @@ fun ThreadScreen(
         val ids = (0 until emails.size).mapNotNull { emails.peek(it) }.filter { !it.isDraft }.map { it.id }.reversed().take(5)
         if (ids.isNotEmpty()) unsub = runCatching { extras.unsubscribe(ids) }.getOrNull()
     }
+    var pinned by remember(threadId) { mutableStateOf(false) }
+    LaunchedEffect(emails.size) {
+        val ids = (0 until emails.size).mapNotNull { emails.peek(it)?.id }
+        if (ids.isNotEmpty()) pinned = runCatching { com.williamsfyi.post.data.Pins.KEYWORD in extras.keywordsOf(ids) }.getOrDefault(pinned)
+    }
     val newestSender = (0 until emails.size).mapNotNull { emails.peek(it) }.lastOrNull { !it.isDraft }?.let { (it.firstFrom as? From.Named)?.email }
     if (unsubAsk) unsub?.let { u ->
         val who = u.senderName?.ifBlank { null } ?: u.sender ?: "this sender"
@@ -285,6 +291,17 @@ fun ThreadScreen(
                                     more = false
                                     val list = (0 until emails.size).mapNotNull { emails.peek(it) }
                                     scope.launch { printThread(context, subject?.subject.orEmpty(), list, extras, settings.remoteImages == RemoteImages.ALWAYS) }
+                                },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (pinned) "Unpin" else "Pin to top") },
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.PushPin, null) },
+                                onClick = {
+                                    more = false
+                                    val on = !pinned
+                                    com.williamsfyi.post.data.Pins.set(app, accountId, listOf(threadId), on)
+                                    pinned = on
+                                    scope.launch { snackbar.showSnackbar(if (on) "Pinned to the top of your inbox" else "Unpinned") }
                                 },
                             )
                             androidx.compose.material3.DropdownMenuItem(

@@ -94,6 +94,13 @@ public class ThreadOverviewItem {
                 : KeywordUtil.anyHas(getOrderedEmails(), Keyword.FLAGGED);
     }
 
+    /** Post: any message in the conversation has [keyword] (e.g. $pinned), counting changes still being sent. */
+    public boolean anyHasKeyword(final String keyword) {
+        final KeywordOverwriteEntity overwrite =
+                KeywordOverwriteEntity.getKeywordOverwrite(keywordOverwriteEntities, keyword);
+        return overwrite != null ? overwrite.value : KeywordUtil.anyHas(getOrderedEmails(), keyword);
+    }
+
     public Integer getCount() {
         final int count = threadItemEntities.size();
         return count <= 1 ? null : count;

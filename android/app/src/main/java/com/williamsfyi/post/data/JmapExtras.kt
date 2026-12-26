@@ -107,6 +107,15 @@ class JmapExtras(private val app: Application, val accountId: Long) {
             .map { Head(it.id, it.threadId, it.from?.firstOrNull()?.email) }
     }
 
+    /** Every keyword set on any of these emails. */
+    suspend fun keywordsOf(emailIds: List<String>): Set<String> {
+        if (emailIds.isEmpty()) return emptySet()
+        val m = mua()
+        val call = GetEmailMethodCall.builder().accountId(m.accountId).ids(emailIds.toTypedArray()).properties(arrayOf("id", "keywords")).build()
+        return m.jmapClient.call(call).await().getMain(GetEmailMethodResponse::class.java).list.orEmpty()
+            .flatMap { e -> e.keywords.orEmpty().filterValues { it }.keys }.toSet()
+    }
+
     /** How to unsubscribe from a mailing (List-Unsubscribe, RFC 2369; one-click POST, RFC 8058). */
     data class Unsubscribe(val emailId: String, val sender: String?, val senderName: String?, val oneClick: String?, val mailto: String?, val link: String?)
 
