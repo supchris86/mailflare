@@ -132,8 +132,71 @@ fn list_events(a: &App, from: &str, to: &str) -> AppResult<Option<Vec<EventOccur
     let mut out = expand_events(&store, &[], start, end)?;
     // Post: contacts' birthdays and anniversaries, as all-day entries (opening one shows the contact).
     out.extend(contact_dates(&store, start, end));
+    out.extend(package_dates(start, end));
     out.sort_by_key(|o| (!o.occurrence.all_day, o.occurrence.start.timestamp()));
     Ok((!out.is_empty()).then_some(out))
+}
+
+/// The calendar id package days carry.
+pub(crate) const PACKAGES_CALENDAR: &str = "post-packages";
+
+/// Packages on the calendar: an all-day entry on the day each is expected (out for delivery: today), or the day it
+/// was delivered. Event id `package:<id>`, so the screen opens Packages. From the last Packages check.
+fn package_dates(start: Timestamp, end: Timestamp) -> Vec<EventOccurrence> {
+    package_entries(&super::packages_api::last_packages(), start, end, jiff::tz::TimeZone::system())
+}
+
+fn package_entries(list: &[Value], start: Timestamp, end: Timestamp, tz: jiff::tz::TimeZone) -> Vec<EventOccurrence> {
+    use jiff::civil::Date;
+    let midnight = |d: Date| d.to_datetime(jiff::civil::Time::midnight()).to_zoned_datetime(tz.clone());
+    let mut out = Vec::new();
+    for p in list {
+        let s = |k: &str| p.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
+        let n = |k: &str| p.get(k).and_then(Value::as_i64);
+        if p.get("archived").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        let status = s("status");
+        let title = s("title");
+        let title = if title.is_empty() { "Package".to_owned() } else { title };
+        let carrier = s("carrierName");
+        let with = |what: &str| if carrier.is_empty() { format!("📦 {what}: {title}") } else { format!("📦 {what}: {title} ({carrier})") };
+        // An ETA is a calendar day sent as UTC midnight; a delivery is a moment, shown on its local day.
+        let (day, label) = if status == "delivered" {
+            let Some(at) = n("deliveredAt").or_else(|| n("updated")) else { continue };
+            let Ok(ts) = Timestamp::from_millisecond(at) else { continue };
+            (ts.to_zoned_datetime(tz.clone()).date(), with("Delivered"))
+        } else if status == "out_for_delivery" {
+            (Timestamp::now().to_zoned_datetime(tz.clone()).date(), with("Out for delivery"))
+        } else {
+            let Some(eta) = n("eta") else { continue };
+            let Ok(ts) = Timestamp::from_millisecond(eta) else { continue };
+            (ts.to_zoned_datetime(jiff::tz::TimeZone::UTC).date(), with(if status == "exception" { "Delayed" } else { "Arriving" }))
+        };
+        let Ok(next) = day.tomorrow() else { continue };
+        let (Ok(a), Ok(b)) = (midnight(day), midnight(next)) else { continue };
+        if b.timestamp() <= start || a.timestamp() >= end {
+            continue;
+        }
+        out.push(EventOccurrence {
+            account_id: super::drive_files::DRIVE_ACCOUNT.to_owned(),
+            occurrence: crate::pim::Occurrence {
+                event_id: format!("package:{}", s("id")),
+                recurrence_id: String::new(),
+                title: label,
+                location: String::new(),
+                start: a,
+                end: b,
+                all_day: true,
+                calendar_ids: vec![PACKAGES_CALENDAR.to_owned()],
+                recurring: false,
+                status: "confirmed".to_owned(),
+                alerts: Vec::new(),
+                use_default_alerts: false,
+            },
+        });
+    }
+    out
 }
 
 /// The calendar id the birthday and anniversary entries carry (the screens give it a colour of its own).
@@ -660,6 +723,25 @@ mod tests {
         let raw = json!({"b": {"uri": "https://b.example"}, "a": {"uri": ""}, "c": {"uri": "https://c.example"}});
         assert_eq!(first_virtual_location(Some(&raw)), "https://b.example");
         assert_eq!(first_virtual_location(None), "");
+    }
+
+    #[test]
+    fn packages_on_their_day() {
+        let tz = jiff::tz::TimeZone::get("America/Chicago").unwrap();
+        let list = vec![
+            json!({ "id": "ups:1", "title": "Boots", "carrierName": "UPS", "status": "in_transit", "eta": 1798934400000i64 }),
+            json!({ "id": "usps:2", "title": "Book", "status": "delivered", "deliveredAt": 1798243200000i64 }),
+            json!({ "id": "x:3", "title": "Old", "status": "in_transit", "eta": 1798934400000i64, "archived": true }),
+            json!({ "id": "x:4", "title": "No date", "status": "in_transit" }),
+        ];
+        let start: Timestamp = "2026-12-20T00:00:00Z".parse().unwrap();
+        let end: Timestamp = "2027-01-10T00:00:00Z".parse().unwrap();
+        let got = super::package_entries(&list, start, end, tz);
+        let titles: Vec<_> = got.iter().map(|o| o.occurrence.title.clone()).collect();
+        assert_eq!(titles, vec!["📦 Arriving: Boots (UPS)", "📦 Delivered: Book"]);
+        assert!(got[0].occurrence.all_day && got[0].occurrence.event_id == "package:ups:1");
+        // the ETA is Jan 3 wherever you are
+        assert_eq!(got[0].occurrence.start.date().to_string(), "2027-01-03");
     }
 
     #[tokio::test]

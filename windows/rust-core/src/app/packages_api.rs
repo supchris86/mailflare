@@ -24,6 +24,13 @@ const OPS: &[&str] = &["list", "scan", "add", "update", "delete", "match"];
 const SETTING_SEEN: &str = "post.packagesSeen";
 const WATCH_EVERY: Duration = Duration::from_secs(180);
 static WATCHING: AtomicBool = AtomicBool::new(false);
+/// The newest whole list (from the screen or the 3-minute check), for the calendar's package days.
+static LAST: std::sync::Mutex<Vec<Value>> = std::sync::Mutex::new(Vec::new());
+
+/// The packages last seen, for the calendar (empty until the first check, or when signed out of Mailflare).
+pub(crate) fn last_packages() -> Vec<Value> {
+    LAST.lock().map(|l| l.clone()).unwrap_or_default()
+}
 
 pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &Args) -> Option<AppResult<Value>> {
     if !ASYNC_METHODS.contains(&method) {
@@ -118,6 +125,9 @@ impl App {
     /// out for delivery, delivered or delayed. The first look ever only remembers.
     fn packages_announce(&self, v: &Value, tell: bool) {
         let Some(list) = v.get("packages").and_then(Value::as_array) else { return };
+        if let Ok(mut last) = LAST.lock() {
+            *last = list.clone();
+        }
         let Ok(store) = self.store() else { return };
         let raw = store.string_setting(SETTING_SEEN).ok();
         let first = raw.as_deref().is_none_or(str::is_empty);
