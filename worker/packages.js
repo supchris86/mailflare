@@ -102,7 +102,8 @@ export async function handlePackages(request, env, url, deps) {
   }
   if (op === "add") {
     const number = String(body.number || "").toUpperCase().replace(/\s+/g, "");
-    const carrier = (typeof body.carrier === "string" && body.carrier) || carrierForNumber(number);
+    // With 17TRACK (TRACK17_KEY) any carrier's number can be followed; without it, only the ones Package Tracking knows.
+    const carrier = (typeof body.carrier === "string" && body.carrier) || carrierForNumber(number) || (env.TRACK17_KEY && /^[A-Z0-9-]{5,40}$/.test(number) ? "other" : null);
     if (!number || number.length > 40 || !carrier) return json({ error: "That doesn't look like a UPS, USPS, FedEx, DHL or Amazon tracking number." }, 400);
     return json(await call("add", { carrier, number, title: String(body.title || "").slice(0, 100), status: "in_transit", source: "manual", at: Date.now() }));
   }
