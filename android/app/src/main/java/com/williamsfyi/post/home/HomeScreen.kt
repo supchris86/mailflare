@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.LocalShipping
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Snooze
+import androidx.compose.material.icons.outlined.SwapVert
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Add
@@ -165,8 +166,17 @@ fun HomeScreen(
     // Sterna-style quick filters and sort, for folders. They combine; the server filters and sorts.
     var filters by rememberSaveable(accountId, view, stateSaver = ListFiltersSaver) { mutableStateOf(ListFilters()) }
 
+    // The focused inbox (Mailflare's Promotions), like Post for Windows: Focused and Other tabs on the inbox.
+    val hasPromotions by remember(accountId) { rs.ltt.android.database.LttrsDatabase.getInstance(app, accountId).threadAndEmailDao().hasPromotions() }.observeAsState(false)
+    var focus by rememberSaveable(accountId) { mutableStateOf(FilteredQueryViewModel.FOCUS_FOCUSED) }
+    val focusOn = settings.focusedInbox && hasPromotions && (view as? MailView.Mailbox)?.let { it.role == Role.INBOX || it.id == null } == true
     val query: AbstractQueryViewModel = when (val v = view) {
-        is MailView.Mailbox -> if (filters.isDefault) {
+        is MailView.Mailbox -> if (focusOn) {
+            viewModel<FilteredQueryViewModel>(
+                key = "f-$accountId-${v.id}-$filters-$focus",
+                factory = FilteredQueryViewModel.Factory(app, accountId, v.id, filters.unread, filters.starred, filters.attachments, filters.sort, focus),
+            )
+        } else if (filters.isDefault) {
             viewModel<MailboxQueryViewModel>(key = "mb-$accountId-${v.id}", factory = MailboxQueryViewModel.Factory(app, accountId, v.id))
         } else {
             viewModel<FilteredQueryViewModel>(
@@ -197,6 +207,21 @@ fun HomeScreen(
             scope.launch {
                 val r = snackbar.showSnackbar("Snoozed until ${com.williamsfyi.post.later.whenText(at)}", actionLabel = "Undo", duration = SnackbarDuration.Short)
                 if (r == SnackbarResult.ActionPerformed && id != null) com.williamsfyi.post.later.Later.unsnooze(app, id)
+            }
+        }
+    }
+    /** Focused ⇄ Other through Mailflare's Promotions, with "Always" for the sender (like the web app). */
+    fun moveFocus(ids: List<String>, toOther: Boolean) {
+        scope.launch {
+            try {
+                Promotions.move(app, accountId, ids, toOther)
+                val r = snackbar.showSnackbar(if (toOther) "Moved to Other" else "Moved to Focused", actionLabel = "Always for this sender", duration = SnackbarDuration.Short)
+                if (r == SnackbarResult.ActionPerformed) {
+                    Promotions.move(app, accountId, ids.take(1), toOther, alwaysForSender = true)
+                    snackbar.showSnackbar(if (toOther) "Their mail will go to Other" else "Their mail will go to Focused")
+                }
+            } catch (e: Exception) {
+                snackbar.showSnackbar(e.message ?: "Couldn't move it")
             }
         }
     }
@@ -281,6 +306,8 @@ fun HomeScreen(
                         onLabel = { labelling = selection.toList() },
                         mailboxes = mailboxes,
                         onSnooze = { snoozing = selection.toList() },
+                        onFocusMove = if (focusOn) ({ moveFocus(selection.toList(), focus != FilteredQueryViewModel.FOCUS_OTHER); selection.clear() }) else null,
+                        focusMoveLabel = if (focus == FilteredQueryViewModel.FOCUS_OTHER) "Move to Focused" else "Move to Other",
                         onSpam = if (view.role != Role.JUNK && mailboxes.any { it.role == Role.JUNK }) ({ reportSpam(selection.toList()); selection.clear() }) else null,
                     )
                 } else {
@@ -300,6 +327,10 @@ fun HomeScreen(
                             onSettings = onSettings,
                         )
                         if (view is MailView.Mailbox && !filters.isDefault) FilterChips(filters) { filters = it }
+                        if (focusOn) androidx.compose.material3.PrimaryTabRow(selectedTabIndex = if (focus == FilteredQueryViewModel.FOCUS_OTHER) 1 else 0) {
+                            androidx.compose.material3.Tab(selected = focus == FilteredQueryViewModel.FOCUS_FOCUSED, onClick = { focus = FilteredQueryViewModel.FOCUS_FOCUSED; selection.clear() }, text = { Text("Focused") })
+                            androidx.compose.material3.Tab(selected = focus == FilteredQueryViewModel.FOCUS_OTHER, onClick = { focus = FilteredQueryViewModel.FOCUS_OTHER; selection.clear() }, text = { Text("Other") })
+                        }
                     }
                 }
             },
@@ -491,6 +522,7 @@ private fun SelectionBar(
     onClose: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onRead: () -> Unit,
     onUnread: () -> Unit, onStar: () -> Unit, onMove: (MailboxOverviewItem) -> Unit, onLabel: () -> Unit,
     onSnooze: () -> Unit = {}, onSpam: (() -> Unit)? = null,
+    onFocusMove: (() -> Unit)? = null, focusMoveLabel: String = "",
 ) {
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
@@ -509,6 +541,7 @@ private fun SelectionBar(
                 DropdownMenuItem(text = { Text("Labels") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, onClick = { menu = false; onLabel() })
                 DropdownMenuItem(text = { Text("Move to") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) }, onClick = { menu = false; moving = true })
                 DropdownMenuItem(text = { Text("Snooze") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, null) }, onClick = { menu = false; onSnooze() })
+                if (onFocusMove != null) DropdownMenuItem(text = { Text(focusMoveLabel) }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.SwapVert, null) }, onClick = { menu = false; onFocusMove() })
                 if (onSpam != null) DropdownMenuItem(text = { Text("Report spam") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Report, null) }, onClick = { menu = false; onSpam() })
             }
         },

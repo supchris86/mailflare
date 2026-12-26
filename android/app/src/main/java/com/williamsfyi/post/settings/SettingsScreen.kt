@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Upload
@@ -161,6 +162,12 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Outlined.Swipe, null) }, modifier = Modifier.clickable { choose = "left" })
             ListItem(headlineContent = { Text("Swipe left") }, supportingContent = { Text(settings.swipeRight.label()) },
                 leadingContent = { Icon(Icons.Outlined.Swipe, null) }, modifier = Modifier.clickable { choose = "right" })
+            ListItem(
+                headlineContent = { Text("Focused inbox") }, supportingContent = { Text("Focused and Other tabs when Mailflare's Promotions is on") },
+                leadingContent = { Icon(Icons.Outlined.Inbox, null) },
+                trailingContent = { Switch(settings.focusedInbox, { v -> set { it.copy(focusedInbox = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(focusedInbox = !it.focusedInbox) } },
+            )
             ListItem(headlineContent = { Text("Images from the web") }, supportingContent = { Text(settings.remoteImages.label()) },
                 leadingContent = { Icon(Icons.Outlined.Image, null) }, modifier = Modifier.clickable { choose = "images" })
             ListItem(headlineContent = { Text("Undo send") }, supportingContent = { Text(if (settings.undoSendSeconds == 0) "Off" else "${settings.undoSendSeconds} seconds") },

@@ -242,6 +242,10 @@ public abstract class ThreadAndEmailDao extends AbstractEntityDao {
                     + " thread_item.threadId=:threadId order by position")
     public abstract DataSource.Factory<Integer, EmailWithBodies> getEmails(String threadId);
 
+    /** Post's focused inbox: whether Mailflare tags any mail on this phone as a promotion. */
+    @Query("select exists(select 1 from email_keyword where keyword='$promotion')")
+    public abstract androidx.lifecycle.LiveData<Boolean> hasPromotions();
+
     @Query("select emailId from thread_item where threadId in (:threadIds)")
     public abstract ListenableFuture<List<String>> getEmailIds(final Collection<String> threadIds);
 

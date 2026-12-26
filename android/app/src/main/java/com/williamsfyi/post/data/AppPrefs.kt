@@ -45,6 +45,8 @@ data class Settings(
     val attachmentReminder: Boolean = true,
     /** Ask before sending to this many recipients or more (0: never). */
     val manyRecipients: Int = 10,
+    /** Focused and Other tabs on the inbox, when Mailflare's Promotions is on. */
+    val focusedInbox: Boolean = true,
 )
 
 /** The app's own settings, kept on the phone (DataStore). */
@@ -67,6 +69,7 @@ class AppPrefs(private val context: Context) {
         val cleanLinks = booleanPreferencesKey("clean_links")
         val attachReminder = booleanPreferencesKey("attachment_reminder")
         val manyRecipients = intPreferencesKey("many_recipients")
+        val focusedInbox = booleanPreferencesKey("focused_inbox")
         fun mailflare(accountId: Long) = stringPreferencesKey("mailflare_origin_$accountId")
         fun keyId(accountId: Long) = stringPreferencesKey("mailflare_key_id_$accountId")
     }
@@ -90,6 +93,7 @@ class AppPrefs(private val context: Context) {
             cleanLinks = p[K.cleanLinks] ?: true,
             attachmentReminder = p[K.attachReminder] ?: true,
             manyRecipients = p[K.manyRecipients] ?: 10,
+            focusedInbox = p[K.focusedInbox] ?: true,
         )
     }
 
@@ -119,6 +123,7 @@ class AppPrefs(private val context: Context) {
             p[K.cleanLinks] = next.cleanLinks
             p[K.attachReminder] = next.attachmentReminder
             p[K.manyRecipients] = next.manyRecipients
+            p[K.focusedInbox] = next.focusedInbox
         }
     }
 

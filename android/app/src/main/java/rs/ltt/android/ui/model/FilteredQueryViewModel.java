@@ -28,6 +28,9 @@ public class FilteredQueryViewModel extends AbstractQueryViewModel {
     private final long accountId;
     private final String mailboxId;
     private final LiveData<MailboxOverviewItem> mailbox;
+    public static final String FOCUS_FOCUSED = "focused";
+    public static final String FOCUS_OTHER = "other";
+
     private final LiveData<EmailQuery> query;
 
     FilteredQueryViewModel(
@@ -37,7 +40,8 @@ public class FilteredQueryViewModel extends AbstractQueryViewModel {
             final boolean unread,
             final boolean starred,
             final boolean attachments,
-            final String sort) {
+            final String sort,
+            final String focus) {
         super(application, accountId);
         this.accountId = accountId;
         this.mailboxId = mailboxId;
@@ -52,6 +56,9 @@ public class FilteredQueryViewModel extends AbstractQueryViewModel {
                             if (unread) filter.notKeyword("$seen");
                             if (starred) filter.hasKeyword("$flagged");
                             if (attachments) filter.hasAttachment(true);
+                            // Post's focused inbox (Mailflare's Promotions tags mail $promotion).
+                            if (FOCUS_FOCUSED.equals(focus)) filter.notKeyword("$promotion");
+                            if (FOCUS_OTHER.equals(focus)) filter.hasKeyword("$promotion");
                             return EmailQuery.of(filter.build(), comparators(sort), true);
                         });
         init();
@@ -90,6 +97,7 @@ public class FilteredQueryViewModel extends AbstractQueryViewModel {
         private final String mailboxId;
         private final boolean unread, starred, attachments;
         private final String sort;
+        private final String focus;
 
         public Factory(
                 Application application,
@@ -99,6 +107,19 @@ public class FilteredQueryViewModel extends AbstractQueryViewModel {
                 boolean starred,
                 boolean attachments,
                 String sort) {
+            this(application, accountId, mailboxId, unread, starred, attachments, sort, null);
+        }
+
+        public Factory(
+                Application application,
+                long accountId,
+                String mailboxId,
+                boolean unread,
+                boolean starred,
+                boolean attachments,
+                String sort,
+                String focus) {
+            this.focus = focus;
             this.application = application;
             this.accountId = accountId;
             this.mailboxId = mailboxId;
@@ -114,7 +135,7 @@ public class FilteredQueryViewModel extends AbstractQueryViewModel {
         public <T extends ViewModel> T create(@NonNull Class<T> modelClass) {
             return (T)
                     new FilteredQueryViewModel(
-                            application, accountId, mailboxId, unread, starred, attachments, sort);
+                            application, accountId, mailboxId, unread, starred, attachments, sort, focus);
         }
     }
 }
