@@ -41,6 +41,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
@@ -110,26 +113,43 @@ fun ThreadRow(
     val context = androidx.compose.ui.platform.LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
     val haptics = androidx.compose.runtime.remember(view) { SwipeHaptics(context, view) }
-    // confirmValueChange can be asked more than once for one swipe; act only the first time.
+    val removes = { a: SwipeAction -> a == SwipeAction.ARCHIVE || a == SwipeAction.DELETE }
+    // Archive/Delete run only once the row has slid all the way off; Star/Read act on release and spring back.
     val acted = androidx.compose.runtime.remember { java.util.concurrent.atomic.AtomicBoolean(false) }
-    fun fire(action: SwipeAction): Boolean {
-        val removes = action == SwipeAction.ARCHIVE || action == SwipeAction.DELETE
-        if (acted.compareAndSet(false, true)) { haptics.done(); onSwipe(action) }
-        if (!removes) acted.set(false)
-        return removes
-    }
+    var rowWidth by androidx.compose.runtime.remember { androidx.compose.runtime.mutableFloatStateOf(1f) }
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
-            when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> fire(swipeStart)
-                SwipeToDismissBoxValue.EndToStart -> fire(swipeEnd)
-                SwipeToDismissBoxValue.Settled -> true
+            val action = when (value) {
+                SwipeToDismissBoxValue.StartToEnd -> swipeStart
+                SwipeToDismissBoxValue.EndToStart -> swipeEnd
+                SwipeToDismissBoxValue.Settled -> null
+            }
+            when {
+                action == null -> true
+                removes(action) -> true
+                else -> { haptics.done(); onSwipe(action); false }
             }
         },
+        // Pull most of the way across before letting go acts.
+        positionalThreshold = { total -> total * 0.6f },
     )
+    androidx.compose.runtime.LaunchedEffect(state) {
+        androidx.compose.runtime.snapshotFlow { state.currentValue }.collect { v ->
+            val action = when (v) {
+                SwipeToDismissBoxValue.StartToEnd -> swipeStart
+                SwipeToDismissBoxValue.EndToStart -> swipeEnd
+                SwipeToDismissBoxValue.Settled -> null
+            }
+            if (action != null && removes(action) && acted.compareAndSet(false, true)) { haptics.done(); onSwipe(action) }
+        }
+    }
     // Undo brings the row back: slide it home and allow swiping again.
     androidx.compose.runtime.LaunchedEffect(hidden) {
         if (!hidden && state.currentValue != SwipeToDismissBoxValue.Settled) { state.reset(); acted.set(false) }
+    }
+    // How far across the row is (0..1), for the visuals.
+    val fraction by androidx.compose.runtime.remember {
+        androidx.compose.runtime.derivedStateOf { (kotlin.math.abs(runCatching { state.requireOffset() }.getOrDefault(0f)) / rowWidth).coerceIn(0f, 1f) }
     }
     // A tick as the swipe starts, a heavy click once letting go would act, a light one if pulled back.
     androidx.compose.runtime.LaunchedEffect(state) {
@@ -154,23 +174,73 @@ fun ThreadRow(
             state = state,
             enableDismissFromStartToEnd = !selectionMode && swipeStart != SwipeAction.NONE,
             enableDismissFromEndToStart = !selectionMode && swipeEnd != SwipeAction.NONE,
+            modifier = Modifier.onSizeChanged { rowWidth = it.width.toFloat().coerceAtLeast(1f) },
             backgroundContent = {
                 val dir = state.dismissDirection
                 val action = if (dir == SwipeToDismissBoxValue.StartToEnd) swipeStart else swipeEnd
                 val visual = swipeVisual(action, unread)
-                val bg by animateColorAsState(
-                    when {
-                        dir == SwipeToDismissBoxValue.Settled -> Color.Transparent
-                        action == SwipeAction.DELETE -> MaterialTheme.colorScheme.errorContainer
-                        else -> MaterialTheme.colorScheme.tertiaryContainer
-                    }, label = "swipe",
-                )
-                val scale by animateFloatAsState(if (state.targetValue == SwipeToDismissBoxValue.Settled) 0.8f else 1.15f, label = "icon")
+                val armed = dir != SwipeToDismissBoxValue.Settled && state.targetValue != SwipeToDismissBoxValue.Settled
+                val scheme = MaterialTheme.colorScheme
+                val strong = when (action) {
+                    SwipeAction.DELETE -> scheme.error
+                    SwipeAction.STAR -> StarRed
+                    else -> scheme.tertiary
+                }
+                val onStrong = when (action) {
+                    SwipeAction.DELETE -> scheme.onError
+                    SwipeAction.STAR -> Color.White
+                    else -> scheme.onTertiary
+                }
+                val soft = when (action) {
+                    SwipeAction.DELETE -> scheme.errorContainer
+                    else -> scheme.tertiaryContainer
+                }
+                // A circle of the strong colour bursts out from the icon when it arms, and shrinks back if pulled back.
+                val reveal by animateFloatAsState(if (armed) 1f else 0f,
+                    androidx.compose.animation.core.spring(dampingRatio = 0.8f, stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow), label = "reveal")
+                val iconScale by animateFloatAsState(if (armed) 1.35f else 0.7f + 0.3f * (fraction / 0.6f).coerceIn(0f, 1f),
+                    androidx.compose.animation.core.spring(dampingRatio = 0.35f, stiffness = androidx.compose.animation.core.Spring.StiffnessMedium), label = "icon")
+                val wobble = androidx.compose.runtime.remember { androidx.compose.animation.core.Animatable(0f) }
+                androidx.compose.runtime.LaunchedEffect(armed) {
+                    if (armed) {
+                        wobble.animateTo(0f, androidx.compose.animation.core.keyframes {
+                            durationMillis = 420
+                            -18f at 70; 16f at 160; -10f at 250; 6f at 330; 0f at 420
+                        })
+                    }
+                }
+                val start = dir == SwipeToDismissBoxValue.StartToEnd
+                val tint by animateColorAsState(if (armed) onStrong else scheme.onSurfaceVariant, label = "tint")
                 Box(
-                    Modifier.fillMaxSize().background(bg).padding(horizontal = 24.dp),
-                    contentAlignment = if (dir == SwipeToDismissBoxValue.StartToEnd) Alignment.CenterStart else Alignment.CenterEnd,
+                    Modifier.fillMaxSize()
+                        .background(if (dir == SwipeToDismissBoxValue.Settled) Color.Transparent else androidx.compose.ui.graphics.lerp(scheme.surfaceContainerHighest, soft, (fraction / 0.6f).coerceIn(0f, 1f)))
+                        .drawBehind {
+                            if (reveal > 0f) {
+                                val cx = if (start) 48.dp.toPx() else size.width - 48.dp.toPx()
+                                val maxR = kotlin.math.hypot(size.width, size.height)
+                                drawCircle(strong, radius = maxR * reveal, center = androidx.compose.ui.geometry.Offset(cx, size.height / 2))
+                            }
+                        }
+                        .padding(horizontal = 28.dp),
+                    contentAlignment = if (start) Alignment.CenterStart else Alignment.CenterEnd,
                 ) {
-                    if (visual != null && dir != SwipeToDismissBoxValue.Settled) Icon(visual.first, visual.second, Modifier.scale(scale))
+                    if (visual != null && dir != SwipeToDismissBoxValue.Settled) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            val label = @Composable {
+                                androidx.compose.animation.AnimatedVisibility(
+                                    visible = armed,
+                                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.slideInHorizontally { if (start) -it / 2 else it / 2 },
+                                    exit = androidx.compose.animation.fadeOut(),
+                                ) {
+                                    Text(visual.second, color = tint, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.padding(horizontal = 12.dp))
+                                }
+                            }
+                            if (!start) label()
+                            Icon(visual.first, visual.second, tint = tint, modifier = Modifier.scale(iconScale).rotate(wobble.value))
+                            if (start) label()
+                        }
+                    }
                 }
             },
         ) {
@@ -182,9 +252,11 @@ fun ThreadRow(
                     else -> scheme.surface
                 }, label = "row",
             )
+            val corner = (fraction * 120f).coerceAtMost(24f).dp
             Row(
                 Modifier
                     .fillMaxWidth()
+                    .clip(androidx.compose.foundation.shape.RoundedCornerShape(corner))
                     .background(container)
                     .combinedClickable(onClick = { if (selectionMode) onToggleSelect() else onOpen() }, onLongClick = onToggleSelect)
                     .padding(start = 16.dp, end = 4.dp, top = 9.dp, bottom = 9.dp)
