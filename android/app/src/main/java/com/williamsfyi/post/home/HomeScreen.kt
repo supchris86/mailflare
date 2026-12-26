@@ -152,6 +152,15 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val selection = remember(accountId, view) { mutableStateListOf<String>() }
+    // Threads swiped away: hidden at once, until the list catches up or Undo brings them back.
+    val swiped = remember(accountId, view) { mutableStateListOf<String>() }
+    // One message at a time, gone after ~4s even when Android would keep an action snackbar up.
+    suspend fun notice(text: String): SnackbarResult {
+        snackbar.currentSnackbarData?.dismiss()
+        return kotlinx.coroutines.withTimeoutOrNull(4000) {
+            snackbar.showSnackbar(text, actionLabel = "Undo", duration = SnackbarDuration.Indefinite)
+        } ?: run { snackbar.currentSnackbarData?.dismiss(); SnackbarResult.Dismissed }
+    }
     val requested by HomeRequests.view
     LaunchedEffect(requested) { requested?.let { view = it; HomeRequests.view.value = null } }
 
@@ -235,28 +244,27 @@ fun HomeScreen(
         val repo = MailboxRepository(app, accountId)
         repo.modifyLabels(ids, listOf(junk), listOfNotNull(current))
         scope.launch {
-            val r = snackbar.showSnackbar(if (ids.size == 1) "Reported as spam" else "${ids.size} reported as spam", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            val r = notice(if (ids.size == 1) "Reported as spam" else "${ids.size} reported as spam")
             if (r == SnackbarResult.ActionPerformed) repo.modifyLabels(ids, listOfNotNull(current), listOf(junk))
         }
     }
 
     fun act(ids: List<String>, action: SwipeAction) {
         if (ids.isEmpty()) return
+        if (action == SwipeAction.ARCHIVE || action == SwipeAction.DELETE) swiped.addAll(ids.filter { it !in swiped })
         val role = view.role
         when (action) {
             SwipeAction.ARCHIVE -> {
                 if (role == Role.ARCHIVE) lttrs.moveToInbox(ids) else lttrs.archive(ids)
                 scope.launch {
-                    val r = snackbar.showSnackbar(
-                        if (role == Role.ARCHIVE) "Moved to Inbox" else if (ids.size == 1) "Archived" else "${ids.size} archived",
-                        actionLabel = "Undo", duration = SnackbarDuration.Short,
-                    )
-                    if (r == SnackbarResult.ActionPerformed) { if (role == Role.ARCHIVE) lttrs.archive(ids) else lttrs.moveToInbox(ids) }
+                    val r = notice(if (role == Role.ARCHIVE) "Moved to Inbox" else if (ids.size == 1) "Archived" else "${ids.size} archived")
+                    if (r == SnackbarResult.ActionPerformed) { swiped.removeAll(ids); if (role == Role.ARCHIVE) lttrs.archive(ids) else lttrs.moveToInbox(ids) }
                 }
             }
             SwipeAction.DELETE -> scope.launch {
                 val work = runCatching { lttrs.moveToTrash(ids).await() }.getOrNull()
-                val r = snackbar.showSnackbar(if (ids.size == 1) "Moved to Trash" else "${ids.size} moved to Trash", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                val r = notice(if (ids.size == 1) "Moved to Trash" else "${ids.size} moved to Trash")
+                if (r == SnackbarResult.ActionPerformed) swiped.removeAll(ids)
                 if (r == SnackbarResult.ActionPerformed && work != null) {
                     val info = runCatching { work.asFlow().filterNotNull().first() }.getOrNull()
                     if (info != null) lttrs.cancelMoveToTrash(info, ids)
@@ -351,14 +359,14 @@ fun HomeScreen(
         ) { padding ->
             ThreadList(
                 query = query, view = view, settings = settings, listState = listState,
-                padding = padding, selection = selection,
+                padding = padding, selection = selection, swiped = swiped,
                 onOpen = { id -> onOpenThread(id, (view as? MailView.Mailbox)?.id ?: (view as? MailView.Keyword)?.label?.keyword) },
                 onStar = { id, on -> lttrs.toggleFlagged(id, on) },
                 onSwipe = { id, action -> act(listOf(id), action) },
                 onEmpty = { action ->
                     // Empty trash with Undo: it's emptied when the message goes away without Undo.
                     scope.launch {
-                        val r = snackbar.showSnackbar("Emptying ${roleName(action.role, null)}", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                        val r = notice("Emptying ${roleName(action.role, null)}")
                         if (r != SnackbarResult.ActionPerformed) lttrs.executeEmptyMailboxAction(action)
                     }
                 },
@@ -407,6 +415,7 @@ private fun ThreadList(
     listState: LazyListState,
     padding: PaddingValues,
     selection: MutableList<String>,
+    swiped: List<String>,
     onOpen: (String) -> Unit,
     onStar: (String, Boolean) -> Unit,
     onSwipe: (String, SwipeAction) -> Unit,
@@ -484,6 +493,7 @@ private fun ThreadList(
                         ThreadRow(
                             item = item,
                             selected = item.threadId in selection,
+                            hidden = item.threadId in swiped,
                             selectionMode = selection.isNotEmpty(),
                             swipeStart = settings.swipeLeft,
                             swipeEnd = settings.swipeRight,

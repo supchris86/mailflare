@@ -104,20 +104,33 @@ fun ThreadRow(
     onToggleStar: () -> Unit,
     onSwipe: (SwipeAction) -> Unit,
     labels: List<String> = emptyList(),
+    hidden: Boolean = false,
 ) {
     val unread = !item.everyHasSeenKeyword()
     val context = androidx.compose.ui.platform.LocalContext.current
     val view = androidx.compose.ui.platform.LocalView.current
     val haptics = androidx.compose.runtime.remember(view) { SwipeHaptics(context, view) }
+    // confirmValueChange can be asked more than once for one swipe; act only the first time.
+    val acted = androidx.compose.runtime.remember { java.util.concurrent.atomic.AtomicBoolean(false) }
+    fun fire(action: SwipeAction): Boolean {
+        val removes = action == SwipeAction.ARCHIVE || action == SwipeAction.DELETE
+        if (acted.compareAndSet(false, true)) { haptics.done(); onSwipe(action) }
+        if (!removes) acted.set(false)
+        return removes
+    }
     val state = rememberSwipeToDismissBoxState(
         confirmValueChange = { value ->
             when (value) {
-                SwipeToDismissBoxValue.StartToEnd -> { haptics.done(); onSwipe(swipeStart); swipeStart == SwipeAction.ARCHIVE || swipeStart == SwipeAction.DELETE }
-                SwipeToDismissBoxValue.EndToStart -> { haptics.done(); onSwipe(swipeEnd); swipeEnd == SwipeAction.ARCHIVE || swipeEnd == SwipeAction.DELETE }
+                SwipeToDismissBoxValue.StartToEnd -> fire(swipeStart)
+                SwipeToDismissBoxValue.EndToStart -> fire(swipeEnd)
                 SwipeToDismissBoxValue.Settled -> true
             }
         },
     )
+    // Undo brings the row back: slide it home and allow swiping again.
+    androidx.compose.runtime.LaunchedEffect(hidden) {
+        if (!hidden && state.currentValue != SwipeToDismissBoxValue.Settled) { state.reset(); acted.set(false) }
+    }
     // A tick as the swipe starts, a heavy click once letting go would act, a light one if pulled back.
     androidx.compose.runtime.LaunchedEffect(state) {
         var moving = false
@@ -131,6 +144,11 @@ fun ThreadRow(
             moving = nowMoving; armed = nowArmed
         }
     }
+    androidx.compose.animation.AnimatedVisibility(
+        visible = !hidden,
+        enter = androidx.compose.animation.expandVertically(),
+        exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut(),
+    ) {
     Column {
         SwipeToDismissBox(
             state = state,
@@ -239,5 +257,6 @@ fun ThreadRow(
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+    }
     }
 }
