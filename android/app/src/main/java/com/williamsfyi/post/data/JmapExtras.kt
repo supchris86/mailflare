@@ -107,6 +107,47 @@ class JmapExtras(private val app: Application, val accountId: Long) {
             .map { Head(it.id, it.threadId, it.from?.firstOrNull()?.email) }
     }
 
+    /** Whether any of [from] has written since [since] with [subject] in the subject (a follow-up's reply). */
+    suspend fun hasReplyFrom(from: List<String>, subject: String, since: Instant): Boolean {
+        val m = mua()
+        for (addr in from) {
+            val filter = rs.ltt.jmap.common.entity.filter.EmailFilterCondition.builder().from(addr).after(since)
+                .apply { if (subject.isNotBlank()) subject(subject) }.build()
+            val call = rs.ltt.jmap.common.method.call.email.QueryEmailMethodCall.builder().accountId(m.accountId).filter(filter).limit(1L).build()
+            val ids = m.jmapClient.call(call).await().getMain(rs.ltt.jmap.common.method.response.email.QueryEmailMethodResponse::class.java).ids
+            if (!ids.isNullOrEmpty()) return true
+        }
+        return false
+    }
+
+    /** An attachment found in the account (Attachments view). */
+    data class AttachmentHit(
+        val emailId: String, val threadId: String, val from: String?, val fromName: String?, val subject: String?,
+        val receivedAt: Instant?, val part: EmailBodyPart,
+    )
+
+    /** The newest messages with attachments (optionally matching [text]), newest first, each attachment once. */
+    suspend fun attachments(text: String?, limit: Long = 80): List<AttachmentHit> {
+        val m = mua()
+        val filter = rs.ltt.jmap.common.entity.filter.EmailFilterCondition.builder().hasAttachment(true)
+            .apply { if (!text.isNullOrBlank()) text(text.trim()) }.build()
+        val q = rs.ltt.jmap.common.method.call.email.QueryEmailMethodCall.builder().accountId(m.accountId).filter(filter)
+            .sort(arrayOf(rs.ltt.jmap.common.entity.Comparator("receivedAt", false)))
+            .limit(limit).build()
+        val ids = m.jmapClient.call(q).await().getMain(rs.ltt.jmap.common.method.response.email.QueryEmailMethodResponse::class.java).ids.orEmpty()
+        if (ids.isEmpty()) return emptyList()
+        val get = GetEmailMethodCall.builder().accountId(m.accountId).ids(ids)
+            .properties(arrayOf("id", "threadId", "from", "subject", "receivedAt", "attachments")).build()
+        val byId = m.jmapClient.call(get).await().getMain(GetEmailMethodResponse::class.java).list.orEmpty().associateBy { it.id }
+        return ids.mapNotNull { byId[it] }.flatMap { e ->
+            e.attachments.orEmpty()
+                // Inline pictures (logos, signatures) aren't attachments to look for.
+                .filter { a -> a.blobId != null && !com.williamsfyi.post.smime.SMime.isSigned(a.type) }
+                .filter { a -> !(a.disposition.equals("inline", true) && a.type?.startsWith("image/") == true) }
+                .map { a -> AttachmentHit(e.id, e.threadId, e.from?.firstOrNull()?.email, e.from?.firstOrNull()?.name, e.subject, e.receivedAt, a) }
+        }
+    }
+
     /** Every keyword set on any of these emails. */
     suspend fun keywordsOf(emailIds: List<String>): Set<String> {
         if (emailIds.isEmpty()) return emptySet()

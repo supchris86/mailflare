@@ -1,5 +1,10 @@
 package com.williamsfyi.post.home
 
+import com.williamsfyi.post.keys.Shortcut
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Attachment
+import androidx.compose.runtime.collectAsState
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material.icons.outlined.AllInbox
 import rs.ltt.android.entity.ThreadOverviewItem
@@ -146,6 +151,8 @@ fun HomeScreen(
     onPackages: () -> Unit = {},
     onLater: (Boolean) -> Unit = {},
     onAllInboxes: (vip: Boolean) -> Unit = {},
+    onFollowUps: () -> Unit = {},
+    onAttachments: () -> Unit = {},
     message: AppMessage? = null,
     onMessageShown: () -> Unit = {},
 ) {
@@ -262,6 +269,18 @@ fun HomeScreen(
         }
     }
 
+    com.williamsfyi.post.keys.OnShortcut { k ->
+        when (k) {
+            Shortcut.COMPOSE -> onCompose()
+            Shortcut.SEARCH -> searching = true
+            Shortcut.INBOX -> view = MailView.Inbox
+            Shortcut.ALL_INBOXES -> onAllInboxes(false)
+            Shortcut.ATTACHMENTS -> onAttachments()
+            Shortcut.BACK -> if (selection.isNotEmpty()) selection.clear() else if (searching) searching = false
+            else -> {}
+        }
+    }
+
     fun act(ids: List<String>, action: SwipeAction) {
         if (ids.isEmpty()) return
         if (action == SwipeAction.ARCHIVE || action == SwipeAction.DELETE) swiped.addAll(ids.filter { it !in swiped })
@@ -301,6 +320,8 @@ fun HomeScreen(
                 onSelect = { v -> view = v; selection.clear(); scope.launch { drawer.close() } },
                 onSwitchAccount = { id -> scope.launch { drawer.close() }; onSwitchAccount(id) },
                 onAllInboxes = { vip -> scope.launch { drawer.close() }; onAllInboxes(vip) },
+                onFollowUps = { scope.launch { drawer.close() }; onFollowUps() },
+                onAttachments = { scope.launch { drawer.close() }; onAttachments() },
                 onAddAccount = { scope.launch { drawer.close() }; onAddAccount() },
                 onSettings = { scope.launch { drawer.close() }; onSettings() },
                 onPackages = if (hasPackages) ({ scope.launch { drawer.close() }; onPackages() }) else null,
@@ -393,6 +414,7 @@ fun HomeScreen(
                         if (r != SnackbarResult.ActionPerformed) lttrs.executeEmptyMailboxAction(action)
                     }
                 },
+                accountId = accountId,
                 labelNames = remember(mailboxes) { mailboxes.labelsOnly().filter { it.id != null }.associate { it.id!! to (it.name ?: "") } },
             )
         }
@@ -445,8 +467,44 @@ private fun ThreadList(
     onSwipe: (String, SwipeAction) -> Unit,
     onEmpty: (rs.ltt.android.ui.EmptyMailboxAction) -> Unit,
     labelNames: Map<String, String> = emptyMap(),
+    accountId: Long = 0,
 ) {
     val items = query.threadOverviewItems.collectAsPagedState()
+    var cursor by remember(query) { mutableStateOf(-1) }
+    val listScope = rememberCoroutineScope()
+    com.williamsfyi.post.keys.OnShortcut { k ->
+        fun at(i: Int) = if (i in 0 until items.size) items.peek(i) else null
+        val current = at(cursor)
+        when (k) {
+            Shortcut.NEXT, Shortcut.PREVIOUS -> {
+                var i = cursor
+                do { i += if (k == Shortcut.NEXT) 1 else -1 } while (i in 0 until items.size && (at(i) == null || at(i)!!.threadId in swiped))
+                if (i in 0 until items.size) {
+                    cursor = i
+                    // Header row first, then pinned rows.
+                    val offset = 1 + if (pinned.isNotEmpty()) pinned.size + 1 else 0
+                    listScope.launch { listState.animateScrollToItem(maxOf(0, i + offset - 2)) }
+                }
+            }
+            Shortcut.OPEN -> current?.let { onOpen(it.threadId) }
+            Shortcut.ARCHIVE -> (selection.toList().ifEmpty { listOfNotNull(current?.threadId) }).forEach { onSwipe(it, SwipeAction.ARCHIVE) }
+            Shortcut.DELETE -> (selection.toList().ifEmpty { listOfNotNull(current?.threadId) }).forEach { onSwipe(it, SwipeAction.DELETE) }
+            Shortcut.STAR -> current?.let { onStar(it.threadId, !it.showAsFlagged()) }
+            Shortcut.SELECT -> current?.let { if (it.threadId in selection) selection.remove(it.threadId) else selection.add(it.threadId) }
+            Shortcut.UNREAD -> current?.takeIf { it.everyHasSeenKeyword() }?.let { onSwipe(it.threadId, SwipeAction.READ_UNREAD) }
+            Shortcut.READ -> current?.takeIf { !it.everyHasSeenKeyword() }?.let { onSwipe(it.threadId, SwipeAction.READ_UNREAD) }
+            else -> {}
+        }
+    }
+    val ctxN = LocalContext.current.applicationContext
+    var mine by remember(accountId) { mutableStateOf(emptySet<String>()) }
+    LaunchedEffect(accountId, settings.nudges) {
+        if (settings.nudges && view == MailView.Inbox) mine = runCatching {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                rs.ltt.android.database.LttrsDatabase.getInstance(ctxN, accountId).identityDao().getIdentities(accountId).mapNotNull { it.email?.lowercase() }.toSet()
+            }
+        }.getOrDefault(emptySet())
+    }
     val refreshing by query.isRefreshing.observeAsState(false)
     val paging by query.isRunningPagingRequest.observeAsState(false)
     val emptyAction by query.emptyMailboxAction.observeAsState()
@@ -490,6 +548,10 @@ private fun ThreadList(
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item(key = "header") {
                     Column {
+                        if (settings.nudges && view == MailView.Inbox && mine.isNotEmpty()) {
+                            val loaded = (0 until minOf(items.size, 150)).mapNotNull { items.peek(it) }
+                            NudgesCard(loaded, mine, onOpen)
+                        }
                         emptyAction?.let { action ->
                             Surface(
                                 color = MaterialTheme.colorScheme.surfaceContainerHigh, shape = RoundedCornerShape(20.dp),
@@ -535,7 +597,7 @@ private fun ThreadList(
                         // Shown in Pinned above.
                     } else if (item == null) {
                         Box(Modifier.fillMaxWidth().height(88.dp))
-                    } else {
+                    } else Box {
                         ThreadRow(
                             item = item,
                             selected = item.threadId in selection,
@@ -550,6 +612,8 @@ private fun ThreadList(
                             // The labels on the conversation, leaving out the one being viewed.
                             labels = item.mailboxIds.mapNotNull { id -> labelNames[id]?.takeIf { id != (view as? MailView.Mailbox)?.id } }.sorted(),
                         )
+                        // The keyboard's place in the list (j and k).
+                        if (cursor == i) Box(Modifier.align(Alignment.CenterStart).padding(start = 2.dp).width(4.dp).height(48.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
                     }
                 }
                 if (paging) item(key = "paging") {
@@ -630,8 +694,12 @@ private fun MailDrawer(
     onNewLabel: () -> Unit, onPackages: (() -> Unit)? = null, packagesToday: Int = 0,
     onLater: (Boolean) -> Unit = {},
     onAllInboxes: (Boolean) -> Unit = {},
+    onFollowUps: () -> Unit = {},
+    onAttachments: () -> Unit = {},
 ) {
     var showAccounts by remember { mutableStateOf(false) }
+    val ctx0 = LocalContext.current.applicationContext
+    val followUps by remember { com.williamsfyi.post.later.FollowUps.flow(ctx0) }.collectAsState()
     ModalDrawerSheet(modifier = Modifier.width(304.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 12.dp)) {
             Text(
@@ -684,6 +752,10 @@ private fun MailDrawer(
                         selected = current == MailView.Unread, onClick = { onSelect(MailView.Unread) })
                     NavigationDrawerItem(label = { Text("Snoozed") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, null) }, selected = false, onClick = { onLater(false) })
                     NavigationDrawerItem(label = { Text("Scheduled") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, selected = false, onClick = { onLater(true) })
+                    NavigationDrawerItem(label = { Text("Follow-ups") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.NotificationsActive, null) },
+                        badge = { followUps.count { it.due }.takeIf { it > 0 }?.let { Text("$it") } },
+                        selected = false, onClick = onFollowUps)
+                    NavigationDrawerItem(label = { Text("Attachments") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Attachment, null) }, selected = false, onClick = onAttachments)
                 }
             }
             Text(

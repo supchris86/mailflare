@@ -1,5 +1,7 @@
 package com.williamsfyi.post.settings
 
+import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.GppGood
 import androidx.compose.material.icons.outlined.Quickreply
 import androidx.compose.material.icons.outlined.Storefront
 import androidx.compose.material.icons.outlined.Block
@@ -240,11 +242,39 @@ fun SettingsScreen(
                 trailingContent = { Switch(settings.senderLogos, { v -> set { it.copy(senderLogos = v) } }) },
                 modifier = Modifier.clickable { set { it.copy(senderLogos = !it.senderLogos) } },
             )
+            val photoCtx = androidx.compose.ui.platform.LocalContext.current
+            val askContacts = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+                com.williamsfyi.post.ui.ContactPhotos.reset()
+                if (ok) set { it.copy(contactPhotos = true) }
+            }
+            fun toggleContactPhotos(on: Boolean) {
+                if (on && !com.williamsfyi.post.ui.ContactPhotos.allowed(photoCtx)) askContacts.launch(android.Manifest.permission.READ_CONTACTS)
+                else set { it.copy(contactPhotos = on) }
+            }
+            val photosOn = settings.contactPhotos && com.williamsfyi.post.ui.ContactPhotos.allowed(photoCtx)
+            ListItem(
+                headlineContent = { Text("Contact photos") }, supportingContent = { Text("Show people's photos from your phone's contacts. Read on your phone only.") },
+                leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.PersonOutline, null) },
+                trailingContent = { Switch(photosOn, { v -> toggleContactPhotos(v) }) },
+                modifier = Modifier.clickable { toggleContactPhotos(!photosOn) },
+            )
+            ListItem(
+                headlineContent = { Text("Block email trackers") }, supportingContent = { Text("Remove hidden pixels that tell senders when you open their mail") },
+                leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.GppGood, null) },
+                trailingContent = { Switch(settings.blockTrackers, { v -> set { it.copy(blockTrackers = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(blockTrackers = !it.blockTrackers) } },
+            )
             ListItem(
                 headlineContent = { Text("Smart replies") }, supportingContent = { Text("Quick reply suggestions under the newest message, made on your phone") },
                 leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.Quickreply, null) },
                 trailingContent = { Switch(settings.smartReplies, { v -> set { it.copy(smartReplies = v) } }) },
                 modifier = Modifier.clickable { set { it.copy(smartReplies = !it.smartReplies) } },
+            )
+            ListItem(
+                headlineContent = { Text("Reply nudges") }, supportingContent = { Text("Show people waiting 3 to 14 days for your reply at the top of the inbox") },
+                leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.NotificationsActive, null) },
+                trailingContent = { Switch(settings.nudges, { v -> set { it.copy(nudges = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(nudges = !it.nudges) } },
             )
             ListItem(
                 headlineContent = { Text("Read receipts") }, supportingContent = { Text("Ask before sending one when a sender requests it") },

@@ -25,9 +25,9 @@ import java.io.ByteArrayInputStream
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun HtmlView(body: HtmlBody, allowRemote: Boolean, forceLight: Boolean = false, loadInline: (String) -> ByteArray?, modifier: Modifier = Modifier, textZoom: Int = 100, onLink: ((Uri) -> Unit)? = null) {
+fun HtmlView(body: HtmlBody, allowRemote: Boolean, forceLight: Boolean = false, loadInline: (String) -> ByteArray?, modifier: Modifier = Modifier, textZoom: Int = 100, onLink: ((Uri) -> Unit)? = null, blockTrackers: Boolean = false) {
     val dark = isSystemInDarkTheme() && !forceLight
-    val page = remember(body.html) { wrap(body.html) }
+    val page = remember(body.html, blockTrackers) { wrap(if (blockTrackers) com.williamsfyi.post.data.Trackers.strip(body.html).html else body.html) }
     AndroidView(
         modifier = modifier,
         factory = { ctx ->
@@ -77,7 +77,7 @@ fun HtmlView(body: HtmlBody, allowRemote: Boolean, forceLight: Boolean = false, 
                             if (bytes != null) WebResourceResponse(null, null, ByteArrayInputStream(bytes))
                             else empty()
                         }
-                        "http", "https" -> if (allowRemote) null else empty()
+                        "http", "https" -> if (allowRemote && !(blockTrackers && com.williamsfyi.post.data.Trackers.isTracker(uri.toString()))) null else empty()
                         "about", "data" -> null
                         else -> empty()
                     }

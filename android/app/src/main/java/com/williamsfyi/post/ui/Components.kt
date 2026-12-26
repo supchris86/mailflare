@@ -1,5 +1,6 @@
 package com.williamsfyi.post.ui
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -66,6 +67,12 @@ fun Avatar(name: String?, key: String?, size: Dp = 40.dp, shape: Shape = CircleS
     val palette = if (MaterialTheme.colorScheme.surface.luminance() < 0.5f) avatarDark else avatarLight
     val color = palette[Math.floorMod((key ?: label).lowercase().hashCode(), palette.size)]
     val ink = if (color.luminance() > 0.33f) Color(0xFF101A1C) else Color.White
+    val photo = if (LocalContactPhotos.current) ContactPhotos.rememberPhoto(key) else null
+    if (photo != null) {
+        coil3.compose.AsyncImage(model = photo, contentDescription = null, contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = modifier.size(size).clip(shape).background(color))
+        return
+    }
     val logo = if (LocalSenderLogos.current) SenderLogo.url(key) else null
     var shown by androidx.compose.runtime.remember(logo) { androidx.compose.runtime.mutableStateOf(false) }
     Box(modifier.size(size).clip(shape).background(if (shown) Color.White else color), contentAlignment = Alignment.Center) {
@@ -76,6 +83,46 @@ fun Avatar(name: String?, key: String?, size: Dp = 40.dp, shape: Shape = CircleS
             onSuccess = { s -> shown = s.result.image.width >= 32 },
             onError = { shown = false },
         )
+    }
+}
+
+/** Whether avatars may show photos from the phone's contacts (Settings → Contact photos). */
+val LocalContactPhotos = androidx.compose.runtime.staticCompositionLocalOf { true }
+
+/** Photos of people from the phone's contacts, looked up by email address and kept for the session. */
+object ContactPhotos {
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, String>() // "" means none
+    val version = kotlinx.coroutines.flow.MutableStateFlow(0)
+
+    fun allowed(c: android.content.Context) =
+        androidx.core.content.ContextCompat.checkSelfPermission(c, android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+
+    /** Forget lookups (after permission is granted). */
+    fun reset() { cache.clear(); version.value++ }
+
+    fun lookup(c: android.content.Context, address: String): android.net.Uri? {
+        val key = address.lowercase().trim()
+        cache[key]?.let { return it.takeIf { u -> u.isNotEmpty() }?.let(android.net.Uri::parse) }
+        if (!allowed(c)) return null
+        val uri = runCatching {
+            val q = android.net.Uri.withAppendedPath(android.provider.ContactsContract.CommonDataKinds.Email.CONTENT_LOOKUP_URI, android.net.Uri.encode(key))
+            c.contentResolver.query(q, arrayOf(android.provider.ContactsContract.Contacts.PHOTO_THUMBNAIL_URI), null, null, null)?.use { cur ->
+                if (cur.moveToFirst()) cur.getString(0) else null
+            }
+        }.getOrNull()
+        cache[key] = uri.orEmpty()
+        return uri?.let(android.net.Uri::parse)
+    }
+
+    @Composable
+    fun rememberPhoto(address: String?): android.net.Uri? {
+        if (address.isNullOrBlank() || '@' !in address) return null
+        val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
+        val v by version.collectAsState()
+        val p by androidx.compose.runtime.produceState<android.net.Uri?>(cache[address.lowercase().trim()]?.takeIf { it.isNotEmpty() }?.let(android.net.Uri::parse), address, v) {
+            value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { lookup(ctx, address) }
+        }
+        return p
     }
 }
 

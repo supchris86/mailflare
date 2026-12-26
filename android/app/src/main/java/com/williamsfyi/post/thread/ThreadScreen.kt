@@ -1,5 +1,7 @@
 package com.williamsfyi.post.thread
 
+import com.williamsfyi.post.keys.Shortcut
+import androidx.compose.material.icons.outlined.GppGood
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.background
 import androidx.compose.ui.draw.clip
@@ -143,6 +145,20 @@ fun ThreadScreen(
     val allMailboxes by remember(accountId) { rs.ltt.android.repository.LttrsRepository(app, accountId).mailboxes }.observeAsState(emptyList())
 
     var receipt by remember { mutableStateOf<com.williamsfyi.post.data.JmapExtras.ReceiptRequest?>(null) }
+    com.williamsfyi.post.keys.OnShortcut { k ->
+        val newestId = (0 until emails.size).mapNotNull { emails.peek(it) }.lastOrNull { !it.isDraft }?.id
+        when (k) {
+            Shortcut.BACK -> onBack()
+            Shortcut.REPLY -> newestId?.let { onCompose(ComposeAction.REPLY, it) }
+            Shortcut.REPLY_ALL -> newestId?.let { onCompose(ComposeAction.REPLY_ALL, it) }
+            Shortcut.FORWARD -> newestId?.let { onCompose(ComposeAction.FORWARD, it) }
+            Shortcut.ARCHIVE -> if (menu?.archive == true) { lttrs.archive(listOf(threadId)); onBack() }
+            Shortcut.DELETE -> if (menu?.moveToTrash != false) { lttrs.moveToTrash(listOf(threadId)); onBack() }
+            Shortcut.STAR -> lttrs.toggleFlagged(threadId, !flagged)
+            Shortcut.UNREAD -> { lttrs.markUnread(listOf(threadId)); onBack() }
+            else -> {}
+        }
+    }
     // Opening an unread conversation marks it read, and the unread messages start open.
     LaunchedEffect(seen) {
         val e = seen ?: return@LaunchedEffect
@@ -623,7 +639,21 @@ private fun Body(email: EmailWithBodies, extras: JmapExtras, settings: Settings,
                     Spacer(Modifier.width(6.dp)); Text(if (light) "View in dark" else "View in light", style = MaterialTheme.typography.labelMedium)
                 }
             }
-            HtmlView(body, allow, forceLight = light, loadInline = { cid ->
+            val trackers = remember(body.html, settings.blockTrackers) { if (settings.blockTrackers) com.williamsfyi.post.data.Trackers.strip(body.html).blocked else emptyList() }
+            if (trackers.isNotEmpty()) {
+                var showWho by remember(email.id) { mutableStateOf(false) }
+                Surface(onClick = { showWho = !showWho }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.tertiaryContainer, modifier = Modifier.padding(bottom = 8.dp)) {
+                    Column(Modifier.padding(horizontal = 12.dp, vertical = 6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(androidx.compose.material.icons.Icons.Outlined.GppGood, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("${trackers.size} tracker${if (trackers.size > 1) "s" else ""} blocked", style = MaterialTheme.typography.labelMedium)
+                        }
+                        if (showWho) Text(trackers.distinct().joinToString(", "), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 2.dp))
+                    }
+                }
+            }
+            HtmlView(body, allow, forceLight = light, blockTrackers = settings.blockTrackers, loadInline = { cid ->
                 body.inline[cid]?.let { part -> runCatching { runBlocking { extras.downloadBytes(part) } }.getOrNull() }
             }, modifier = Modifier.fillMaxWidth().then(if (light) Modifier.clip(RoundedCornerShape(12.dp)).background(Color.White) else Modifier), textZoom = settings.textSize, onLink = { Links.request(ctx, it, settings.confirmLinks, settings.cleanLinks) })
         }

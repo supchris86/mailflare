@@ -105,19 +105,25 @@ class MainActivity : FragmentActivity() {
             val prefs = remember { AppPrefs.get(applicationContext) }
             val settings by prefs.settings.collectAsState(initial = Settings())
             PostTheme(mode = settings.theme, dynamicColor = settings.dynamicColor) {
-              androidx.compose.runtime.CompositionLocalProvider(com.williamsfyi.post.ui.LocalSenderLogos provides settings.senderLogos) {
+              androidx.compose.runtime.CompositionLocalProvider(com.williamsfyi.post.ui.LocalSenderLogos provides settings.senderLogos, com.williamsfyi.post.ui.LocalContactPhotos provides settings.contactPhotos) {
                 val isLocked by locked.collectAsState()
                 Surface(color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxSize()) {
                     Box(Modifier.fillMaxSize()) {
                         // Underneath the lock: kept, so unlocking returns to the same place; hidden from screen readers.
                         Box(if (isLocked) Modifier.fillMaxSize().clearAndSetSemantics { } else Modifier.fillMaxSize()) { App(settings, incoming) }
                         if (isLocked) LockScreen(onUnlock = { askToUnlock() })
+                        val help by com.williamsfyi.post.keys.Shortcuts.help.collectAsState()
+                        if (help && !isLocked) com.williamsfyi.post.keys.ShortcutsHelp { com.williamsfyi.post.keys.Shortcuts.help.value = false }
                     }
                 }
             }
           }
             }
     }
+
+    // Keyboard shortcuts: only keys nothing on screen (such as a text field) used get here.
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent): Boolean =
+        (!locked.value && com.williamsfyi.post.keys.Shortcuts.onKey(keyCode, event)) || super.onKeyDown(keyCode, event)
 
     override fun onStart() {
         super.onStart()
@@ -236,9 +242,16 @@ private fun MailNav(
                 onPackages = { nav.navigate("packages") },
                 onLater = { scheduled -> nav.navigate(if (scheduled) "scheduled" else "snoozed") },
                 onAllInboxes = { vip -> nav.navigate("all-inboxes?vip=$vip") },
+                onFollowUps = { nav.navigate("followups") },
+                onAttachments = { nav.navigate("attachments") },
                 message = message, onMessageShown = onMessageShown,
             )
         }
+        composable("attachments") {
+            com.williamsfyi.post.later.AttachmentsScreen(accountId, onBack = { nav.popBackStack() },
+                onOpenThread = { t -> nav.navigate("thread/${Uri.encode(t)}?label=") })
+        }
+        composable("followups") { com.williamsfyi.post.later.FollowUpsScreen { nav.popBackStack() } }
         composable("all-inboxes?vip={vip}") { entry ->
             com.williamsfyi.post.home.AllInboxesScreen(
                 vip = entry.arguments?.getString("vip") == "true", settings = settings,
@@ -316,6 +329,8 @@ object SharedUris {
 }
 
 private fun handle(intent: Intent, nav: NavHostController, current: Long, switch: (Long) -> Unit) {
+    // A follow-up reminder tapped.
+    if (intent.getBooleanExtra("post.followups", false)) { nav.navigate("followups") { launchSingleTop = true }; return }
     when (intent.action) {
         com.williamsfyi.post.packages.Packages.ACTION_OPEN -> {
             // A package notification tapped.

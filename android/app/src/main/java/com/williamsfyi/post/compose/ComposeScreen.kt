@@ -1,5 +1,6 @@
 package com.williamsfyi.post.compose
 
+import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.ShortText
 import android.app.Application
 import android.net.Uri
@@ -108,6 +109,29 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
     val subject by vm.subject.observeAsState("")
     val body by vm.body.observeAsState("")
     var templating by remember { mutableStateOf(false) }
+    // Follow-up reminder (Sterna): "remind me if no reply in N days" (0: off).
+    var followDays by remember { mutableStateOf(0) }
+    var followPicking by remember { mutableStateOf(false) }
+    if (followPicking) androidx.compose.material3.AlertDialog(
+        onDismissRequest = { followPicking = false },
+        title = { Text("Remind me if no reply") },
+        text = {
+            Column {
+                listOf(0 to "Don't remind me", 1 to "In 1 day", 2 to "In 2 days", 3 to "In 3 days", 7 to "In a week").forEach { (d, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { followDays = d; followPicking = false }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        androidx.compose.material3.RadioButton(selected = followDays == d, onClick = { followDays = d; followPicking = false })
+                        Text(label, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { followPicking = false }) { Text("Done") } },
+    )
+    fun scheduleFollowUp() {
+        if (followDays <= 0) return
+        val all = (EmailAddressUtil.parse(to.orEmpty()) + EmailAddressUtil.parse(cc.orEmpty())).mapNotNull { it.email }
+        com.williamsfyi.post.later.FollowUps.schedule(app, args.accountId ?: currentAccountId, subject.orEmpty(), all, followDays)
+    }
     // A smart reply goes in once the reply (subject, quote, signature) has been set up.
     var pendingReply by remember { mutableStateOf(args.body) }
     LaunchedEffect(subject, pendingReply) {
@@ -195,6 +219,7 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                 }
                 com.williamsfyi.post.smime.SmimeSend.send(app, currentAccountId, identity, raw)
                 vm.discard()
+                scheduleFollowUp()
                 onClose(if (mode == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN) "Sent, signed" else "Sent, signed and encrypted")
             } catch (e: Exception) {
                 smimeSending = false
@@ -222,6 +247,7 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                 if (prefs.manyRecipients in 1..count) warns += "This message goes to $count people."
                 if (warns.isNotEmpty() && !force) { warnings = warns; return }
                 smime?.let { if (!smimeSending) sendSmime(it); return }
+                scheduleFollowUp()
                 UndoSend.schedule(vm, undoSeconds); onClose(null)
             }
         }
@@ -269,6 +295,8 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                             DropdownMenuItem(text = { Text("S/MIME: sign") }, trailingIcon = { if (smime == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) }, onClick = { menu = false; smime = com.williamsfyi.post.smime.SmimeSend.Mode.SIGN })
                             DropdownMenuItem(text = { Text("S/MIME: sign and encrypt") }, trailingIcon = { if (smime == com.williamsfyi.post.smime.SmimeSend.Mode.SIGN_AND_ENCRYPT) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) }, onClick = { menu = false; smime = com.williamsfyi.post.smime.SmimeSend.Mode.SIGN_AND_ENCRYPT })
                         }
+                        DropdownMenuItem(text = { Text(if (followDays > 0) "Reminder: in $followDays day${if (followDays > 1) "s" else ""}" else "Remind me if no reply") },
+                            leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.NotificationsActive, null) }, onClick = { menu = false; followPicking = true })
                         DropdownMenuItem(text = { Text("Templates") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.ShortText, null) }, onClick = {
                             menu = false; templating = true
                         })
@@ -334,6 +362,11 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                 HorizontalDivider()
             }
             TextField(subject.orEmpty(), { vm.subject.value = it }, colors = plain, placeholder = { Text("Subject") }, modifier = Modifier.fillMaxWidth())
+            if (followDays > 0) androidx.compose.material3.AssistChip(
+                onClick = { followPicking = true }, modifier = Modifier.padding(horizontal = 12.dp),
+                label = { Text("Remind me if no reply in $followDays day${if (followDays > 1) "s" else ""}") },
+                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.NotificationsActive, null, Modifier.size(18.dp)) },
+            )
             HorizontalDivider()
             if (encrypted) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {

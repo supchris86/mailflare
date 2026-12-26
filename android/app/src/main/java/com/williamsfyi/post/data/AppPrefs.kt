@@ -57,6 +57,12 @@ data class Settings(
     val senderLogos: Boolean = true,
     /** Suggested replies under the newest message. */
     val smartReplies: Boolean = true,
+    /** "Waiting for your reply" card on the inbox. */
+    val nudges: Boolean = true,
+    /** Remove tracking pixels and refuse known tracking hosts. */
+    val blockTrackers: Boolean = true,
+    /** Show photos from the phone's contacts as avatars. */
+    val contactPhotos: Boolean = true,
 )
 
 /** The app's own settings, kept on the phone (DataStore). */
@@ -85,6 +91,9 @@ class AppPrefs(private val context: Context) {
         val downloadAhead = booleanPreferencesKey("download_ahead")
         val senderLogos = booleanPreferencesKey("sender_logos")
         val smartReplies = booleanPreferencesKey("smart_replies")
+        val nudges = booleanPreferencesKey("nudges")
+        val blockTrackers = booleanPreferencesKey("block_trackers")
+        val contactPhotos = booleanPreferencesKey("contact_photos")
         fun mailflare(accountId: Long) = stringPreferencesKey("mailflare_origin_$accountId")
         fun keyId(accountId: Long) = stringPreferencesKey("mailflare_key_id_$accountId")
     }
@@ -114,6 +123,9 @@ class AppPrefs(private val context: Context) {
             downloadAhead = p[K.downloadAhead] ?: false,
             senderLogos = p[K.senderLogos] ?: true,
             smartReplies = p[K.smartReplies] ?: true,
+            nudges = p[K.nudges] ?: true,
+            blockTrackers = p[K.blockTrackers] ?: true,
+            contactPhotos = p[K.contactPhotos] ?: true,
         )
     }
 
@@ -149,6 +161,9 @@ class AppPrefs(private val context: Context) {
             p[K.downloadAhead] = next.downloadAhead
             p[K.senderLogos] = next.senderLogos
             p[K.smartReplies] = next.smartReplies
+            p[K.nudges] = next.nudges
+            p[K.blockTrackers] = next.blockTrackers
+            p[K.contactPhotos] = next.contactPhotos
         }
     }
 
