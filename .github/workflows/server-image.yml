@@ -66,7 +66,7 @@ jobs:
           # Post: Contacts in Mailflare's Calendar page — two read-only routes, plus the page patch run in the Dockerfile.
           w=../ours/vps/patches/web
           for r in people places meeting; do mkdir -p src/app/api/post/$r; cp $w/$r.route.ts src/app/api/post/$r/route.ts; done
-          mkdir -p post-web && cp $w/patch-calendar-page.mjs $w/patch-calendar-dav.mjs $w/patch-email-push.mjs $w/calendar-page-edits.json $w/post-contacts.tsx $w/patch-launcher.mjs $w/post-home-page.tsx post-web/
+          mkdir -p post-web && cp $w/patch-calendar-page.mjs $w/patch-calendar-dav.mjs $w/patch-email-push.mjs $w/calendar-page-edits.json $w/post-contacts.tsx $w/patch-launcher.mjs $w/post-home-page.tsx $w/patch-post-catchup.mjs $w/post-drive-attach.tsx $w/post-package-card.tsx post-web/
           python3 - <<'PY'
           import re
           p = "Dockerfile"
@@ -86,6 +86,8 @@ jobs:
               "RUN node post-web/patch-calendar-dav.mjs packages/plugin-app-calendar\n"
               "RUN node post-web/patch-email-push.mjs packages/plugin-app-email\n"
               "RUN node post-web/patch-launcher.mjs packages/plugin-app-launcher post-web/post-home-page.tsx\n"
+              # Post: Attach from Drive in compose, and the package card on shipping emails (like Post for Windows).
+              "RUN node post-web/patch-post-catchup.mjs . packages/plugin-app-email post-web\n"
           )
           anchor = "RUN node scripts/fetch-plugins.mjs\n"
           assert anchor in s, "fetch-plugins step not found"

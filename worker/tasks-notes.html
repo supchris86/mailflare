@@ -331,6 +331,19 @@ aside.side { display: flex; flex-direction: column; min-height: 0; overflow: aut
 .lbl-chip { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; line-height: 18px; padding: 0 8px; border-radius: 6px; background: var(--sel); color: var(--fg); max-width: 160px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .row .pin { color: var(--primary); display: inline-flex; flex: none; }
 .row .pin svg { width: 14px; height: 14px; }
+.notes-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--nw, 170px), 1fr)); gap: 10px; padding: 10px 12px; }
+.notes-grid .row { border: 1px solid var(--border); border-radius: 14px; min-height: var(--nh, 120px); padding: 12px 14px; }
+.notes-grid .row .p { -webkit-line-clamp: 5; display: -webkit-box; -webkit-box-orient: vertical; white-space: normal; }
+.notes-grid.size-s { --nw: 140px; --nh: 96px; } .notes-grid.size-l { --nw: 220px; --nh: 160px; }
+.row.drag-over { box-shadow: inset 0 3px 0 var(--accent, #0a84ff); }
+.notes-grid .row.drag-over { box-shadow: 0 0 0 2px var(--accent, #0a84ff); }
+.row.dragging { opacity: .45; }
+.view-menu { position: absolute; right: 10px; top: 52px; z-index: 30; min-width: 230px; background: var(--card); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 10px 30px rgba(0,0,0,.25); padding: 6px; }
+.view-menu .vm-h { padding: 8px 10px 4px; font-size: 11.5px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: .05em; }
+.view-menu button { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 8px 10px; border: 0; background: none; color: inherit; font: inherit; border-radius: 9px; cursor: pointer; }
+.view-menu button:hover { background: var(--sel); }
+.view-menu button .ck { width: 16px; display: inline-flex; }
+.pane.list { position: relative; }
 .sec-h { padding: 10px 18px 4px; font-size: 12px; font-weight: 700; color: var(--sub); text-transform: uppercase; letter-spacing: .04em; }
 .note-labels { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; padding: 8px 18px 0; }
 .note-labels .lbl-chip { cursor: pointer; font-size: 12px; line-height: 22px; }
@@ -513,6 +526,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     done: '<circle cx="12" cy="12" r="8.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
     sched: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M8 3v4M16 3v4M3.5 10h17M8 14h3"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
     sparkle: '<path d="M10 3.5c.6 3.6 2.6 5.6 6.2 6.2-3.6.6-5.6 2.6-6.2 6.2-.6-3.6-2.6-5.6-6.2-6.2 3.6-.6 5.6-2.6 6.2-6.2z"/><path d="M17.5 14c.3 1.8 1.2 2.7 3 3-1.8.3-2.7 1.2-3 3-.3-1.8-1.2-2.7-3-3 1.8-.3 2.7-1.2 3-3z"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
     shield: '<path d="M12 3 4.5 6v5.5c0 4.6 3.2 8.3 7.5 9.5 4.3-1.2 7.5-4.9 7.5-9.5V6z"/><path d="m9 12 2 2 4-4"/>',
@@ -959,6 +973,23 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
 
   function noteTitle(n) { var line = (n.text || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean)[0]; return line ? line.slice(0, 80) : "New Note"; }
   function notePreview(n) { var lines = (n.text || "").split("\n").map(function (s) { return s.trim(); }).filter(Boolean); return lines[1] || ""; }
+  // How the notes list looks (shared name with Post for Windows' setting): layout, sort, card size, previews and
+  // pinned on top. "Your order" is each note's `order` (Post for Windows writes the same field), else newest first.
+  var NV_KEY = "post.notesView";
+  var NV = (function () { var d = { layout: "list", sort: "custom", size: "m", preview: true, pinnedFirst: true }; try { var v = JSON.parse(localStorage.getItem(NV_KEY) || "{}"); for (var k in v) d[k] = v[k]; } catch (e) {} if (d.layout === "masonry") d.layout = "grid"; return d; })();
+  function setNV(patch) { for (var k in patch) NV[k] = patch[k]; try { localStorage.setItem(NV_KEY, JSON.stringify(NV)); } catch (e) {} render(); }
+  function noteRank(n) { return typeof n.order === "number" ? n.order : -(n.updated || 0); }
+  function noteCompare(a, b) {
+    if (NV.sort === "edited") return (b.n.updated || 0) - (a.n.updated || 0);
+    if (NV.sort === "created") return (b.n.created || 0) - (a.n.created || 0);
+    if (NV.sort === "title") return noteTitle(a.n).localeCompare(noteTitle(b.n));
+    return noteRank(a.n) - noteRank(b.n);
+  }
+  /** Puts a dragged note between its new neighbours (null: the start or end). */
+  function moveNoteTo(x, before, after) {
+    var o = before && after ? (noteRank(before.n) + noteRank(after.n)) / 2 : before ? noteRank(before.n) + 1000 : after ? noteRank(after.n) - 1000 : 0;
+    x.n.order = o; x.n.updated = now(); touch(x.sp, "notes"); render();
+  }
   function visibleNotes() {
     var q = S.q.trim().toLowerCase();
     return allNotes().filter(function (x) {
@@ -967,7 +998,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
       else if (S.scope !== "all" && x.sp !== S.scope) return false;
       if (q && (x.n.text || "").toLowerCase().indexOf(q) < 0 && !noteLabels(x).some(function (y) { return y.l.name.toLowerCase().indexOf(q) >= 0; })) return false;
       return true;
-    }).sort(function (a, b) { return (b.n.pinned ? 1 : 0) - (a.n.pinned ? 1 : 0) || (b.n.updated || 0) - (a.n.updated || 0); });
+    }).sort(function (a, b) { return (NV.pinnedFirst ? (b.n.pinned ? 1 : 0) - (a.n.pinned ? 1 : 0) : 0) || noteCompare(a, b); });
   }
   function newNote() {
     leaveNote();
@@ -2144,16 +2175,23 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
       var labNow = labelScope() ? findLabel(labelScope()) : null;
       if (labelScope() && !labNow) S.scope = "all";
       var title = labNow ? labNow.l.name : S.scope === "fam" ? "Family Notes" : S.scope === "my" && S.spaces.fam ? "My Notes" : S.spaces.fam ? "All Notes" : "Notes";
-      pane.appendChild(paneHead(title + " (" + notes.length + ")", null, h("button", { class: "icon-btn", "aria-label": "New note", title: "New note", onclick: newNote }, icon("plus"))));
+      var viewBtn = h("button", { class: "icon-btn", "aria-label": "View options", title: "View options", onclick: function (e) { e.stopPropagation(); S.viewMenu = !S.viewMenu; render(); } }, icon("sliders"));
+      pane.appendChild(paneHead(title + " (" + notes.length + ")", null, h("span", { style: "display:flex;gap:2px;margin-left:auto" }, viewBtn, h("button", { class: "icon-btn", "aria-label": "New note", title: "New note", onclick: newNote }, icon("plus")))));
+      if (S.viewMenu) pane.appendChild(viewMenu());
       var sc = h("div", { class: "scroll" });
       if (!notes.length) sc.appendChild(h("div", { class: "empty", text: S.q ? "No notes match." : "No Notes" }));
-      var pinned = notes.filter(function (x) { return x.n.pinned; });
+      var group = function (list) {
+        var box = NV.layout === "grid" ? h("div", { class: "notes-grid size-" + NV.size }) : h("div");
+        list.forEach(function (x, i) { box.appendChild(noteRow(x, list, i)); });
+        sc.appendChild(box);
+      };
+      var pinned = NV.pinnedFirst ? notes.filter(function (x) { return x.n.pinned; }) : [];
       if (pinned.length && pinned.length < notes.length) {
         sc.appendChild(h("div", { class: "sec-h", text: "Pinned" }));
-        pinned.forEach(function (x) { sc.appendChild(noteRow(x)); });
+        group(pinned);
         sc.appendChild(h("div", { class: "sec-h", text: "Notes" }));
-        notes.filter(function (x) { return !x.n.pinned; }).forEach(function (x) { sc.appendChild(noteRow(x)); });
-      } else notes.forEach(function (x) { sc.appendChild(noteRow(x)); });
+        group(notes.filter(function (x) { return !x.n.pinned; }));
+      } else group(notes);
       pane.appendChild(sc);
       return pane;
     }
@@ -2170,16 +2208,54 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     return pane;
   }
 
-  function noteRow(x) {
+  function viewMenu() {
+    var opt = function (label, on, act) { return h("button", { onclick: function (e) { e.stopPropagation(); act(); } }, h("span", { class: "ck" }, on ? icon("check", 14) : null), h("span", { text: label })); };
+    var m = h("div", { class: "view-menu", onclick: function (e) { e.stopPropagation(); } },
+      h("div", { class: "vm-h", text: "Layout" }),
+      opt("List", NV.layout === "list", function () { setNV({ layout: "list" }); }),
+      opt("Grid", NV.layout === "grid", function () { setNV({ layout: "grid" }); }),
+      NV.layout === "grid" ? h("div", { class: "vm-h", text: "Card size" }) : null,
+      NV.layout === "grid" ? opt("Small", NV.size === "s", function () { setNV({ size: "s" }); }) : null,
+      NV.layout === "grid" ? opt("Medium", NV.size === "m", function () { setNV({ size: "m" }); }) : null,
+      NV.layout === "grid" ? opt("Large", NV.size === "l", function () { setNV({ size: "l" }); }) : null,
+      h("div", { class: "vm-h", text: "Sort by" }),
+      opt("Your order (drag to rearrange)", NV.sort === "custom", function () { setNV({ sort: "custom" }); }),
+      opt("Last edited", NV.sort === "edited", function () { setNV({ sort: "edited" }); }),
+      opt("Date created", NV.sort === "created", function () { setNV({ sort: "created" }); }),
+      opt("Title", NV.sort === "title", function () { setNV({ sort: "title" }); }),
+      h("div", { class: "vm-h", text: "Show" }),
+      opt("Previews", NV.preview, function () { setNV({ preview: !NV.preview }); }),
+      opt("Pinned at the top", NV.pinnedFirst, function () { setNV({ pinnedFirst: !NV.pinnedFirst }); }));
+    setTimeout(function () { document.addEventListener("click", function close() { document.removeEventListener("click", close); if (S.viewMenu) { S.viewMenu = false; render(); } }); }, 0);
+    return m;
+  }
+  function noteRow(x, list, idx) {
     var n = x.n;
     var row = h("div", { class: "row" + (S.noteId === n.id ? " on" : ""), role: "button", tabindex: "0", onclick: function () { if (row.classList.contains("swiped")) { row.classList.remove("swiped"); return; } openNote(n.id); },
       onkeydown: function (e) { if (e.key === "Enter") openNote(n.id); } },
       h("div", { class: "line1" }, n.pinned ? h("span", { class: "pin", title: "Pinned" }, icon("pin", 14)) : null, h("span", { class: "t", text: noteTitle(n) }), x.sp === "fam" && S.scope === "all" ? h("span", { class: "tag", text: "Family" }) : null, h("span", { class: "d", text: listDate(n.updated || n.created) })),
-      h("div", { class: "p", text: notePreview(n) || " " }),
+      NV.preview ? h("div", { class: "p", text: notePreview(n) || " " }) : null,
       noteLabels(x).length ? h("div", { class: "labels" }, noteLabels(x).map(function (y) { return h("span", { class: "lbl-chip", text: y.l.name }); })) : null,
       h("button", { class: "icon-btn hdel", "aria-label": "Delete note", title: "Delete", onclick: function (e) { e.stopPropagation(); deleteNote(n.id, true); } }, icon("trash", 18)),
       h("button", { class: "del", text: "Delete", onclick: function (e) { e.stopPropagation(); deleteNote(n.id, false); } }));
     swipeToDelete(row);
+    // Your order: drag a note onto another to put it there (mouse; phones keep swipe to delete).
+    if (list && NV.sort === "custom" && !S.q) {
+      row.draggable = true;
+      row.addEventListener("dragstart", function (e) { row.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", n.id); });
+      row.addEventListener("dragend", function () { row.classList.remove("dragging"); });
+      row.addEventListener("dragover", function (e) { e.preventDefault(); row.classList.add("drag-over"); });
+      row.addEventListener("dragleave", function () { row.classList.remove("drag-over"); });
+      row.addEventListener("drop", function (e) {
+        e.preventDefault(); row.classList.remove("drag-over");
+        var id = e.dataTransfer.getData("text/plain"); if (!id || id === n.id) return;
+        var from = list.filter(function (y) { return y.n.id === id; })[0]; if (!from) return;
+        var rest = list.filter(function (y) { return y.n.id !== id; });
+        var at = rest.indexOf(x);
+        // dropped on a note: take its place (it moves one along)
+        moveNoteTo(from, rest[at - 1] || null, x);
+      });
+    }
     return row;
   }
   function swipeToDelete(row) {
