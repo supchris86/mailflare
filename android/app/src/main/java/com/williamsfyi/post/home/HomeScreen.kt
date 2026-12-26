@@ -531,11 +531,15 @@ private fun ThreadList(
         }
     }
     val state = rememberPullToRefreshState()
+    // The spinner is for a pull: syncs Post starts itself (after an archive or delete, or new mail) run quietly.
+    var pulled by remember(query) { mutableStateOf(false) }
+    LaunchedEffect(refreshing) { if (!refreshing) pulled = false }
+    val showSpinner = pulled && refreshing
     PullToRefreshBox(
-        isRefreshing = refreshing, onRefresh = { query.onRefresh() }, state = state,
+        isRefreshing = showSpinner, onRefresh = { pulled = true; query.onRefresh() }, state = state,
         modifier = Modifier.fillMaxSize().padding(padding),
         indicator = {
-            PullToRefreshDefaults.LoadingIndicator(state = state, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter))
+            PullToRefreshDefaults.LoadingIndicator(state = state, isRefreshing = showSpinner, modifier = Modifier.align(Alignment.TopCenter))
         },
     ) {
         if (items.list != null && items.size == 0 && !refreshing) {

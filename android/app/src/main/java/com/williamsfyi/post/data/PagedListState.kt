@@ -34,10 +34,46 @@ fun <T : Any> LiveData<PagedList<T>>.collectAsPagedState(): PagedListState<T> {
     val source = this
     var list by androidx.compose.runtime.remember(source) { androidx.compose.runtime.mutableStateOf(source.value) }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    // Room hands out a new list after every change (an archive, a delete, a sync). The new list is shown once it has
+    // rows where the old one was being looked at, so the screen never flashes empty placeholder rows in between.
     DisposableEffect(source, owner) {
-        val observer = androidx.lifecycle.Observer<PagedList<T>> { list = it }
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        var pending: PagedList<T>? = null
+        var pendingCallback: PagedList.Callback? = null
+        fun ready(next: PagedList<T>, prev: PagedList<T>?): Boolean {
+            if (prev == null || prev.size == 0 || next.size == 0) return true
+            val at = ((prev.lastKey as? Int) ?: 0).coerceIn(0, next.size - 1)
+            return next[at] != null
+        }
+        fun show(next: PagedList<T>) {
+            pendingCallback?.let { cb -> pending?.removeWeakCallback(cb) }
+            pending = null; pendingCallback = null
+            main.removeCallbacksAndMessages(null)
+            list = next
+        }
+        val observer = androidx.lifecycle.Observer<PagedList<T>> { next ->
+            if (ready(next, list)) { show(next); return@Observer }
+            pendingCallback?.let { cb -> pending?.removeWeakCallback(cb) }
+            pending = next
+            val cb = object : PagedList.Callback() {
+                fun check() { if (pending === next && ready(next, list)) show(next) }
+                override fun onChanged(position: Int, count: Int) = check()
+                override fun onInserted(position: Int, count: Int) = check()
+                override fun onRemoved(position: Int, count: Int) = check()
+            }
+            pendingCallback = cb
+            next.addWeakCallback(null, cb)
+            next.loadAround(((list?.lastKey as? Int) ?: 0).coerceIn(0, maxOf(0, next.size - 1)))
+            // Never wait long: show it anyway after a moment.
+            main.removeCallbacksAndMessages(null)
+            main.postDelayed({ if (pending === next) show(next) }, 400)
+        }
         source.observe(owner, observer)
-        onDispose { source.removeObserver(observer) }
+        onDispose {
+            source.removeObserver(observer)
+            main.removeCallbacksAndMessages(null)
+            pendingCallback?.let { cb -> pending?.removeWeakCallback(cb) }
+        }
     }
     var version by remember { mutableIntStateOf(0) }
     DisposableEffect(list) {
