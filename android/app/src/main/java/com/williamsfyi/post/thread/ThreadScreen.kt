@@ -101,6 +101,7 @@ fun ThreadScreen(
     settings: Settings,
     onBack: () -> Unit,
     onCompose: (ComposeAction, String) -> Unit,
+    onOpenPackages: () -> Unit = {},
 ) {
     val app = LocalContext.current.applicationContext as Application
     val vm: ThreadViewModel = viewModel(key = "t-$accountId-$threadId", factory = ThreadViewModel.Factory(app, accountId, threadId, label))
@@ -186,6 +187,17 @@ fun ThreadScreen(
                             }
                         }
                     }
+                }
+                // Shipping email: the package's live status on top, like Gmail (Mailflare accounts).
+                val newestForCard = if (emails.size > 0) emails.peek(emails.size - 1) else null
+                if (newestForCard != null && !newestForCard.isDraft && !newestForCard.isEncrypted) item(key = "package-card") {
+                    val e = newestForCard
+                    val from = (e.firstFrom as? From.Named)?.let { f -> listOfNotNull(f.name, f.email?.let { "<$it>" }).joinToString(" ") }.orEmpty()
+                    com.williamsfyi.post.packages.PackageEmailCard(
+                        accountId = accountId, emailId = e.id, subject = subject?.subject.orEmpty(), from = from,
+                        text = e.textBodies.joinToString("\n") + "\n" + e.preview.preview,
+                        onOpenPackages = onOpenPackages,
+                    )
                 }
                 items(count = emails.size, key = { i -> emails.peek(i)?.id ?: "p$i" }) { i ->
                     val email = emails[i]

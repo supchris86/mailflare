@@ -64,6 +64,9 @@ export async function handlePackages(request, env, url, deps) {
   };
   const op = path.slice("/packages/api/".length);
   if (op === "list" && request.method === "GET") {
+    // Post for Windows and Post for Android say who they are: while one is looking, it notifies the person itself.
+    const client = (request.headers.get("X-Post-Client") || "").toLowerCase();
+    if (client === "windows" || client === "android") await call("client", { client });
     let state = await call("list");
     // The first visit looks back through recent mail, so the list isn't empty on day one.
     if (!state.scannedAt) {
@@ -80,6 +83,19 @@ export async function handlePackages(request, env, url, deps) {
   }
   if (request.method !== "POST") return methodNotAllowed("POST");
   const body = await request.json().catch(() => ({}));
+  if (op === "match") {
+    // The package card on an email (Post for Android and Windows): which packages this email is about. A shipment
+    // found here that isn't in the list yet is added, like an arriving shipping email.
+    const subject = String(body.subject || "").slice(0, 300);
+    const text = String(body.text || "").slice(0, 60000);
+    const from = String(body.from || "").slice(0, 300);
+    const email = { subject, text, fromName: (from.match(/^\s*"?([^"<]+?)"?\s*</) || [, from.replace(/<.*>/, "")])[1].trim(), fromAddress: ((from.match(/<([^>]+)>/) || [, from])[1] || "").trim().toLowerCase(), date: Number(body.date) || Date.now() };
+    const found = detect(email);
+    if (!found.length) return json({ packages: [] });
+    const state = await call("merge", { shipments: found.map((x) => ({ ...x, at: email.date, subject, source: "mail" })) });
+    const numbers = new Set(found.map((x) => x.number));
+    return json({ packages: (state.packages || []).filter((p) => numbers.has(p.number)) });
+  }
   if (op === "scan") {
     const added = await scanMail(request, deps, call);
     return json({ ...(await call("list")), added });
@@ -227,6 +243,8 @@ export async function notifyPackages(env, address, changes, deps) {
   if (!alerts.length) return;
   const route = deps.getFamilyRoute(env, address);
   if (!route) return;
+  // A Post app (Windows checks every few minutes, Android every 15) tells the person itself: no second alert.
+  if (await nativeActive(env, route.address)) return;
   for (const a of alerts) {
     let delivered = 0;
     try {
@@ -250,6 +268,18 @@ export async function notifyPackages(env, address, changes, deps) {
       if (!res.ok) console.error("Package ntfy push failed:", res.status);
     } catch (err) { console.error("Package ntfy push failed:", err && err.message); }
   }
+}
+
+// How long after a Post app last looked it still counts as there (Android looks at least every 15 minutes).
+const NATIVE_FRESH_MS = 60 * 60 * 1000;
+
+async function nativeActive(env, address) {
+  try {
+    if (!env.PACKAGES) return false;
+    const r = await env.PACKAGES.get(env.PACKAGES.idFromName(address)).fetch("https://packages/list", { method: "POST", body: "{}" });
+    const clients = (await r.json()).clients || {};
+    return Object.values(clients).some((at) => Date.now() - Number(at) < NATIVE_FRESH_MS);
+  } catch { return false; }
 }
 
 const PIN_DAY_MS = 86400000;
@@ -454,6 +484,7 @@ export class PackageStore {
     return {
       scannedAt: state.scannedAt || 0,
       liveAt: state.liveAt || 0,
+      clients: state.clients || {},
       packages: state.packages
         .map((p) => ({ ...p, carrierName: carrierName(p.carrier), statusText: STATUS_TEXT[p.status] || p.status, url: trackingUrl(p.carrier, p.number) }))
         .sort((a, b) => (a.updated < b.updated ? 1 : -1)),
@@ -482,6 +513,12 @@ export class PackageStore {
       }
       await this.ctx.storage.put("index", index);
       return new Response("{}", { headers: { "Content-Type": "application/json" } });
+    }
+
+    if (op === "client") {
+      state.clients = { ...(state.clients || {}), [body.client]: Date.now() };
+      await this.save(state);
+      return reply();
     }
 
     if (op === "live") {

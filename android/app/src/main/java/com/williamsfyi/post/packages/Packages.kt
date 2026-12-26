@@ -112,7 +112,8 @@ object Packages {
     suspend fun call(ctx: Context, accountId: Long, op: String, body: JsonObject? = null): List<Pkg> = withContext(Dispatchers.IO) {
         val (origin, key) = target(ctx, accountId) ?: throw PackagesException("Packages work with a Mailflare account.", signedOut = true)
         val url = "$origin/packages/api/$op"
-        val req = Request.Builder().url(url).header("Authorization", "Bearer $key").header("Accept", "application/json")
+        // X-Post-Client: while Post looks, it notifies you itself, so the Worker's Chrome/ntfy alerts step aside.
+        val req = Request.Builder().url(url).header("Authorization", "Bearer $key").header("Accept", "application/json").header("X-Post-Client", "android")
         if (op == "list") req.get() else req.post((body ?: JsonObject()).toString().toRequestBody(JSON))
         val (code, text) = try {
             http.newCall(req.build()).execute().use { it.code to it.body?.string().orEmpty() }
@@ -123,8 +124,23 @@ object Packages {
         if (code == 401 || code == 403) throw PackagesException("Package Tracking didn't accept this account's sign-in.", signedOut = true)
         if (code !in 200..299) throw PackagesException(json?.str("error") ?: "Package Tracking answered $code.")
         val list = parse(json)
-        remember(ctx, accountId, list)
+        if (op != "match") remember(ctx, accountId, list)
         list
+    }
+
+    private val SHIPPY = Regex("(?i)track|ship|deliver|package|parcel|order|ups|usps|fedex|dhl|amazon")
+    private val matched = HashMap<String, List<Pkg>>()
+
+    /**
+     * The packages a shipping email is about, for the card at the top of the conversation (empty for other mail).
+     * Only email that looks like shipping mail is asked about, once per email while Post is open.
+     */
+    suspend fun match(ctx: Context, accountId: Long, emailId: String, subject: String, from: String, text: String): List<Pkg> {
+        synchronized(matched) { matched["$accountId/$emailId"] }?.let { return it }
+        if (!SHIPPY.containsMatchIn(subject + "\n" + text.take(20000))) return emptyList()
+        val list = call(ctx, accountId, "match", body("subject" to subject, "from" to from, "text" to text.take(60000)))
+        synchronized(matched) { matched["$accountId/$emailId"] = list }
+        return list
     }
 
     fun parse(json: JsonObject?): List<Pkg> = json?.getAsJsonArray("packages")?.mapNotNull { e ->
@@ -220,10 +236,10 @@ object Packages {
 
     private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
-    /** Every 30 minutes, and kept across restarts by WorkManager. */
+    /** Every 15 minutes (Android's shortest), and kept across restarts by WorkManager. */
     fun schedule(ctx: Context) {
-        val req = PeriodicWorkRequest.Builder(CheckWorker::class.java, 30, TimeUnit.MINUTES).setConstraints(online).build()
-        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, req)
+        val req = PeriodicWorkRequest.Builder(CheckWorker::class.java, 15, TimeUnit.MINUTES).setConstraints(online).build()
+        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 
     /** New mail arrived: shipping emails are read as they arrive, so look again shortly. */

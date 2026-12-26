@@ -242,6 +242,7 @@ private fun MailNav(
                 accountId = accountId, threadId = thread, label = label, settings = settings,
                 onBack = { nav.popBackStack() },
                 onCompose = { action, emailId -> nav.navigate("compose?action=${action.name}&email=${Uri.encode(emailId)}") },
+                onOpenPackages = { nav.navigate("packages") { launchSingleTop = true } },
             )
         }
         composable("compose?action={action}&email={email}&mailto={mailto}&restore={restore}") { entry ->

@@ -24,11 +24,11 @@ interface State { packages: Pkg[]; scannedAt: number; added?: number }
 
 const STEPS = ["ordered", "in_transit", "out_for_delivery", "delivered"];
 const STEP_TEXT = ["Ordered", "Shipped", "Out for delivery", "Delivered"];
-const BADGE: Record<string, [string, string, string]> = {
+export const BADGE: Record<string, [string, string, string]> = {
   ups: ["UPS", "#4e2a1e", "#ffb500"], usps: ["USPS", "#333366", "#fff"], fedex: ["FedEx", "#4d148c", "#ff6600"], dhl: ["DHL", "#ffcc00", "#d40511"],
   amazon: ["amzn", "#232f3e", "#ff9900"], ontrac: ["OnTrac", "#0066b3", "#fff"], lasership: ["LS", "#0066b3", "#fff"],
 };
-const STATUS_COLOR: Record<string, string> = { delivered: "text-green-600", out_for_delivery: "text-primary", exception: "text-red-600", in_transit: "text-amber-600" };
+export const STATUS_COLOR: Record<string, string> = { delivered: "text-green-600", out_for_delivery: "text-primary", exception: "text-red-600", in_transit: "text-amber-600" };
 const errText = (e: unknown) => String(e instanceof Error ? e.message : e).replace(/^\d+\s*/, "");
 
 export const packagesCall = <T,>(op: string, body?: unknown) => native<T>("PackagesCall", op, body === undefined ? "" : JSON.stringify(body));

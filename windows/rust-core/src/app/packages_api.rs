@@ -19,7 +19,7 @@ use super::{App, Args};
 use crate::{AppError, AppResult, notify::Notification};
 
 pub(super) const ASYNC_METHODS: &[&str] = &["PackagesCall"];
-const OPS: &[&str] = &["list", "scan", "add", "update", "delete"];
+const OPS: &[&str] = &["list", "scan", "add", "update", "delete", "match"];
 /// Each package's status last seen on this PC (so a change is announced once, also across restarts).
 const SETTING_SEEN: &str = "post.packagesSeen";
 const WATCH_EVERY: Duration = Duration::from_secs(180);
@@ -38,8 +38,11 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &Args) -> Optio
             }
             let body = s(1)?;
             let v = app.packages_call(&op, if body.is_empty() { None } else { Some(body) }).await?;
-            // What the screen just saw counts as seen: no notification for a change you're looking at.
-            app.packages_announce(&v, false);
+            // What the screen just saw counts as seen: no notification for a change you're looking at. (`match`
+            // answers with only an email's packages, so it isn't the whole list.)
+            if op != "match" {
+                app.packages_announce(&v, false);
+            }
             app.packages_watch();
             Ok(v)
         }
@@ -64,7 +67,8 @@ impl App {
             None if op == "list" => client.get(url),
             None => client.post(url).header(CONTENT_TYPE, "application/json").body("{}"),
         };
-        req = req.header(AUTHORIZATION, format!("Bearer {token}")).header(ACCEPT, "application/json");
+        // X-Post-Client: while Post looks, it notifies you itself, so the Worker's Chrome/ntfy alerts step aside.
+        req = req.header(AUTHORIZATION, format!("Bearer {token}")).header(ACCEPT, "application/json").header("X-Post-Client", "windows");
         let resp = req.send().await.map_err(|_| AppError::new(2312, "Couldn't reach Package Tracking."))?;
         let status = resp.status().as_u16();
         let v: Value = resp.json().await.unwrap_or(Value::Null);
