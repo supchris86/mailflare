@@ -19,7 +19,7 @@ enum class QuickAction(val label: String) { ARCHIVE("Archive"), DELETE("Delete")
  * How an account gets new mail: a wake-up through Google Play services (FCM) when mail arrives, an
  * always-open connection to the server (no Google), or a check every 15 minutes.
  */
-enum class Delivery { GOOGLE_PUSH, INSTANT, BATTERY_SAVER }
+enum class Delivery { GOOGLE_PUSH, INSTANT, BATTERY_SAVER, UNIFIED_PUSH }
 
 data class NotificationPrefs(
     val quickActions: List<QuickAction> = listOf(QuickAction.ARCHIVE, QuickAction.DELETE, QuickAction.READ),
@@ -42,6 +42,9 @@ object NotifySettings {
     @JvmStatic fun hasGooglePush(context: Context): Boolean =
         GooglePush.configured(context) &&
             runCatching { rs.ltt.android.push.FirebasePushService(context).isAvailable }.getOrDefault(false)
+    /** Whether a UnifiedPush distributor (ntfy, for example) is installed on this phone. */
+    @JvmStatic fun hasUnifiedPush(context: Context): Boolean =
+        runCatching { rs.ltt.android.push.UnifiedPushService(context).isAvailable }.getOrDefault(false)
     private val actions = stringPreferencesKey("quick_actions")
     private val quiet = booleanPreferencesKey("quiet_hours")
     private val quietFrom = intPreferencesKey("quiet_from")
@@ -65,6 +68,7 @@ object NotifySettings {
             // Google push by default where the phone has it; always connected where it doesn't.
             val d = when {
                 chosen == Delivery.GOOGLE_PUSH && !google -> Delivery.INSTANT
+                chosen == Delivery.UNIFIED_PUSH && !hasUnifiedPush(context) -> Delivery.INSTANT
                 chosen != null -> chosen
                 google -> Delivery.GOOGLE_PUSH
                 else -> Delivery.INSTANT

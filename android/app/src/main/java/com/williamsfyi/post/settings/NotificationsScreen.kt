@@ -151,6 +151,7 @@ fun NotificationsScreen(onBack: () -> Unit) {
 @Composable
 private fun AccountRow(app: Application, a: AccountName, change: (suspend () -> Unit) -> Unit) {
     val google = remember { NotifySettings.hasGooglePush(app) }
+    val unified = remember { NotifySettings.hasUnifiedPush(app) }
     val state by remember(a.id) { NotifySettings.account(app, a.id) }.collectAsState(true to (if (google) Delivery.GOOGLE_PUSH else Delivery.INSTANT))
     val (on, delivery) = state
     val link = InstantMailService.states[a.id]
@@ -163,6 +164,10 @@ private fun AccountRow(app: Application, a: AccountName, change: (suspend () -> 
                         !on -> "No notifications"
                         delivery == Delivery.BATTERY_SAVER -> "Battery saver: checks every 15 minutes"
                         link == LinkState.GOOGLE -> "Firebase: new mail arrives through Google, no connection kept open"
+                        link == LinkState.UNIFIED -> "UnifiedPush: new mail arrives through your UnifiedPush app (ntfy), no Google"
+                        delivery == Delivery.UNIFIED_PUSH && (link == LinkState.CONNECTED || link == LinkState.CONNECTING || link == LinkState.WAITING) ->
+                            "UnifiedPush isn't working yet" + (com.williamsfyi.post.push.UnifiedPushRelay.problems[a.id]?.let { ": $it" } ?: "") + ". Post stays connected meanwhile."
+                        delivery == Delivery.UNIFIED_PUSH -> "UnifiedPush: setting up…"
                         delivery == Delivery.GOOGLE_PUSH && link == LinkState.PUSH -> "Your server wakes Post when mail arrives"
                         delivery == Delivery.GOOGLE_PUSH && (link == LinkState.CONNECTED || link == LinkState.CONNECTING || link == LinkState.WAITING) ->
                             "Firebase isn't working for this account" + (GooglePush.problems[a.id]?.let { ": $it" } ?: "") + ". Post stays connected meanwhile."
@@ -200,6 +205,13 @@ private fun AccountRow(app: Application, a: AccountName, change: (suspend () -> 
                     shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
                     modifier = Modifier.semantics { contentDescription = "Battery saver, every 15 minutes" },
                 ) { Text("15 min") }
+            }
+            if (unified) Row(Modifier.padding(start = 72.dp, top = 4.dp)) {
+                ToggleButton(
+                    checked = delivery == Delivery.UNIFIED_PUSH,
+                    onCheckedChange = { change { NotifySettings.setDelivery(app, a.id, Delivery.UNIFIED_PUSH) } },
+                    modifier = Modifier.semantics { contentDescription = "UnifiedPush, through ntfy, no Google" },
+                ) { Text("UnifiedPush (no Google)") }
             }
         }
     }

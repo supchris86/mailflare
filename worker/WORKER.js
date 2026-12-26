@@ -3611,6 +3611,20 @@ function validPushSubscription(sub) {
     return unb64u(sub.keys.p256dh).length === 65 && unb64u(sub.keys.auth).length === 16;
   } catch { return false; }
 }
+/**
+ * Post's UnifiedPush endpoints (Android without Google): standard Web Push to a UnifiedPush distributor. Only the
+ * family's own ntfy server (NTFY_URL) and ntfy.sh are accepted, so the Worker never posts to an arbitrary address.
+ */
+function validUnifiedPush(sub, env) {
+  try {
+    const u = new URL(sub.endpoint);
+    if (u.protocol !== "https:" || u.username || u.password || (u.port && u.port !== "443")) return false;
+    const hosts = ["ntfy.sh"];
+    try { if (env && env.NTFY_URL) hosts.push(new URL(env.NTFY_URL).hostname); } catch { /* not set */ }
+    if (!hosts.includes(u.hostname)) return false;
+    return unb64u(sub.keys.p256dh).length === 65 && unb64u(sub.keys.auth).length === 16;
+  } catch { return false; }
+}
 async function makeVapidKeys() {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   return { publicKey: b64u(await crypto.subtle.exportKey("raw", pair.publicKey)), privateJwk: await crypto.subtle.exportKey("jwk", pair.privateKey) };
@@ -4593,7 +4607,7 @@ export class MailNotify {
       const keys = body.keys || {}, accountId = String(body.accountId || ""), device = String(body.deviceClientId || "");
       const sub = body.fcmToken ? { fcm: body.fcmToken, keys, accountId, device } : { endpoint: String(body.endpoint || ""), keys, accountId, device };
       const keysOk = (() => { try { return unb64u(keys.p256dh).length === 65 && unb64u(keys.auth).length === 16; } catch { return false; } })();
-      if (!(sub.fcm ? validFcmToken(sub.fcm) && keysOk : validPushSubscription(sub)) || !/^[A-Za-z0-9_-]{1,255}$/.test(accountId) || !/^[0-9a-f-]{36}$/i.test(device)) return badRequest();
+      if (!(sub.fcm ? validFcmToken(sub.fcm) && keysOk : validPushSubscription(sub) || validUnifiedPush(sub, this.env)) || !/^[A-Za-z0-9_-]{1,255}$/.test(accountId) || !/^[0-9a-f-]{36}$/i.test(device)) return badRequest();
       const subs = ((await this.state.storage.get("post-subs")) || [])
         .filter((s) => s.device !== sub.device && (sub.fcm ? s.fcm !== sub.fcm : s.endpoint !== sub.endpoint));
       subs.unshift({ ...sub, at: now });

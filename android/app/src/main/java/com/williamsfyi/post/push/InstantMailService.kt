@@ -38,7 +38,7 @@ import rs.ltt.jmap.client.event.PushService
 import rs.ltt.jmap.client.event.State
 
 /** What the Notifications screen shows for each account. */
-enum class LinkState { CONNECTING, CONNECTED, WAITING, PUSH, GOOGLE, PERIODIC, OFF }
+enum class LinkState { CONNECTING, CONNECTED, WAITING, PUSH, GOOGLE, PERIODIC, OFF, UNIFIED }
 
 /**
  * Instant mail with no Google, the way Sterna does it: a foreground service that keeps one JMAP
@@ -182,10 +182,12 @@ class InstantMailService : Service() {
                 val delivery = NotifySettings.delivery(context, a.id)
                 // Firebase only when chosen: otherwise this phone stops being woken through Google.
                 if (!on || delivery != Delivery.GOOGLE_PUSH) runCatching { GooglePush.remove(context, a) }
+                if (!on || delivery != Delivery.UNIFIED_PUSH) runCatching { UnifiedPushRelay.remove(context, a) }
                 when {
                     !on -> states[a.id] = LinkState.OFF
                     delivery == Delivery.BATTERY_SAVER -> states[a.id] = LinkState.PERIODIC
                     delivery == Delivery.GOOGLE_PUSH && GooglePush.ensure(context, a) -> states[a.id] = LinkState.GOOGLE
+                    delivery == Delivery.UNIFIED_PUSH && UnifiedPushRelay.ensure(context, a) -> states[a.id] = LinkState.UNIFIED
                     runCatching { pushDao.hasVerifiedPush(a.credentials.id) }.getOrDefault(false) -> states[a.id] = LinkState.PUSH
                     else -> wanted += a.id
                 }

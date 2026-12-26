@@ -153,6 +153,12 @@ public abstract class AbstractPushMessageReceiver extends BroadcastReceiver {
             final PushSubscription pushSubscription,
             final PushService.DeviceIdEndpoint deviceIdEndpoint) {
         LOGGER.info("Received new push endpoint {}", deviceIdEndpoint);
+        // Post's UnifiedPush through the Mailflare Worker (not a JMAP PushSubscription): the Worker gets the endpoint.
+        if (rs.ltt.android.database.dao.PushSubscriptionDao.RELAY.equals(pushSubscription.pushSubscriptionId)) {
+            final var url = deviceIdEndpoint.endpoint.getUrl().orElse(null);
+            if (url != null) com.williamsfyi.post.push.UnifiedPushRelay.onEndpoint(context, pushSubscription.deviceClientId, url);
+            return;
+        }
         final var anyAccountFuture =
                 AppDatabase.getInstance(context)
                         .accountDao()

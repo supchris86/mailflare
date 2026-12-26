@@ -62,6 +62,16 @@ public abstract class PushSubscriptionDao {
     public abstract UUID getRelayDevice(Long credentialsId);
 
     @Query(
+            "SELECT distributor FROM push_subscription WHERE credentialsId=:credentialsId AND"
+                    + " pushSubscriptionId='post-relay' LIMIT 1")
+    public abstract String getRelayDistributor(Long credentialsId);
+
+    @Query(
+            "SELECT url FROM push_subscription WHERE credentialsId=:credentialsId AND"
+                    + " pushSubscriptionId='post-relay' LIMIT 1")
+    public abstract HttpUrl getRelayUrl(Long credentialsId);
+
+    @Query(
             "SELECT expires FROM push_subscription WHERE credentialsId=:credentialsId AND"
                     + " pushSubscriptionId='post-relay' LIMIT 1")
     public abstract Instant getRelayRenewAt(Long credentialsId);

@@ -100,7 +100,8 @@ object GooglePush {
         val dao = AppDatabase.getInstance(context).pushSubscriptionDao()
         val credentials = account.credentials
         val renewAt = dao.getRelayRenewAt(credentials.id)
-        val sameToken = tokens(context).getString("token_${account.id}", null) == token
+        val sameToken = tokens(context).getString("token_${account.id}", null) == token &&
+            dao.getRelayDistributor(credentials.id) == FirebasePushService.PACKAGE_NAME_GMS
         if (sameToken && renewAt != null && renewAt.isAfter(Instant.now())) { problems.remove(account.id); return@withContext true }
         try {
             val keys = WebPushMessageEncryption.generateKeyMaterial()
@@ -132,6 +133,7 @@ object GooglePush {
     suspend fun remove(context: Context, account: AccountWithCredentials) = withContext(Dispatchers.IO) {
         val dao = AppDatabase.getInstance(context).pushSubscriptionDao()
         tokens(context).edit().remove("token_${account.id}").apply()
+        if (dao.getRelayDistributor(account.credentials.id) != FirebasePushService.PACKAGE_NAME_GMS) return@withContext
         val device = dao.getRelayDevice(account.credentials.id) ?: return@withContext
         relay(context, account)?.let { origin -> unregisterAtRelay(account, origin, device) }
         dao.deleteRelayRegistrations(account.credentials.id)
