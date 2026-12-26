@@ -6,9 +6,27 @@
  * eval, and links aren't followed. Pages scroll continuously and are drawn as they come into view; text can be
  * selected and copied; there's zoom (and fit width), rotation, go to page, find, and the document's properties.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
-import { ChevronDown, ChevronUp, Download, ExternalLink, Info, Loader2, RotateCw, Search, X, ZoomIn, ZoomOut, MoveHorizontal } from "lucide-react";
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Download,
+  ExternalLink,
+  Hand,
+  Info,
+  Loader2,
+  Maximize,
+  MoveHorizontal,
+  PanelLeft,
+  RotateCw,
+  Search,
+  X,
+  ZoomIn,
+  ZoomOut,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
@@ -30,7 +48,12 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
   const [needPassword, setNeedPassword] = useState<null | ((p: string) => void)>(null);
   const [password, setPassword] = useState("");
   const [sizes, setSizes] = useState<{ w: number; h: number }[]>([]);
-  const [zoom, setZoom] = useState<number | "width">("width");
+  const [zoom, setZoomRaw] = useState<number | "width" | "page">("width");
+  const [height, setHeight] = useState(600);
+  const [thumbs, setThumbs] = useState(false);
+  const [hand, setHand] = useState(false);
+  // Zooming keeps the point under the pointer (or the middle of the view) where it was.
+  const anchor = useRef<{ x: number; y: number; scale: number } | null>(null);
   const [rotation, setRotation] = useState(0);
   const [page, setPage] = useState(1);
   const [pageInput, setPageInput] = useState("1");
@@ -93,15 +116,47 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => setWidth(el.clientWidth));
+    const ro = new ResizeObserver(() => {
+      setWidth(el.clientWidth);
+      setHeight(el.clientHeight);
+    });
     ro.observe(el);
     setWidth(el.clientWidth);
+    setHeight(el.clientHeight);
+    // Arrow keys and Space scroll the document at once.
+    el.focus({ preventScroll: true });
     return () => ro.disconnect();
   }, [doc]);
 
   const rotated = rotation % 180 !== 0;
   const widest = useMemo(() => Math.max(1, ...sizes.map((s) => (rotated ? s.h : s.w))), [sizes, rotated]);
-  const scale = zoom === "width" ? Math.max(0.25, Math.min(4, (width - 48) / widest)) : zoom;
+  const tallest = useMemo(() => Math.max(1, ...sizes.map((s) => (rotated ? s.w : s.h))), [sizes, rotated]);
+  const scale =
+    zoom === "width"
+      ? Math.max(0.25, Math.min(4, (width - 48) / widest))
+      : zoom === "page"
+        ? Math.max(0.1, Math.min(4, (width - 48) / widest, (height - 32) / tallest))
+        : zoom;
+  const scaleRef = useRef(scale);
+
+  const setZoom = useCallback((z: number | "width" | "page", at?: { x: number; y: number }) => {
+    const el = scroller.current;
+    if (el) anchor.current = { x: at?.x ?? el.clientWidth / 2, y: at?.y ?? el.clientHeight / 2, scale: scaleRef.current };
+    setZoomRaw(z);
+  }, []);
+
+  useLayoutEffect(() => {
+    const el = scroller.current;
+    const a = anchor.current;
+    anchor.current = null;
+    if (!el || !a || a.scale === scale) return;
+    const r = scale / a.scale;
+    el.scrollLeft = (el.scrollLeft + a.x) * r - a.x;
+    el.scrollTop = (el.scrollTop + a.y) * r - a.y;
+  }, [scale]);
+  useLayoutEffect(() => {
+    scaleRef.current = scale;
+  }, [scale]);
 
   // Which page is in view.
   const onScroll = useCallback(() => {
@@ -137,12 +192,12 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
   );
 
   const zoomStep = useCallback(
-    (dir: 1 | -1) => {
-      const cur = scale;
+    (dir: 1 | -1, at?: { x: number; y: number }) => {
+      const cur = scaleRef.current;
       const next = dir > 0 ? ZOOMS.find((z) => z > cur + 0.01) : [...ZOOMS].reverse().find((z) => z < cur - 0.01);
-      if (next) setZoom(next);
+      if (next) setZoom(next, at);
     },
-    [scale],
+    [setZoom],
   );
 
   // Find: the next page (after this one) whose text has the words.
@@ -222,6 +277,9 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
       } else if (!typing && (e.key === "PageUp" || (e.key === "ArrowLeft" && !e.ctrlKey))) {
         goTo(page - 1);
         e.preventDefault();
+      } else if (!typing && e.key === " " && (e.target as HTMLElement) !== scroller.current) {
+        scroller.current?.scrollBy({ top: (e.shiftKey ? -1 : 1) * (scroller.current.clientHeight - 48) });
+        e.preventDefault();
       } else if (!typing && e.key === "Home") {
         goTo(1);
       } else if (!typing && e.key === "End") {
@@ -230,7 +288,7 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, zoomStep, goTo, page, sizes.length, findOpen, info]);
+  }, [onClose, zoomStep, setZoom, goTo, page, sizes.length, findOpen, info]);
 
   // Ctrl + wheel zooms.
   useEffect(() => {
@@ -239,7 +297,8 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey) return;
       e.preventDefault();
-      zoomStep(e.deltaY < 0 ? 1 : -1);
+      const r = el.getBoundingClientRect();
+      zoomStep(e.deltaY < 0 ? 1 : -1, { x: e.clientX - r.left, y: e.clientY - r.top });
     };
     el.addEventListener("wheel", onWheel, { passive: false });
     return () => el.removeEventListener("wheel", onWheel);
@@ -247,49 +306,83 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
 
   return (
     <div className="bg-background fixed inset-0 z-50 flex flex-col" role="dialog" aria-label={name}>
-      <div className="border-border flex h-12 shrink-0 items-center gap-1 border-b px-2">
-        <Button variant="ghost" size="icon" aria-label="Close" onClick={onClose}>
+      <div className="border-border bg-background/95 flex h-14 shrink-0 items-center gap-1 border-b px-2 backdrop-blur [&_button]:shrink-0">
+        <Button variant="ghost" size="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}>
           <X className="size-4" />
         </Button>
-        <span className="mr-2 min-w-0 flex-1 truncate text-sm font-medium" title={name}>
+        {doc && sizes.length > 1 && (
+          <Button variant={thumbs ? "secondary" : "ghost"} size="icon" aria-label="Pages" title="Pages" onClick={() => setThumbs((v) => !v)}>
+            <PanelLeft className="size-4" />
+          </Button>
+        )}
+        <span className="mx-2 min-w-0 flex-1 truncate text-sm font-medium" title={name}>
           {name}
         </span>
         {doc && (
           <>
-            <div className="flex items-center gap-1 text-sm">
-              <Input
-                className="h-8 w-14 text-center"
+            <div className="bg-muted/60 flex shrink-0 items-center rounded-full p-0.5">
+              <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Previous page" title="Previous page" disabled={page <= 1} onClick={() => goTo(page - 1)}>
+                <ChevronLeft className="size-4" />
+              </Button>
+              <input
+                className="focus:bg-background h-7 w-9 rounded-md bg-transparent text-center text-sm tabular-nums outline-none"
                 value={pageInput}
                 inputMode="numeric"
                 aria-label="Page"
+                onFocus={(e) => e.target.select()}
                 onChange={(e) => setPageInput(e.target.value.replace(/\D/g, ""))}
-                onKeyDown={(e) => e.key === "Enter" && goTo(Number(pageInput) || 1)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    goTo(Number(pageInput) || 1);
+                    scroller.current?.focus({ preventScroll: true });
+                  }
+                }}
                 onBlur={() => setPageInput(String(page))}
               />
-              <span className="text-muted-foreground">/ {doc.numPages}</span>
+              <span className="text-muted-foreground pr-1 text-sm tabular-nums">of {doc.numPages}</span>
+              <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Next page" title="Next page" disabled={page >= doc.numPages} onClick={() => goTo(page + 1)}>
+                <ChevronRight className="size-4" />
+              </Button>
             </div>
-            <div className="bg-border mx-1 h-5 w-px" />
-            <Button variant="ghost" size="icon" aria-label="Zoom out" onClick={() => zoomStep(-1)}>
-              <ZoomOut className="size-4" />
-            </Button>
-            <span className="text-muted-foreground w-12 text-center text-xs tabular-nums">{Math.round(scale * 100)}%</span>
-            <Button variant="ghost" size="icon" aria-label="Zoom in" onClick={() => zoomStep(1)}>
-              <ZoomIn className="size-4" />
-            </Button>
-            <Button variant={zoom === "width" ? "secondary" : "ghost"} size="icon" aria-label="Fit width" title="Fit width" onClick={() => setZoom("width")}>
-              <MoveHorizontal className="size-4" />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label="Rotate" title="Rotate" onClick={() => setRotation((r) => (r + 90) % 360)}>
-              <RotateCw className="size-4" />
-            </Button>
-            <Button variant={findOpen ? "secondary" : "ghost"} size="icon" aria-label="Find" title="Find (Ctrl+F)" onClick={() => setFindOpen((v) => !v)}>
-              <Search className="size-4" />
-            </Button>
-            <Button variant="ghost" size="icon" aria-label="Document properties" title="Document properties" onClick={() => void showInfo()}>
-              <Info className="size-4" />
-            </Button>
+            <div className="bg-muted/60 ml-2 flex shrink-0 items-center rounded-full p-0.5">
+              <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Zoom out" title="Zoom out (Ctrl −)" onClick={() => zoomStep(-1)}>
+                <ZoomOut className="size-4" />
+              </Button>
+              <button
+                type="button"
+                className="hover:bg-background w-14 rounded-md text-center text-xs tabular-nums"
+                title="Actual size"
+                onClick={() => setZoom(1)}
+              >
+                {Math.round(scale * 100)}%
+              </button>
+              <Button variant="ghost" size="icon" className="size-8 rounded-full" aria-label="Zoom in" title="Zoom in (Ctrl +)" onClick={() => zoomStep(1)}>
+                <ZoomIn className="size-4" />
+              </Button>
+              <Button variant={zoom === "width" ? "secondary" : "ghost"} size="icon" className="size-8 rounded-full" aria-label="Fit width" title="Fit width (Ctrl 0)" onClick={() => setZoom("width")}>
+                <MoveHorizontal className="size-4" />
+              </Button>
+              <Button variant={zoom === "page" ? "secondary" : "ghost"} size="icon" className="size-8 rounded-full" aria-label="Fit page" title="Whole page" onClick={() => setZoom("page")}>
+                <Maximize className="size-4" />
+              </Button>
+            </div>
+            <div className="ml-2 flex shrink-0 items-center gap-0.5">
+              <Button variant={hand ? "secondary" : "ghost"} size="icon" aria-label="Hand tool" title="Hand tool: drag to move around" onClick={() => setHand((v) => !v)}>
+                <Hand className="size-4" />
+              </Button>
+              <Button variant="ghost" size="icon" aria-label="Rotate" title="Rotate" onClick={() => setRotation((r) => (r + 90) % 360)}>
+                <RotateCw className="size-4" />
+              </Button>
+              <Button variant={findOpen ? "secondary" : "ghost"} size="icon" aria-label="Find" title="Find (Ctrl+F)" onClick={() => setFindOpen((v) => !v)}>
+                <Search className="size-4" />
+              </Button>
+              <Button variant="ghost" size="icon" aria-label="Document properties" title="Document properties" onClick={() => void showInfo()}>
+                <Info className="size-4" />
+              </Button>
+            </div>
           </>
         )}
+        {(onSaveAs || onOpenExternally) && <div className="bg-border mx-1 h-5 w-px shrink-0" />}
         {onSaveAs && (
           <Button variant="ghost" size="icon" aria-label="Save a copy" title="Save a copy" onClick={onSaveAs}>
             <Download className="size-4" />
@@ -325,7 +418,49 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
         </div>
       )}
 
-      <div ref={scroller} onScroll={onScroll} className="bg-muted/40 min-h-0 flex-1 overflow-auto">
+      <div className="flex min-h-0 flex-1">
+      {thumbs && doc && (
+        <div className="border-border bg-background w-40 shrink-0 overflow-y-auto border-r p-3">
+          {sizes.map((sz, i) => (
+            <button
+              key={i}
+              type="button"
+              onClick={() => goTo(i + 1)}
+              className={cn("mb-3 flex w-full flex-col items-center gap-1 rounded-lg p-1.5 text-xs", page === i + 1 ? "bg-primary/15 text-primary" : "text-muted-foreground hover:bg-muted")}
+            >
+              <PdfPage doc={doc} n={i + 1} base={sz} scale={112 / Math.max(1, rotated ? sz.h : sz.w)} rotation={rotation} root={scroller} thumb />
+              {i + 1}
+            </button>
+          ))}
+        </div>
+      )}
+      <div
+        ref={scroller}
+        tabIndex={0}
+        onScroll={onScroll}
+        onPointerDown={(e) => {
+          // The hand tool, or the middle button: drag to move around.
+          if (!(hand && e.button === 0) && e.button !== 1) return;
+          const el = scroller.current;
+          if (!el) return;
+          e.preventDefault();
+          const start = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop };
+          el.setPointerCapture(e.pointerId);
+          const move = (m: PointerEvent) => {
+            el.scrollLeft = start.l - (m.clientX - start.x);
+            el.scrollTop = start.t - (m.clientY - start.y);
+          };
+          const up = () => {
+            el.removeEventListener("pointermove", move);
+            el.removeEventListener("pointerup", up);
+            el.removeEventListener("pointercancel", up);
+          };
+          el.addEventListener("pointermove", move);
+          el.addEventListener("pointerup", up);
+          el.addEventListener("pointercancel", up);
+        }}
+        className={cn("bg-muted/40 min-h-0 flex-1 overflow-auto outline-none", hand && "cursor-grab select-none active:cursor-grabbing")}
+      >
         {!doc && !error && !needPassword && (
           <div className="text-muted-foreground flex h-full items-center justify-center gap-2 text-sm">
             <Loader2 className="size-4 animate-spin" /> Opening…
@@ -362,12 +497,14 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
           </div>
         )}
         {doc && (
-          <div className="flex flex-col items-center gap-4 py-4" style={{ minWidth: widest * scale + 32 }}>
+          // A box at least as wide as the view, so wide pages scroll all the way to their left edge.
+          <div className="mx-auto flex w-max min-w-full flex-col gap-4 px-4 py-4 [&>*]:mx-auto">
             {sizes.map((s, i) => (
               <PdfPage key={i} doc={doc} n={i + 1} base={s} scale={scale} rotation={rotation} root={scroller} />
             ))}
           </div>
         )}
+      </div>
       </div>
 
       {info && (
@@ -395,7 +532,23 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
 }
 
 /** One page: a placeholder of the right size, drawn (canvas and selectable text) when near the screen. */
-function PdfPage({ doc, n, base, scale, rotation, root }: { doc: PDFDocumentProxy; n: number; base: { w: number; h: number }; scale: number; rotation: number; root: React.RefObject<HTMLDivElement | null> }) {
+function PdfPage({
+  doc,
+  n,
+  base,
+  scale,
+  rotation,
+  root,
+  thumb = false,
+}: {
+  doc: PDFDocumentProxy;
+  n: number;
+  base: { w: number; h: number };
+  scale: number;
+  rotation: number;
+  root: React.RefObject<HTMLDivElement | null>;
+  thumb?: boolean;
+}) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const textBox = useRef<HTMLDivElement>(null);
@@ -407,13 +560,14 @@ function PdfPage({ doc, n, base, scale, rotation, root }: { doc: PDFDocumentProx
   useEffect(() => {
     const el = box.current;
     if (!el) return;
-    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: root.current, rootMargin: "800px 0px" });
+    // Thumbnails are in their own list: watched against the window.
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: thumb ? null : root.current, rootMargin: "800px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [root]);
+  }, [root, thumb]);
 
   useEffect(() => {
-    if (!near || !canvas.current || !textBox.current) return;
+    if (!near || !canvas.current || (!thumb && !textBox.current)) return;
     let disposed = false;
     let render: import("pdfjs-dist").RenderTask | undefined;
     let text: import("pdfjs-dist").TextLayer | undefined;
@@ -432,7 +586,7 @@ function PdfPage({ doc, n, base, scale, rotation, root }: { doc: PDFDocumentProx
         c.style.height = `${viewport.height}px`;
         render = p.render({ canvas: c, viewport, transform: ratio !== 1 ? [ratio, 0, 0, ratio, 0, 0] : undefined });
         await render.promise;
-        if (disposed) return;
+        if (disposed || thumb || !t) return;
         t.replaceChildren();
         t.style.setProperty("--total-scale-factor", String(scale));
         text = new pdf.TextLayer({ textContentSource: p.streamTextContent(), container: t, viewport });
@@ -446,14 +600,14 @@ function PdfPage({ doc, n, base, scale, rotation, root }: { doc: PDFDocumentProx
       render?.cancel();
       text?.cancel();
     };
-  }, [near, doc, n, scale, rotation]);
+  }, [near, doc, n, scale, rotation, thumb]);
 
   return (
-    <div ref={box} className={cn("relative shrink-0 bg-white shadow-md")} style={{ width: w, height: h }} data-page={n}>
+    <div ref={box} className={cn("relative shrink-0 bg-white", thumb ? "rounded-sm shadow-sm ring-1 ring-black/10" : "shadow-md")} style={{ width: w, height: h }} data-page={thumb ? undefined : n}>
       {near && (
         <>
           <canvas ref={canvas} className="absolute inset-0" />
-          <div ref={textBox} className="textLayer" />
+          {!thumb && <div ref={textBox} className="textLayer" />}
         </>
       )}
     </div>
