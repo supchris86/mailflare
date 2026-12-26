@@ -57,7 +57,6 @@ class UnreadWidget : GlanceAppWidget() {
     private data class Counts(val locked: Boolean, val inbox: Int, val others: List<Pair<String, Int>>)
 
     private suspend fun load(context: Context): Counts {
-        if (locked(context)) return Counts(true, 0, emptyList())
         val a = account(context) ?: return Counts(false, 0, emptyList())
         return runCatching {
             val boxes = LttrsDatabase.getInstance(context, a).mailboxDao().getMailboxesNow()
@@ -66,7 +65,7 @@ class UnreadWidget : GlanceAppWidget() {
             val others = boxes.filter { it.role !in skip && (it.unreadThreads ?: 0) > 0 }
                 .sortedByDescending { it.unreadThreads ?: 0 }
                 .map { (it.name ?: "Folder") to (it.unreadThreads ?: 0) }
-            Counts(false, inbox, others)
+            Counts(locked(context), inbox, others)
         }.getOrDefault(Counts(false, 0, emptyList()))
     }
 
@@ -87,12 +86,12 @@ class UnreadWidget : GlanceAppWidget() {
                         Image(ImageProvider(if (c.locked) R.drawable.post_widget_lock else R.drawable.ic_mf_logo), null,
                             colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimaryContainer), modifier = GlanceModifier.size(22.dp))
                         Spacer(GlanceModifier.width(8.dp))
-                        Text(if (c.locked) "Locked" else if (c.inbox > 999) "999+" else c.inbox.toString(),
+                        Text(if (c.inbox > 999) "999+" else c.inbox.toString(),
                             style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 28.sp, fontWeight = FontWeight.Bold))
                     }
-                    if (!c.locked) Text("unread in Inbox", maxLines = 1,
+                    Text("unread in Inbox", maxLines = 1,
                         style = TextStyle(color = GlanceTheme.colors.onPrimaryContainer, fontSize = 12.sp))
-                    if (!c.locked && size.height >= 110.dp) {
+                    if (size.height >= 110.dp) {
                         c.others.take(((size.height.value - 70) / 20).toInt().coerceIn(0, 6)).forEach { (name, n) ->
                             Row(GlanceModifier.fillMaxWidth().padding(top = 2.dp)) {
                                 Text(name, maxLines = 1, modifier = GlanceModifier.defaultWeight(),
@@ -107,23 +106,34 @@ class UnreadWidget : GlanceAppWidget() {
     }
 }
 
-/** The newest unread conversation, one tap to read it. */
+/** The newest unread conversations (a list as tall as the widget), like Sterna's; the header opens the Unread view. */
 class NewestWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
-    private data class Newest(val locked: Boolean, val account: Long?, val threadId: String?, val from: String, val subject: String, val date: String, val more: Int)
+    private data class Row(val threadId: String, val from: String, val subject: String, val date: String)
+    private data class Newest(val locked: Boolean, val account: Long?, val rows: List<Row>, val total: Int)
 
     private suspend fun load(context: Context): Newest {
-        if (locked(context)) return Newest(true, null, null, "", "", "", 0)
-        val a = account(context) ?: return Newest(false, null, null, "", "", "", 0)
+        val a = account(context) ?: return Newest(false, null, emptyList(), 0)
         return runCatching {
             val db = LttrsDatabase.getInstance(context, a)
-            val inbox = db.mailboxDao().getMailboxOverviewItem(Role.INBOX)
-            val query = (if (inbox == null) rs.ltt.jmap.common.entity.query.EmailQuery.unfiltered(true) else StandardQueries.mailbox(inbox)).asHash()
-            val unread = db.queryDao().getThreadOverviewItemsNow(query, 50).filter { !it.everyHasSeenKeyword() }
-            val t = unread.firstOrNull() ?: return@runCatching Newest(false, a, null, "", "", "", 0)
-            Newest(false, a, t.threadId, senders(t), t.subject?.subject?.ifBlank { null } ?: "(no subject)", shortDate(t.effectiveDate), (inbox?.unreadThreads ?: unread.size) - 1)
-        }.getOrDefault(Newest(false, a, null, "", "", "", 0))
+            val boxes = db.mailboxDao().getMailboxesNow()
+            val total = boxes.filter { it.role != Role.TRASH && it.role != Role.JUNK }.sumOf { it.unreadThreads ?: 0 }
+            // With app lock on, only the count shows (like Sterna): no senders or subjects on the home screen.
+            if (locked(context)) return@runCatching Newest(true, a, emptyList(), total)
+            val trashAndJunk = boxes.filter { it.role == Role.TRASH || it.role == Role.JUNK }.mapNotNull { it.id }.toTypedArray()
+            val unreadQuery = rs.ltt.jmap.common.entity.query.EmailQuery.of(
+                rs.ltt.jmap.common.entity.filter.EmailFilterCondition.builder().notKeyword("\$seen").apply { if (trashAndJunk.isNotEmpty()) inMailboxOtherThan(trashAndJunk) }.build(),
+                StandardQueries.SORT_DEFAULT, true,
+            )
+            val inbox = boxes.firstOrNull { it.role == Role.INBOX }
+            // The Unread view's list when Post has fetched it, else the inbox's unread.
+            val fromUnread = db.queryDao().getThreadOverviewItemsNow(unreadQuery.asHash(), 12)
+            val items = fromUnread.ifEmpty {
+                if (inbox == null) emptyList() else db.queryDao().getThreadOverviewItemsNow(StandardQueries.mailbox(inbox).asHash(), 60).filter { !it.everyHasSeenKeyword() }
+            }.filter { !it.everyHasSeenKeyword() }.take(12)
+            Newest(false, a, items.map { t -> Row(t.threadId, senders(t), t.subject?.subject?.ifBlank { null } ?: "(no subject)", shortDate(t.effectiveDate)) }, total)
+        }.getOrDefault(Newest(false, a, emptyList(), 0))
     }
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
@@ -133,27 +143,30 @@ class NewestWidget : GlanceAppWidget() {
             val version by PostWidgets.version.collectAsState()
             val n by produceState(first, version) { value = withContext(Dispatchers.IO) { load(context) } }
             GlanceTheme(colors) {
-                val open = if (n.threadId != null && n.account != null) PostWidgets.thread(context, n.account!!, n.threadId!!) else PostWidgets.open(context)
-                Row(
-                    GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(GlanceTheme.colors.surfaceVariant).padding(horizontal = 14.dp, vertical = 8.dp)
-                        .clickable(actionStartActivity(open)),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Image(ImageProvider(if (n.locked) R.drawable.post_widget_lock else R.drawable.ic_mf_logo), null,
-                        colorFilter = ColorFilter.tint(GlanceTheme.colors.primary), modifier = GlanceModifier.size(26.dp))
-                    Spacer(GlanceModifier.width(12.dp))
-                    Column(GlanceModifier.defaultWeight()) {
-                        when {
-                            n.locked -> Text("Post is locked", style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp))
-                            n.threadId == null -> Text("No unread mail", style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium))
-                            else -> {
+                val size = LocalSize.current
+                val openUnread = actionStartActivity(PostWidgets.unread(context, n.account))
+                Column(GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(GlanceTheme.colors.surfaceVariant).padding(horizontal = 14.dp, vertical = 10.dp)) {
+                    Row(GlanceModifier.fillMaxWidth().clickable(openUnread), verticalAlignment = Alignment.CenterVertically) {
+                        Image(ImageProvider(if (n.locked) R.drawable.post_widget_lock else R.drawable.ic_mf_logo), null,
+                            colorFilter = ColorFilter.tint(GlanceTheme.colors.primary), modifier = GlanceModifier.size(22.dp))
+                        Spacer(GlanceModifier.width(10.dp))
+                        Text(if (n.total > 0) "Unread (${if (n.total > 999) "999+" else n.total})" else "Unread", maxLines = 1,
+                            style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 16.sp, fontWeight = FontWeight.Bold))
+                    }
+                    val room = ((size.height.value - 44) / 40).toInt().coerceIn(1, 12)
+                    when {
+                        n.locked -> Text("Post is locked. Open it to read your mail.", modifier = GlanceModifier.padding(top = 6.dp).clickable(openUnread),
+                            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 13.sp))
+                        n.rows.isEmpty() -> Text("No unread mail", modifier = GlanceModifier.padding(top = 6.dp),
+                            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 14.sp))
+                        else -> n.rows.take(room).forEach { r ->
+                            Column(GlanceModifier.fillMaxWidth().padding(top = 6.dp).clickable(actionStartActivity(PostWidgets.thread(context, n.account!!, r.threadId)))) {
                                 Row(GlanceModifier.fillMaxWidth()) {
-                                    Text(n.from, maxLines = 1, modifier = GlanceModifier.defaultWeight(),
-                                        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                                    Text(n.date, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold))
+                                    Text(r.from, maxLines = 1, modifier = GlanceModifier.defaultWeight(),
+                                        style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold))
+                                    Text(r.date, style = TextStyle(color = GlanceTheme.colors.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold))
                                 }
-                                Text(n.subject, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 14.sp))
-                                if (n.more > 0) Text("+${n.more} more unread", maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp))
+                                Text(r.subject, maxLines = 1, style = TextStyle(color = GlanceTheme.colors.onSurface, fontSize = 13.sp))
                             }
                         }
                     }

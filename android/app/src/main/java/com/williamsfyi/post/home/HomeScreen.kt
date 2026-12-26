@@ -152,6 +152,8 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
     val selection = remember(accountId, view) { mutableStateListOf<String>() }
+    val requested by HomeRequests.view
+    LaunchedEffect(requested) { requested?.let { view = it; HomeRequests.view.value = null } }
 
     LaunchedEffect(message) {
         val m = message ?: return@LaunchedEffect
@@ -186,6 +188,7 @@ fun HomeScreen(
         }
         is MailView.Keyword -> viewModel<KeywordQueryViewModel>(key = "kw-$accountId-${v.label.keyword}", factory = KeywordQueryViewModel.Factory(app, accountId, v.label))
         is MailView.Search -> viewModel<SearchQueryViewModel>(key = "s-$accountId-${v.term}", factory = SearchQueryViewModel.Factory(app, accountId, SearchSuggestion.userInput(v.term)))
+        MailView.Unread -> viewModel<rs.ltt.android.ui.model.UnreadQueryViewModel>(key = "unread-$accountId", factory = rs.ltt.android.ui.model.UnreadQueryViewModel.Factory(app, accountId))
     }
 
     val repo = remember(accountId) { LttrsRepository(app, accountId) }
@@ -611,6 +614,9 @@ private fun MailDrawer(
                 DrawerLabel(label, current, onSelect)
                 // Snoozed and Scheduled sit under Starred, like Gmail.
                 if (i == starredAt) {
+                    NavigationDrawerItem(label = { Text("Unread") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.MarkEmailUnread, null) },
+                        badge = { mailboxes.filter { it.role != Role.TRASH && it.role != Role.JUNK }.sumOf { it.unreadThreads ?: 0 }.takeIf { it > 0 }?.let { Text(if (it > 999) "999+" else "$it") } },
+                        selected = current == MailView.Unread, onClick = { onSelect(MailView.Unread) })
                     NavigationDrawerItem(label = { Text("Snoozed") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, null) }, selected = false, onClick = { onLater(false) })
                     NavigationDrawerItem(label = { Text("Scheduled") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, selected = false, onClick = { onLater(true) })
                 }
@@ -737,6 +743,7 @@ private val MailViewSaver = androidx.compose.runtime.saveable.Saver<MailView, Li
             is MailView.Mailbox -> listOf("m", v.id, v.title, v.role?.name)
             is MailView.Search -> listOf("s", v.term)
             is MailView.Keyword -> listOf("k", v.label.keyword)
+            MailView.Unread -> listOf("u")
         }
     },
     restore = { l ->
@@ -744,6 +751,7 @@ private val MailViewSaver = androidx.compose.runtime.saveable.Saver<MailView, Li
             "m" -> MailView.Mailbox(l[1], l[2] ?: "", l[3]?.let { runCatching { Role.valueOf(it) }.getOrNull() })
             "s" -> MailView.Search(l[1] ?: "")
             "k" -> l[1]?.let { MailView.Keyword(KeywordLabel.of(it)) } ?: MailView.Inbox
+            "u" -> MailView.Unread
             else -> MailView.Inbox
         }
     },

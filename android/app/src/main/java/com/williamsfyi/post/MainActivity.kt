@@ -302,6 +302,14 @@ private fun handle(intent: Intent, nav: NavHostController, current: Long, switch
         }
         Intent.ACTION_VIEW, Intent.ACTION_SENDTO -> {
             val data = intent.data
+            // The Newest unread widget: open the Unread view.
+            if (data?.scheme == "postwidget" && data.host == "unread") {
+                val account = intent.getLongExtra(Intents.EXTRA_ACCOUNT_ID, -1)
+                if (account >= 0 && account != current) switch(account)
+                com.williamsfyi.post.home.HomeRequests.view.value = com.williamsfyi.post.home.MailView.Unread
+                nav.popBackStack(nav.graph.startDestinationId, false)
+                return
+            }
             if (data?.scheme == "mailto") {
                 nav.navigate("compose?action=NEW&mailto=${Uri.encode(data.toString())}")
                 return

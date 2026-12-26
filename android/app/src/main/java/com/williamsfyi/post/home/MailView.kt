@@ -12,6 +12,11 @@ sealed interface MailView {
         override val title: String get() = if (label.role == Role.FLAGGED) "Starred" else label.name
         override val role: Role? get() = label.role
     }
+    /** Every unread conversation, whatever folder or label (except Trash and Spam), like Sterna's Unread view. */
+    data object Unread : MailView {
+        override val title: String get() = "Unread"
+        override val role: Role? get() = null
+    }
     data class Search(val term: String) : MailView {
         override val title: String get() = term
         override val role: Role? get() = null
@@ -20,4 +25,9 @@ sealed interface MailView {
     companion object {
         val Inbox = Mailbox(null, "Inbox", Role.INBOX)
     }
+}
+
+/** Asks the home screen to show a view (from a widget or a notification). */
+object HomeRequests {
+    val view = androidx.compose.runtime.mutableStateOf<MailView?>(null)
 }

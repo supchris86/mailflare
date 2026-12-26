@@ -221,5 +221,5 @@
     <string name="post_widget_inbox_desc">Your inbox: new mail at a glance, archive it or write a new email</string>
     <string name="post_widget_compose_desc">Write a new email in one tap</string>
     <string name="post_widget_unread_desc">Unread counts for your inbox, folders and labels</string>
-    <string name="post_widget_newest_desc">Your newest unread email, one tap to read it</string>
+    <string name="post_widget_newest_desc">Your newest unread mail from every folder; tap the title for the Unread view</string>
 </resources>

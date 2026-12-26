@@ -135,6 +135,12 @@ object PostWidgets {
         .setClass(context, MainActivity::class.java)
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 
+    internal fun unread(context: Context, account: Long?): Intent = Intent(Intent.ACTION_VIEW)
+        .setClass(context, MainActivity::class.java)
+        .setData(Uri.parse("postwidget://unread"))
+        .apply { account?.let { putExtra(Intents.EXTRA_ACCOUNT_ID, it) } }
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+
     internal fun thread(context: Context, account: Long, threadId: String): Intent = Intent(Intent.ACTION_VIEW)
         .setClass(context, MainActivity::class.java)
         .setData(Uri.parse("postwidget://thread/$account/${Uri.encode(threadId)}"))
