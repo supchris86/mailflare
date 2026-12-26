@@ -23,7 +23,13 @@ if (!s.includes("PostPdfViewer")) {
 	writeFileSync(previewPath, s);
 }
 
-// 3. pdf.js's worker, character maps, fonts and decoders, served by the app itself (no CDN).
+// 3. The plugin declares pdf.js (Mailflare only lets a plugin import its own dependencies).
+const pkgPath = join(plugin, "package.json");
+const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
+pkg.dependencies = { ...(pkg.dependencies ?? {}), "pdfjs-dist": "6.4.299" };
+writeFileSync(pkgPath, JSON.stringify(pkg, null, "\t") + "\n");
+
+// 4. pdf.js's worker, character maps, fonts and decoders, served by the app itself (no CDN).
 const dist = join(root, "node_modules/pdfjs-dist");
 if (!existsSync(dist)) throw new Error("pdfjs-dist isn't installed");
 const out = join(root, "public/post-pdfjs");
