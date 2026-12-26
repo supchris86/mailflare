@@ -20,6 +20,8 @@ public enum ComposeAction {
     REPLY,
     REPLY_ALL,
     FORWARD,
+    /** Post: the original message goes along as an attachment (.eml), like Sterna. */
+    FORWARD_AS_ATTACHMENT,
     NEW;
 
     public static ComposeAction of(final String value) {

@@ -47,6 +47,12 @@ data class Settings(
     val manyRecipients: Int = 10,
     /** Focused and Other tabs on the inbox, when Mailflare's Promotions is on. */
     val focusedInbox: Boolean = true,
+    /** Opening a conversation marks it read (off: it stays unread until you mark it). */
+    val markReadOnOpen: Boolean = true,
+    /** Ask before sending a read receipt a sender requested (off: never send, never ask). */
+    val readReceipts: Boolean = true,
+    /** Download the newest messages' full text ahead of time, on Wi-Fi, for reading offline. */
+    val downloadAhead: Boolean = false,
 )
 
 /** The app's own settings, kept on the phone (DataStore). */
@@ -70,6 +76,9 @@ class AppPrefs(private val context: Context) {
         val attachReminder = booleanPreferencesKey("attachment_reminder")
         val manyRecipients = intPreferencesKey("many_recipients")
         val focusedInbox = booleanPreferencesKey("focused_inbox")
+        val markReadOnOpen = booleanPreferencesKey("mark_read_on_open")
+        val readReceipts = booleanPreferencesKey("read_receipts")
+        val downloadAhead = booleanPreferencesKey("download_ahead")
         fun mailflare(accountId: Long) = stringPreferencesKey("mailflare_origin_$accountId")
         fun keyId(accountId: Long) = stringPreferencesKey("mailflare_key_id_$accountId")
     }
@@ -94,6 +103,9 @@ class AppPrefs(private val context: Context) {
             attachmentReminder = p[K.attachReminder] ?: true,
             manyRecipients = p[K.manyRecipients] ?: 10,
             focusedInbox = p[K.focusedInbox] ?: true,
+            markReadOnOpen = p[K.markReadOnOpen] ?: true,
+            readReceipts = p[K.readReceipts] ?: true,
+            downloadAhead = p[K.downloadAhead] ?: false,
         )
     }
 
@@ -124,6 +136,9 @@ class AppPrefs(private val context: Context) {
             p[K.attachReminder] = next.attachmentReminder
             p[K.manyRecipients] = next.manyRecipients
             p[K.focusedInbox] = next.focusedInbox
+            p[K.markReadOnOpen] = next.markReadOnOpen
+            p[K.readReceipts] = next.readReceipts
+            p[K.downloadAhead] = next.downloadAhead
         }
     }
 

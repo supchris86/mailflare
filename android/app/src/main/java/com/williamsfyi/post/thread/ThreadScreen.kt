@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.outlined.ReplyAll
 import androidx.compose.material.icons.automirrored.outlined.Forward
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.AttachEmail
 import androidx.compose.material.icons.outlined.Print
 import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.MoreVert
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.MarkEmailUnread
+import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.StarOutline
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -128,12 +130,18 @@ fun ThreadScreen(
     var labelling by remember { mutableStateOf(false) }
     val allMailboxes by remember(accountId) { rs.ltt.android.repository.LttrsRepository(app, accountId).mailboxes }.observeAsState(emptyList())
 
+    var receipt by remember { mutableStateOf<com.williamsfyi.post.data.JmapExtras.ReceiptRequest?>(null) }
     // Opening an unread conversation marks it read, and the unread messages start open.
     LaunchedEffect(seen) {
         val e = seen ?: return@LaunchedEffect
         if (e.isConsumable) {
             val s = e.consume()
-            if (s.isUnread) lttrs.markRead(listOf(threadId))
+            if (s.isUnread && settings.markReadOnOpen) lttrs.markRead(listOf(threadId))
+            // A sender asked for a read receipt: ask once (like Sterna), only when opening marks it read.
+            if (s.isUnread && settings.markReadOnOpen && settings.readReceipts) {
+                val unread = s.expandedPositions.map { it.emailId }
+                receipt = runCatching { extras.receiptRequests(unread) }.getOrNull()?.firstOrNull()
+            }
             s.expandedPositions.forEach { expanded[it.emailId] = true }
         }
     }
@@ -147,6 +155,25 @@ fun ThreadScreen(
     }
 
     LinkDialog(settings.cleanLinks)
+    receipt?.let { r ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { receipt = null },
+            title = { Text("Send a read receipt?") },
+            text = { Text("${r.to} asked to be told when you read this message.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    receipt = null
+                    scope.launch {
+                        runCatching {
+                            val me = extras.identities().firstOrNull() ?: error("No sending address")
+                            extras.sendReceipt(r, me)
+                        }.onSuccess { snackbar.showSnackbar("Read receipt sent") }.onFailure { snackbar.showSnackbar("Couldn't send the read receipt") }
+                    }
+                }) { Text("Send") }
+            },
+            dismissButton = { TextButton(onClick = { receipt = null; scope.launch { runCatching { extras.markReceiptHandled(r) } } }) { Text("Don't send") } },
+        )
+    }
     var sizing by remember { mutableStateOf(false) }
     if (sizing) TextSizeDialog(settings.textSize, onDismiss = { sizing = false }) { v ->
         sizing = false
@@ -185,6 +212,10 @@ fun ThreadScreen(
                         var more by remember { mutableStateOf(false) }
                         IconButton(onClick = { more = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.MoreVert, "More") }
                         androidx.compose.material3.DropdownMenu(more, onDismissRequest = { more = false }) {
+                            if (!settings.markReadOnOpen) androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Mark as read") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.MarkEmailRead, null) },
+                                onClick = { more = false; lttrs.markRead(listOf(threadId)) },
+                            )
                             androidx.compose.material3.DropdownMenuItem(
                                 text = { Text("Text size") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.FormatSize, null) },
                                 onClick = { more = false; sizing = true },
@@ -258,6 +289,7 @@ fun ThreadScreen(
                             onReply = { onCompose(ComposeAction.REPLY, email.id) },
                             onReplyAll = { onCompose(ComposeAction.REPLY_ALL, email.id) },
                             onForward = { onCompose(ComposeAction.FORWARD, email.id) },
+                            onForwardAttachment = { onCompose(ComposeAction.FORWARD_AS_ATTACHMENT, email.id) },
                             onEditDraft = { onCompose(ComposeAction.EDIT_DRAFT, email.id) },
                             onAttachment = { a -> vm.open(email.id, a) },
                             onRetryDecrypt = { vm.decryptEmail(email.id) },
@@ -301,6 +333,7 @@ private fun EmailCard(
     onReply: () -> Unit,
     onReplyAll: () -> Unit,
     onForward: () -> Unit,
+    onForwardAttachment: () -> Unit = {},
     onEditDraft: () -> Unit,
     onAttachment: (rs.ltt.jmap.common.entity.Attachment) -> Unit,
     onTrustSender: (String) -> Unit,
@@ -367,6 +400,7 @@ private fun EmailCard(
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             OutlinedButton(onClick = onReplyAll) { Icon(Icons.AutoMirrored.Outlined.ReplyAll, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Reply all") }
                             OutlinedButton(onClick = onForward) { Icon(Icons.AutoMirrored.Outlined.Forward, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("Forward") }
+                            IconButton(onClick = onForwardAttachment) { Icon(androidx.compose.material.icons.Icons.Outlined.AttachEmail, "Forward as attachment") }
                         }
                     }
                 }

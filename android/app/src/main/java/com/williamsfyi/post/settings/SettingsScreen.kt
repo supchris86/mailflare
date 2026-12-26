@@ -19,6 +19,9 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.DownloadForOffline
+import androidx.compose.material.icons.outlined.DoneAll
+import androidx.compose.material.icons.outlined.MarkEmailRead
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Download
@@ -187,6 +190,24 @@ fun SettingsScreen(
             )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Section("Reading")
+            ListItem(
+                headlineContent = { Text("Mark as read when opened") }, supportingContent = { Text("Off: conversations stay unread until you mark them read") },
+                leadingContent = { Icon(Icons.Outlined.MarkEmailRead, null) },
+                trailingContent = { Switch(settings.markReadOnOpen, { v -> set { it.copy(markReadOnOpen = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(markReadOnOpen = !it.markReadOnOpen) } },
+            )
+            ListItem(
+                headlineContent = { Text("Read receipts") }, supportingContent = { Text("Ask before sending one when a sender requests it") },
+                leadingContent = { Icon(Icons.Outlined.DoneAll, null) },
+                trailingContent = { Switch(settings.readReceipts, { v -> set { it.copy(readReceipts = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(readReceipts = !it.readReceipts) } },
+            )
+            ListItem(
+                headlineContent = { Text("Download messages in advance") }, supportingContent = { Text("On Wi-Fi, keeps your newest mail's full text on the phone for reading offline") },
+                leadingContent = { Icon(Icons.Outlined.DownloadForOffline, null) },
+                trailingContent = { Switch(settings.downloadAhead, { v -> set { it.copy(downloadAhead = v) }; com.williamsfyi.post.data.DownloadAhead.schedule(context, v) }) },
+                modifier = Modifier.clickable { val v = !settings.downloadAhead; set { it.copy(downloadAhead = v) }; com.williamsfyi.post.data.DownloadAhead.schedule(context, v) },
+            )
             ListItem(headlineContent = { Text("Text size") }, supportingContent = { Text("${settings.textSize}%") },
                 leadingContent = { Icon(Icons.Outlined.FormatSize, null) }, modifier = Modifier.clickable { choose = "textsize" })
             ListItem(

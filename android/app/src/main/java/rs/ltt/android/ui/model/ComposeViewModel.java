@@ -769,6 +769,21 @@ public class ComposeViewModel extends AbstractAttachmentViewModel {
                     email.getAttachments());
         }
 
+        // Post: the original goes along whole, as a message/rfc822 attachment (its own blob, nothing re-uploaded).
+        private static Draft forwardAsAttachment(EmailWithReferences email) {
+            final String subject = email.subject == null || email.subject.isBlank() ? "message" : email.subject;
+            final String name = subject.replaceAll("[\\\\/:*?\"<>|]", "_").trim() + ".eml";
+            final List<Attachment> attachments = email.blobId == null
+                    ? Collections.emptyList()
+                    : Collections.singletonList(new rs.ltt.android.entity.MessageAttachment(email.blobId, name, email.size));
+            return new Draft(
+                    Collections.emptyList(),
+                    Collections.emptyList(),
+                    rs.ltt.android.util.Quoting.forwardSubject(email.subject),
+                    "",
+                    attachments);
+        }
+
         public static Draft with(
                 final ComposeAction action, final EmailWithReferences editableEmail) {
             return with(action, null, null, editableEmail);
@@ -794,6 +809,8 @@ public class ComposeViewModel extends AbstractAttachmentViewModel {
                     return reply(editableEmail);
                 case FORWARD:
                     return forward(editableEmail);
+                case FORWARD_AS_ATTACHMENT:
+                    return forwardAsAttachment(editableEmail);
                 default:
                     throw new IllegalStateException(String.format("Unknown action %s", action));
             }

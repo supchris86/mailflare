@@ -28,6 +28,11 @@ public class EmailWithReferences extends EmailWithBodiesAndSubject
 
     public Long accountId;
 
+    /** The original message itself (for Forward as attachment). */
+    public String blobId;
+
+    public Long size;
+
     @Relation(
             entity = EmailInReplyToEntity.class,
             parentColumn = "id",

@@ -259,7 +259,7 @@ public abstract class ThreadAndEmailDao extends AbstractEntityDao {
     // needed in the future for quoting the original email
     @Transaction
     @Query(
-            "select :accountId as accountId,id,threadId,subject,receivedAt,sentAt,encryptionStatus"
+            "select :accountId as accountId,id,threadId,subject,receivedAt,sentAt,encryptionStatus,blobId,size"
                     + " from email where id=:id")
     public abstract ListenableFuture<EmailWithReferences> getEmailWithReferences(
             Long accountId, String id);

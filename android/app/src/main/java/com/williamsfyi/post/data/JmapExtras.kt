@@ -49,8 +49,20 @@ class JmapExtras(private val app: Application, val accountId: Long) {
         override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, HtmlBody>?) = size > 30
     }
 
+    /** HTML bodies kept on the phone (app cache), so mail opened or downloaded in advance reads offline. */
+    private val diskDir by lazy { java.io.File(app.cacheDir, "post-html/$accountId").apply { mkdirs() } }
+    private fun diskFile(emailId: String) = java.io.File(diskDir, emailId.replace(Regex("[^A-Za-z0-9_-]"), "_") + ".json")
+    private val gson by lazy { com.google.gson.Gson() }
+
+    /** True if [emailId]'s HTML is already on the phone. */
+    fun hasHtml(emailId: String): Boolean = diskFile(emailId).exists() || synchronized(htmlCache) { htmlCache.containsKey(emailId) }
+
     suspend fun htmlBody(emailId: String): HtmlBody? {
         synchronized(htmlCache) { htmlCache[emailId] }?.let { return it }
+        runCatching { gson.fromJson(diskFile(emailId).readText(), HtmlBody::class.java) }.getOrNull()?.takeIf { it.html.isNotEmpty() }?.let { cached ->
+            synchronized(htmlCache) { htmlCache[emailId] = cached }
+            return cached
+        }
         val m = mua()
         val call = GetEmailMethodCall.builder()
             .accountId(m.accountId)
@@ -69,7 +81,51 @@ class JmapExtras(private val app: Application, val accountId: Long) {
         if (html.isBlank()) return null
         val inline = (email.attachments.orEmpty() + parts).mapNotNull { p -> p.cid?.trim('<', '>')?.let { it to p } }.toMap()
         val remote = Regex("""(?i)<img[^>]+src\s*=\s*["']?https?://|url\(\s*["']?https?://""").containsMatchIn(html)
-        return HtmlBody(html, inline, remote).also { synchronized(htmlCache) { htmlCache[emailId] = it } }
+        return HtmlBody(html, inline, remote).also {
+            synchronized(htmlCache) { htmlCache[emailId] = it }
+            runCatching { diskFile(emailId).writeText(gson.toJson(it)) }
+        }
+    }
+
+    /** A read receipt the sender asked for (Disposition-Notification-To) and that hasn't been answered yet. */
+    data class ReceiptRequest(val emailId: String, val to: String, val subject: String, val keywords: Map<String, Boolean>)
+
+    /** Which of these messages ask for a read receipt that hasn't been sent ($MDNSent). */
+    suspend fun receiptRequests(emailIds: List<String>): List<ReceiptRequest> {
+        if (emailIds.isEmpty()) return emptyList()
+        val m = mua()
+        val call = GetEmailMethodCall.builder().accountId(m.accountId).ids(emailIds.toTypedArray())
+            .properties(arrayOf("id", "keywords", "subject", "headers")).build()
+        val list = m.jmapClient.call(call).await().getMain(GetEmailMethodResponse::class.java).list.orEmpty()
+        return list.mapNotNull { e ->
+            val kw = e.keywords.orEmpty()
+            if (kw["\$MDNSent"] == true || kw["\$mdnsent"] == true) return@mapNotNull null
+            val raw = e.headers.orEmpty().firstOrNull { it.name.equals("Disposition-Notification-To", ignoreCase = true) }?.value ?: return@mapNotNull null
+            val to = Regex("[^\\s<>\"]+@[^\\s<>\"]+").find(raw)?.value ?: return@mapNotNull null
+            ReceiptRequest(e.id, to, e.subject.orEmpty(), kw)
+        }
+    }
+
+    /** Sends a plain read receipt for [r] (Read: subject), and marks the message so it isn't asked again. */
+    suspend fun sendReceipt(r: ReceiptRequest, from: Identity) {
+        val m = mua()
+        val text = "Your message\n\n  Subject: ${r.subject}\n\nwas read on ${java.time.ZonedDateTime.now().format(java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME)}."
+        val email = Email.builder()
+            .from(rs.ltt.jmap.common.entity.EmailAddress.builder().email(from.email).name(from.name).build())
+            .to(rs.ltt.jmap.common.entity.EmailAddress.builder().email(r.to).build())
+            .subject("Read: " + r.subject)
+            .bodyValue("0", rs.ltt.jmap.common.entity.EmailBodyValue.builder().value(text).build())
+            .textBody(EmailBodyPart.builder().partId("0").type("text/plain").build())
+            .build()
+        m.send(email, from).await()
+        markReceiptHandled(r)
+    }
+
+    /** "Don't send": marks the request handled too, so it isn't asked again (that's what $MDNSent means). */
+    suspend fun markReceiptHandled(r: ReceiptRequest) {
+        val m = mua()
+        val e = Email.builder().id(r.emailId).keywords(r.keywords).build()
+        m.setKeyword(listOf(e), "\$MDNSent").await()
     }
 
     suspend fun download(part: rs.ltt.jmap.common.entity.Downloadable): ByteArray {
