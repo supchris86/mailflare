@@ -58,9 +58,14 @@ public class MainMailboxQueryRefreshWorker extends QueryRefreshWorker {
         final Set<String> preexistingEmailIds =
                 ImmutableSet.copyOf(database.queryDao().getEmailIds(emailQuery.asHash()));
         getMua().query(emailQuery).get();
+        // Post: muted conversations skip the inbox and blocked senders go to Spam, without a notification.
         final List<String> freshlyAddedEmailIds =
-                freshlyAddedEmailIds(
-                        preexistingEmailIds, database.queryDao().getEmailIds(emailQuery.asHash()));
+                com.williamsfyi.post.data.Quiet.filterArrivals(
+                        getApplicationContext(),
+                        this.account,
+                        freshlyAddedEmailIds(
+                                preexistingEmailIds,
+                                database.queryDao().getEmailIds(emailQuery.asHash())));
         // Post: the inbox widget shows the new mail too (even when this runs before the widget's watcher is set up).
         com.williamsfyi.post.widget.PostWidgets.refreshSoon(getApplicationContext());
         final AccountName account =

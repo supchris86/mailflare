@@ -96,6 +96,54 @@ class JmapExtras(private val app: Application, val accountId: Long) {
         return download(rs.ltt.android.entity.MessageAttachment(blob, "message.eml", e.size))
     }
 
+    /** Who sent an email and which conversation it's in. */
+    data class Head(val id: String, val threadId: String, val from: String?)
+
+    suspend fun heads(emailIds: List<String>): List<Head> {
+        if (emailIds.isEmpty()) return emptyList()
+        val m = mua()
+        val call = GetEmailMethodCall.builder().accountId(m.accountId).ids(emailIds.toTypedArray()).properties(arrayOf("id", "threadId", "from")).build()
+        return m.jmapClient.call(call).await().getMain(GetEmailMethodResponse::class.java).list.orEmpty()
+            .map { Head(it.id, it.threadId, it.from?.firstOrNull()?.email) }
+    }
+
+    /** How to unsubscribe from a mailing (List-Unsubscribe, RFC 2369; one-click POST, RFC 8058). */
+    data class Unsubscribe(val emailId: String, val sender: String?, val senderName: String?, val oneClick: String?, val mailto: String?, val link: String?)
+
+    /** The first of [emailIds] (newest first) that can be unsubscribed from. */
+    suspend fun unsubscribe(emailIds: List<String>): Unsubscribe? {
+        if (emailIds.isEmpty()) return null
+        val m = mua()
+        val call = GetEmailMethodCall.builder().accountId(m.accountId).ids(emailIds.toTypedArray()).properties(arrayOf("id", "from", "headers")).build()
+        val byId = m.jmapClient.call(call).await().getMain(GetEmailMethodResponse::class.java).list.orEmpty().associateBy { it.id }
+        for (id in emailIds) {
+            val e = byId[id] ?: continue
+            val headers = e.headers.orEmpty()
+            val raw = headers.firstOrNull { it.name.equals("List-Unsubscribe", true) }?.value ?: continue
+            val urls = Regex("<([^>]+)>").findAll(raw.replace(Regex("\\s+"), "")).map { it.groupValues[1] }.toList()
+            val https = urls.firstOrNull { it.startsWith("https://", true) || it.startsWith("http://", true) }
+            val mailto = urls.firstOrNull { it.startsWith("mailto:", true) }
+            val post = headers.firstOrNull { it.name.equals("List-Unsubscribe-Post", true) }?.value?.contains("One-Click", true) == true
+            if (https == null && mailto == null) continue
+            val f = e.from?.firstOrNull()
+            return Unsubscribe(id, f?.email, f?.name, if (post && https?.startsWith("https", true) == true) https else null, mailto, https)
+        }
+        return null
+    }
+
+    /** Sends a short plain-text message, e.g. a mailto: unsubscribe request. */
+    suspend fun sendPlain(to: String, subject: String, text: String, from: Identity) {
+        val m = mua()
+        val email = Email.builder()
+            .from(rs.ltt.jmap.common.entity.EmailAddress.builder().email(from.email).name(from.name).build())
+            .to(rs.ltt.jmap.common.entity.EmailAddress.builder().email(to).build())
+            .subject(subject)
+            .bodyValue("0", rs.ltt.jmap.common.entity.EmailBodyValue.builder().value(text).build())
+            .textBody(EmailBodyPart.builder().partId("0").type("text/plain").build())
+            .build()
+        m.send(email, from).await()
+    }
+
     /** A read receipt the sender asked for (Disposition-Notification-To) and that hasn't been answered yet. */
     data class ReceiptRequest(val emailId: String, val to: String, val subject: String, val keywords: Map<String, Boolean>)
 

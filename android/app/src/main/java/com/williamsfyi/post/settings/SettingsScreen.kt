@@ -1,5 +1,9 @@
 package com.williamsfyi.post.settings
 
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Unsubscribe
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
 import android.app.Application
 import android.content.Intent
 import android.provider.Settings as AndroidSettings
@@ -165,6 +169,10 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, modifier = Modifier.clickable { onOpen("folders") })
             ListItem(headlineContent = { Text("Inbox rules") }, supportingContent = { Text("Mailflare's rules: sort, mark as spam or forward new mail") },
                 leadingContent = { Icon(Icons.Outlined.FilterAlt, null) }, modifier = Modifier.clickable { onOpen("rules") })
+            var blockedOpen by remember { mutableStateOf(false) }
+            if (blockedOpen) com.williamsfyi.post.settings.BlockedSendersDialog(accountId) { blockedOpen = false }
+            ListItem(headlineContent = { Text("Blocked senders") }, supportingContent = { Text("People whose mail goes straight to Spam") },
+                leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.Block, null) }, modifier = Modifier.clickable { blockedOpen = true })
             var smimeAlias by remember(accountId) { mutableStateOf(com.williamsfyi.post.smime.SMime.alias(context, accountId)) }
             ListItem(headlineContent = { Text("S/MIME certificate") },
                 supportingContent = { Text(smimeAlias?.let { "Using “$it” to decrypt and sign" } ?: "Choose a certificate installed in Android's settings, to read S/MIME mail (and send it, where the server sends mail unchanged; Mailflare doesn't)") },

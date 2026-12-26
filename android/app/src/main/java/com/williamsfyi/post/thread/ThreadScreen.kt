@@ -1,5 +1,9 @@
 package com.williamsfyi.post.thread
 
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.Unsubscribe
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.NotificationsOff
 import android.app.Application
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
@@ -155,6 +159,61 @@ fun ThreadScreen(
     }
 
     LinkDialog(settings.cleanLinks)
+    // Unsubscribe, Mute and Block (Sterna/Gmail).
+    var unsub by remember(threadId) { mutableStateOf<JmapExtras.Unsubscribe?>(null) }
+    var unsubAsk by remember { mutableStateOf(false) }
+    var blockAsk by remember { mutableStateOf<String?>(null) }
+    var muted by remember(threadId) { mutableStateOf(com.williamsfyi.post.data.Quiet.isMuted(app, accountId, threadId)) }
+    LaunchedEffect(emails.size) {
+        val ids = (0 until emails.size).mapNotNull { emails.peek(it) }.filter { !it.isDraft }.map { it.id }.reversed().take(5)
+        if (ids.isNotEmpty()) unsub = runCatching { extras.unsubscribe(ids) }.getOrNull()
+    }
+    val newestSender = (0 until emails.size).mapNotNull { emails.peek(it) }.lastOrNull { !it.isDraft }?.let { (it.firstFrom as? From.Named)?.email }
+    if (unsubAsk) unsub?.let { u ->
+        val who = u.senderName?.ifBlank { null } ?: u.sender ?: "this sender"
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { unsubAsk = false },
+            icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Unsubscribe, null) },
+            title = { Text("Unsubscribe from $who?") },
+            text = { Text(if (u.oneClick != null || u.mailto != null) "Post will ask $who to stop sending you these emails. It can take a few days." else "$who's unsubscribe page will open in your browser.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    unsubAsk = false
+                    scope.launch {
+                        when (Unsubscriber.run(context, extras, u)) {
+                            UnsubscribeResult.DONE -> {
+                                val r = snackbar.showSnackbar("Unsubscribed from $who", actionLabel = "Move to Trash", duration = androidx.compose.material3.SnackbarDuration.Short)
+                                if (r == androidx.compose.material3.SnackbarResult.ActionPerformed) { lttrs.moveToTrash(listOf(threadId)); onBack() }
+                            }
+                            UnsubscribeResult.OPENED_PAGE -> {}
+                            UnsubscribeResult.FAILED -> snackbar.showSnackbar("Couldn't unsubscribe. Try the link in the email.")
+                        }
+                    }
+                }) { Text("Unsubscribe") }
+            },
+            dismissButton = { TextButton(onClick = { unsubAsk = false }) { Text("Cancel") } },
+        )
+    }
+    blockAsk?.let { addr ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { blockAsk = null },
+            icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Block, null) },
+            title = { Text("Block $addr?") },
+            text = { Text("Their mail will go to Spam, and this conversation moves there now. You can unblock them in Settings → Blocked senders.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    blockAsk = null
+                    com.williamsfyi.post.data.Quiet.setBlocked(app, accountId, addr, true)
+                    com.williamsfyi.post.data.Quiet.toSpam(app, accountId, listOf(threadId))
+                    // On Mailflare, also a server rule, so it holds on every device and the web app.
+                    kotlinx.coroutines.GlobalScope.launch { com.williamsfyi.post.settings.BlockRules.add(app, extras, addr) }
+                    android.widget.Toast.makeText(context, "Blocked $addr", android.widget.Toast.LENGTH_SHORT).show()
+                    onBack()
+                }) { Text("Block") }
+            },
+            dismissButton = { TextButton(onClick = { blockAsk = null }) { Text("Cancel") } },
+        )
+    }
     receipt?.let { r ->
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { receipt = null },
@@ -228,6 +287,30 @@ fun ThreadScreen(
                                     scope.launch { printThread(context, subject?.subject.orEmpty(), list, extras, settings.remoteImages == RemoteImages.ALWAYS) }
                                 },
                             )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text(if (muted) "Unmute" else "Mute") },
+                                leadingIcon = { Icon(if (muted) androidx.compose.material.icons.Icons.Outlined.NotificationsActive else androidx.compose.material.icons.Icons.Outlined.NotificationsOff, null) },
+                                onClick = {
+                                    more = false
+                                    val on = !muted
+                                    com.williamsfyi.post.data.Quiet.setMuted(app, accountId, threadId, on)
+                                    muted = on
+                                    if (on) {
+                                        lttrs.archive(listOf(threadId))
+                                        android.widget.Toast.makeText(context, "Muted. New replies will skip your inbox.", android.widget.Toast.LENGTH_SHORT).show()
+                                        onBack()
+                                    } else scope.launch { snackbar.showSnackbar("Unmuted") }
+                                },
+                            )
+                            if (unsub != null) androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Unsubscribe") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Unsubscribe, null) },
+                                onClick = { more = false; unsubAsk = true },
+                            )
+                            if (newestSender != null && junk != null) androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Block $newestSender", maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis) },
+                                leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Block, null) },
+                                onClick = { more = false; blockAsk = newestSender },
+                            )
                             if (junk != null) androidx.compose.material3.DropdownMenuItem(
                                 text = { Text("Report spam") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Report, null) },
                                 onClick = {
@@ -259,8 +342,14 @@ fun ThreadScreen(
                                     tint = if (flagged) Color(0xFFF4B400) else MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                         }
-                        if (labels.isNotEmpty()) {
+                        if (labels.isNotEmpty() || unsub != null || muted) {
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (unsub != null) androidx.compose.material3.AssistChip(onClick = { unsubAsk = true }, label = { Text("Unsubscribe") },
+                                    leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Unsubscribe, null, Modifier.size(18.dp)) })
+                                if (muted) androidx.compose.material3.AssistChip(onClick = {
+                                    com.williamsfyi.post.data.Quiet.setMuted(app, accountId, threadId, false); muted = false
+                                    scope.launch { snackbar.showSnackbar("Unmuted") }
+                                }, label = { Text("Muted") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.NotificationsOff, null, Modifier.size(18.dp)) })
                                 labels.forEach { l -> SuggestionChip(onClick = {}, label = { Text(roleName(l.role, l.name)) }) }
                             }
                         }
