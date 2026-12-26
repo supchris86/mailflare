@@ -47,7 +47,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-/** "Other email (IMAP)": email and password; servers filled in where Post knows them; Test, then Add. */
+/** "Gmail, Outlook or other email": email and password; servers filled in where Post knows them; Test, then Add. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
@@ -69,6 +69,8 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
     var busy by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<String?>(null) }
     var ok by remember { mutableStateOf(false) }
+    var provider by remember { mutableStateOf<String?>(null) }
+    provider?.let { p -> ProviderSignInSheet(p, email, onAdded = { id -> provider = null; onAdded(id) }, onDismiss = { provider = null }) }
 
     fun body() = OtherAccounts.body(name, email, user, password,
         OtherAccounts.Endpoint(imapHost, imapPort.toIntOrNull() ?: 993, imapTls), OtherAccounts.Endpoint(smtpHost, smtpPort.toIntOrNull() ?: 465, smtpTls))
@@ -101,14 +103,24 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
     }) { pad ->
         Column(Modifier.fillMaxSize().padding(pad).imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("iCloud, Yahoo, Fastmail, your work's or any other IMAP mailbox. Post connects to it from this phone; your password stays here, encrypted.",
+            Text("Gmail, Outlook.com, iCloud, Yahoo, Fastmail, your work's or any other IMAP mailbox. Post connects to it from this phone; your password stays here, encrypted.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                androidx.compose.material3.OutlinedButton(onClick = { provider = "google" }, modifier = Modifier.weight(1f)) { Text("Sign in with Google") }
+                androidx.compose.material3.OutlinedButton(onClick = { provider = "microsoft" }, modifier = Modifier.weight(1f)) { Text("Sign in with Microsoft") }
+            }
+            Text("Or with a password:", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
             OutlinedTextField(email, { email = it }, label = { Text("Email address") }, singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(password, { password = it }, label = { Text("Password or app password") }, singleLine = true,
                 visualTransformation = PasswordVisualTransformation(), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), modifier = Modifier.fillMaxWidth())
             OutlinedTextField(name, { name = it }, label = { Text("Your name (shown when you send)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary) }
+            providerFor(email)?.let { p ->
+                Text(if (p == "microsoft") "Outlook.com doesn't accept passwords from mail apps: use Sign in with Microsoft above."
+                    else "For Gmail, Sign in with Google above is easiest (or use an app password here).",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
+            }
             TextButton(onClick = { servers = !servers; if (servers) scope.launch { runCatching { detectIfNeeded() }; busy = null } }) {
                 Text(if (servers) "Hide server settings" else "Server settings")
             }

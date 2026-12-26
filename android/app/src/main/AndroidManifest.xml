@@ -196,5 +196,20 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/post_widget_newest" />
         </receiver>
+        <!-- "Back to Post" on the Gmail/Outlook sign-in finish page. -->
+        <activity
+            android:name="com.williamsfyi.post.gateway.GatewayReturnActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="postgateway" />
+            </intent-filter>
+        </activity>
     </application>
 </manifest>

@@ -1643,6 +1643,7 @@ dependencies = [
 name = "post-gateway"
 version = "0.1.0"
 dependencies = [
+ "axum",
  "czlmail-gateway",
  "jni 0.21.1",
  "tokio",

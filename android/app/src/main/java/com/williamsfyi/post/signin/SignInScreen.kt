@@ -182,7 +182,7 @@ private fun AccountStep(vm: SignInViewModel, onOtherEmail: (() -> Unit)? = null)
     if (!vm.showServer) {
         Box(Modifier.fillMaxWidth().padding(top = 4.dp)) {
             TextButton(onClick = { vm.showServer = true }) { Text("Use a different server") }
-            if (com.williamsfyi.post.gateway.Gateway.available && onOtherEmail != null) TextButton(onClick = onOtherEmail) { Text("Other email (IMAP)") }
+            if (com.williamsfyi.post.gateway.Gateway.available && onOtherEmail != null) TextButton(onClick = onOtherEmail) { Text("Gmail, Outlook or other email") }
         }
     }
 }

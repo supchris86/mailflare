@@ -42,6 +42,7 @@ object Gateway {
     val available: Boolean by lazy { runCatching { System.loadLibrary("postgateway"); true }.getOrDefault(false) }
 
     @JvmStatic private external fun nativeStart(dataDir: String, masterKey: String): String
+    @JvmStatic private external fun nativeTicket(cookie: String, url: String): String
 
     /** Whether other accounts were ever set up here (so the gateway should start with Post). */
     fun inUse(c: Context) = SecretStore.has(c, OWNER)
@@ -150,6 +151,38 @@ object Gateway {
     suspend fun remove(c: Context, id: String) {
         require(id.isNotEmpty() && id.all { it.isLetterOrDigit() || it == '-' || it == '_' })
         call(c, "DELETE", "/api/admin/upstreams/$id")
+    }
+
+    // ----- Gmail and Outlook sign-in (OAuth through the gateway, as on Windows) -----
+
+    /** The sign-in app registered for [provider] ("google" or "microsoft"): configured, clientId, redirectUri… */
+    suspend fun oauthApp(c: Context, provider: String): JSONObject? {
+        val data = call(c, "GET", "/api/admin/oauth-apps")
+        val arr = (data as? JSONArray) ?: (data as? JSONObject)?.optJSONArray("items") ?: JSONArray()
+        return (0 until arr.length()).map { arr.getJSONObject(it) }.firstOrNull { it.optString("provider") == provider }
+    }
+
+    suspend fun setOAuthApp(c: Context, provider: String, clientId: String, secret: String) {
+        require(provider == "google" || provider == "microsoft")
+        call(c, "PUT", "/api/admin/oauth-apps/$provider", JSONObject().put("clientId", clientId).put("clientSecret", secret))
+    }
+
+    /**
+     * Starts a sign-in: returns the address to open in the browser. It hands the browser this gateway session (once,
+     * within two minutes), then goes on to Google's or Microsoft's page; they send the browser back to the gateway here.
+     */
+    suspend fun oauthStart(c: Context, provider: String, email: String): String = withContext(Dispatchers.IO) {
+        require(provider == "google" || provider == "microsoft")
+        val s = admin(c)
+        val body = JSONObject().apply { if (email.isNotBlank()) put("email", email.trim()) }
+        val data = s.call("POST", "/api/admin/upstreams/oauth/$provider/start", body)
+        val url = find(data, "url") ?: throw Failure("The accounts service didn't give a sign-in address")
+        if (!(url.startsWith("https://accounts.google.com/") || url.startsWith("https://login.microsoftonline.com/"))) {
+            throw Failure("The accounts service gave an unexpected sign-in address")
+        }
+        val session = s.cookie.split(';').map { it.trim() }.firstOrNull { it.startsWith("gw_session=") }?.removePrefix("gw_session=")
+            ?: throw Failure("No sign-in session from the accounts service")
+        "$BASE/post/oauth?t=" + nativeTicket(session, url)
     }
 
     private fun find(v: Any?, key: String): String? = when (v) {
