@@ -43,6 +43,28 @@ object Gateway {
 
     @JvmStatic private external fun nativeStart(dataDir: String, masterKey: String): String
     @JvmStatic private external fun nativeTicket(cookie: String, url: String): String
+    @JvmStatic private external fun nativeMicrosoftStart(clientId: String, tenant: String): String
+    @JvmStatic private external fun nativeMicrosoftPoll(flow: String): String
+
+    /** POP3 and SMTP with Microsoft's sign-in (device code): the code to show. */
+    data class MicrosoftCode(val flow: String, val userCode: String, val uri: String, val interval: Long, val expiresIn: Long)
+
+    suspend fun microsoftStart(c: Context, typedClientId: String): MicrosoftCode = withContext(Dispatchers.IO) {
+        ensure(c)
+        val appCfg = runCatching { oauthApp(c, "microsoft") }.getOrNull()
+        val id = typedClientId.trim().ifEmpty { appCfg?.optString("clientId").orEmpty() }
+        val j = JSONObject(nativeMicrosoftStart(id, appCfg?.optString("tenant").orEmpty()))
+        j.optString("error").ifBlank { null }?.let { throw Failure(it) }
+        MicrosoftCode(j.getString("flow"), j.getString("userCode"), j.optString("verificationUri", "https://microsoft.com/devicelogin"),
+            j.optLong("interval", 5), j.optLong("expiresIn", 900))
+    }
+
+    /** null while waiting; (password for the gateway, address) once signed in. */
+    suspend fun microsoftPoll(flow: String): Pair<String, String?>? = withContext(Dispatchers.IO) {
+        val j = JSONObject(nativeMicrosoftPoll(flow))
+        j.optString("error").ifBlank { null }?.let { throw Failure(it) }
+        if (!j.optBoolean("done")) null else j.getString("password") to j.optString("email").ifBlank { null }
+    }
 
     /** Whether other accounts were ever set up here (so the gateway should start with Post). */
     fun inUse(c: Context) = SecretStore.has(c, OWNER)

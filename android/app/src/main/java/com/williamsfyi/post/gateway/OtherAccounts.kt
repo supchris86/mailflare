@@ -81,6 +81,21 @@ object OtherAccounts {
     /** Where Post's POP3 store listens (gateway-pop3: POP3 mail served to the gateway as IMAP on this phone). */
     const val POP3_STORE_HOST = "127.0.0.1"
     const val POP3_STORE_PORT = 47824
+    const val MICROSOFT_RELAY_PORT = 47825
+
+    /** Whether a POP3 server is Microsoft's (Microsoft 365, Outlook.com), which takes only Microsoft's sign-in. */
+    fun isMicrosoftHost(host: String) = host.trim().lowercase().let { it.endsWith("office365.com") || it.endsWith("outlook.com") }
+
+    /**
+     * A Microsoft 365 mailbox over POP3 with Microsoft's sign-in: POP3 from outlook.office365.com, sending through Post's
+     * relay on this phone, both with the sign-in's key as the password.
+     */
+    fun microsoftPop3Body(name: String, email: String, key: String): JSONObject {
+        val imap = JSONObject().put("host", POP3_STORE_HOST).put("port", POP3_STORE_PORT).put("tls", "plain")
+            .put("username", "${email.trim()}|outlook.office365.com|995|tls").put("password", key)
+        val out = JSONObject().put("host", POP3_STORE_HOST).put("port", MICROSOFT_RELAY_PORT).put("tls", "plain").put("username", email.trim()).put("password", key)
+        return JSONObject().put("name", name.trim().ifEmpty { email.trim() }).put("email", email.trim()).put("imap", imap).put("smtp", out)
+    }
 
     fun isPop3Port(port: Int) = port == 110 || port == 995
 

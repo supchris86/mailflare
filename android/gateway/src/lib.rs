@@ -174,6 +174,45 @@ pub extern "system" fn Java_com_williamsfyi_post_gateway_Gateway_nativeTicket<'l
     env.new_string(ticket(&c, &u)).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
 }
 
+/// `Gateway.microsoftStart(clientId, tenant)` from Kotlin: POP3 and SMTP with Microsoft's sign-in (device code). JSON:
+/// the code to show, or `{"error": …}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_williamsfyi_post_gateway_Gateway_nativeMicrosoftStart<'l>(
+    mut env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    client_id: JString<'l>,
+    tenant: JString<'l>,
+) -> jstring {
+    let id: String = env.get_string(&client_id).map(Into::into).unwrap_or_default();
+    let t: String = env.get_string(&tenant).map(Into::into).unwrap_or_default();
+    let out = match RUNTIME.get() {
+        Some(rt) => match rt.block_on(post_pop3::microsoft_start(&id, &t)) {
+            Ok(d) => serde_json::to_string(&d).unwrap_or_default(),
+            Err(e) => serde_json::json!({ "error": e }).to_string(),
+        },
+        None => serde_json::json!({ "error": "the accounts service isn't running" }).to_string(),
+    };
+    env.new_string(out).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+/// `Gateway.microsoftPoll(flow)` from Kotlin: `{"done": …, "password": …, "email": …}` or `{"error": …}`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_williamsfyi_post_gateway_Gateway_nativeMicrosoftPoll<'l>(
+    mut env: JNIEnv<'l>,
+    _class: JClass<'l>,
+    flow: JString<'l>,
+) -> jstring {
+    let f: String = env.get_string(&flow).map(Into::into).unwrap_or_default();
+    let out = match RUNTIME.get() {
+        Some(rt) => match rt.block_on(post_pop3::microsoft_poll(&f)) {
+            Ok(p) => serde_json::to_string(&p).unwrap_or_default(),
+            Err(e) => serde_json::json!({ "error": e }).to_string(),
+        },
+        None => serde_json::json!({ "error": "the accounts service isn't running" }).to_string(),
+    };
+    env.new_string(out).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
 /// `Gateway.start(dataDir, masterKey)` from Kotlin.
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_williamsfyi_post_gateway_Gateway_nativeStart<'l>(

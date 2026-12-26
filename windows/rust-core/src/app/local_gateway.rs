@@ -54,6 +54,8 @@ pub(super) const ASYNC_METHODS: &[&str] = &[
     "OtherAccountOAuthApps",
     "OtherAccountSetOAuthApp",
     "OtherAccountOAuthStart",
+    "OtherAccountMicrosoftStart",
+    "OtherAccountMicrosoftPoll",
 ];
 
 pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -> Option<AppResult<Value>> {
@@ -91,6 +93,25 @@ pub(super) async fn dispatch(app: &Arc<App>, method: &str, args: &super::Args) -
                     app.other_account_call("PUT", &format!("/api/admin/oauth-apps/{provider}"), Some(parse_body(&s(1)?)?)).await
                 }
                 "OtherAccountOAuthStart" => app.other_account_oauth_start(oauth_provider(&s(0)?)?, &s(1)?).await,
+                // POP3 and SMTP with Microsoft's sign-in (Microsoft 365 mailboxes with IMAP turned off): the device code
+                // flow, with the sign-in app set up for Sign in with Microsoft, or a client ID typed for it.
+                "OtherAccountMicrosoftStart" => {
+                    let apps = app.other_account_call("GET", "/api/admin/oauth-apps", None).await.unwrap_or(Value::Null);
+                    let list = apps.as_array().cloned().or_else(|| apps.get("items").and_then(Value::as_array).cloned()).unwrap_or_default();
+                    let ms = list.iter().find(|a| a.get("provider").and_then(Value::as_str) == Some("microsoft"));
+                    let stored = ms.and_then(|a| a.get("clientId")).and_then(Value::as_str).unwrap_or_default().to_owned();
+                    let tenant = ms.and_then(|a| a.get("tenant")).and_then(Value::as_str).unwrap_or_default().to_owned();
+                    let typed = s(0)?;
+                    let client_id = if typed.trim().is_empty() { stored } else { typed };
+                    post_pop3::microsoft_start(&client_id, &tenant)
+                        .await
+                        .map(|d| serde_json::to_value(d).unwrap_or(Value::Null))
+                        .map_err(|e| AppError::new(2093, e))
+                }
+                "OtherAccountMicrosoftPoll" => post_pop3::microsoft_poll(&s(0)?)
+                    .await
+                    .map(|p| serde_json::to_value(p).unwrap_or(Value::Null))
+                    .map_err(|e| AppError::new(2093, e)),
                 _ => Ok(Value::Null),
             }
         }

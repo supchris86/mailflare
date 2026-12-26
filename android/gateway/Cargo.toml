@@ -11,6 +11,7 @@ name = "postgateway"
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+serde_json = "1"
 # The same gateway, at the same commit, as Post for Windows (rust-core/Cargo.toml).
 czlmail-gateway = { git = "https://github.com/woodchen-ink/czlmail-gateway", rev = "b30e407da2a8ad64ec71ceadaefe927e89f3216d" }
 tokio = { version = "1.54.2", features = ["rt-multi-thread", "sync", "time", "macros", "net"] }

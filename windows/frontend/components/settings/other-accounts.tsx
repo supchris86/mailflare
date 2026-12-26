@@ -16,6 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
+import { openExternal } from "@/lib/external";
 import { native } from "@/lib/mailflare";
 
 type Tls = "tls" | "starttls" | "none";
@@ -50,7 +51,25 @@ const other = {
   oauthApps: () => native<OAuthApp[]>("OtherAccountOAuthApps"),
   setOAuthApp: (provider: Provider, body: unknown) => native<void>("OtherAccountSetOAuthApp", provider, JSON.stringify(body)),
   oauthStart: (provider: Provider, email: string) => native<void>("OtherAccountOAuthStart", provider, email),
+  msStart: (clientId: string) => native<MsCode>("OtherAccountMicrosoftStart", clientId),
+  msPoll: (flow: string) => native<{ done: boolean; password?: string; email?: string }>("OtherAccountMicrosoftPoll", flow),
 };
+
+interface MsCode {
+  flow: string;
+  userCode: string;
+  verificationUri: string;
+  expiresIn: number;
+  interval: number;
+}
+
+/** A Microsoft 365 mailbox over POP3: POP3 from outlook.office365.com, sending through Post's relay on this PC. */
+const msPop3Body = (name: string, email: string, key: string) => ({
+  name: name.trim() || email.trim(),
+  email: email.trim(),
+  imap: { host: "127.0.0.1", port: 47824, tls: "plain", username: `${email.trim()}|outlook.office365.com|995|tls`, password: key },
+  smtp: { host: "127.0.0.1", port: 47825, tls: "plain", username: email.trim(), password: key },
+});
 
 type Provider = "google" | "microsoft";
 interface OAuthApp {
@@ -227,6 +246,7 @@ function AddAccountDialog({
   const [busy, setBusy] = useState<"" | "detect" | "test" | "add">("");
   const [problem, setProblem] = useState("");
   const [msNeeded, setMsNeeded] = useState(false);
+  const [msPop3, setMsPop3] = useState(false);
   const isMicrosoftHost = /(^|\.)office365\.com$|(^|\.)outlook\.com$/i.test(imap.host.trim());
 
   useEffect(() => {
@@ -285,7 +305,7 @@ function AddAccountDialog({
       // Microsoft 365 (work and school) and Outlook.com accept no passwords for POP3, IMAP or SMTP any more.
       if (part && part.ok === false && /basic authentication is disabled|AUTHENTICATE failed|5\.7\.139|SmtpClientAuthentication is disabled/i.test(part.detail ?? "")) {
         setMsNeeded(true);
-        return "Microsoft turned off password sign-in for this mailbox (Microsoft 365 work and school accounts, and Outlook.com, need Microsoft's own sign-in for POP3, IMAP and SMTP). Use Sign in with Microsoft below; you sign in on Microsoft's page and Post never sees the password.";
+        return "Microsoft turned off password sign-in for this mailbox (Microsoft 365 work and school accounts, and Outlook.com, need Microsoft's own sign-in for POP3, IMAP and SMTP). Use Sign in with Microsoft below; you sign in on Microsoft's page and Post never sees the password." + (pop3 ? " For POP3, Post uses Microsoft's sign-in for reading and sending." : "");
       }
       if (part && part.ok === false) {
         const what = key === "imap" ? (pop3 ? "Reading mail (POP3)" : "Reading mail (IMAP)") : "Sending mail (SMTP)";
@@ -446,13 +466,25 @@ function AddAccountDialog({
         )}
 
         {problem && <p className="text-destructive text-sm">{problem}</p>}
+        <MicrosoftPop3Dialog
+          open={msPop3}
+          email={email}
+          name={name}
+          onClose={() => setMsPop3(false)}
+          onAdded={() => {
+            setMsPop3(false);
+            toast.success(`Added ${email.trim()}. Its mail appears as it syncs.`);
+            onAdded();
+            onOpenChange(false);
+          }}
+        />
         {step === "details" && (msNeeded || isMicrosoftHost) && (
           <div className="bg-muted/60 flex items-center justify-between gap-3 rounded-xl p-3">
             <p className="text-muted-foreground text-xs">
               {msNeeded ? "Sign in on Microsoft's page instead of typing a password." : "This is a Microsoft mailbox. Microsoft's own sign-in is the way in for most of them."}
             </p>
-            <Button size="sm" variant="outline" className="shrink-0" onClick={() => onProvider("microsoft", email.trim())}>
-              Sign in with Microsoft
+            <Button size="sm" variant="outline" className="shrink-0" onClick={() => (pop3 ? setMsPop3(true) : onProvider("microsoft", email.trim()))}>
+              {pop3 ? "Sign in with Microsoft (POP3)" : "Sign in with Microsoft"}
             </Button>
           </div>
         )}
@@ -477,6 +509,121 @@ function AddAccountDialog({
             <Button disabled={!password || !imap.host || !smtp.host || !!busy} onClick={add}>
               {busy && <Loader2 className="size-4 animate-spin" />}
               {busy === "test" ? "Checking…" : busy === "add" ? "Adding…" : "Add account"}
+            </Button>
+          )}
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * Microsoft 365 over POP3 (work mail with IMAP turned off): Microsoft takes no passwords there, so the person signs in on
+ * Microsoft's page with a short code, and Post adds the mailbox with that sign-in for reading and sending.
+ */
+function MicrosoftPop3Dialog({ open, email, name, onClose, onAdded }: { open: boolean; email: string; name: string; onClose: () => void; onAdded: () => void }) {
+  useI18n();
+  const [attempt, setAttempt] = useState(0);
+  const [code, setCode] = useState<MsCode | null>(null);
+  const [status, setStatus] = useState("");
+  const [problem, setProblem] = useState("");
+  const [askId, setAskId] = useState(false);
+  const [clientId, setClientId] = useState("");
+
+  useEffect(() => {
+    if (!open) return;
+    let stop = false;
+    (async () => {
+      setProblem("");
+      setCode(null);
+      setStatus("Asking Microsoft for a sign-in code…");
+      let c: MsCode;
+      try {
+        c = await other.msStart(clientId);
+      } catch (err) {
+        const m = errorMessage(err);
+        if (/Set up Sign in with Microsoft/.test(m)) setAskId(true);
+        setProblem(m);
+        setStatus("");
+        return;
+      }
+      if (stop) return;
+      setCode(c);
+      setStatus("Waiting for you to sign in…");
+      const until = Date.now() + c.expiresIn * 1000;
+      while (!stop && Date.now() < until) {
+        await new Promise((r) => setTimeout(r, Math.max(2, c.interval) * 1000));
+        if (stop) return;
+        try {
+          const r = await other.msPoll(c.flow);
+          if (!r.done || !r.password) continue;
+          const address = email.trim() || r.email || "";
+          setStatus(`Adding ${address}…`);
+          const body = msPop3Body(name, address, r.password);
+          await other.test(body);
+          await other.add(body);
+          if (!stop) onAdded();
+        } catch (err) {
+          setProblem(errorMessage(err));
+          setStatus("");
+        }
+        return;
+      }
+      if (!stop) {
+        setProblem("The code expired before the sign-in finished. Start again.");
+        setStatus("");
+      }
+    })();
+    return () => {
+      stop = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, attempt]);
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Sign in with Microsoft</DialogTitle>
+          <DialogDescription>
+            Microsoft 365 takes no passwords for POP3 or sending. Sign in on Microsoft's page with this code; Post never sees your password.
+          </DialogDescription>
+        </DialogHeader>
+        {code && (
+          <div className="flex flex-col items-center gap-3">
+            <div className="font-mono text-3xl font-bold tracking-[0.3em] select-all">{code.userCode}</div>
+            <Button
+              onClick={() => {
+                void navigator.clipboard?.writeText(code.userCode).catch(() => {});
+                openExternal(code.verificationUri);
+              }}
+            >
+              Copy code and open Microsoft
+            </Button>
+          </div>
+        )}
+        {askId && (
+          <div className="flex flex-col gap-1">
+            <p className="text-muted-foreground text-xs">
+              Post needs the sign-in app's Application (client) ID from Microsoft Entra. In the app: API permissions → add POP.AccessAsUser.All and SMTP.Send (Office 365 Exchange Online); Authentication → Allow public client flows: Yes.
+            </p>
+            <Label htmlFor="ms-client">Application (client) ID</Label>
+            <Input id="ms-client" value={clientId} onChange={(e) => setClientId(e.target.value.trim())} />
+          </div>
+        )}
+        {status && (
+          <p className="text-muted-foreground flex items-center gap-2 text-sm">
+            <Loader2 className="size-4 animate-spin" /> {status}
+          </p>
+        )}
+        {problem && <p className="text-destructive text-sm">{problem}</p>}
+        <DialogFooter>
+          <Button variant="ghost" onClick={onClose}>
+            Cancel
+          </Button>
+          {problem && (
+            <Button disabled={askId && !clientId} onClick={() => setAttempt((a) => a + 1)}>
+              Try again
             </Button>
           )}
         </DialogFooter>

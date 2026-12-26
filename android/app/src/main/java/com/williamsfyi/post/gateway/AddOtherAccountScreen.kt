@@ -88,6 +88,8 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
             if (imapHost.startsWith("pop.")) imapHost = "imap." + imapHost.removePrefix("pop.")
         }
     }
+    var msPop3 by remember { mutableStateOf(false) }
+    if (msPop3) MicrosoftPop3Sheet(email, name, onAdded = { id -> msPop3 = false; onAdded(id) }, onDismiss = { msPop3 = false })
     provider?.let { p -> ProviderSignInSheet(p, email, onAdded = { id -> provider = null; onAdded(id) }, onDismiss = { provider = null }) }
 
     fun body() = if (pop3) OtherAccounts.pop3Body(name, email, user, password,
@@ -118,7 +120,8 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
                 val m = e.message ?: e.javaClass.simpleName
                 // Microsoft 365 (work and school) and Outlook.com take no passwords for POP3, IMAP or SMTP.
                 message = if (Regex("basic authentication is disabled|5\\.7\\.139|SmtpClientAuthentication is disabled", RegexOption.IGNORE_CASE).containsMatchIn(m))
-                    "Microsoft turned off password sign-in for this mailbox. Use Sign in with Microsoft at the top: you sign in on Microsoft's page and Post never sees the password."
+                    if (pop3) "Microsoft turned off password sign-in for this mailbox. Use Sign in with Microsoft (POP3) below: you sign in on Microsoft's page and Post never sees the password."
+                    else "Microsoft turned off password sign-in for this mailbox. Use Sign in with Microsoft at the top: you sign in on Microsoft's page and Post never sees the password."
                 else m
                 ok = false
             }
@@ -168,6 +171,12 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
                 }
             }
             message?.let { Text(it, color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium) }
+            // Microsoft 365 with POP3 only: Microsoft's sign-in instead of a password.
+            if (pop3 && (OtherAccounts.isMicrosoftHost(imapHost) || message?.contains("Microsoft turned off") == true)) {
+                androidx.compose.material3.FilledTonalButton(onClick = { msPop3 = true }, enabled = busy == null && email.contains('@'), modifier = Modifier.fillMaxWidth()) {
+                    Text("Sign in with Microsoft (POP3)")
+                }
+            }
             busy?.let {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp); Spacer(Modifier.width(10.dp)); Text(it)

@@ -36,7 +36,7 @@ fn other(e: impl std::fmt::Display) -> Pop3Error {
     Pop3Error::Other(e.to_string())
 }
 
-trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
+pub(crate) trait Io: AsyncRead + AsyncWrite + Unpin + Send {}
 impl<T: AsyncRead + AsyncWrite + Unpin + Send> Io for T {}
 
 pub struct Session {
@@ -46,7 +46,7 @@ pub struct Session {
 const TIMEOUT: Duration = Duration::from_secs(60);
 
 /// TLS with the crypto provider the gateway installed for the process, and the public web roots.
-fn tls_connector() -> Result<tokio_rustls::TlsConnector, Pop3Error> {
+pub(crate) fn tls_connector() -> Result<tokio_rustls::TlsConnector, Pop3Error> {
     let provider = rustls::crypto::CryptoProvider::get_default().cloned().ok_or_else(|| other("no TLS provider"))?;
     let mut roots = rustls::RootCertStore::empty();
     roots.extend(webpki_roots::TLS_SERVER_ROOTS.iter().cloned());
@@ -58,7 +58,7 @@ fn tls_connector() -> Result<tokio_rustls::TlsConnector, Pop3Error> {
     Ok(tokio_rustls::TlsConnector::from(Arc::new(cfg)))
 }
 
-async fn tls(host: &str, tcp: TcpStream) -> Result<Box<dyn Io>, Pop3Error> {
+pub(crate) async fn tls(host: &str, tcp: TcpStream) -> Result<Box<dyn Io>, Pop3Error> {
     let name = rustls_pki_types::ServerName::try_from(host.to_owned()).map_err(|_| other("bad server name"))?;
     let s = tokio::time::timeout(TIMEOUT, tls_connector()?.connect(name, tcp))
         .await
@@ -115,6 +115,22 @@ impl Session {
             if !greet.starts_with("+OK") {
                 return Err(other(format!("greeting: {greet}")));
             }
+        }
+        // Microsoft 365 and Outlook.com: Microsoft's sign-in (OAuth), as SASL XOAUTH2 (RFC 5034 AUTH).
+        if crate::msauth::is_key(password) {
+            let (user, token) = crate::msauth::access_token(password).await.map_err(Pop3Error::Auth)?;
+            let r = sess.cmd("AUTH XOAUTH2").await?;
+            if !r.starts_with('+') {
+                return Err(Pop3Error::Auth(format!("the server doesn't offer Microsoft sign-in: {r}")));
+            }
+            let r = sess.cmd(&crate::msauth::xoauth2(&user, &token)).await?;
+            if !r.starts_with("+OK") {
+                if r.starts_with('+') {
+                    let _ = sess.cmd("").await;
+                }
+                return Err(Pop3Error::Auth(r));
+            }
+            return Ok(sess);
         }
         let r = sess.cmd(&format!("USER {}", s.user)).await?;
         if !r.starts_with("+OK") {

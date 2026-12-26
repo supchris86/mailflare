@@ -50,6 +50,10 @@ impl Account {
 static DATA_DIR: OnceLock<PathBuf> = OnceLock::new();
 static ACCOUNTS: OnceLock<Mutex<HashMap<String, Arc<Account>>>> = OnceLock::new();
 
+pub(crate) fn data_dir() -> PathBuf {
+    DATA_DIR.get().cloned().unwrap_or_else(std::env::temp_dir)
+}
+
 pub fn init(data_dir: PathBuf) {
     let _ = DATA_DIR.set(data_dir);
 }

@@ -1647,6 +1647,7 @@ dependencies = [
  "czlmail-gateway",
  "jni 0.21.1",
  "post-pop3",
+ "serde_json",
  "sqlx",
  "tokio",
  "tokio-util",
