@@ -136,15 +136,34 @@ public abstract class AbstractCreateEmailWorker extends AbstractMuaWorker {
         }
     }
 
+    /** Drafts keep the marks as typed, so they open again just as written; sent mail is formatted. */
+    protected boolean sendsFormatted() {
+        return true;
+    }
+
     protected Email buildCleartextEmail(final IdentityWithNameAndEmail identity) {
-        final EmailBodyValue emailBodyValue = EmailBodyValue.builder().value(this.body).build();
-        final String partId = "0";
-        final EmailBodyPart emailBodyPart =
-                EmailBodyPart.builder().partId(partId).type("text/plain").build();
         final List<EmailBodyPart> attachments =
                 this.attachments.stream()
                         .map(AttachmentUtil::toEmailBodyPart)
                         .collect(Collectors.toList());
+        // Post: formatting written with marks (bold, lists, links…) goes as HTML with a plain version alongside.
+        if (sendsFormatted() && this.body != null && com.williamsfyi.post.compose.RichText.hasFormatting(this.body)) {
+            final EmailBodyValue plain =
+                    EmailBodyValue.builder().value(com.williamsfyi.post.compose.RichText.toPlain(this.body)).build();
+            final EmailBodyValue html =
+                    EmailBodyValue.builder().value(com.williamsfyi.post.compose.RichText.toHtml(this.body)).build();
+            return getEmailBuilder(identity)
+                    .bodyValue("0", plain)
+                    .bodyValue("1", html)
+                    .textBody(EmailBodyPart.builder().partId("0").type("text/plain").build())
+                    .htmlBody(EmailBodyPart.builder().partId("1").type("text/html").build())
+                    .attachments(attachments)
+                    .build();
+        }
+        final EmailBodyValue emailBodyValue = EmailBodyValue.builder().value(this.body).build();
+        final String partId = "0";
+        final EmailBodyPart emailBodyPart =
+                EmailBodyPart.builder().partId(partId).type("text/plain").build();
         return getEmailBuilder(identity)
                 .bodyValue(partId, emailBodyValue)
                 .textBody(emailBodyPart)

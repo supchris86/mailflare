@@ -55,4 +55,9 @@ public class SaveDraftWorker extends AbstractCreateEmailWorker {
             return Result.retry();
         }
     }
+
+    @Override
+    protected boolean sendsFormatted() {
+        return false;
+    }
 }

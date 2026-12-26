@@ -1,5 +1,9 @@
 package com.williamsfyi.post.compose
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.ShortText
 import android.app.Application
@@ -128,6 +132,11 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
         confirmButton = { androidx.compose.material3.TextButton(onClick = { followPicking = false }) { Text("Done") } },
     )
     fun scheduleFollowUp() {
+        // People you write to get past the Screener.
+        runCatching {
+            val to = (EmailAddressUtil.parse(to.orEmpty()) + EmailAddressUtil.parse(cc.orEmpty())).mapNotNull { it.email }
+            com.williamsfyi.post.data.Screener.allow(app, args.accountId ?: currentAccountId, to)
+        }
         if (followDays <= 0) return
         val all = (EmailAddressUtil.parse(to.orEmpty()) + EmailAddressUtil.parse(cc.orEmpty())).mapNotNull { it.email }
         com.williamsfyi.post.later.FollowUps.schedule(app, args.accountId ?: currentAccountId, subject.orEmpty(), all, followDays)
@@ -286,7 +295,12 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                             tint = if (keysKnown) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f))
                     }
                     IconButton(onClick = { pick.launch("*/*") }) { Icon(Icons.Outlined.AttachFile, "Attach files") }
-                    IconButton(onClick = { send() }) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = MaterialTheme.colorScheme.primary) }
+                    // Tap to send; press and hold to pick a time (send later).
+                    Box(
+                        Modifier.size(48.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                            .combinedClickable(onClickLabel = "Send", onLongClickLabel = "Send later", onLongClick = { scheduling = true }, onClick = { send() }),
+                        contentAlignment = Alignment.Center,
+                    ) { Icon(Icons.AutoMirrored.Filled.Send, "Send (hold to send later)", tint = MaterialTheme.colorScheme.primary) }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
                         // S/MIME (like Sterna), for accounts whose server sends messages as they are (not Mailflare).
@@ -385,8 +399,19 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                     }
                 }
             }
-            TextField(body.orEmpty(), { vm.body.value = it }, colors = plain, placeholder = { Text("Compose email") },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp))
+            // Formatting (Sterna): marks shown styled while writing, sent as a formatted message.
+            var field by remember { mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(body.orEmpty())) }
+            if (field.text != body.orEmpty()) field = field.copy(text = body.orEmpty(), selection = androidx.compose.ui.text.TextRange(minOf(field.selection.start, body.orEmpty().length)))
+            var focused by remember { mutableStateOf(false) }
+            androidx.compose.animation.AnimatedVisibility(focused && !encrypted && smime == null) {
+                FormatBar(field, { v -> field = v; vm.body.value = v.text }, Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+            }
+            val styled = remember(MaterialTheme.colorScheme.primary) {
+                RichText.Styled(mark = androidx.compose.ui.graphics.Color.Gray, link = androidx.compose.ui.graphics.Color(0xFF3B82F6))
+            }
+            TextField(field, { v -> field = v; vm.body.value = v.text }, colors = plain, placeholder = { Text("Compose email") },
+                visualTransformation = if (encrypted || smime != null) androidx.compose.ui.text.input.VisualTransformation.None else styled,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 240.dp).onFocusChanged { focused = it.isFocused })
             Spacer(Modifier.heightIn(min = 48.dp))
         }
     }

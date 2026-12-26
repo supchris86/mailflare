@@ -37,7 +37,7 @@ public class EmailNotification extends AbstractNotification {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(EmailNotification.class);
 
-    private static final int ID = 2;
+    public static final int ID = 2;
     private static final int SUMMARY_ID = 3;
 
     private static final String NOTIFICATION_CHANNEL_ID = "email-channel-%d";
@@ -125,7 +125,7 @@ public class EmailNotification extends AbstractNotification {
         return notificationChannelId(account.getId());
     }
 
-    private static String notificationChannelId(final Long accountId) {
+    public static String notificationChannelId(final Long accountId) {
         return String.format(Locale.US, NOTIFICATION_CHANNEL_ID, accountId);
     }
 
@@ -338,17 +338,17 @@ public class EmailNotification extends AbstractNotification {
             switch (name) {
                 case "ARCHIVE" ->
                         builder.addAction(
-                                R.drawable.ic_mf_logo,
+                                R.drawable.ic_archive_24dp,
                                 context.getString(R.string.mf_archive),
                                 action(email, "archive"));
                 case "DELETE" ->
                         builder.addAction(
-                                R.drawable.ic_mf_logo,
+                                R.drawable.ic_delete_24dp,
                                 context.getString(R.string.mf_delete),
                                 action(email, "delete"));
                 case "READ" ->
                         builder.addAction(
-                                R.drawable.ic_mf_logo,
+                                R.drawable.ic_mf_done,
                                 context.getString(R.string.mf_mark_read),
                                 action(email, "read"));
                 case "REPLY" -> {
@@ -358,7 +358,7 @@ public class EmailNotification extends AbstractNotification {
                                     .build();
                     builder.addAction(
                             new NotificationCompat.Action.Builder(
-                                            R.drawable.ic_mf_logo,
+                                            R.drawable.ic_mf_reply,
                                             context.getString(R.string.mf_reply),
                                             replyAction(email))
                                     .addRemoteInput(input)

@@ -49,7 +49,8 @@ object Quiet {
         if (emailIds.isEmpty()) return emailIds
         val muted = muted(context, accountId)
         val blocked = blocked(context, accountId)
-        if (muted.isEmpty() && blocked.isEmpty()) return emailIds
+        val screening = Screener.enabled(context, accountId)
+        if (muted.isEmpty() && blocked.isEmpty() && !screening) return emailIds
         val app = context.applicationContext as Application
         val heads = runCatching {
             kotlinx.coroutines.runBlocking { kotlinx.coroutines.withTimeout(15_000) { JmapExtras(app, accountId).heads(emailIds) } }
@@ -58,7 +59,9 @@ object Quiet {
         val toSpam = heads.filter { h -> h.from?.lowercase()?.let { it in blocked } == true }.map { it.threadId }.toSet()
         if (toSpam.isNotEmpty()) toSpam(app, accountId, toSpam)
         (toArchive - toSpam).takeIf { it.isNotEmpty() }?.let { LttrsRepository(app, accountId).archive(it) }
-        val quiet = heads.filter { it.threadId in toArchive || it.threadId in toSpam }.map { it.id }.toSet()
+        // The Screener: a new sender's mail waits, unannounced, until they're allowed.
+        val screened = if (screening) heads.filter { h -> h.from?.let { Screener.isPending(context, accountId, it) } == true }.map { it.id }.toSet() else emptySet()
+        val quiet = heads.filter { it.threadId in toArchive || it.threadId in toSpam }.map { it.id }.toSet() + screened
         return emailIds.filter { it !in quiet }
     }
 }

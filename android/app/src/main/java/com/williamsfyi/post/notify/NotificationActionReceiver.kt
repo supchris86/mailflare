@@ -26,9 +26,17 @@ class NotificationActionReceiver : BroadcastReceiver() {
         val tag = intent.getStringExtra("tag") ?: return
         if (accountId < 0) return
         val repo = LttrsRepository(app, accountId)
-        when (intent.getStringExtra("action")) {
-            "archive" -> repo.archive(listOf(threadId))
-            "delete" -> repo.moveToTrash(listOf(threadId))
+        when (val action = intent.getStringExtra("action")) {
+            "archive", "delete" -> {
+                if (action == "archive") repo.archive(listOf(threadId)) else repo.moveToTrash(listOf(threadId))
+                // Like Sterna: the notification turns into "Archived · Undo" for a few seconds.
+                if (showUndo(context, intent, accountId, threadId, tag, if (action == "archive") "Archived" else "Moved to Trash")) return
+            }
+            "undo" -> {
+                repo.moveToInbox(listOf(threadId))
+                runCatching { context.getSystemService(android.app.NotificationManager::class.java).cancel(tag, EmailNotification.ID) }
+                return
+            }
             "read" -> repo.markRead(listOf(threadId))
             "reply" -> {
                 val text = RemoteInput.getResultsFromIntent(intent)?.getCharSequence("reply")?.toString().orEmpty()
@@ -47,4 +55,21 @@ class NotificationActionReceiver : BroadcastReceiver() {
         }
         runCatching { EmailNotification.cancel(context, EmailNotification.Tag.parse(tag)) }
     }
+
+    private fun showUndo(context: Context, intent: Intent, accountId: Long, threadId: String, tag: String, text: String): Boolean = runCatching {
+        val undo = Intent("com.williamsfyi.post.NOTIFICATION_undo").setClassName(context, EmailNotification.ACTION_RECEIVER)
+            .putExtra("action", "undo").putExtra("account", accountId).putExtra("thread", threadId).putExtra("tag", tag)
+        val pi = android.app.PendingIntent.getBroadcast(context, (tag + "undo").hashCode(), undo,
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val n = androidx.core.app.NotificationCompat.Builder(context, EmailNotification.notificationChannelId(accountId))
+            .setSmallIcon(rs.ltt.android.R.drawable.ic_mf_logo)
+            .setContentTitle(text)
+            .setContentText(intent.getStringExtra("subject") ?: "Tap Undo to bring it back")
+            .setSilent(true).setOnlyAlertOnce(true).setAutoCancel(true)
+            .setTimeoutAfter(5_000)
+            .addAction(rs.ltt.android.R.drawable.ic_mf_undo, "Undo", pi)
+            .build()
+        context.getSystemService(android.app.NotificationManager::class.java).notify(tag, EmailNotification.ID, n)
+        true
+    }.getOrDefault(false)
 }

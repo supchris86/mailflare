@@ -1,5 +1,12 @@
 package com.williamsfyi.post
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.material3.Text
+import androidx.compose.material.icons.outlined.Email
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxHeight
 import android.Manifest
 import android.app.Application
 import android.content.Intent
@@ -232,9 +239,19 @@ private fun MailNav(
 ) {
     NavHost(nav, startDestination = "home") {
         composable("home") {
+            // Tablets, foldables and wide windows: the list and the open conversation side by side.
+            val wide = androidx.compose.ui.platform.LocalConfiguration.current.screenWidthDp >= 840
+            var paneThread by androidx.compose.runtime.saveable.rememberSaveable(accountId) { mutableStateOf<String?>(null) }
+            var paneLabel by androidx.compose.runtime.saveable.rememberSaveable(accountId) { mutableStateOf<String?>(null) }
+            @Composable
+            fun list(modifier: Modifier) = Box(modifier) {
             HomeScreen(
                 accountId = accountId, settings = settings,
-                onOpenThread = { thread, label -> nav.navigate("thread/${Uri.encode(thread)}?label=${Uri.encode(label ?: "")}") },
+                onOpenThread = { thread, label ->
+                    if (wide) { paneThread = thread; paneLabel = label }
+                    else nav.navigate("thread/${Uri.encode(thread)}?label=${Uri.encode(label ?: "")}")
+                },
+                openThread = if (wide) paneThread else null,
                 onCompose = { nav.navigate("compose?action=NEW") },
                 onSwitchAccount = onAccount,
                 onAddAccount = { nav.navigate("signin") },
@@ -244,9 +261,36 @@ private fun MailNav(
                 onAllInboxes = { vip -> nav.navigate("all-inboxes?vip=$vip") },
                 onFollowUps = { nav.navigate("followups") },
                 onAttachments = { nav.navigate("attachments") },
+                onScreener = { nav.navigate("screener") },
+                onCleanUp = { nav.navigate("cleanup") },
                 message = message, onMessageShown = onMessageShown,
             )
+            }
+            if (!wide) list(Modifier.fillMaxSize())
+            else androidx.compose.foundation.layout.Row(Modifier.fillMaxSize()) {
+                list(Modifier.weight(0.42f).fillMaxHeight())
+                androidx.compose.material3.VerticalDivider()
+                Box(Modifier.weight(0.58f).fillMaxHeight()) {
+                    val t = paneThread
+                    if (t == null) {
+                        Column(Modifier.fillMaxSize(), verticalArrangement = androidx.compose.foundation.layout.Arrangement.Center, horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
+                            androidx.compose.material3.Icon(androidx.compose.material.icons.Icons.Outlined.Email, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.outline)
+                            Text("Pick a conversation to read it here", color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp))
+                        }
+                    } else androidx.compose.runtime.key(t) {
+                        ThreadScreen(
+                            accountId = accountId, threadId = t, label = paneLabel, settings = settings,
+                            onBack = { paneThread = null },
+                            onCompose = { action, emailId -> nav.navigate("compose?action=${action.name}&email=${Uri.encode(emailId)}") },
+                            onQuickReply = { emailId, text -> nav.navigate("compose?action=REPLY&email=${Uri.encode(emailId)}&body=${Uri.encode(text)}") },
+                            onOpenPackages = { nav.navigate("packages") { launchSingleTop = true } },
+                        )
+                    }
+                }
+            }
         }
+        composable("screener") { com.williamsfyi.post.cleanup.ScreenerScreen(accountId, onBack = { nav.popBackStack() }) }
+        composable("cleanup") { com.williamsfyi.post.cleanup.CleanUpScreen(accountId, onBack = { nav.popBackStack() }) }
         composable("attachments") {
             com.williamsfyi.post.later.AttachmentsScreen(accountId, onBack = { nav.popBackStack() },
                 onOpenThread = { t -> nav.navigate("thread/${Uri.encode(t)}?label=") })

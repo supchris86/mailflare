@@ -1,5 +1,8 @@
 package com.williamsfyi.post.home
 
+import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.FilterAlt
 import com.williamsfyi.post.keys.Shortcut
 import androidx.compose.foundation.background
 import androidx.compose.material.icons.outlined.Attachment
@@ -153,6 +156,9 @@ fun HomeScreen(
     onAllInboxes: (vip: Boolean) -> Unit = {},
     onFollowUps: () -> Unit = {},
     onAttachments: () -> Unit = {},
+    openThread: String? = null,
+    onScreener: () -> Unit = {},
+    onCleanUp: () -> Unit = {},
     message: AppMessage? = null,
     onMessageShown: () -> Unit = {},
 ) {
@@ -322,6 +328,8 @@ fun HomeScreen(
                 onAllInboxes = { vip -> scope.launch { drawer.close() }; onAllInboxes(vip) },
                 onFollowUps = { scope.launch { drawer.close() }; onFollowUps() },
                 onAttachments = { scope.launch { drawer.close() }; onAttachments() },
+                onScreener = { scope.launch { drawer.close() }; onScreener() },
+                onCleanUp = { scope.launch { drawer.close() }; onCleanUp() },
                 onAddAccount = { scope.launch { drawer.close() }; onAddAccount() },
                 onSettings = { scope.launch { drawer.close() }; onSettings() },
                 onPackages = if (hasPackages) ({ scope.launch { drawer.close() }; onPackages() }) else null,
@@ -415,6 +423,8 @@ fun HomeScreen(
                     }
                 },
                 accountId = accountId,
+                current = openThread,
+                onScreener = onScreener,
                 labelNames = remember(mailboxes) { mailboxes.labelsOnly().filter { it.id != null }.associate { it.id!! to (it.name ?: "") } },
             )
         }
@@ -468,6 +478,8 @@ private fun ThreadList(
     onEmpty: (rs.ltt.android.ui.EmptyMailboxAction) -> Unit,
     labelNames: Map<String, String> = emptyMap(),
     accountId: Long = 0,
+    current: String? = null,
+    onScreener: () -> Unit = {},
 ) {
     val items = query.threadOverviewItems.collectAsPagedState()
     var cursor by remember(query) { mutableStateOf(-1) }
@@ -497,6 +509,17 @@ private fun ThreadList(
         }
     }
     val ctxN = LocalContext.current.applicationContext
+    // The Screener: new senders' conversations wait there instead of the inbox.
+    val screenChanges by com.williamsfyi.post.data.Screener.changes.collectAsState()
+    val screening = remember(accountId, screenChanges) { view == MailView.Inbox && com.williamsfyi.post.data.Screener.enabled(ctxN, accountId) }
+    val allowedSenders = remember(accountId, screenChanges) { com.williamsfyi.post.data.Screener.allowed(ctxN, accountId) }
+    val blockedSenders = remember(accountId, screenChanges) { com.williamsfyi.post.data.Quiet.blocked(ctxN, accountId) }
+    fun waitingSender(t: ThreadOverviewItem): String? {
+        if (!screening) return null
+        val last = t.emails.orEmpty().filterNotNull().maxByOrNull { it.receivedAt ?: java.time.Instant.EPOCH } ?: return null
+        val from = last.emailAddresses.orEmpty().firstOrNull { it.type == rs.ltt.android.entity.EmailAddressType.FROM }?.email?.lowercase() ?: return null
+        return from.takeIf { it !in allowedSenders && it !in blockedSenders }
+    }
     var mine by remember(accountId) { mutableStateOf(emptySet<String>()) }
     LaunchedEffect(accountId, settings.nudges) {
         if (settings.nudges && view == MailView.Inbox) mine = runCatching {
@@ -552,6 +575,10 @@ private fun ThreadList(
             LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
                 item(key = "header") {
                     Column {
+                        if (screening) {
+                            val waiting = (0 until minOf(items.size, 300)).mapNotNull { items.peek(it)?.let(::waitingSender) }.distinct()
+                            if (waiting.isNotEmpty()) ScreenerCard(waiting.size, onScreener)
+                        }
                         if (settings.nudges && view == MailView.Inbox && mine.isNotEmpty()) {
                             val loaded = (0 until minOf(items.size, 150)).mapNotNull { items.peek(it) }
                             NudgesCard(loaded, mine, onOpen)
@@ -597,8 +624,8 @@ private fun ThreadList(
                     key = { i -> items.peek(i)?.threadId ?: "placeholder-$i" },
                 ) { i ->
                     val item = items[i]
-                    if (item != null && item.threadId in pinnedSet) {
-                        // Shown in Pinned above.
+                    if (item != null && (item.threadId in pinnedSet || waitingSender(item) != null)) {
+                        // Shown in Pinned above, or waiting in the Screener.
                     } else if (item == null) {
                         Box(Modifier.fillMaxWidth().height(88.dp))
                     } else Box {
@@ -617,7 +644,7 @@ private fun ThreadList(
                             labels = item.mailboxIds.mapNotNull { id -> labelNames[id]?.takeIf { id != (view as? MailView.Mailbox)?.id } }.sorted(),
                         )
                         // The keyboard's place in the list (j and k).
-                        if (cursor == i) Box(Modifier.align(Alignment.CenterStart).padding(start = 2.dp).width(4.dp).height(48.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
+                        if (cursor == i || item.threadId == current) Box(Modifier.align(Alignment.CenterStart).padding(start = 2.dp).width(4.dp).height(48.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(2.dp)))
                     }
                 }
                 if (paging) item(key = "paging") {
@@ -700,6 +727,8 @@ private fun MailDrawer(
     onAllInboxes: (Boolean) -> Unit = {},
     onFollowUps: () -> Unit = {},
     onAttachments: () -> Unit = {},
+    onScreener: () -> Unit = {},
+    onCleanUp: () -> Unit = {},
 ) {
     var showAccounts by remember { mutableStateOf(false) }
     val ctx0 = LocalContext.current.applicationContext
@@ -759,6 +788,8 @@ private fun MailDrawer(
                     NavigationDrawerItem(label = { Text("Follow-ups") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.NotificationsActive, null) },
                         badge = { followUps.count { it.due }.takeIf { it > 0 }?.let { Text("$it") } },
                         selected = false, onClick = onFollowUps)
+                    NavigationDrawerItem(label = { Text("Screener") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.FilterAlt, null) }, selected = false, onClick = onScreener)
+                    NavigationDrawerItem(label = { Text("Clean up") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.CleaningServices, null) }, selected = false, onClick = onCleanUp)
                     NavigationDrawerItem(label = { Text("Attachments") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Attachment, null) }, selected = false, onClick = onAttachments)
                 }
             }
@@ -906,5 +937,24 @@ private fun PinHeader(text: String) {
         if (text == "Pinned") Icon(androidx.compose.material.icons.Icons.Outlined.PushPin, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
         Text(text, style = MaterialTheme.typography.labelLarge, color = if (text == "Pinned") MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.padding(start = if (text == "Pinned") 6.dp else 0.dp))
+    }
+}
+
+
+/** "N new senders want to reach you", at the top of the inbox while the Screener holds their mail. */
+@Composable
+private fun ScreenerCard(count: Int, onOpen: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    Surface(onClick = onOpen, shape = RoundedCornerShape(24.dp), color = cs.secondaryContainer, modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
+        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape).background(cs.secondary), contentAlignment = Alignment.Center) {
+                Icon(androidx.compose.material.icons.Icons.Outlined.FilterAlt, null, Modifier.size(20.dp), tint = cs.onSecondary)
+            }
+            Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(if (count == 1) "1 new sender wants to reach you" else "$count new senders want to reach you", fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, color = cs.onSecondaryContainer)
+                Text("Waiting in the Screener", style = MaterialTheme.typography.bodySmall, color = cs.onSecondaryContainer.copy(alpha = 0.75f))
+            }
+            Text("Review", style = MaterialTheme.typography.labelLarge, color = cs.secondary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
+        }
     }
 }

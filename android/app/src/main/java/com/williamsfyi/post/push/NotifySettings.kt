@@ -22,7 +22,7 @@ enum class QuickAction(val label: String) { ARCHIVE("Archive"), DELETE("Delete")
 enum class Delivery { GOOGLE_PUSH, INSTANT, BATTERY_SAVER, UNIFIED_PUSH }
 
 data class NotificationPrefs(
-    val quickActions: List<QuickAction> = listOf(QuickAction.ARCHIVE, QuickAction.DELETE, QuickAction.READ),
+    val quickActions: List<QuickAction> = listOf(QuickAction.ARCHIVE, QuickAction.DELETE, QuickAction.REPLY),
     val quietHours: Boolean = false,
     val quietFrom: Int = 22 * 60, // minutes after midnight
     val quietTo: Int = 7 * 60,
