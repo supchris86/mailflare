@@ -35,6 +35,16 @@ data class Settings(
     val appLock: Boolean = false,
     /** How long Post can be in the background before it asks again (0: every time). */
     val lockAfterSeconds: Int = 0,
+    /** Message text size in percent. */
+    val textSize: Int = 100,
+    /** Show "Open link?" (with the address) before opening a link in a message. */
+    val confirmLinks: Boolean = true,
+    /** Remove tracking parameters (utm_, fbclid, …) from links. */
+    val cleanLinks: Boolean = true,
+    /** Ask before sending when the message mentions an attachment but has none. */
+    val attachmentReminder: Boolean = true,
+    /** Ask before sending to this many recipients or more (0: never). */
+    val manyRecipients: Int = 10,
 )
 
 /** The app's own settings, kept on the phone (DataStore). */
@@ -52,6 +62,11 @@ class AppPrefs(private val context: Context) {
         val boot = booleanPreferencesKey("start_at_boot")
         val lock = booleanPreferencesKey("app_lock")
         val lockAfter = intPreferencesKey("app_lock_after_seconds")
+        val textSize = intPreferencesKey("text_size")
+        val confirmLinks = booleanPreferencesKey("confirm_links")
+        val cleanLinks = booleanPreferencesKey("clean_links")
+        val attachReminder = booleanPreferencesKey("attachment_reminder")
+        val manyRecipients = intPreferencesKey("many_recipients")
         fun mailflare(accountId: Long) = stringPreferencesKey("mailflare_origin_$accountId")
         fun keyId(accountId: Long) = stringPreferencesKey("mailflare_key_id_$accountId")
     }
@@ -70,6 +85,11 @@ class AppPrefs(private val context: Context) {
             startAtBoot = p[K.boot] ?: true,
             appLock = p[K.lock] ?: false,
             lockAfterSeconds = p[K.lockAfter] ?: 0,
+            textSize = p[K.textSize] ?: 100,
+            confirmLinks = p[K.confirmLinks] ?: true,
+            cleanLinks = p[K.cleanLinks] ?: true,
+            attachmentReminder = p[K.attachReminder] ?: true,
+            manyRecipients = p[K.manyRecipients] ?: 10,
         )
     }
 
@@ -94,6 +114,11 @@ class AppPrefs(private val context: Context) {
             p[K.boot] = next.startAtBoot
             p[K.lock] = next.appLock
             p[K.lockAfter] = next.lockAfterSeconds
+            p[K.textSize] = next.textSize
+            p[K.confirmLinks] = next.confirmLinks
+            p[K.cleanLinks] = next.cleanLinks
+            p[K.attachReminder] = next.attachmentReminder
+            p[K.manyRecipients] = next.manyRecipients
         }
     }
 

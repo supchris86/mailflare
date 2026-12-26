@@ -19,6 +19,13 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.Upload
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.AttachFile
+import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PersonAdd
@@ -88,6 +95,17 @@ fun SettingsScreen(
     var lockProblem by remember { mutableStateOf<String?>(null) }
     val prefs = remember { AppPrefs.get(app) }
     val scope = rememberCoroutineScope()
+    var backupMessage by remember { mutableStateOf<String?>(null) }
+    val exportTo = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri != null) scope.launch {
+            backupMessage = runCatching { SettingsBackup.export(context, uri) }.fold({ "Exported $it settings." }, { "Couldn't export: ${it.message}" })
+        }
+    }
+    val importFrom = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            backupMessage = runCatching { SettingsBackup.import(context, uri) }.fold({ "Imported $it settings." }, { "Couldn't import: ${it.message}" })
+        }
+    }
     val accounts by remember { MainRepository(app).accountNames }.observeAsState(emptyList())
     var choose by remember { mutableStateOf<String?>(null) }
     var signOut by remember { mutableStateOf<AccountName?>(null) }
@@ -145,9 +163,33 @@ fun SettingsScreen(
             ListItem(headlineContent = { Text("Undo send") }, supportingContent = { Text(if (settings.undoSendSeconds == 0) "Off" else "${settings.undoSendSeconds} seconds") },
                 leadingContent = { Icon(Icons.Outlined.Undo, null) }, modifier = Modifier.clickable { choose = "undo" })
             ListItem(
+                headlineContent = { Text("Forgotten attachment check") }, supportingContent = { Text("Ask before sending when you mention an attachment but none is added") },
+                leadingContent = { Icon(Icons.Outlined.AttachFile, null) },
+                trailingContent = { Switch(settings.attachmentReminder, { v -> set { it.copy(attachmentReminder = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(attachmentReminder = !it.attachmentReminder) } },
+            )
+            ListItem(headlineContent = { Text("Large recipient list check") }, supportingContent = { Text(if (settings.manyRecipients == 0) "Off" else "Ask before sending to ${settings.manyRecipients} or more people") },
+                leadingContent = { Icon(Icons.Outlined.Groups, null) }, modifier = Modifier.clickable { choose = "many" })
+            ListItem(
                 headlineContent = { Text("Notifications") }, supportingContent = { Text("Instant mail, quick actions, quiet hours, sounds") },
                 leadingContent = { Icon(Icons.Outlined.Notifications, null) },
                 modifier = Modifier.clickable { onOpen("notifications") },
+            )
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            Section("Reading")
+            ListItem(headlineContent = { Text("Text size") }, supportingContent = { Text("${settings.textSize}%") },
+                leadingContent = { Icon(Icons.Outlined.FormatSize, null) }, modifier = Modifier.clickable { choose = "textsize" })
+            ListItem(
+                headlineContent = { Text("Check links before opening") }, supportingContent = { Text("Shows where a link goes, with Open and Copy") },
+                leadingContent = { Icon(Icons.Outlined.Link, null) },
+                trailingContent = { Switch(settings.confirmLinks, { v -> set { it.copy(confirmLinks = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(confirmLinks = !it.confirmLinks) } },
+            )
+            ListItem(
+                headlineContent = { Text("Remove link tracking") }, supportingContent = { Text("Strips utm_, fbclid, gclid and similar from links you open") },
+                leadingContent = { Icon(Icons.Outlined.CleaningServices, null) },
+                trailingContent = { Switch(settings.cleanLinks, { v -> set { it.copy(cleanLinks = v) } }) },
+                modifier = Modifier.clickable { set { it.copy(cleanLinks = !it.cleanLinks) } },
             )
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Section("Privacy and startup")
@@ -176,6 +218,10 @@ fun SettingsScreen(
                 trailingContent = { Switch(settings.startAtBoot, { v -> set { it.copy(startAtBoot = v) } }) },
                 modifier = Modifier.clickable { set { it.copy(startAtBoot = !it.startAtBoot) } },
             )
+            ListItem(headlineContent = { Text("Export settings") }, supportingContent = { Text("Save your settings to a file (accounts and keys aren't included)") },
+                leadingContent = { Icon(Icons.Outlined.Upload, null) }, modifier = Modifier.clickable { exportTo.launch("post-settings.json") })
+            ListItem(headlineContent = { Text("Import settings") }, supportingContent = { Text("Load settings from a file you exported") },
+                leadingContent = { Icon(Icons.Outlined.Download, null) }, modifier = Modifier.clickable { importFrom.launch(arrayOf("application/json", "text/plain", "*/*")) })
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             ListItem(headlineContent = { Text("About Post") }, supportingContent = { Text("Version ${BuildConfig.VERSION_NAME} · licences") },
                 leadingContent = { Icon(Icons.Outlined.Info, null) }, modifier = Modifier.clickable { onOpen("about") })
@@ -188,9 +234,15 @@ fun SettingsScreen(
         "right" -> Choice("Swipe left", SwipeAction.entries, settings.swipeRight, { it.label() }, { v -> set { it.copy(swipeRight = v) } }) { choose = null }
         "images" -> Choice("Images from the web", RemoteImages.entries, settings.remoteImages, { it.label() }, { v -> set { it.copy(remoteImages = v) } }) { choose = null }
         "lockafter" -> Choice("Lock after", listOf(0, 60, 300, 900), settings.lockAfterSeconds, { lockAfterLabel(it) }, { v -> set { it.copy(lockAfterSeconds = v) } }) { choose = null }
+        "many" -> Choice("Large recipient list check", listOf(0, 5, 10, 20, 50), settings.manyRecipients, { if (it == 0) "Off" else "$it or more" }, { v -> set { it.copy(manyRecipients = v) } }) { choose = null }
+        "textsize" -> Choice("Text size", listOf(75, 90, 100, 115, 130, 150, 175, 200), settings.textSize, { "$it%" }, { v -> set { it.copy(textSize = v) } }) { choose = null }
         "undo" -> Choice("Undo send", listOf(0, 5, 10, 20, 30), settings.undoSendSeconds, { if (it == 0) "Off" else "$it seconds" }, { v -> set { it.copy(undoSendSeconds = v) } }) { choose = null }
     }
 
+    backupMessage?.let { m ->
+        AlertDialog(onDismissRequest = { backupMessage = null }, title = { Text("Settings") }, text = { Text(m) },
+            confirmButton = { TextButton(onClick = { backupMessage = null }) { Text("OK") } })
+    }
     lockProblem?.let { why ->
         AlertDialog(
             onDismissRequest = { lockProblem = null },

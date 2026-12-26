@@ -7,6 +7,8 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.material3.FilterChip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -634,6 +636,8 @@ private fun SearchSheet(query: AbstractQueryViewModel, onDismiss: () -> Unit, on
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
+            SearchChips(term.orEmpty()) { query.searchQueryLiveData.value = it }
+            Spacer(Modifier.height(4.dp))
             suggestions.take(8).forEach { s ->
                 ListItem(
                     headlineContent = { Text(s.value) },
@@ -642,10 +646,46 @@ private fun SearchSheet(query: AbstractQueryViewModel, onDismiss: () -> Unit, on
                 )
             }
             Text(
-                "Tip: search matches senders, recipients, subjects and text.",
+                "Tip: search matches senders, recipients, subjects and text. Chips add from:, to:, subject:, has:attachment and after:/before: dates.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 8.dp),
             )
+        }
+    }
+}
+
+/** Sterna-style filter chips; each adds an operator that SearchOperators understands. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SearchChips(term: String, onChange: (String) -> Unit) {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    fun has(op: String) = Regex("(?i)\\b" + op + ":").containsMatchIn(term)
+    fun add(token: String) = onChange((term.trimEnd() + " " + token).trimStart())
+    fun drop(op: String) = onChange(term.replace(Regex("(?i)\\s*\\b" + op + ":(\"[^\"]*\"|\\S*)"), "").trim())
+    var dates by remember { mutableStateOf(false) }
+    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("from" to "From", "to" to "To", "subject" to "Subject").forEach { (op, label) ->
+            item { FilterChip(selected = has(op), onClick = { if (has(op)) drop(op) else add("$op:") }, label = { Text(label) }) }
+        }
+        item { FilterChip(selected = has("has"), onClick = { if (has("has")) drop("has") else add("has:attachment") }, label = { Text("Attachments") }) }
+        item {
+            Box {
+                FilterChip(selected = has("after") || has("before"), onClick = { if (has("after") || has("before")) { drop("after"); drop("before") } else dates = true }, label = { Text("Date") })
+                DropdownMenu(dates, onDismissRequest = { dates = false }) {
+                    val today = java.time.LocalDate.now()
+                    listOf("Last 7 days" to 7L, "Last 30 days" to 30L, "Last year" to 365L).forEach { (label, days) ->
+                        DropdownMenuItem(text = { Text(label) }, onClick = { dates = false; add("after:" + today.minusDays(days)) })
+                    }
+                    DropdownMenuItem(text = { Text("After a date…") }, onClick = {
+                        dates = false
+                        android.app.DatePickerDialog(ctx, { _, y, m, d -> add("after:" + java.time.LocalDate.of(y, m + 1, d)) }, today.year, today.monthValue - 1, today.dayOfMonth).show()
+                    })
+                    DropdownMenuItem(text = { Text("Before a date…") }, onClick = {
+                        dates = false
+                        android.app.DatePickerDialog(ctx, { _, y, m, d -> add("before:" + java.time.LocalDate.of(y, m + 1, d)) }, today.year, today.monthValue - 1, today.dayOfMonth).show()
+                    })
+                }
+            }
         }
     }
 }

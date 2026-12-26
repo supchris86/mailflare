@@ -25,7 +25,7 @@ import java.io.ByteArrayInputStream
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-fun HtmlView(body: HtmlBody, allowRemote: Boolean, loadInline: (String) -> ByteArray?, modifier: Modifier = Modifier) {
+fun HtmlView(body: HtmlBody, allowRemote: Boolean, loadInline: (String) -> ByteArray?, modifier: Modifier = Modifier, textZoom: Int = 100, onLink: ((Uri) -> Unit)? = null) {
     val dark = isSystemInDarkTheme()
     val page = remember(body.html) { wrap(body.html) }
     AndroidView(
@@ -45,7 +45,7 @@ fun HtmlView(body: HtmlBody, allowRemote: Boolean, loadInline: (String) -> ByteA
                     builtInZoomControls = true
                     displayZoomControls = false
                     setSupportZoom(true)
-                    textZoom = 100
+                    this.textZoom = textZoom
                 }
                 if (WebViewFeature.isFeatureSupported(WebViewFeature.ALGORITHMIC_DARKENING)) {
                     WebSettingsCompat.setAlgorithmicDarkeningAllowed(settings, dark)
@@ -54,10 +54,12 @@ fun HtmlView(body: HtmlBody, allowRemote: Boolean, loadInline: (String) -> ByteA
         },
         update = { web ->
             web.settings.blockNetworkImage = !allowRemote
+            if (web.settings.textZoom != textZoom) web.settings.textZoom = textZoom
             web.settings.loadsImagesAutomatically = true
             web.webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                     val uri = request.url
+                    if (onLink != null && uri.scheme in setOf("http", "https")) { onLink(uri); return true }
                     if (uri.scheme in setOf("http", "https", "mailto", "tel")) {
                         runCatching { view.context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     }

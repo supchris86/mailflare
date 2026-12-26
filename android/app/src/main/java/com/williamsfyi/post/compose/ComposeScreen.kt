@@ -48,6 +48,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -147,7 +148,9 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
         }
     }
 
-    fun send() {
+    val prefs by remember { com.williamsfyi.post.data.AppPrefs.get(app).settings }.collectAsState(com.williamsfyi.post.data.Settings())
+    var warnings by remember { mutableStateOf<List<String>?>(null) }
+    fun send(force: Boolean = false) {
         val recipients = EmailAddressUtil.parse(to.orEmpty())
         val bad = recipients.firstOrNull { !EmailAddressUtil.isValid(it) }
         when {
@@ -157,8 +160,32 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
             canEncrypt && vm.hasImpossibleEncryptionChoice() -> {
                 kotlinx.coroutines.MainScope().launchSnack(snackbar, "Can't encrypt: not every recipient has shared a key. Turn encryption off to send.")
             }
-            else -> { UndoSend.schedule(vm, undoSeconds); onClose(null) }
+            else -> {
+                // Sterna's checks: a mentioned attachment that isn't there, and a long recipient list.
+                val warns = mutableListOf<String>()
+                if (prefs.attachmentReminder && attachments.isEmpty() && SendChecks.mentionsAttachment(subject.orEmpty(), body.orEmpty())) {
+                    warns += "Your message mentions an attachment, but nothing is attached."
+                }
+                val count = recipients.size + EmailAddressUtil.parse(cc.orEmpty()).size
+                if (prefs.manyRecipients in 1..count) warns += "This message goes to $count people."
+                if (warns.isNotEmpty() && !force) { warnings = warns; return }
+                UndoSend.schedule(vm, undoSeconds); onClose(null)
+            }
         }
+    }
+    warnings?.let { w ->
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { warnings = null },
+            title = { Text("Send anyway?") },
+            text = { Text(w.joinToString("\n\n")) },
+            confirmButton = { androidx.compose.material3.TextButton(onClick = { warnings = null; send(force = true) }) { Text("Send") } },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    warnings = null
+                    if (w.first().startsWith("Your message mentions")) pick.launch("*/*")
+                }) { Text(if (w.first().startsWith("Your message mentions")) "Attach a file" else "Go back") }
+            },
+        )
     }
 
     Scaffold(

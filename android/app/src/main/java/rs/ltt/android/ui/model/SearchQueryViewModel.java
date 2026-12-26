@@ -53,7 +53,7 @@ public class SearchQueryViewModel extends AbstractQueryViewModel {
                         trashAndJunk ->
                                 switch (search.type) {
                                     case IN_EMAIL ->
-                                            StandardQueries.search(search.value, trashAndJunk);
+                                            rs.ltt.android.util.SearchOperators.search(search.value, trashAndJunk);
                                     case BY_CONTACT ->
                                             StandardQueries.contact(search.value, trashAndJunk);
                                 });

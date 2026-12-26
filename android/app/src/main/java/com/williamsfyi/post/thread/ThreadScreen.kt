@@ -30,6 +30,8 @@ import androidx.compose.material.icons.automirrored.outlined.ReplyAll
 import androidx.compose.material.icons.automirrored.outlined.Forward
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.Print
+import androidx.compose.material.icons.outlined.FormatSize
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Report
 import androidx.compose.material.icons.outlined.Snooze
@@ -144,6 +146,12 @@ fun ThreadScreen(
         if (failed.isNotEmpty()) snackbar.showSnackbar(if (failed.size == 1) "Couldn't decrypt a message" else "Couldn't decrypt ${failed.size} messages")
     }
 
+    LinkDialog(settings.cleanLinks)
+    var sizing by remember { mutableStateOf(false) }
+    if (sizing) TextSizeDialog(settings.textSize, onDismiss = { sizing = false }) { v ->
+        sizing = false
+        scope.launch { AppPrefs.get(app).update { it.copy(textSize = v) } }
+    }
     var snoozing by remember { mutableStateOf(false) }
     if (snoozing) com.williamsfyi.post.later.LaterSheet("Snooze until", onDismiss = { snoozing = false }) { at ->
         snoozing = false
@@ -173,11 +181,23 @@ fun ThreadScreen(
                     IconButton(onClick = { labelling = true }) { Icon(Icons.AutoMirrored.Outlined.Label, "Labels") }
                     IconButton(onClick = { snoozing = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, "Snooze") }
                     val junk = allMailboxes.firstOrNull { it.role == rs.ltt.jmap.common.entity.Role.JUNK }
-                    if (junk != null) {
+                    run {
                         var more by remember { mutableStateOf(false) }
                         IconButton(onClick = { more = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.MoreVert, "More") }
                         androidx.compose.material3.DropdownMenu(more, onDismissRequest = { more = false }) {
                             androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Text size") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.FormatSize, null) },
+                                onClick = { more = false; sizing = true },
+                            )
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Print or save as PDF") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Print, null) },
+                                onClick = {
+                                    more = false
+                                    val list = (0 until emails.size).mapNotNull { emails.peek(it) }
+                                    scope.launch { printThread(context, subject?.subject.orEmpty(), list, extras, settings.remoteImages == RemoteImages.ALWAYS) }
+                                },
+                            )
+                            if (junk != null) androidx.compose.material3.DropdownMenuItem(
                                 text = { Text("Report spam") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Report, null) },
                                 onClick = {
                                     more = false
@@ -323,6 +343,10 @@ private fun EmailCard(
                         else -> EncryptedBody(email, settings, onRetryDecrypt)
                     }
                     val attachments = email.attachments
+                    attachments.firstOrNull { isInvite(it.type, it.name) }?.let { inv ->
+                        Spacer(Modifier.height(8.dp))
+                        InviteCard(inv, extras) { onAttachment(inv) }
+                    }
                     if (attachments.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -355,6 +379,7 @@ private fun EmailCard(
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun EncryptedBody(email: EmailWithBodies, settings: Settings, onRetry: () -> Unit) {
+    val context = LocalContext.current
     val status = email.encryptionStatus
     Row(Modifier.padding(bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Outlined.Lock, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.primary)
@@ -380,7 +405,7 @@ private fun EncryptedBody(email: EmailWithBodies, settings: Settings, onRetry: (
                 .mapNotNull { part -> email.bodyValueEntities.orEmpty().firstOrNull { it.partId == part.partId }?.value }
                 .joinToString("\n")
             if (html.isNotBlank()) {
-                HtmlView(com.williamsfyi.post.data.HtmlBody(html, emptyMap(), false), settings.remoteImages == RemoteImages.ALWAYS, loadInline = { null }, modifier = Modifier.fillMaxWidth())
+                HtmlView(com.williamsfyi.post.data.HtmlBody(html, emptyMap(), false), settings.remoteImages == RemoteImages.ALWAYS, loadInline = { null }, modifier = Modifier.fillMaxWidth(), textZoom = settings.textSize, onLink = { Links.request(context, it, settings.confirmLinks, settings.cleanLinks) })
             } else {
                 SelectionContainer { Text(email.textBodies.joinToString("\n\n"), style = MaterialTheme.typography.bodyLarge) }
             }
@@ -409,11 +434,12 @@ private fun Body(email: EmailWithBodies, extras: JmapExtras, settings: Settings,
                     }
                 }
             }
+            val ctx = LocalContext.current
             HtmlView(body, allow, loadInline = { cid ->
                 body.inline[cid]?.let { part -> runCatching { runBlocking { extras.downloadBytes(part) } }.getOrNull() }
-            }, modifier = Modifier.fillMaxWidth())
+            }, modifier = Modifier.fillMaxWidth(), textZoom = settings.textSize, onLink = { Links.request(ctx, it, settings.confirmLinks, settings.cleanLinks) })
         }
-        else -> SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge) }
+        else -> SelectionContainer { Text(text, style = MaterialTheme.typography.bodyLarge.let { it.copy(fontSize = it.fontSize * (settings.textSize / 100f), lineHeight = it.lineHeight * (settings.textSize / 100f)) }) }
     }
 }
 

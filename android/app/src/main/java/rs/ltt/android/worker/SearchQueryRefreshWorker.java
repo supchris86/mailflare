@@ -34,7 +34,7 @@ public class SearchQueryRefreshWorker extends QueryRefreshWorker {
                 .putLong(ACCOUNT_KEY, account)
                 .putBoolean(SKIP_OVER_EMPTY_KEY, skipOverEmpty)
                 .putString(SEARCH_TERM_KEY, searchTerm)
-                .putString(SEARCH_TERM_KEY, searchType.toString())
+                .putString(SEARCH_TYPE_KEY, searchType.toString())
                 .build();
     }
 
@@ -42,7 +42,7 @@ public class SearchQueryRefreshWorker extends QueryRefreshWorker {
     EmailQuery getEmailQuery() {
         return switch (searchType) {
             case IN_EMAIL ->
-                    StandardQueries.search(
+                    rs.ltt.android.util.SearchOperators.search(
                             searchTerm,
                             getDatabase().mailboxDao().getMailboxes(Role.TRASH, Role.JUNK));
             case BY_CONTACT ->

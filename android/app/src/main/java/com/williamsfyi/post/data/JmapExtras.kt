@@ -72,6 +72,11 @@ class JmapExtras(private val app: Application, val accountId: Long) {
         return HtmlBody(html, inline, remote).also { synchronized(htmlCache) { htmlCache[emailId] = it } }
     }
 
+    suspend fun download(part: rs.ltt.jmap.common.entity.Downloadable): ByteArray {
+        val download = mua().download(part).await()
+        return download.inputStream.use { it.readBytes() }
+    }
+
     suspend fun downloadBytes(part: EmailBodyPart): ByteArray {
         val download = mua().download(part).await()
         return download.inputStream.use { it.readBytes() }
