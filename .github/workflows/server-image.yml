@@ -56,6 +56,19 @@ jobs:
       - name: Patch realtime upgrade
         working-directory: upstream
         run: node ../ours/vps/patches/web/patch-realtime-upgrade.mjs server/index.ts
+      # Post: pdf.js (Drive's PDF viewer) may use WebAssembly for its image decoders; nothing else changes.
+      - name: Allow WebAssembly in the page policy
+        working-directory: upstream
+        run: |
+          python3 - <<'PY'
+          p = "src/lib/security/headers.ts"
+          s = open(p).read()
+          old = "script-src 'self' 'unsafe-inline'${scriptEval} https://challenges.cloudflare.com"
+          assert old in s, "script-src not found"
+          s = s.replace(old, "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'${scriptEval} https://challenges.cloudflare.com", 1)
+          open(p, "w").write(s)
+          PY
+          grep -n "wasm-unsafe-eval" src/lib/security/headers.ts
       # Post: "Sign in with Mailflare" for Post's apps (vps/patches/sso, see post-sso.ts).
       - name: Add Sign in with Mailflare
         working-directory: upstream
@@ -70,7 +83,7 @@ jobs:
           # Post: Contacts in Mailflare's Calendar page — two read-only routes, plus the page patch run in the Dockerfile.
           w=../ours/vps/patches/web
           for r in people places meeting; do mkdir -p src/app/api/post/$r; cp $w/$r.route.ts src/app/api/post/$r/route.ts; done
-          mkdir -p post-web && cp $w/patch-calendar-page.mjs $w/patch-calendar-dav.mjs $w/patch-email-push.mjs $w/calendar-page-edits.json $w/post-contacts.tsx $w/patch-launcher.mjs $w/post-home-page.tsx $w/patch-post-catchup.mjs $w/post-drive-attach.tsx $w/post-package-card.tsx $w/post-outlook.tsx post-web/
+          mkdir -p post-web && cp $w/patch-calendar-page.mjs $w/patch-calendar-dav.mjs $w/patch-email-push.mjs $w/calendar-page-edits.json $w/post-contacts.tsx $w/patch-launcher.mjs $w/post-home-page.tsx $w/patch-post-catchup.mjs $w/post-drive-attach.tsx $w/post-package-card.tsx $w/post-outlook.tsx $w/post-pdf-viewer.tsx $w/patch-drive-pdf.mjs post-web/
           python3 - <<'PY'
           import re
           p = "Dockerfile"
@@ -92,6 +105,10 @@ jobs:
               "RUN node post-web/patch-launcher.mjs packages/plugin-app-launcher post-web/post-home-page.tsx\n"
               # Post: Attach from Drive in compose, and the package card on shipping emails (like Post for Windows).
               "RUN node post-web/patch-post-catchup.mjs email packages/plugin-app-email post-web\n"
+              # Post: a PDF viewer in Drive's preview (pdf.js, unpacked without reinstalling the app's packages).
+              "RUN cd /tmp && npm pack pdfjs-dist@6.4.299 --silent && mkdir -p /app/node_modules/pdfjs-dist && "
+              "tar -xzf /tmp/pdfjs-dist-6.4.299.tgz -C /app/node_modules/pdfjs-dist --strip-components=1 && rm /tmp/pdfjs-dist-6.4.299.tgz\n"
+              "RUN node post-web/patch-drive-pdf.mjs . packages/plugin-app-drive post-web\n"
           )
           anchor = "RUN node scripts/fetch-plugins.mjs\n"
           assert anchor in s, "fetch-plugins step not found"
