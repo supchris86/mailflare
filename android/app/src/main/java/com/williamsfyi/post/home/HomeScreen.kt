@@ -27,6 +27,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocalShipping
+import androidx.compose.material.icons.outlined.Schedule
+import androidx.compose.material.icons.outlined.Report
+import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.automirrored.outlined.DriveFileMove
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Add
@@ -134,6 +137,7 @@ fun HomeScreen(
     onAddAccount: () -> Unit,
     onSettings: () -> Unit,
     onPackages: () -> Unit = {},
+    onLater: (Boolean) -> Unit = {},
     message: AppMessage? = null,
     onMessageShown: () -> Unit = {},
 ) {
@@ -182,6 +186,30 @@ fun HomeScreen(
     val hasPackages by androidx.compose.runtime.produceState(false, accountId) { value = com.williamsfyi.post.packages.Packages.available(app, accountId) }
     val packagesToday = remember(accountId, drawer.isOpen) { com.williamsfyi.post.packages.Packages.arrivingTodayCount(app, accountId) }
 
+    var snoozing by remember { mutableStateOf<List<String>?>(null) }
+    snoozing?.let { ids ->
+        com.williamsfyi.post.later.LaterSheet("Snooze until", onDismiss = { snoozing = null }) { at ->
+            snoozing = null
+            val id = com.williamsfyi.post.later.Later.snooze(app, accountId, ids, at)
+            selection.clear()
+            scope.launch {
+                val r = snackbar.showSnackbar("Snoozed until ${com.williamsfyi.post.later.whenText(at)}", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                if (r == SnackbarResult.ActionPerformed && id != null) com.williamsfyi.post.later.Later.unsnooze(app, id)
+            }
+        }
+    }
+    /** Sterna's Report spam: to Junk (with Undo back to where it was). */
+    fun reportSpam(ids: List<String>) {
+        val junk = mailboxes.firstOrNull { it.role == Role.JUNK } ?: return
+        val current = mailboxes.firstOrNull { (view as? MailView.Mailbox)?.let { v -> if (v.id == null) it.role == Role.INBOX else it.id == v.id } == true }
+        val repo = MailboxRepository(app, accountId)
+        repo.modifyLabels(ids, listOf(junk), listOfNotNull(current))
+        scope.launch {
+            val r = snackbar.showSnackbar(if (ids.size == 1) "Reported as spam" else "${ids.size} reported as spam", actionLabel = "Undo", duration = SnackbarDuration.Short)
+            if (r == SnackbarResult.ActionPerformed) repo.modifyLabels(ids, listOfNotNull(current), listOf(junk))
+        }
+    }
+
     fun act(ids: List<String>, action: SwipeAction) {
         if (ids.isEmpty()) return
         val role = view.role
@@ -225,6 +253,7 @@ fun HomeScreen(
                 onSettings = { scope.launch { drawer.close() }; onSettings() },
                 onPackages = if (hasPackages) ({ scope.launch { drawer.close() }; onPackages() }) else null,
                 packagesToday = packagesToday,
+                onLater = { scheduled -> scope.launch { drawer.close() }; onLater(scheduled) },
                 onNewLabel = { scope.launch { drawer.close() }; newLabel = true },
             )
         },
@@ -249,6 +278,8 @@ fun HomeScreen(
                         },
                         onLabel = { labelling = selection.toList() },
                         mailboxes = mailboxes,
+                        onSnooze = { snoozing = selection.toList() },
+                        onSpam = if (view.role != Role.JUNK && mailboxes.any { it.role == Role.JUNK }) ({ reportSpam(selection.toList()); selection.clear() }) else null,
                     )
                 } else {
                     Column {
@@ -288,7 +319,13 @@ fun HomeScreen(
                 onOpen = { id -> onOpenThread(id, (view as? MailView.Mailbox)?.id ?: (view as? MailView.Keyword)?.label?.keyword) },
                 onStar = { id, on -> lttrs.toggleFlagged(id, on) },
                 onSwipe = { id, action -> act(listOf(id), action) },
-                onEmpty = { action -> lttrs.executeEmptyMailboxAction(action) },
+                onEmpty = { action ->
+                    // Empty trash with Undo: it's emptied when the message goes away without Undo.
+                    scope.launch {
+                        val r = snackbar.showSnackbar("Emptying ${roleName(action.role, null)}", actionLabel = "Undo", duration = SnackbarDuration.Short)
+                        if (r != SnackbarResult.ActionPerformed) lttrs.executeEmptyMailboxAction(action)
+                    }
+                },
                 labelNames = remember(mailboxes) { mailboxes.labelsOnly().filter { it.id != null }.associate { it.id!! to (it.name ?: "") } },
             )
         }
@@ -451,6 +488,7 @@ private fun SelectionBar(
     count: Int, role: Role?, mailboxes: List<MailboxOverviewItem>,
     onClose: () -> Unit, onArchive: () -> Unit, onDelete: () -> Unit, onRead: () -> Unit,
     onUnread: () -> Unit, onStar: () -> Unit, onMove: (MailboxOverviewItem) -> Unit, onLabel: () -> Unit,
+    onSnooze: () -> Unit = {}, onSpam: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     var moving by remember { mutableStateOf(false) }
@@ -468,6 +506,8 @@ private fun SelectionBar(
                 DropdownMenuItem(text = { Text("Add star") }, leadingIcon = { Icon(Icons.Outlined.StarOutline, null) }, onClick = { menu = false; onStar() })
                 DropdownMenuItem(text = { Text("Labels") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, onClick = { menu = false; onLabel() })
                 DropdownMenuItem(text = { Text("Move to") }, leadingIcon = { Icon(Icons.AutoMirrored.Outlined.DriveFileMove, null) }, onClick = { menu = false; moving = true })
+                DropdownMenuItem(text = { Text("Snooze") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, null) }, onClick = { menu = false; onSnooze() })
+                if (onSpam != null) DropdownMenuItem(text = { Text("Report spam") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Report, null) }, onClick = { menu = false; onSpam() })
             }
         },
     )
@@ -492,6 +532,7 @@ private fun MailDrawer(
     account: AccountName?, accounts: List<AccountName>, mailboxes: List<MailboxOverviewItem>, current: MailView,
     onSelect: (MailView) -> Unit, onSwitchAccount: (Long) -> Unit, onAddAccount: () -> Unit, onSettings: () -> Unit,
     onNewLabel: () -> Unit, onPackages: (() -> Unit)? = null, packagesToday: Int = 0,
+    onLater: (Boolean) -> Unit = {},
 ) {
     var showAccounts by remember { mutableStateOf(false) }
     ModalDrawerSheet(modifier = Modifier.width(304.dp)) {
@@ -537,6 +578,8 @@ private fun MailDrawer(
             labels.filter { it is MailboxOverviewItem && it.isLabel(containers) }.forEach { label -> DrawerLabel(label, current, onSelect) }
             NavigationDrawerItem(label = { Text("New label") }, icon = { Icon(Icons.Outlined.Add, null) }, selected = false, onClick = onNewLabel)
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            NavigationDrawerItem(label = { Text("Snoozed") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, null) }, selected = false, onClick = { onLater(false) })
+            NavigationDrawerItem(label = { Text("Scheduled") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, selected = false, onClick = { onLater(true) })
             if (onPackages != null) NavigationDrawerItem(
                 label = { Text("Packages") },
                 icon = { Icon(androidx.compose.material.icons.Icons.Outlined.LocalShipping, null) },

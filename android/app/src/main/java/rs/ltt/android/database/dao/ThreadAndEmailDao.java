@@ -260,6 +260,12 @@ public abstract class ThreadAndEmailDao extends AbstractEntityDao {
     public abstract ListenableFuture<EmailWithReferences> getEmailWithReferences(
             Long accountId, String id);
 
+    // Post: a conversation's subject (its first email's), for the Snoozed list.
+    @Query(
+            "select subject from thread_item join email on thread_item.emailId=email.id"
+                    + " where thread_item.threadId=:threadId order by position limit 1")
+    public abstract String getThreadSubject(String threadId);
+
     @Transaction
     @Query(
             "select subject,email.threadId from thread_item join email on"

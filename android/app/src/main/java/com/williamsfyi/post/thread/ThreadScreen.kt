@@ -30,6 +30,9 @@ import androidx.compose.material.icons.automirrored.outlined.ReplyAll
 import androidx.compose.material.icons.automirrored.outlined.Forward
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Archive
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Report
+import androidx.compose.material.icons.outlined.Snooze
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Image
@@ -141,6 +144,12 @@ fun ThreadScreen(
         if (failed.isNotEmpty()) snackbar.showSnackbar(if (failed.size == 1) "Couldn't decrypt a message" else "Couldn't decrypt ${failed.size} messages")
     }
 
+    var snoozing by remember { mutableStateOf(false) }
+    if (snoozing) com.williamsfyi.post.later.LaterSheet("Snooze until", onDismiss = { snoozing = false }) { at ->
+        snoozing = false
+        com.williamsfyi.post.later.Later.snooze(app, accountId, listOf(threadId), at)
+        onBack()
+    }
     if (labelling) {
         com.williamsfyi.post.home.LabelSheet(
             accountId = accountId, threadIds = listOf(threadId), mailboxes = allMailboxes,
@@ -162,6 +171,24 @@ fun ThreadScreen(
                     if (m?.moveToTrash != false) IconButton(onClick = { lttrs.moveToTrash(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.Delete, "Delete") }
                     IconButton(onClick = { lttrs.markUnread(listOf(threadId)); onBack() }) { Icon(Icons.Outlined.MarkEmailUnread, "Mark unread") }
                     IconButton(onClick = { labelling = true }) { Icon(Icons.AutoMirrored.Outlined.Label, "Labels") }
+                    IconButton(onClick = { snoozing = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, "Snooze") }
+                    val junk = allMailboxes.firstOrNull { it.role == rs.ltt.jmap.common.entity.Role.JUNK }
+                    if (junk != null) {
+                        var more by remember { mutableStateOf(false) }
+                        IconButton(onClick = { more = true }) { Icon(androidx.compose.material.icons.Icons.Outlined.MoreVert, "More") }
+                        androidx.compose.material3.DropdownMenu(more, onDismissRequest = { more = false }) {
+                            androidx.compose.material3.DropdownMenuItem(
+                                text = { Text("Report spam") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Report, null) },
+                                onClick = {
+                                    more = false
+                                    // To Junk, out of every other mailbox it's in (Mailflare keeps one per email).
+                                    val others = allMailboxes.filter { it.role != rs.ltt.jmap.common.entity.Role.JUNK && it.role != rs.ltt.jmap.common.entity.Role.SENT && it.role != rs.ltt.jmap.common.entity.Role.DRAFTS }
+                                    rs.ltt.android.repository.MailboxRepository(app, accountId).modifyLabels(listOf(threadId), listOf(junk), others)
+                                    onBack()
+                                },
+                            )
+                        }
+                    }
                 },
             )
         },

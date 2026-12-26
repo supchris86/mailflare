@@ -232,6 +232,7 @@ private fun MailNav(
                 onAddAccount = { nav.navigate("signin") },
                 onSettings = { nav.navigate("settings") },
                 onPackages = { nav.navigate("packages") },
+                onLater = { scheduled -> nav.navigate(if (scheduled) "scheduled" else "snoozed") },
                 message = message, onMessageShown = onMessageShown,
             )
         }
@@ -276,6 +277,8 @@ private fun MailNav(
         composable("folders") { FoldersScreen(accountId) { nav.popBackStack() } }
         composable("encryption") { com.williamsfyi.post.settings.EncryptionScreen(accountId) { nav.popBackStack() } }
         composable("about") { AboutScreen { nav.popBackStack() } }
+        composable("snoozed") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = false) { nav.popBackStack() } }
+        composable("scheduled") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = true) { nav.popBackStack() } }
         composable("packages") { com.williamsfyi.post.packages.PackagesScreen(accountId) { nav.popBackStack() } }
         composable("notifications") { com.williamsfyi.post.settings.NotificationsScreen { nav.popBackStack() } }
     }

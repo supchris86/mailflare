@@ -380,6 +380,11 @@ public class ComposeViewModel extends AbstractAttachmentViewModel {
         return uuid;
     }
 
+    /** Post: the identity this draft sends from (scheduled send needs it). */
+    public IdentityWithNameAndEmail currentIdentity() {
+        return getIdentity();
+    }
+
     private IdentityWithNameAndEmail getIdentity() {
         final List<IdentityWithNameAndEmail> identities = this.identities.getValue();
         final Integer selectedIdentity = this.selectedIdentityPosition.getValue();

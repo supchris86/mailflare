@@ -22,6 +22,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.AttachFile
 import androidx.compose.material.icons.outlined.Close
@@ -133,6 +134,19 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
     }
     BackHandler { close() }
 
+    var scheduling by remember { mutableStateOf(false) }
+    if (scheduling) com.williamsfyi.post.later.LaterSheet("Schedule send", onDismiss = { scheduling = false }) { at ->
+        scheduling = false
+        val recipients = EmailAddressUtil.parse(to.orEmpty())
+        when {
+            recipients.isEmpty() -> kotlinx.coroutines.MainScope().launchSnack(snackbar, "Add at least one recipient")
+            recipients.any { !EmailAddressUtil.isValid(it) } -> kotlinx.coroutines.MainScope().launchSnack(snackbar, "Check the recipients' addresses")
+            com.williamsfyi.post.later.Later.scheduleSend(app, vm, at, subject.orEmpty(), recipients.joinToString(", ") { it.email }) ->
+                onClose("Scheduled for ${com.williamsfyi.post.later.whenText(at)}")
+            else -> kotlinx.coroutines.MainScope().launchSnack(snackbar, "Couldn't schedule this message")
+        }
+    }
+
     fun send() {
         val recipients = EmailAddressUtil.parse(to.orEmpty())
         val bad = recipients.firstOrNull { !EmailAddressUtil.isValid(it) }
@@ -169,6 +183,9 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                     IconButton(onClick = { send() }) { Icon(Icons.AutoMirrored.Filled.Send, "Send", tint = MaterialTheme.colorScheme.primary) }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text("Schedule send") }, leadingIcon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, onClick = {
+                            menu = false; scheduling = true
+                        })
                         DropdownMenuItem(text = { Text("Discard") }, leadingIcon = { Icon(Icons.Outlined.DeleteOutline, null) }, onClick = {
                             menu = false; vm.discard(); onClose("Draft discarded")
                         })
