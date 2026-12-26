@@ -70,7 +70,7 @@ jobs:
           # Post: Contacts in Mailflare's Calendar page — two read-only routes, plus the page patch run in the Dockerfile.
           w=../ours/vps/patches/web
           for r in people places meeting; do mkdir -p src/app/api/post/$r; cp $w/$r.route.ts src/app/api/post/$r/route.ts; done
-          mkdir -p post-web && cp $w/patch-calendar-page.mjs $w/patch-calendar-dav.mjs $w/patch-email-push.mjs $w/calendar-page-edits.json $w/post-contacts.tsx $w/patch-launcher.mjs $w/post-home-page.tsx $w/patch-post-catchup.mjs $w/post-drive-attach.tsx $w/post-package-card.tsx post-web/
+          mkdir -p post-web && cp $w/patch-calendar-page.mjs $w/patch-calendar-dav.mjs $w/patch-email-push.mjs $w/calendar-page-edits.json $w/post-contacts.tsx $w/patch-launcher.mjs $w/post-home-page.tsx $w/patch-post-catchup.mjs $w/post-drive-attach.tsx $w/post-package-card.tsx $w/post-outlook.tsx post-web/
           python3 - <<'PY'
           import re
           p = "Dockerfile"
