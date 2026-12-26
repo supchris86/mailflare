@@ -69,6 +69,9 @@ public abstract class MailboxDao extends AbstractEntityDao {
     @Query("select id,parentId,name,sortOrder,unreadThreads,totalEmails,role from mailbox")
     public abstract LiveData<List<MailboxOverviewItem>> getMailboxes();
 
+    @Query("select id,parentId,name,sortOrder,unreadThreads,totalEmails,role from mailbox")
+    public abstract List<MailboxOverviewItem> getMailboxesNow();
+
     @Query(
             "select id,parentId,name,sortOrder,unreadThreads,totalEmails,role from mailbox where"
                     + " role=:role limit 1")

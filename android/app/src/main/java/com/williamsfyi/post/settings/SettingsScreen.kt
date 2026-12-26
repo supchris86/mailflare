@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.Folder
 import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Upload
 import androidx.compose.material.icons.outlined.Groups
@@ -142,6 +143,8 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Outlined.BeachAccess, null) }, modifier = Modifier.clickable { onOpen("vacation") })
             ListItem(headlineContent = { Text("Labels") }, supportingContent = { Text("Create, rename and delete labels") },
                 leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, modifier = Modifier.clickable { onOpen("folders") })
+            ListItem(headlineContent = { Text("Inbox rules") }, supportingContent = { Text("Mailflare's rules: sort, mark as spam or forward new mail") },
+                leadingContent = { Icon(Icons.Outlined.FilterAlt, null) }, modifier = Modifier.clickable { onOpen("rules") })
             ListItem(headlineContent = { Text("Encryption") }, supportingContent = { Text("End-to-end encrypted mail and your key") },
                 leadingContent = { Icon(Icons.Outlined.Lock, null) }, modifier = Modifier.clickable { onOpen("encryption") })
 

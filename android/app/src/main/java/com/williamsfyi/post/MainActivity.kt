@@ -277,6 +277,7 @@ private fun MailNav(
         composable("folders") { FoldersScreen(accountId) { nav.popBackStack() } }
         composable("encryption") { com.williamsfyi.post.settings.EncryptionScreen(accountId) { nav.popBackStack() } }
         composable("about") { AboutScreen { nav.popBackStack() } }
+        composable("rules") { com.williamsfyi.post.settings.InboxRulesScreen { nav.popBackStack() } }
         composable("snoozed") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = false) { nav.popBackStack() } }
         composable("scheduled") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = true) { nav.popBackStack() } }
         composable("packages") { com.williamsfyi.post.packages.PackagesScreen(accountId) { nav.popBackStack() } }

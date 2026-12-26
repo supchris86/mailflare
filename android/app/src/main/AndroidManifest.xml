@@ -172,5 +172,27 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/post_widget_compose" />
         </receiver>
+        <receiver
+            android:name="com.williamsfyi.post.widget.UnreadWidgetReceiver"
+            android:exported="true"
+            android:label="Unread mail">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/post_widget_unread" />
+        </receiver>
+        <receiver
+            android:name="com.williamsfyi.post.widget.NewestWidgetReceiver"
+            android:exported="true"
+            android:label="Newest unread">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/post_widget_newest" />
+        </receiver>
     </application>
 </manifest>

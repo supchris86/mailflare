@@ -120,6 +120,16 @@ object MailflareSso {
         }
     }
 
+    /** Post's own Mailflare session (from Sign in with Mailflare), for the account screens that need one. */
+    fun session(ctx: Context): Pair<HttpUrl, String>? {
+        val p = prefs(ctx)
+        val session = p.getString("session", null) ?: return null
+        val origin = p.getString("session_origin", null)?.toHttpUrlOrNull() ?: return null
+        return origin to session
+    }
+
+    fun dropSession(ctx: Context) { prefs(ctx).edit().remove("session").apply() }
+
     /** Signing out of Post: the shared session goes too. */
     fun forget(ctx: Context) {
         val p = prefs(ctx)

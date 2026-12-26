@@ -102,6 +102,9 @@ object PostWidgets {
             version.value++
             runCatching {
                 if (GlanceAppWidgetManager(app).getGlanceIds(InboxWidget::class.java).isNotEmpty()) InboxWidget().updateAll(app)
+                val m = GlanceAppWidgetManager(app)
+                if (m.getGlanceIds(UnreadWidget::class.java).isNotEmpty()) UnreadWidget().updateAll(app)
+                if (m.getGlanceIds(NewestWidget::class.java).isNotEmpty()) NewestWidget().updateAll(app)
             }
         }
     }
@@ -112,7 +115,8 @@ object PostWidgets {
         val app = context.applicationContext
         scope.launch {
             runCatching {
-                if (GlanceAppWidgetManager(app).getGlanceIds(InboxWidget::class.java).isEmpty()) return@launch
+                val m = GlanceAppWidgetManager(app)
+                if (listOf(InboxWidget::class.java, UnreadWidget::class.java, NewestWidget::class.java).all { m.getGlanceIds(it).isEmpty() }) return@launch
                 val account = LttrsApplication.get(app as Application).mostRecentlySelectedAccountId ?: return@launch
                 synchronized(watched) { if (!watched.add(account)) return@launch }
                 LttrsDatabase.getInstance(app, account).invalidationTracker.addObserver(object :
@@ -139,7 +143,7 @@ object PostWidgets {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
 }
 
-private val colors = ColorProviders(light = Light, dark = Dark)
+internal val colors = ColorProviders(light = Light, dark = Dark)
 
 /** One conversation as the widget shows it. */
 private data class MailItem(val threadId: String, val from: String, val date: String, val subject: String, val preview: String, val unread: Boolean, val count: Int)
