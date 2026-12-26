@@ -3625,6 +3625,16 @@ function validUnifiedPush(sub, env) {
     return unb64u(sub.keys.p256dh).length === 65 && unb64u(sub.keys.auth).length === 16;
   } catch { return false; }
 }
+/**
+ * A UnifiedPush address on the family's own ntfy server is published to with the Worker's ntfy token (that server
+ * refuses anonymous publishing), in place of the VAPID signature ntfy doesn't need. Null for any other address.
+ */
+function ntfyAuthFor(env, endpoint) {
+  try {
+    if (!env || !env.NTFY_URL || !env.NTFY_TOKEN) return null;
+    return new URL(endpoint).hostname === new URL(env.NTFY_URL).hostname ? "Bearer " + env.NTFY_TOKEN : null;
+  } catch { return null; }
+}
 async function makeVapidKeys() {
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   return { publicKey: b64u(await crypto.subtle.exportKey("raw", pair.publicKey)), privateJwk: await crypto.subtle.exportKey("jwk", pair.privateKey) };
@@ -3708,11 +3718,11 @@ async function sendFcm(env, sub, payload, urgency, ttl) {
 }
 
 /** Sends one push. Returns "ok", "gone" (the browser dropped the subscription) or "failed". */
-async function sendWebPush(sub, payload, vapid, subject, urgency, ttl) {
+async function sendWebPush(sub, payload, vapid, subject, urgency, ttl, auth) {
   try {
     const res = await fetch(sub.endpoint, {
       method: "POST",
-      headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: String(ttl || 600), Urgency: urgency || "high", Authorization: await vapidHeader(sub.endpoint, vapid, subject) },
+      headers: { "Content-Encoding": "aes128gcm", "Content-Type": "application/octet-stream", TTL: String(ttl || 600), Urgency: urgency || "high", Authorization: auth || await vapidHeader(sub.endpoint, vapid, subject) },
       body: await encryptPush(sub, payload)
     });
     if (res.ok) return "ok";
@@ -4664,7 +4674,7 @@ export class MailNotify {
       const results = await Promise.all(subs.map((s) => {
         const change = JSON.stringify({ "@type": "StateChange", changed: { [s.accountId]: { Email: String(now) } } });
         return s.fcm ? sendFcm(this.env, s, change, urgency, POST_PUSH_TTL_S)
-          : sendWebPush(s, change, vapid, "mailto:" + (body.address || "postmaster@williamsfyi.com"), urgency, POST_PUSH_TTL_S);
+          : sendWebPush(s, change, vapid, "mailto:" + (body.address || "postmaster@williamsfyi.com"), urgency, POST_PUSH_TTL_S, ntfyAuthFor(this.env, s.endpoint));
       }));
       const kept = subs.filter((s, i) => results[i] !== "gone");
       if (kept.length !== subs.length) await this.state.storage.put("post-subs", kept);
