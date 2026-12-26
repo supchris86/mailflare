@@ -226,6 +226,8 @@ function AddAccountDialog({
   };
   const [busy, setBusy] = useState<"" | "detect" | "test" | "add">("");
   const [problem, setProblem] = useState("");
+  const [msNeeded, setMsNeeded] = useState(false);
+  const isMicrosoftHost = /(^|\.)office365\.com$|(^|\.)outlook\.com$/i.test(imap.host.trim());
 
   useEffect(() => {
     if (open) return;
@@ -237,6 +239,7 @@ function AddAccountDialog({
     setShowServers(false);
     setPop3(false);
     setProblem("");
+    setMsNeeded(false);
   }, [open]);
 
   const next = async () => {
@@ -278,6 +281,11 @@ function AddAccountDialog({
       const part = r[key] as { ok?: boolean; msg?: string; detail?: string; code?: number } | undefined;
       if (part && part.ok === false && /application-specific password required/i.test(part.detail ?? "")) {
         return "Gmail turned down your regular Google password: it only accepts an app password. Turn on 2-Step Verification, create one at myaccount.google.com/apppasswords, and paste its 16 letters here.";
+      }
+      // Microsoft 365 (work and school) and Outlook.com accept no passwords for POP3, IMAP or SMTP any more.
+      if (part && part.ok === false && /basic authentication is disabled|AUTHENTICATE failed|5\.7\.139|SmtpClientAuthentication is disabled/i.test(part.detail ?? "")) {
+        setMsNeeded(true);
+        return "Microsoft turned off password sign-in for this mailbox (Microsoft 365 work and school accounts, and Outlook.com, need Microsoft's own sign-in for POP3, IMAP and SMTP). Use Sign in with Microsoft below; you sign in on Microsoft's page and Post never sees the password.";
       }
       if (part && part.ok === false) {
         const what = key === "imap" ? (pop3 ? "Reading mail (POP3)" : "Reading mail (IMAP)") : "Sending mail (SMTP)";
@@ -438,6 +446,16 @@ function AddAccountDialog({
         )}
 
         {problem && <p className="text-destructive text-sm">{problem}</p>}
+        {step === "details" && (msNeeded || isMicrosoftHost) && (
+          <div className="bg-muted/60 flex items-center justify-between gap-3 rounded-xl p-3">
+            <p className="text-muted-foreground text-xs">
+              {msNeeded ? "Sign in on Microsoft's page instead of typing a password." : "This is a Microsoft mailbox. Microsoft's own sign-in is the way in for most of them."}
+            </p>
+            <Button size="sm" variant="outline" className="shrink-0" onClick={() => onProvider("microsoft", email.trim())}>
+              Sign in with Microsoft
+            </Button>
+          </div>
+        )}
 
         <DialogFooter>
           {step === "details" && (

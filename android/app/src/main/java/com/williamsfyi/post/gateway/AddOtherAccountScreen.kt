@@ -114,7 +114,14 @@ fun AddOtherAccountScreen(onAdded: (Long) -> Unit, onCancel: () -> Unit) {
         message = null; ok = false
         scope.launch {
             try { detectIfNeeded(); busy = label; block() }
-            catch (e: Exception) { message = e.message ?: e.javaClass.simpleName; ok = false }
+            catch (e: Exception) {
+                val m = e.message ?: e.javaClass.simpleName
+                // Microsoft 365 (work and school) and Outlook.com take no passwords for POP3, IMAP or SMTP.
+                message = if (Regex("basic authentication is disabled|5\\.7\\.139|SmtpClientAuthentication is disabled", RegexOption.IGNORE_CASE).containsMatchIn(m))
+                    "Microsoft turned off password sign-in for this mailbox. Use Sign in with Microsoft at the top: you sign in on Microsoft's page and Post never sees the password."
+                else m
+                ok = false
+            }
             finally { busy = null }
         }
     }
