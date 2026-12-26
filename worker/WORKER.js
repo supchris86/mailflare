@@ -807,7 +807,7 @@ const WORKER_ENTRY = {
       if (url.hostname === SITE_HOST) return handlePostPrivacy(request, url);
       if (url.hostname === POST_HOST) return handlePostSite(request, url);
       if (url.hostname === APP_HOST && (url.pathname === "/packages" || url.pathname.startsWith("/packages/"))) {
-        return await handlePackages(request, env, url, { env, json, deny, notFound, methodNotAllowed, SECURITY_HEADERS, APP_ORIGIN, getFamilyRoute, verifyAppUser });
+        return await handlePackages(request, env, url, { env, ctx, json, deny, notFound, methodNotAllowed, SECURITY_HEADERS, APP_ORIGIN, getFamilyRoute, verifyAppUser, ntfyBase, clockStub });
       }
       if (url.hostname === APP_HOST) {
         const res = await handleAppHost(request, env, url);

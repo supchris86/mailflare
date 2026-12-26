@@ -46,6 +46,7 @@ export async function handlePackages(request, env, url, deps) {
       },
     });
   }
+  if (path === "/packages/hook/17track") return track17Hook(request, env, deps);
   if (!path.startsWith("/packages/api/")) return notFound();
 
   const who = await signedIn(request, deps);
@@ -68,6 +69,12 @@ export async function handlePackages(request, env, url, deps) {
     if (!state.scannedAt) {
       await scanMail(request, deps, call);
       state = await call("list");
+    }
+    // Live status from 17TRACK: newly found packages are registered, and the latest is fetched (at most every
+    // 10 minutes; 17TRACK also pushes changes to /packages/hook/17track as they happen).
+    if (env.TRACK17_KEY) {
+      const live = await track17Sync(env, who.address, state, call, deps).catch((err) => { console.error("17TRACK sync failed:", err && err.message); return null; });
+      if (live) state = live;
     }
     return json(state);
   }
@@ -289,6 +296,144 @@ export async function packagePinsFor(env, address) {
 }
 
 /** One family member's packages. Stored as one JSON list: a person has dozens of packages, not thousands. */
+// ----- live status from 17TRACK (TRACK17_KEY, a Worker secret) -----
+
+const TRACK17 = "https://api.17track.net/track/v2.4/";
+const LIVE_EVERY_MS = 10 * 60 * 1000;
+const LIVE_REGISTER_DAYS = 30;
+// 17TRACK's statuses, in Package Tracking's words.
+const TRACK17_STATUS = {
+  NotFound: null, InfoReceived: "ordered", InTransit: "in_transit", AvailableForPickup: "in_transit",
+  OutForDelivery: "out_for_delivery", Delivered: "delivered", DeliveryFailure: "exception", Exception: "exception", Expired: null,
+};
+
+async function track17(env, op, items) {
+  const res = await fetch(TRACK17 + op, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "17token": env.TRACK17_KEY },
+    body: JSON.stringify(items),
+    signal: AbortSignal.timeout(15000),
+  });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok || out.code !== 0) throw new Error("17TRACK " + op + " answered " + res.status + " " + (out.code ?? ""));
+  return out.data || {};
+}
+
+/** One 17TRACK tracking result as a shipment update for the store, or null when it says nothing new. */
+export function track17Update(item) {
+  const info = item && item.track_info;
+  if (!info || !item.number) return null;
+  const status = TRACK17_STATUS[info.latest_status && info.latest_status.status];
+  if (!status) return null;
+  const ev = info.latest_event || {};
+  const at = Date.parse(ev.time_utc || ev.time_iso || "") || Date.now();
+  const edd = info.time_metrics && info.time_metrics.estimated_delivery_date;
+  const day = edd && (edd.to || edd.from);
+  const eta = day ? Date.parse(String(day).slice(0, 10) + "T00:00:00Z") || null : null;
+  const text = [ev.description, ev.location].filter(Boolean).join(" · ").slice(0, 160);
+  return { number: String(item.number), status, eta, at, subject: text || null };
+}
+
+/** Which family mailbox each registered number belongs to (17TRACK's pushes name only the number). */
+async function track17Index(env, op, body) {
+  const r = await env.PACKAGES.get(env.PACKAGES.idFromName("__17track-index")).fetch("https://packages/" + op, { method: "POST", body: JSON.stringify(body) });
+  return r.json();
+}
+
+/**
+ * Registers the person's packages that are still on their way (once each; registering uses 17TRACK quota), then
+ * fetches the latest for those not yet delivered. Returns the new list, or null if nothing was asked.
+ */
+async function track17Sync(env, address, state, call, deps) {
+  const now = Date.now();
+  const open = (state.packages || []).filter((p) => !p.archived && p.status !== "delivered");
+  const fresh = open.filter((p) => !p.live && now - (p.updated || p.created || 0) < LIVE_REGISTER_DAYS * 86400000);
+  const due = now - (state.liveAt || 0) > LIVE_EVERY_MS;
+  if (!fresh.length && !(due && open.some((p) => p.live === "17track"))) return null;
+  const registered = [];
+  const unsupported = [];
+  for (let i = 0; i < fresh.length; i += 40) {
+    const batch = fresh.slice(i, i + 40).map((p) => ({ number: p.number, auto_detection: true, lang: "en" }));
+    const data = await track17(env, "register", batch);
+    for (const a of data.accepted || []) registered.push(String(a.number));
+    // Already registered (an earlier try, or another family member's package) counts as registered; any other
+    // refusal (a number 17TRACK can't read) isn't tried again.
+    for (const r of data.rejected || []) (/already/i.test((r.error && r.error.message) || "") ? registered : unsupported).push(String(r.number));
+  }
+  if (registered.length) await track17Index(env, "index-add", { address, numbers: registered });
+  const watch = open.filter((p) => p.live === "17track" || registered.includes(p.number)).map((p) => ({ number: p.number }));
+  const updates = [];
+  for (let i = 0; i < watch.length; i += 40) {
+    const data = await track17(env, "gettrackinfo", watch.slice(i, i + 40));
+    for (const item of data.accepted || []) { const u = track17Update(item); if (u) updates.push(u); }
+  }
+  const out = await call("live", { updates, registered, unsupported, checked: true });
+  if (out.changes && out.changes.length && deps.ctx) deps.ctx.waitUntil(notifyPackages(env, address, out.changes, deps));
+  return out;
+}
+
+async function sha256Hex(text) {
+  return Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+/** 17TRACK's push: signed with the key (sha256 of body + "/" + key), applied to whoever owns the number. */
+async function track17Hook(request, env, deps) {
+  if (request.method !== "POST") return deps.methodNotAllowed("POST");
+  if (!env.TRACK17_KEY || !env.PACKAGES) return new Response("Not set up", { status: 503 });
+  const raw = await request.text();
+  const sign = (request.headers.get("sign") || "").toLowerCase();
+  const want = await sha256Hex(raw + "/" + env.TRACK17_KEY);
+  let same = sign.length === want.length;
+  for (let i = 0; i < want.length; i++) same = same && sign.charCodeAt(i) === want.charCodeAt(i);
+  if (!same) return new Response("Bad signature", { status: 401 });
+  let body;
+  try { body = JSON.parse(raw); } catch { return new Response("OK"); }
+  const u = body && body.event === "TRACKING_UPDATED" ? track17Update(body.data) : null;
+  if (!u) return new Response("OK");
+  const { addresses } = await track17Index(env, "index-get", { number: u.number });
+  for (const address of addresses || []) {
+    const r = await env.PACKAGES.get(env.PACKAGES.idFromName(address)).fetch("https://packages/live", { method: "POST", body: JSON.stringify({ updates: [u] }) });
+    const out = await r.json().catch(() => ({}));
+    if (out.changes && out.changes.length && deps.ctx) deps.ctx.waitUntil(notifyPackages(env, address, out.changes, deps));
+  }
+  return new Response("OK");
+}
+
+/** Applies shipments (from a shipping email, a typed number or 17TRACK) to the packages. */
+function applyShipments(state, shipments) {
+  let added = 0;
+  const changes = [];
+  for (const s of shipments) {
+    if (!s || !s.number || !s.carrier) continue;
+    const id = s.carrier + ":" + s.number;
+    const at = Number(s.at) || Date.now();
+    let p = state.packages.find((x) => x.id === id);
+    if (!p) {
+      p = { id, carrier: s.carrier, number: s.number, title: s.title || "Package", store: s.store || "", status: s.status || "ordered", eta: s.eta || null, created: at, updated: at, events: [], source: s.source || "mail" };
+      state.packages.push(p);
+      added++;
+      changes.push({ id, title: p.title, status: p.status, isNew: true });
+    } else {
+      const moves = rank(s.status) >= rank(p.status) || s.status === "exception";
+      if (moves && s.status !== p.status && at >= (p.updated || 0) - 3600000) {
+        p.status = s.status;
+        changes.push({ id, title: p.title, status: p.status, isNew: false });
+      }
+      if (s.eta && p.status !== "delivered") p.eta = s.eta;
+      if ((!p.title || p.title === "Package" || /^Package from /.test(p.title)) && s.title) p.title = s.title;
+      if (!p.store && s.store) p.store = s.store;
+      p.updated = Math.max(p.updated || 0, at);
+    }
+    if (p.status === "delivered" && !p.deliveredAt) p.deliveredAt = at;
+    if (s.subject && !p.events.some((e) => e.at === at && e.text === s.subject)) {
+      p.events.push({ at, status: s.status, text: String(s.subject).slice(0, 160), emailId: s.emailId || null });
+      p.events.sort((a, b) => a.at - b.at);
+      if (p.events.length > 20) p.events = p.events.slice(-20);
+    }
+  }
+  return { added, changes };
+}
+
 export class PackageStore {
   constructor(ctx) {
     this.ctx = ctx;
@@ -308,6 +453,7 @@ export class PackageStore {
   view(state) {
     return {
       scannedAt: state.scannedAt || 0,
+      liveAt: state.liveAt || 0,
       packages: state.packages
         .map((p) => ({ ...p, carrierName: carrierName(p.carrier), statusText: STATUS_TEXT[p.status] || p.status, url: trackingUrl(p.carrier, p.number) }))
         .sort((a, b) => (a.updated < b.updated ? 1 : -1)),
@@ -322,38 +468,43 @@ export class PackageStore {
 
     if (op === "list") return reply();
 
+    if (op === "index-add" || op === "index-get") {
+      // Only in the "__17track-index" store: number -> family mailboxes (kept 90 days).
+      const index = (await this.ctx.storage.get("index")) || {};
+      if (op === "index-get") return new Response(JSON.stringify({ addresses: (index[body.number] || {}).a || [] }), { headers: { "Content-Type": "application/json" } });
+      const cut = Date.now() - 90 * 86400000;
+      for (const n of Object.keys(index)) if (index[n].at < cut) delete index[n];
+      for (const n of body.numbers || []) {
+        const e = index[n] || { a: [], at: 0 };
+        if (!e.a.includes(body.address)) e.a.push(body.address);
+        e.at = Date.now();
+        index[n] = e;
+      }
+      await this.ctx.storage.put("index", index);
+      return new Response("{}", { headers: { "Content-Type": "application/json" } });
+    }
+
+    if (op === "live") {
+      // 17TRACK's latest for these numbers, applied like a shipping email (to whichever package has that number).
+      const shipments = [];
+      for (const u of Array.isArray(body.updates) ? body.updates : []) {
+        for (const p of state.packages.filter((x) => x.number === u.number)) shipments.push({ ...u, carrier: p.carrier, source: "17track" });
+      }
+      const { changes } = applyShipments(state, shipments);
+      if (Array.isArray(body.registered)) {
+        for (const p of state.packages) if (body.registered.includes(p.number)) p.live = "17track";
+      }
+      if (Array.isArray(body.unsupported)) {
+        for (const p of state.packages) if (body.unsupported.includes(p.number) && !p.live) p.live = "none";
+      }
+      if (body.checked) state.liveAt = Date.now();
+      await this.save(state);
+      return reply({ changes });
+    }
+
     if (op === "merge" || op === "add") {
       const shipments = op === "add" ? [body] : Array.isArray(body.shipments) ? body.shipments : [];
-      let added = 0;
-      const changes = [];
-      for (const s of shipments) {
-        if (!s || !s.number || !s.carrier) continue;
-        const id = s.carrier + ":" + s.number;
-        const at = Number(s.at) || Date.now();
-        let p = state.packages.find((x) => x.id === id);
-        if (!p) {
-          p = { id, carrier: s.carrier, number: s.number, title: s.title || "Package", store: s.store || "", status: s.status || "ordered", eta: s.eta || null, created: at, updated: at, events: [], source: s.source || "mail" };
-          state.packages.push(p);
-          added++;
-          changes.push({ id, title: p.title, status: p.status, isNew: true });
-        } else {
-          const moves = rank(s.status) >= rank(p.status) || s.status === "exception";
-          if (moves && s.status !== p.status && at >= (p.updated || 0) - 3600000) {
-            p.status = s.status;
-            changes.push({ id, title: p.title, status: p.status, isNew: false });
-          }
-          if (s.eta && p.status !== "delivered") p.eta = s.eta;
-          if ((!p.title || p.title === "Package" || /^Package from /.test(p.title)) && s.title) p.title = s.title;
-          if (!p.store && s.store) p.store = s.store;
-          p.updated = Math.max(p.updated || 0, at);
-        }
-        if (p.status === "delivered" && !p.deliveredAt) p.deliveredAt = at;
-        if (s.subject && !p.events.some((e) => e.at === at && e.text === s.subject)) {
-          p.events.push({ at, status: s.status, text: String(s.subject).slice(0, 160), emailId: s.emailId || null });
-          p.events.sort((a, b) => a.at - b.at);
-          if (p.events.length > 20) p.events = p.events.slice(-20);
-        }
-      }
+      const { added, changes } = applyShipments(state, shipments);
       if (body.scanned) state.scannedAt = Date.now();
       await this.save(state);
       return reply({ added, changes });
