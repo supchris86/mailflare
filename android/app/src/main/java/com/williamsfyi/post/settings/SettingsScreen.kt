@@ -60,6 +60,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.livedata.observeAsState
 import androidx.compose.runtime.mutableStateOf
@@ -100,6 +105,11 @@ fun SettingsScreen(
     var lockProblem by remember { mutableStateOf<String?>(null) }
     val prefs = remember { AppPrefs.get(app) }
     val scope = rememberCoroutineScope()
+    var looking by remember { mutableStateOf(false) }
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch(kotlinx.coroutines.Dispatchers.IO) { runCatching { com.williamsfyi.post.ui.AccountLook.setPhoto(context, accountId, uri) } }
+    }
+    if (looking) AccountLookDialog(accountId, onPhoto = { looking = false; pickPhoto.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }) { looking = false }
     var backupMessage by remember { mutableStateOf<String?>(null) }
     val exportTo = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/json")) { uri ->
         if (uri != null) scope.launch {
@@ -133,7 +143,7 @@ fun SettingsScreen(
                 ListItem(
                     headlineContent = { Text(a.name) },
                     supportingContent = { Text(if (a.id == accountId) "Current account" else "Signed in") },
-                    leadingContent = { Avatar(a.name, a.name) },
+                    leadingContent = { com.williamsfyi.post.ui.AccountAvatar(a.id, a.name) },
                     trailingContent = { IconButton(onClick = { signOut = a }) { Icon(Icons.AutoMirrored.Outlined.Logout, "Sign out of ${a.name}") } },
                 )
             }
@@ -141,6 +151,8 @@ fun SettingsScreen(
 
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
             Section("This account")
+            ListItem(headlineContent = { Text("Colour and photo") }, supportingContent = { Text("How this account looks in Post and its notifications") },
+                leadingContent = { com.williamsfyi.post.ui.AccountAvatar(accountId, accounts.firstOrNull { it.id == accountId }?.name) }, modifier = Modifier.clickable { looking = true })
             ListItem(headlineContent = { Text("Signatures and names") }, supportingContent = { Text("How you appear when you send") },
                 leadingContent = { Icon(Icons.Outlined.Draw, null) }, modifier = Modifier.clickable { onOpen("signatures") })
             ListItem(headlineContent = { Text("Vacation responder") }, supportingContent = { Text("Automatic replies while you're away") },
@@ -359,4 +371,36 @@ private fun Context.findActivity(): FragmentActivity? {
     var c: Context? = this
     while (c is ContextWrapper) { if (c is FragmentActivity) return c; c = c.baseContext }
     return null
+}
+
+/** An account's colour and photo (Sterna's per-account look). */
+@Composable
+private fun AccountLookDialog(accountId: Long, onPhoto: () -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val v by com.williamsfyi.post.ui.AccountLook.version.collectAsState()
+    val current = remember(v) { com.williamsfyi.post.ui.AccountLook.color(context, accountId) }
+    val hasPhoto = remember(v) { com.williamsfyi.post.ui.AccountLook.photo(context, accountId) != null }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Colour and photo") },
+        text = {
+            Column {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)) {
+                    com.williamsfyi.post.ui.AccountLook.colors.forEach { c ->
+                        androidx.compose.foundation.layout.Box(
+                            Modifier.size(40.dp).clip(androidx.compose.foundation.shape.CircleShape).background(androidx.compose.ui.graphics.Color(c))
+                                .clickable { com.williamsfyi.post.ui.AccountLook.setColor(context, accountId, c) },
+                            contentAlignment = androidx.compose.ui.Alignment.Center,
+                        ) { if (current == c) Icon(Icons.Outlined.Check, "Chosen", tint = androidx.compose.ui.graphics.Color.White) }
+                    }
+                }
+                TextButton(onClick = { com.williamsfyi.post.ui.AccountLook.setColor(context, accountId, null) }) { Text("Automatic colour") }
+                androidx.compose.foundation.layout.Row {
+                    TextButton(onClick = onPhoto) { Text(if (hasPhoto) "Change photo" else "Choose a photo") }
+                    if (hasPhoto) TextButton(onClick = { com.williamsfyi.post.ui.AccountLook.setPhoto(context, accountId, null) }) { Text("Remove photo") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Done") } },
+    )
 }

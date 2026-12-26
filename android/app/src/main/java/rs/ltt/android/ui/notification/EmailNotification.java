@@ -280,6 +280,9 @@ public class EmailNotification extends AbstractNotification {
                 new NotificationCompat.BigTextStyle().bigText(bigText);
         final NotificationCompat.Builder builder =
                 new NotificationCompat.Builder(context, notificationChannelId(account.getId()));
+        // Post: the account's own colour (Settings → Colour and photo).
+        final Integer accountColor = com.williamsfyi.post.ui.AccountLook.color(context, account.getId());
+        if (accountColor != null) builder.setColor(accountColor);
         addQuickActions(builder, email);
         return builder
                 .setSmallIcon(R.drawable.ic_mf_logo)

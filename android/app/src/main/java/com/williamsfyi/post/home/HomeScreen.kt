@@ -513,7 +513,7 @@ private fun SearchPill(title: String, account: AccountName?, onMenu: () -> Unit,
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 4.dp)) {
             IconButton(onClick = onMenu) { Icon(Icons.Outlined.Menu, "Open menu") }
             Text(title, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            IconButton(onClick = onAccount) { Avatar(account?.name, account?.name, size = 32.dp) }
+            IconButton(onClick = onAccount) { com.williamsfyi.post.ui.AccountAvatar(account?.id, account?.name, size = 32.dp) }
         }
     }
 }
@@ -584,7 +584,7 @@ private fun MailDrawer(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp).clickable { showAccounts = !showAccounts },
             ) {
                 Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Avatar(account?.name, account?.name, size = 36.dp)
+                    com.williamsfyi.post.ui.AccountAvatar(account?.id, account?.name, size = 36.dp)
                     Spacer(Modifier.size(12.dp))
                     Text(account?.name ?: "", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     Text(if (showAccounts) "▲" else "▼", style = MaterialTheme.typography.labelSmall)
@@ -595,7 +595,7 @@ private fun MailDrawer(
                     accounts.filter { it.id != account?.id }.forEach { a ->
                         NavigationDrawerItem(
                             label = { Text(a.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                            icon = { Avatar(a.name, a.name, size = 28.dp) },
+                            icon = { com.williamsfyi.post.ui.AccountAvatar(a.id, a.name, size = 28.dp) },
                             selected = false, onClick = { onSwitchAccount(a.id) },
                         )
                     }
