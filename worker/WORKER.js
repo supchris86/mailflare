@@ -3206,32 +3206,127 @@ async function earthCallback(request, env, url) {
   const code = p.get("code") || "";
   if (!code) return fail("Google didn't send a sign-in code. Start again from Connect Fitbit.");
   const { verifier } = await earthPkce(env, nonce);
+  const ex = await earthExchange(env, code, verifier, EARTH_CALLBACK);
+  if (ex.error) return fail(ex.error, 502);
+  const tok = ex.tok;
+  await earthStub(env, user).fetch("https://earth/connect", {
+    method: "POST",
+    body: JSON.stringify({ refresh: tok.refresh_token, access: tok.access_token, expiresIn: tok.expires_in, scope: tok.scope || "", home: APP_ORIGIN + "/earth" })
+  });
+  console.log("Earth: a family member connected their Google account");
+  return earthRedirect(APP_ORIGIN + "/earth?done=connected", EARTH_CLEAR_COOKIE);
+}
+
+/** Trades Google's sign-in code for tokens: { tok } with a refresh token, or { error } to show the person. */
+async function earthExchange(env, code, verifier, redirectUri) {
   let tok = {}, res;
   try {
     res = await fetch(GOOGLE_TOKEN_URL, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-      body: new URLSearchParams({ code, client_id: String(env.EARTH_CLIENT_ID).trim(), client_secret: String(env.EARTH_CLIENT_SECRET).trim(), redirect_uri: EARTH_CALLBACK, grant_type: "authorization_code", code_verifier: verifier }),
+      body: new URLSearchParams({ code, client_id: String(env.EARTH_CLIENT_ID).trim(), client_secret: String(env.EARTH_CLIENT_SECRET).trim(), redirect_uri: redirectUri, grant_type: "authorization_code", code_verifier: verifier }),
       signal: AbortSignal.timeout(15000)
     });
     tok = await res.json().catch(() => ({}));
   } catch (err) {
     console.error("Earth: Google token exchange failed:", err && err.message);
-    return fail("Couldn't reach Google. Try Connect Fitbit again.", 502);
+    return { error: "Couldn't reach Google. Try Connect Fitbit again." };
   }
   if (!res.ok || !tok.access_token) {
     console.error("Earth: Google token exchange refused:", res.status, tok.error, tok.error_description);
-    return fail("Google refused the sign-in (" + (tok.error || res.status) + "). Try Connect Fitbit again.", 502);
+    return { error: "Google refused the sign-in (" + (tok.error || res.status) + "). Try Connect Fitbit again." };
   }
   if (!tok.refresh_token) {
-    return fail("Google didn't give Earth a lasting sign-in. Remove Earth at myaccount.google.com/permissions, then Connect Fitbit again.", 502);
+    return { error: "Google didn't give Earth a lasting sign-in. Remove Earth at myaccount.google.com/permissions, then Connect Fitbit again." };
   }
-  await earthStub(env, user).fetch("https://earth/connect", {
-    method: "POST",
-    body: JSON.stringify({ refresh: tok.refresh_token, access: tok.access_token, expiresIn: tok.expires_in, scope: tok.scope || "" })
-  });
-  console.log("Earth: a family member connected their Google account");
-  return earthRedirect(APP_ORIGIN + "/earth?done=connected", EARTH_CLEAR_COOKIE);
+  return { tok };
+}
+
+// ----- Earth for everyone: earth.williamsfyi.com/connect, no Mailflare account needed -----
+// Anyone with a Google account connects there. They are known by their Google account id (from the OpenID id_token
+// that comes straight from Google's token endpoint), stored as "g:<id>", with their own EarthStore and Earth link.
+// The OAuth client needs https://earth.williamsfyi.com/callback as an authorised redirect URI.
+// (Functions, not constants: EARTH_HOST is declared further down the file.)
+function earthOrigin() { return "https://" + EARTH_HOST; }
+function earthPublicCallback() { return earthOrigin() + "/callback"; }
+const EARTH_PUBLIC_USER_RE = /^g:[0-9]{1,40}$/;
+const EARTH_PUBLIC_PATHS = new Set(["/connect", "/callback", "/disconnect"]);
+
+async function handleEarthPublic(request, env, url) {
+  const path = url.pathname.replace(/\/+$/, "");
+  const get = request.method === "GET" || request.method === "HEAD";
+  if (!earthConfigured(env) || !env.PINS_SECRET) return earthPage({ public: true, error: "Earth sign-in isn't available right now." }, 503);
+
+  if (path === "/connect") {
+    if (!get) return methodNotAllowed("GET");
+    const nonce = toBase64Url(crypto.getRandomValues(new Uint8Array(16)));
+    const exp = nowSeconds() + EARTH_STATE_TTL_S;
+    const sig = await earthStateSig(env, "public", nonce, exp);
+    const { challenge } = await earthPkce(env, nonce);
+    const q = new URLSearchParams({
+      client_id: String(env.EARTH_CLIENT_ID).trim(),
+      redirect_uri: earthPublicCallback(),
+      response_type: "code",
+      scope: ["openid"].concat(EARTH_SCOPES.map(([s]) => EARTH_SCOPE_BASE + s)).join(" "),
+      access_type: "offline",
+      prompt: "consent select_account",
+      state: [nonce, exp, sig].join("."),
+      code_challenge: challenge,
+      code_challenge_method: "S256"
+    });
+    return earthRedirect(GOOGLE_AUTH_URL + "?" + q, EARTH_COOKIE + "=" + nonce + "; Path=/; Max-Age=" + EARTH_STATE_TTL_S + "; Secure; HttpOnly; SameSite=Lax");
+  }
+
+  if (path === "/callback") {
+    if (!get) return methodNotAllowed("GET");
+    const p = url.searchParams;
+    const fail = (message, status = 400) => earthPage({ public: true, error: message }, status, EARTH_CLEAR_COOKIE);
+    if (p.get("error")) return fail(p.get("error") === "access_denied" ? "Google wasn't given permission, so Earth isn't connected." : "Google couldn't connect Earth (" + p.get("error") + ").");
+    const [nonce, expS, sig] = String(p.get("state") || "").split(".");
+    const exp = Number(expS);
+    const cookieNonce = readCookie(request, EARTH_COOKIE);
+    if (!nonce || !sig || !Number.isInteger(exp) || exp < nowSeconds() || !cookieNonce || !safeEqual(cookieNonce, nonce) ||
+        !safeEqual(sig, await earthStateSig(env, "public", nonce, exp))) {
+      return fail("That sign-in link expired or was opened in a different browser. Start again from Connect Fitbit.");
+    }
+    const code = p.get("code") || "";
+    if (!code) return fail("Google didn't send a sign-in code. Start again from Connect Fitbit.");
+    const { verifier } = await earthPkce(env, nonce);
+    const ex = await earthExchange(env, code, verifier, earthPublicCallback());
+    if (ex.error) return fail(ex.error, 502);
+    const tok = ex.tok;
+    // The id_token came straight from Google over TLS, so its claims can be read without checking the signature
+    // (OpenID Connect Core 3.1.3.7); the audience and issuer are still checked.
+    let sub = "";
+    try {
+      const claims = JSON.parse(new TextDecoder().decode(fromBase64Url(String(tok.id_token || "").split(".")[1] || "")));
+      const issOk = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
+      if (issOk && claims.aud === String(env.EARTH_CLIENT_ID).trim()) sub = String(claims.sub || "");
+    } catch {}
+    const user = "g:" + sub;
+    if (!EARTH_PUBLIC_USER_RE.test(user)) return fail("Google didn't say which account signed in. Start again from Connect Fitbit.", 502);
+    const stub = earthStub(env, user);
+    await stub.fetch("https://earth/connect", {
+      method: "POST",
+      body: JSON.stringify({ refresh: tok.refresh_token, access: tok.access_token, expiresIn: tok.expires_in, scope: tok.scope || "", home: earthOrigin() + "/connect" })
+    });
+    console.log("Earth: someone connected their Google account on " + EARTH_HOST);
+    const status = await (await stub.fetch("https://earth/status", { method: "POST", body: "{}" })).json();
+    return earthPage({ public: true, user, status, link: await earthLinkFor(env, user), notice: "connected" }, 200, EARTH_CLEAR_COOKIE);
+  }
+
+  if (path === "/disconnect") {
+    if (request.method !== "POST") return methodNotAllowed("POST");
+    if (request.headers.get("Origin") !== earthOrigin()) return forbidden();
+    if ((request.headers.get("Sec-Fetch-Site") || "same-origin") !== "same-origin") return forbidden();
+    const form = await request.formData().catch(() => null);
+    const user = String((form && form.get("user")) || "");
+    const token = String((form && form.get("token")) || "");
+    if (!EARTH_PUBLIC_USER_RE.test(user) || !HEX64_RE.test(token) || !safeEqual(token, await hmacHex(env.PINS_SECRET, "earth\n" + user))) return deny();
+    await earthStub(env, user).fetch("https://earth/disconnect", { method: "POST", body: "{}" });
+    return earthPage({ public: true, notice: "disconnected" });
+  }
+  return notFound();
 }
 
 /**
@@ -3303,7 +3398,6 @@ const EARTH_SITE_TYPES = { html: "text/html; charset=utf-8", css: "text/css; cha
 function handleEarthSite(request, url) {
   if (request.method !== "GET" && request.method !== "HEAD") return methodNotAllowed("GET");
   const path = url.pathname.replace(/\/+$/, "") || "/";
-  if (path === "/connect") return Response.redirect(APP_ORIGIN + "/earth", 302);
   const aliases = { "/": "index.html", "/privacy": "privacy.html", "/terms": "terms.html", "/favicon.ico": "favicon.png" };
   const name = aliases[path] || path.slice(1);
   const file = Object.prototype.hasOwnProperty.call(EARTH_SITE, name) ? EARTH_SITE[name] : null;
@@ -3327,11 +3421,14 @@ function handleEarthSite(request, url) {
 async function handleEarthApi(request, env, url) {
   if (request.method !== "GET") return methodNotAllowed("GET");
   if (!earthConfigured(env) || !env.PINS_SECRET) return notConfigured();
-  const route = getFamilyRoute(env, url.searchParams.get("user"));
+  // A family mailbox (connected at mail.williamsfyi.com/earth) or "g:<Google id>" (connected at earth.williamsfyi.com).
+  const asked = String(url.searchParams.get("user") || "");
+  const route = getFamilyRoute(env, asked);
+  const user = route ? route.address : (EARTH_PUBLIC_USER_RE.test(asked) ? asked : null);
   const token = presentedToken(request, url, true) || "";
-  const expected = await hmacHex(env.PINS_SECRET, "earth\n" + (route ? route.address : "unknown"));
-  if (!HEX64_RE.test(token) || !safeEqual(token, expected) || !route) return deny();
-  return earthStub(env, route.address).fetch("https://earth/token", { method: "POST", body: "{}" });
+  const expected = await hmacHex(env.PINS_SECRET, "earth\n" + (user || "unknown"));
+  if (!HEX64_RE.test(token) || !safeEqual(token, expected) || !user) return deny();
+  return earthStub(env, user).fetch("https://earth/token", { method: "POST", body: "{}" });
 }
 
 async function earthPage(o, status = 200, cookie) {
@@ -3343,7 +3440,7 @@ async function earthPage(o, status = 200, cookie) {
   if (o.signedOut) {
     body = `<p>Sign in to Mail first, then come back to this page.</p><p><a class="btn" href="${APP_ORIGIN}/">Sign in to Mail</a></p>`;
   } else if (o.error && !o.user) {
-    body = `<p class="err">${earthEsc(o.error)}</p><p><a class="btn" href="/earth">Back to Earth</a></p>`;
+    body = `<p class="err">${earthEsc(o.error)}</p><p><a class="btn" href="${o.public ? "/" : "/earth"}">Back to Earth</a></p>`;
   } else {
     if (o.error) body += `<p class="err">${earthEsc(o.error)}</p>`;
     if (o.notice === "connected") body += `<p class="ok">Fitbit connected. Copy your Earth link into the Pebble app.</p>`;
@@ -3371,13 +3468,22 @@ async function earthPage(o, status = 200, cookie) {
     if (st.connected) {
       if (!granted.has(EARTH_REQUIRED_SCOPE)) body += `<p class="err">Steps weren't allowed, so Earth's main card stays empty. Connect again and tick Steps.</p>`;
       if (o.link) {
-        body += `<section class="group"><div class="ghead"><h2>Your Earth link</h2><span>Pebble app → Earth → Settings → Earth link</span></div>
+        body += `<section class="group"><div class="ghead"><h2>Your Earth link</h2><span>Pebble app → Earth (or an Earth watch face) → Settings → Earth link</span></div>
 <div class="linkbox"><span class="ic blue">${EARTH_ICONS.link}</span><input id="link" readonly value="${earthEsc(o.link)}" aria-label="Your Earth link"><button class="btn" id="copy" type="button">Copy</button></div>
 <p class="hint">Private to you, like a password: anyone with it can read your Fitbit data.</p></section>`;
       } else {
         body += `<p class="err">The Earth link needs WORKER_ORIGIN and PINS_SECRET on the Worker.</p>`;
       }
-      body += `<div class="acts"><a class="btn ghost" href="/earth/connect">Connect again</a><form method="post" action="/earth/disconnect"><button class="btn ghost" type="submit">Disconnect</button></form></div>`;
+      if (o.public) {
+        // The Earth link's own token proves whose sign-in this is, so Disconnect works without any other account.
+        const m = /[?&]token=([0-9a-f]{64})/.exec(o.link || "");
+        body += `<p class="hint">This page shows your link once. Lost it? Connect again with the same Google account and you'll get the same link.</p>`;
+        body += `<div class="acts"><a class="btn ghost" href="/connect">Connect again</a>${m ? `<form method="post" action="/disconnect"><input type="hidden" name="user" value="${earthEsc(o.user)}"><input type="hidden" name="token" value="${m[1]}"><button class="btn ghost" type="submit">Disconnect</button></form>` : ""}</div>`;
+      } else {
+        body += `<div class="acts"><a class="btn ghost" href="/earth/connect">Connect again</a><form method="post" action="/earth/disconnect"><button class="btn ghost" type="submit">Disconnect</button></form></div>`;
+      }
+    } else if (o.public) {
+      body += `<p><a class="btn" href="/connect">Connect Fitbit</a></p><p class="sub">Sign in with the Google account your Fitbit Air uses. If Google says the app isn't verified yet, choose Advanced → Go to Earth, then allow the data you want on your watch.</p>`;
     } else {
       body += `<p><a class="btn" href="/earth/connect">Connect Fitbit</a></p><p class="sub">Google will say the app isn't verified. It's our own family app: choose Advanced → Go to Earth, then allow the data you want on your watch.</p>`;
     }
@@ -3440,7 +3546,7 @@ if (c && l) c.addEventListener("click", function () { l.select(); (navigator.cli
   const headers = {
     ...SECURITY_HEADERS,
     "Content-Type": "text/html; charset=utf-8",
-    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; font-src 'self'; img-src https://${EARTH_HOST}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; font-src 'self' ${APP_ORIGIN}; img-src https://${EARTH_HOST}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`
   };
   if (cookie) headers["Set-Cookie"] = cookie;
   return new Response(html, { status, headers });
@@ -3484,6 +3590,7 @@ export class EarthStore {
         access: await this.seal(body.access),
         accessExp: Date.now() + (Number(body.expiresIn) || 3600) * 1000,
         scope: String(body.scope || ""),
+        home: typeof body.home === "string" && body.home.startsWith("https://") ? body.home : APP_ORIGIN + "/earth",
         connectedAt: Date.now(),
         lastUsedAt: 0
       });
@@ -3514,7 +3621,7 @@ export class EarthStore {
 
   async token() {
     const doc = await this.state.storage.get("doc");
-    if (!doc || !doc.refresh) return { status: 409, body: { error: doc ? "Google ended the sign-in; connect again" : "Not connected", connect: APP_ORIGIN + "/earth" } };
+    if (!doc || !doc.refresh) return { status: 409, body: { error: doc ? "Google ended the sign-in; connect again" : "Not connected", connect: (doc && doc.home) || APP_ORIGIN + "/earth" } };
     if (doc.access && doc.accessExp - Date.now() > EARTH_TOKEN_MARGIN_MS) {
       if (Date.now() - (doc.lastUsedAt || 0) > 10 * 60 * 1000) {
         doc.lastUsedAt = Date.now();
@@ -3547,7 +3654,7 @@ export class EarthStore {
         doc.refresh = null;
         doc.access = null;
         await this.state.storage.put("doc", doc);
-        return { status: 409, body: { error: "Google ended the sign-in; connect again", connect: APP_ORIGIN + "/earth" } };
+        return { status: 409, body: { error: "Google ended the sign-in; connect again", connect: doc.home || APP_ORIGIN + "/earth" } };
       }
       console.error("Earth: Google token refresh failed:", res.status, tok.error);
       return { status: 502, body: { error: "Google sign-in failed" } };
@@ -5401,6 +5508,8 @@ export default {
       if (wsUrl.hostname === APP_HOST && wsUrl.pathname === "/api/realtime") return fetch(request);
     }
     const u = new URL(request.url);
+    // Earth for everyone: Google sign-in on earth.williamsfyi.com, with no Mailflare account.
+    if (u.hostname === EARTH_HOST && EARTH_PUBLIC_PATHS.has(u.pathname.replace(/\/+$/, ""))) return handleEarthPublic(request, env, u);
     if (u.hostname === APP_HOST) {
       if (request.method === "GET" && u.pathname === "/api/apps") return appsWithWorkerApps(request);
       // Photos is retired (Immich on Home Assistant replaced it): its pages, icons and manifest are gone, and an

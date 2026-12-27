@@ -80,10 +80,13 @@ is never sent; otherwise it goes out after the 15 seconds. Everyone else keeps i
 | `/earth`, `/earth/connect`, `/earth/disconnect` | mail.williamsfyi.com | GET, POST | Mailflare login; connect or disconnect Google for the Earth Pebble app, and show the person's Earth link |
 | `/earth/callback` | mail.williamsfyi.com | GET | Google's redirect; signed state + this browser's one-time cookie + PKCE |
 | `/earth-api/token` | actions.williamsfyi.com | GET | Per-person Earth token (from `PINS_SECRET`); returns a short-lived, read-only Google access token |
+| `/connect`, `/callback`, `/disconnect` | earth.williamsfyi.com | GET, POST | Public: anyone with a Google account connects Earth (known as `g:<Google account id>`, from the OpenID id_token); signed state + one-time cookie + PKCE; Disconnect proves ownership with the Earth link's token |
 | `/`, `/privacy`, `/terms` | earth.williamsfyi.com | GET | Public: Earth's home page, privacy policy and terms (Google's consent screen links here). Sources in `worker/earth-site/`, embedded by `node tools/build-tasks-notes.mjs` |
 | `/post/privacy` | williamsfyi.com | GET | Public: the privacy policy for Post, the Android app (Google Play links here). Only this path is routed to the Worker. Source `site/post-privacy.html`, embedded by `node tools/build-tasks-notes.mjs` |
 
-**Earth (Pebble).** Each person connects their own Google account at `mail.williamsfyi.com/earth`. The refresh token
+**Earth (Pebble).** Each person connects their own Google account at `mail.williamsfyi.com/earth`, or, with no
+Mailflare account, at `earth.williamsfyi.com/connect` (the OAuth client needs `https://earth.williamsfyi.com/callback`
+as a redirect URI and the `openid` scope). The refresh token
 stays in their `EarthStore` Durable Object (binding `EARTH`), AES-GCM encrypted with a key derived from
 `ACTION_SECRET`; the Google client secret is a Worker secret. The Pebble app only keeps the per-person Earth link and
 trades it for an access token. If Google ends a sign-in, the error goes to Discord and `/earth` asks to connect again.
@@ -123,7 +126,7 @@ the deploy workflow passes each to the Worker as a variable.
 | `SYNC_SECRET` | secret | Mailflare outbound webhook |
 | `PINS_SECRET` | secret | Derives per-mailbox Pebble tokens |
 | `NTFY_TOKEN` | secret | ntfy publish, clear and delete |
-| `EARTH_CLIENT_ID` | plain | Google OAuth client for Earth (redirect URI `https://mail.williamsfyi.com/earth/callback`) |
+| `EARTH_CLIENT_ID` | plain | Google OAuth client for Earth (redirect URIs `https://mail.williamsfyi.com/earth/callback` and `https://earth.williamsfyi.com/callback`) |
 | `EARTH_CLIENT_SECRET` | secret | That client's secret |
 | `EARTH` | binding | Durable Object `EarthStore`, one per person |
 | one per mailbox (named by its `jmap` field) | secret | JMAP tokens per mailbox |
