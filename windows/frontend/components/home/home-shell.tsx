@@ -225,6 +225,9 @@ export function HomeShell({ active, origin, email }: { active: boolean; origin: 
     else searchMail(term);
   }
 
+  // The apps grid closes when an app is chosen (Home stays mounted underneath, so it wouldn't otherwise).
+  const [appsOpen, setAppsOpen] = useState(false);
+
   const showResults = focused && q.trim().length >= 2 && !chat.length;
   const initial = (email || "?").trim().charAt(0).toUpperCase();
 
@@ -234,14 +237,14 @@ export function HomeShell({ active, origin, email }: { active: boolean; origin: 
       <header className="titlebar flex shrink-0 items-center justify-end gap-4 px-5 py-2.5 text-sm">
         <button type="button" className="hover:underline" onClick={() => go("mail")}>Mail</button>
         {origin && <button type="button" className="hover:underline" onClick={() => go("files")}>Drive</button>}
-        <Popover>
+        <Popover open={appsOpen && active} onOpenChange={setAppsOpen}>
           <PopoverTrigger asChild>
             <button type="button" aria-label="Post apps" title="Post apps" className="hover:bg-accent rounded-full p-2"><LayoutGrid className="size-5" /></button>
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 rounded-3xl p-3">
             <div className="grid grid-cols-3 gap-1">
               {APPS.filter((a) => origin || !["tasks", "clock", "calls", "booking", "packages"].includes(a.id)).map((a) => (
-                <button key={a.id} type="button" onClick={() => go(a.id)} className="hover:bg-accent flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-xs">
+                <button key={a.id} type="button" onClick={() => { setAppsOpen(false); go(a.id); }} className="hover:bg-accent flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-xs">
                   <span className="flex size-11 items-center justify-center rounded-full" style={{ background: `${a.color}1f`, color: a.color }}><a.icon className="size-5" /></span>
                   {a.label}
                 </button>

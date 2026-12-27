@@ -75,6 +75,14 @@ fun Text(
 fun SnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) =
     androidx.compose.material3.SnackbarHost(hostState, modifier) { data: SnackbarData ->
         Snackbar(
-            action = data.visuals.actionLabel?.let { label -> { TextButton(onClick = { data.performAction() }) { Text(label) } } },
+            // The action in Material's snackbar colour (inverse primary), readable on the snackbar in both themes.
+            action = data.visuals.actionLabel?.let { label ->
+                {
+                    TextButton(
+                        onClick = { data.performAction() },
+                        colors = androidx.compose.material3.ButtonDefaults.textButtonColors(contentColor = androidx.compose.material3.SnackbarDefaults.actionColor),
+                    ) { Text(label, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) }
+                }
+            },
         ) { Text(data.visuals.message) }
     }
