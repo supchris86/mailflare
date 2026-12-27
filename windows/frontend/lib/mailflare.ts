@@ -3,7 +3,7 @@
 
 import { BookingAppIcon, CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon } from "@/lib/app-icons";
 import { useEffect, useState } from "react";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, type LucideIcon } from "lucide-react";
 import { api, hasRuntime } from "@/lib/api";
 
 type NativeApp = Record<string, (...args: unknown[]) => Promise<unknown>>;
