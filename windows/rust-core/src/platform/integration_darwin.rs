@@ -90,6 +90,10 @@ impl Integration {
     }
 
     /// 在 macOS 上直接把本程序设为 mailto、webcal 与 .ics 的默认处理程序。
+    pub fn start_dictation(&self) -> Result<(), PlatformError> {
+        Err(PlatformError::Unsupported)
+    }
+
     pub fn open_default_apps_settings(&self) -> Result<(), PlatformError> {
         let id = launch_services::main_bundle_id().ok_or(PlatformError::NotBundled)?;
         launch_services::set_default_handlers(&id).map_err(PlatformError::SetDefaultHandlers)

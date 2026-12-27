@@ -1,5 +1,6 @@
 "use client";
 
+import { Focus } from "lucide-react";
 import { getLocale, t } from "@/lib/i18n";
 import { localDay, noteApi, noteEvents, type NoteDayItem } from "@/lib/notes/api";
 import { useI18n } from "@/components/locale-provider";
@@ -431,6 +432,18 @@ export function CalendarShell({ active }: { active: boolean }) {
         >
           <Plus className="size-4" />
           {t("新建日程")}</Button>
+        <Button
+          className="mt-1.5 w-full"
+          size="sm"
+          variant="outline"
+          onClick={() => {
+            setDrawer(false);
+            const start = nextHalfHour();
+            setTarget({ kind: "new", start, end: new Date(start.getTime() + 2 * 3600_000), allDay: false, prefill: { title: t("专注时间") } });
+          }}
+        >
+          <Focus className="size-4" />
+          {t("专注时间")}</Button>
       </div>
       <ScrollArea className="min-h-0 flex-1 pb-2">
         <MiniMonth

@@ -30,6 +30,9 @@ licensed under the **GNU AGPL-3.0**; this folder keeps that license (see `LICENS
 - **More Outlook features**: Ignore conversation (later replies go to Deleted), @mentions in the body (adds the person
   to To), mail merge when sending separately ({{name}}, {{first_name}}, {{email}}), and the reading pane on the right or
   at the bottom.
+- **Calendar and everyday Outlook features**: Find a time (free slots on your calendars), RSVP tracking with Email
+  guests and Remind those who haven't replied, Focus time (pauses mail notifications while it's on), meeting notes in
+  Tasks & Notes, dictation (Windows voice typing), and an Outbox for emails sent while offline.
 - **Updates** come from this repo's releases tagged `post-windows-v<version>`.
 
 Everything else is CZL Mail's: local SQLite cache with JMAP push, conversations, rich compose, search,

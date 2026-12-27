@@ -29,6 +29,9 @@ import {
 import { toast } from "sonner";
 import { undoSendSeconds } from "@/lib/quick-steps";
 import { MentionHelper } from "@/components/compose/mention-helper";
+import { addToOutbox, looksOffline } from "@/lib/outbox";
+import { native } from "@/lib/mailflare";
+import { Mic } from "lucide-react";
 
 import { QuoteDialog } from "@/components/compose/quote-dialog";
 import { DrivePicker } from "@/components/compose/drive-picker";
@@ -680,7 +683,18 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
     try {
       const req = buildRequest(true);
       req.sendAt = sendAt;
-      await api.sendEmail(req);
+      try {
+        await api.sendEmail(req);
+      } catch (err) {
+        if (!sendAt && looksOffline(err)) {
+          addToOutbox(req);
+          toast(t("没有网络：邮件放进了发件箱，联网后会自动发送"));
+          onSent();
+          onClose();
+          return;
+        }
+        throw err;
+      }
       toast.success(sendAt ? t("已安排在 {0} 发送", dateTime(new Date(sendAt))) : separately ? t("已分别发送") : t("已发送"));
       onSent();
       onClose();
@@ -1170,6 +1184,15 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
           onClick={() => { if (!separately) toast(t("分开发送：在主题或正文里写 {{name}}、{{first_name}} 或 {{email}}，每封会换成那位收件人的信息")); setSeparately(!separately); }}
         >
           <Users />
+        </IconBtn>
+        <IconBtn
+          label={t("听写 (Win+H)")}
+          onClick={() => {
+            editor?.commands.focus();
+            native("StartDictation").catch(() => toast(t("按 Win+H 开始听写")));
+          }}
+        >
+          <Mic />
         </IconBtn>
 
         <div className="flex-1" />

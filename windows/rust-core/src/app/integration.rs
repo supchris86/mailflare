@@ -53,6 +53,10 @@ pub(super) fn method(name: &str) -> Option<LocalMethod> {
             a.integration().set_autostart(on)?;
             reply(a.integration().status())
         },
+        "StartDictation" => |a, _| {
+            a.integration().start_dictation()?;
+            Ok(Value::Null)
+        },
         "OpenDefaultAppsSettings" => |a, _| {
             a.register_handlers()?;
             a.integration().open_default_apps_settings()?;

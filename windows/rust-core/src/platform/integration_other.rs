@@ -36,6 +36,10 @@ impl Integration {
         false
     }
 
+    pub fn start_dictation(&self) -> Result<(), PlatformError> {
+        Err(PlatformError::Unsupported)
+    }
+
     pub fn open_default_apps_settings(&self) -> Result<(), PlatformError> {
         Err(PlatformError::Unsupported)
     }

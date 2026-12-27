@@ -1,5 +1,7 @@
 "use client";
 
+import { startFocusWatch } from "@/lib/focus-time";
+import { startOutbox } from "@/lib/outbox";
 import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
@@ -166,6 +168,10 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   const togglePanelRef = useRef(togglePanel);
   // Post: size the window's content to the screen (Settings → Appearance → Display size).
   useEffect(() => startDisplaySize(), []);
+  // Focus time on the calendar pauses mail notifications while it's on.
+  useEffect(() => startFocusWatch(), []);
+  // Emails sent while offline wait in the Outbox and go once Post is back online.
+  useEffect(() => startOutbox(), []);
   // The rail's full height at 100%, so Auto size can keep every button (and Settings) on screen without scrolling.
   const railList = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {

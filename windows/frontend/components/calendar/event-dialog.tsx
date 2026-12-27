@@ -1,5 +1,9 @@
 "use client";
 
+import { FindTime } from "@/components/calendar/find-time";
+import { addNote } from "@/lib/tasks-notes";
+import { send } from "@/lib/app-bus";
+import { Mail, NotebookPen } from "lucide-react";
 import { AddressInput } from "@/components/calendar/address-input";
 import { requestOpenContact, send as sendApp } from "@/lib/app-bus";
 import { t } from "@/lib/i18n";
@@ -606,6 +610,11 @@ export function EventPanel({
                     ))}
                   </ul>
                 )}
+                {detail && (detail.participants ?? []).length > 0 && (
+                  <RsvpSummary participants={detail.participants} title={form.title} />
+                )}
+                {detail && <MeetingNotesButton eventKey={`${detail.accountId}/${detail.id}`} title={form.title} when={`${form.startDate} ${form.startTime}`}
+                  guests={(detail.participants ?? []).map((p) => p.name || p.email)} />}
                 {!canEditAttendees && !(detail?.participants ?? []).length && (
                   <span className="text-muted-foreground text-sm">
                     {t("无参加者")}</span>
@@ -617,6 +626,11 @@ export function EventPanel({
 
             <Row icon={Clock}>
               <div className="flex flex-col gap-2">
+                {!readOnly && !form.allDay && (
+                  <FindTime minutes={eventMinutes(form)} onPick={(sd, st, ed, et) => {
+                    setForm((f) => (f ? { ...f, startDate: sd, startTime: st, endDate: ed, endTime: et } : f));
+                  }} />
+                )}
                 <Label className="flex w-fit items-center gap-2 text-sm font-normal">
                   <Checkbox
                     checked={form.allDay}
@@ -1073,4 +1087,65 @@ async function openGuestContact(email: string, name?: string) {
     // fall through to writing to them
   }
   sendApp("compose", { to: name ? `${name} <${email}>` : email });
+}
+
+
+/** The event's length in minutes, from the form's start and end (60 when it can't tell). */
+function eventMinutes(f: Form): number {
+  const a = new Date(`${f.startDate}T${f.startTime || "00:00"}`).getTime();
+  const b = new Date(`${f.endDate}T${f.endTime || "00:00"}`).getTime();
+  const m = Math.round((b - a) / 60_000);
+  return Number.isFinite(m) && m > 0 ? m : 60;
+}
+
+/** RSVP tracking: how many guests said yes, no, maybe or nothing yet, with buttons to email them and take notes. */
+function RsvpSummary({ participants, title }: { participants: { email: string; name?: string; role?: string; status: string }[]; title: string }) {
+  useI18n();
+  const guests = participants.filter((p) => p.role !== "owner");
+  const count = (s: string) => guests.filter((p) => p.status === s).length;
+  const yes = count("accepted"), no = count("declined"), maybe = count("tentative");
+  const waiting = guests.length - yes - no - maybe;
+  const emails = guests.map((p) => p.email).filter(Boolean);
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="text-muted-foreground text-xs">
+        {[yes && t("{0} 人接受", yes), maybe && t("{0} 人暂定", maybe), no && t("{0} 人拒绝", no), waiting && t("{0} 人未答复", waiting)].filter(Boolean).join(" · ")}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {emails.length > 0 && (
+          <Button type="button" variant="outline" size="sm" onClick={() => send("compose", { to: emails.join(", "), subject: title })}>
+            <Mail className="size-4" />{t("给参加者发邮件")}</Button>
+        )}
+        {waiting > 0 && (
+          <Button type="button" variant="ghost" size="sm" onClick={() => send("compose", {
+            to: guests.filter((p) => !["accepted", "declined", "tentative"].includes(p.status)).map((p) => p.email).join(", "),
+            subject: t("提醒：{0}", title),
+          })}>{t("提醒未答复的人")}</Button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+
+/** Meeting notes: a Tasks & Notes note for this event (made once, then opened from here). */
+function MeetingNotesButton({ eventKey, title, when, guests }: { eventKey: string; title: string; when: string; guests: string[] }) {
+  useI18n();
+  const KEY = "post.meetingNotes";
+  const map = (): Record<string, string> => { try { return JSON.parse(window.localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
+  const [has, setHas] = useState(false);
+  useEffect(() => setHas(!!map()[eventKey]), [eventKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => {
+      if (!map()[eventKey]) {
+        const text = `${t("会议记录")}: ${title}\n${when}${guests.length ? `\n${t("参加者")}: ${guests.join(", ")}` : ""}\n\n`;
+        const id = addNote("my", text);
+        try { window.localStorage.setItem(KEY, JSON.stringify({ ...map(), [eventKey]: id })); } catch { /* storage off */ }
+        setHas(true);
+        toast.success(t("已在 Tasks & Notes 里新建会议记录"));
+      }
+      send("navigate", { module: "tasks" });
+    }}>
+      <NotebookPen className="size-4" />{has ? t("打开会议记录") : t("会议记录")}</Button>
+  );
 }
