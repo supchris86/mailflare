@@ -3431,6 +3431,166 @@ async function handleEarthApi(request, env, url) {
   return earthStub(env, user).fetch("https://earth/token", { method: "POST", body: "{}" });
 }
 
+// ----- Earth: "Sign in with Post" from the Pebble app's settings (mail.williamsfyi.com/pebble/earth) -----
+// Post (Mailflare) members sign in with their Mailflare email, password and 2-step code, like the other Pebble apps'
+// pages. The page then asks /pebble/earth/link (with that session) for the person's Earth link, ends the session
+// straight away, and hands only the Earth link back to the Pebble app, which saves it in place of a pasted one.
+async function handleEarthPebble(request, env, url) {
+  const path = url.pathname.replace(/\/+$/, "");
+  if (path === "/pebble/earth/link") {
+    if (request.method !== "GET") return methodNotAllowed("GET");
+    const user = await verifyMailflareBearer(request);
+    if (!user) return json({ error: "Sign in with Mailflare", code: "signed_out" }, 401);
+    if (!earthConfigured(env) || !env.PINS_SECRET) return json({ error: "Earth isn't set up on the Worker yet" }, 503);
+    const status = await (await earthStub(env, user).fetch("https://earth/status", { method: "POST", body: "{}" })).json();
+    if (!status.connected) return json({ connected: false, expired: !!status.expired });
+    return new Response(JSON.stringify({ connected: true, link: await earthLinkFor(env, user) }), {
+      headers: { ...SECURITY_HEADERS, "Content-Type": "application/json", "Cache-Control": "no-store" }
+    });
+  }
+  if (path !== "/pebble/earth") return notFound();
+  if (request.method !== "GET" && request.method !== "HEAD") return methodNotAllowed("GET");
+  const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
+  const fontCss = await mailflareFontCss();
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin"><title>Earth · Sign in with Post</title><meta name="theme-color" content="#202124">
+<link rel="icon" href="https://${EARTH_HOST}/favicon.png" type="image/png">
+<style nonce="${nonce}">
+${fontCss}
+:root { --bg:#f6f8fc; --fg:#202124; --card:#fff; --sub:#5f6368; --border:#dadce0; --primary:#0b57d0; --on:#fff; --ok:#137333; --err:#d93025;
+  --list:#eef3fb; --row:#fff; --t-blue:#d3e3fd; --c-blue:#0b57d0; --t-green:#c4eed0; --c-green:#137333; color-scheme: light; }
+@media (prefers-color-scheme: dark) { :root { --bg:#202124; --fg:#e8eaed; --card:#292a2d; --sub:#9aa0a6; --border:#3c4043; --primary:#8ab4f8; --on:#202124; --ok:#81c995; --err:#f28b82;
+  --list:#202124; --row:#2f3033; --t-blue:#0842a0; --c-blue:#d3e3fd; --t-green:#0f5223; --c-green:#c4eed0; color-scheme: dark; } }
+* { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.5 Geist, "Geist Fallback", ui-sans-serif, system-ui, sans-serif; -webkit-font-smoothing:antialiased; }
+main { max-width:560px; margin:0 auto; padding:24px 16px 48px; }
+.title { display:flex; align-items:center; gap:14px; margin-bottom:18px; } .title img { width:52px; height:52px; border-radius:13px; image-rendering:pixelated; box-shadow:0 0 0 2px #000; flex:none; }
+h1 { font-size:22px; margin:0; } .sub { color:var(--sub); font-size:13px; margin:2px 0 0; }
+.card { background:var(--card); border:1px solid var(--border); border-radius:24px; padding:20px 22px; }
+.card h2 { font-size:17px; margin:0 0 4px; } .card p { color:var(--sub); margin:0 0 6px; font-size:14px; }
+label { display:block; font-size:13px; font-weight:600; margin:14px 0 6px; }
+input { width:100%; height:46px; border:1px solid var(--border); border-radius:12px; background:var(--bg); color:var(--fg); font:inherit; font-size:16px; padding:0 14px; outline:none; }
+input:focus { border-color:var(--primary); box-shadow:0 0 0 1px var(--primary); }
+.btn { display:inline-flex; align-items:center; justify-content:center; width:100%; height:46px; margin-top:20px; padding:0 20px; border-radius:999px; border:0; background:var(--primary); color:var(--on); font:inherit; font-weight:600; text-decoration:none; cursor:pointer; }
+.btn.ghost { background:transparent; color:var(--primary); border:1px solid var(--border); margin-top:10px; }
+.btn:disabled { opacity:.6; }
+.err { color:var(--err); font-weight:600; margin:14px 0 0; min-height:1em; font-size:14px; }
+.list { background:var(--list); border-radius:20px; padding:4px; display:grid; gap:2px; margin-top:18px; }
+.item { display:flex; align-items:center; gap:14px; background:var(--row); padding:12px 14px; border-radius:6px; }
+.item:first-child { border-radius:16px 16px 6px 6px; } .item:last-child { border-radius:6px 6px 16px 16px; }
+.ic { width:40px; height:40px; border-radius:50%; display:grid; place-items:center; flex:none; } .ic svg { width:22px; height:22px; }
+.ic.blue { background:var(--t-blue); color:var(--c-blue); } .ic.green { background:var(--t-green); color:var(--c-green); }
+.txt b { display:block; font-weight:600; font-size:14.5px; } .txt span { display:block; color:var(--sub); font-size:13px; line-height:1.4; }
+a { color:var(--primary); } [hidden] { display:none !important; }
+</style></head><body><main>
+<div class="title"><img src="https://${EARTH_HOST}/icon.png" alt=""><div><h1>Earth</h1><p class="sub">Sign in with your Post account</p></div></div>
+<section class="card" id="login">
+  <h2>Sign in with Post</h2>
+  <p>Use your Post (Mailflare) email and password. Earth fills in your Earth link for you.</p>
+  <form id="f1" autocomplete="on">
+    <label for="email-in">Email</label><input id="email-in" type="email" autocomplete="username" required>
+    <label for="password-in">Password</label><input id="password-in" type="password" autocomplete="current-password" required>
+    <button class="btn" id="go">Sign in</button>
+  </form>
+  <form id="f2" hidden>
+    <label for="code-in">2-step verification code</label>
+    <input id="code-in" inputmode="numeric" autocomplete="one-time-code" required>
+    <button class="btn" id="verify">Verify</button>
+  </form>
+  <p class="err" id="err" role="alert"></p>
+</section>
+<section class="card" id="nolink" hidden>
+  <h2>Connect Fitbit first</h2>
+  <p>Your Post account isn't connected to Google yet. In Chrome, open <a href="${APP_ORIGIN}/earth" target="_blank" rel="noopener">mail.williamsfyi.com/earth</a> and tap Connect Fitbit, then come back and sign in again.</p>
+  <button class="btn ghost" type="button" id="again">Back</button>
+</section>
+<div class="list">
+  <div class="item"><span class="ic blue"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span><div class="txt"><b>Your password goes only to Post</b><span>Earth never sees it. The sign-in ends as soon as your Earth link is filled in.</span></div></div>
+  <div class="item"><span class="ic green"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg></span><div class="txt"><b>Only your Earth link goes to the watch</b><span>The same private link as on mail.williamsfyi.com/earth, saved in the Pebble app.</span></div></div>
+</div>
+</main>
+<script nonce="${nonce}">(function () {
+  var back = "pebblejs://close#";
+  var m = /[?&]return_to=([^&#]*)/.exec(location.search);
+  if (m) {
+    var r = decodeURIComponent(m[1]);
+    // Only the Pebble app or a Pebble emulator on this computer may receive the link.
+    if (/^pebblejs:\\/\\/close/.test(r) || /^https?:\\/\\/(localhost|127\\.0\\.0\\.1)(:\\d+)?\\//.test(r) || /^https:\\/\\/qemu\\.repebble\\.com\\//.test(r)) back = r;
+  }
+  function $(id) { return document.getElementById(id); }
+  function done(obj) { location.href = back + encodeURIComponent(JSON.stringify(obj)); }
+  function fail(t) { $("err").textContent = t; }
+  var messages = {
+    invalid_credentials: "Post didn't recognise that email and password.",
+    turnstile_required: "Post wants a security check first. Sign in at mail.williamsfyi.com in this browser, then try again.",
+    rate_limited: "Too many tries. Wait a few minutes and try again.",
+    code_mismatch: "That code didn't match. Try the newest one.",
+    passkey_expired: "The sign-in timed out. Start again."
+  };
+  function post(path, body, token) {
+    var h = { "Content-Type": "application/json" };
+    if (token) h.Authorization = "Bearer " + token;
+    return fetch(path, { method: "POST", headers: h, credentials: "omit", body: JSON.stringify(body) })
+      .then(function (res) { return res.json().catch(function () { return {}; }).then(function (data) { return { ok: res.ok, data: data }; }); });
+  }
+  var email = "", password = "", challenge = null, busy = false;
+  function reset() { busy = false; $("go").disabled = $("verify").disabled = false; }
+  function offline() { reset(); fail("Couldn't reach Post. Check the connection and try again."); }
+  function login() { return post("/api/auth/login", { email: email, password: password }); }
+  // With a session: fetch the Earth link, end the session, and give the link to the Pebble app.
+  function finish(r) {
+    if (!r.ok || !r.data.token) { reset(); return fail(messages[r.data.code] || r.data.error || "Post didn't sign you in. Try again."); }
+    password = "";
+    var token = r.data.token;
+    fetch("/pebble/earth/link", { headers: { Authorization: "Bearer " + token }, credentials: "omit" })
+      .then(function (res) { return res.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        post("/api/auth/logout", {}, token).catch(function () {});
+        if (j && j.connected && j.link) return done({ earthLink: j.link, email: email });
+        reset(); $("login").hidden = true; $("nolink").hidden = false;
+      }, offline);
+  }
+  $("f1").onsubmit = function (e) {
+    e.preventDefault();
+    if (busy) return;
+    busy = true; fail(""); $("go").disabled = true;
+    email = $("email-in").value.trim().toLowerCase();
+    password = $("password-in").value;
+    login().then(function (r) {
+      if (r.ok && r.data.mfaRequired && r.data.challengeToken) {
+        challenge = r.data.challengeToken; reset();
+        $("f1").hidden = true; $("f2").hidden = false; $("code-in").focus();
+        return;
+      }
+      finish(r);
+    }, offline);
+  };
+  function verify(code, retried) {
+    return post("/api/auth/mfa/verify", { challengeToken: challenge, code: code }).then(function (r) {
+      if (r.ok && r.data.token) return finish(r);
+      if (r.data.code === "passkey_expired" && !retried) {
+        return login().then(function (again) {
+          if (again.ok && again.data.mfaRequired && again.data.challengeToken) { challenge = again.data.challengeToken; return verify(code, true); }
+          return finish(again);
+        });
+      }
+      reset();
+      fail(messages[r.data.code] || r.data.error || "That code didn't work. Try the newest one.");
+    });
+  }
+  $("f2").onsubmit = function (e) {
+    e.preventDefault();
+    if (busy) return;
+    busy = true; fail(""); $("verify").disabled = true;
+    verify($("code-in").value.replace(/\\s+/g, ""), false).catch(offline);
+  };
+  $("again").onclick = function () { $("nolink").hidden = true; $("login").hidden = false; $("f2").hidden = true; $("f1").hidden = false; fail(""); };
+})();</script></body></html>`;
+  return new Response(html, { headers: {
+    ...SECURITY_HEADERS, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
+    "Content-Security-Policy": `default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'; font-src 'self'; img-src https://${EARTH_HOST}; connect-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'`
+  } });
+}
+
 async function earthPage(o, status = 200, cookie) {
   const nonce = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18))));
   const fontCss = await mailflareFontCss(); // Mailflare's Geist, served from mail.williamsfyi.com/_next/static/media
@@ -5512,6 +5672,8 @@ export default {
     if (u.hostname === EARTH_HOST && EARTH_PUBLIC_PATHS.has(u.pathname.replace(/\/+$/, ""))) return handleEarthPublic(request, env, u);
     if (u.hostname === APP_HOST) {
       if (request.method === "GET" && u.pathname === "/api/apps") return appsWithWorkerApps(request);
+      // Earth's "Sign in with Post" page for the Pebble app's settings, and the Earth link it fetches.
+      if (u.pathname === "/pebble/earth" || u.pathname.startsWith("/pebble/earth/")) return handleEarthPebble(request, env, u);
       // Photos is retired (Immich on Home Assistant replaced it): its pages, icons and manifest are gone, and an
       // old link or installed copy lands on Mailflare's home screen instead.
       if (u.pathname === "/photos" || u.pathname.startsWith("/photos/")) {
