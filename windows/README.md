@@ -27,6 +27,9 @@ licensed under the **GNU AGPL-3.0**; this folder keeps that license (see `LICENS
   associations, so it can sit next to CZL Mail.
 - **Inbox cleanup like Outlook**: Sweep (move everything from one sender in a folder, keep only the newest, or what's older
   than 10 days), Quick Steps (one click runs several actions; make your own), and Undo send (Settings → before sending).
+- **More Outlook features**: Ignore conversation (later replies go to Deleted), @mentions in the body (adds the person
+  to To), mail merge when sending separately ({{name}}, {{first_name}}, {{email}}), and the reading pane on the right or
+  at the bottom.
 - **Updates** come from this repo's releases tagged `post-windows-v<version>`.
 
 Everything else is CZL Mail's: local SQLite cache with JMAP push, conversations, rich compose, search,

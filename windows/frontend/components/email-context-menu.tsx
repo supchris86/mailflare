@@ -27,7 +27,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Brush, Settings2, Zap } from "lucide-react";
+import { BellOff, Brush, Settings2, Zap } from "lucide-react";
 import { stepName } from "@/components/quick-steps-dialog";
 import type { QuickStep } from "@/lib/quick-steps";
 
@@ -80,6 +80,8 @@ export interface EmailMenuActions {
   quickSteps?: QuickStep[];
   runQuickStep?: (keys: string[], step: QuickStep) => void;
   manageQuickSteps?: (accountId: string) => void;
+  /** Ignore conversation: this thread and later replies go to Deleted. */
+  ignoreThread?: (email: EmailSummary) => void;
 }
 
 interface Props {
@@ -218,6 +220,11 @@ export function EmailContextMenu({
                 {t("管理快速步骤…")}</ContextMenuItem>
             </ContextMenuSubContent>
           </ContextMenuSub>
+        )}
+        {actions.ignoreThread && !batch && email.threadId && (
+          <ContextMenuItem onSelect={() => actions.ignoreThread?.(email)}>
+            <BellOff />
+            {t("忽略会话")}</ContextMenuItem>
         )}
         {actions.sweep && !batch && email.from?.[0]?.email && (
           <ContextMenuItem onSelect={() => actions.sweep?.(email)}>

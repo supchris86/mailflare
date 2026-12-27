@@ -1792,5 +1792,13 @@
   "稍后跟进": "Follow up later",
   "立即发送": "Send now",
   "管理快速步骤…": "Manage quick steps…",
-  "这个文件夹里有 {0} 封来自 {1} 的邮件。": "This folder has {0} emails from {1}."
+  "这个文件夹里有 {0} 封来自 {1} 的邮件。": "This folder has {0} emails from {1}.",
+  "分开发送：在主题或正文里写 {{name}}、{{first_name}} 或 {{email}}，每封会换成那位收件人的信息": "Send separately: write {{name}}, {{first_name}} or {{email}} in the subject or body and each email gets that recipient's details (mail merge)",
+  "忽略会话": "Ignore conversation",
+  "已忽略这个会话，之后的回复也会移到已删除": "Conversation ignored. Later replies go to Deleted too.",
+  "提及": "Mention",
+  "阅读窗格": "Reading pane",
+  "在邮件列表的右侧或下方显示邮件": "Show emails to the right of the list or below it",
+  "右侧": "Right",
+  "底部": "Bottom"
 }

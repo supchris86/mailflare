@@ -375,6 +375,8 @@ impl App {
         for (i, r) in recipients.into_iter().enumerate() {
             let mut one = d.clone();
             let email = r.email.clone();
+            // Mail merge: {{name}}, {{first_name}} and {{email}} become this recipient's own.
+            merge_fields(&mut one, &r);
             (one.to, one.cc, one.bcc) = (vec![r], Vec::new(), Vec::new());
             // 只有最后一封成功后才删除原草稿, 中途失败时草稿还在。
             if i + 1 < total {
@@ -690,5 +692,34 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(list, json!([]));
+    }
+}
+
+/// Mail merge for "send separately": fills {{name}}, {{first_name}} and {{email}} in the subject and body with the
+/// recipient's details (a missing name falls back to the part of the address before the @).
+fn merge_fields(d: &mut Draft, r: &Address) {
+    let name = if r.name.trim().is_empty() { r.email.split('@').next().unwrap_or("").to_string() } else { r.name.trim().to_string() };
+    let first = name.split_whitespace().next().unwrap_or(&name).to_string();
+    let html = |v: &str| v.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;");
+    let fill = |s: &str, esc: bool| -> String {
+        let f = |v: &str| if esc { html(v) } else { v.to_string() };
+        s.replace("{{name}}", &f(&name)).replace("{{first_name}}", &f(&first)).replace("{{email}}", &f(&r.email))
+    };
+    d.subject = fill(&d.subject, false);
+    d.text_body = fill(&d.text_body, false);
+    d.html_body = fill(&d.html_body, true);
+}
+
+#[cfg(test)]
+mod merge_tests {
+    use super::*;
+
+    #[test]
+    fn fills_each_recipient() {
+        let mut d = Draft { subject: "Hi {{first_name}}".into(), html_body: "<p>Dear {{name}} ({{email}})</p>".into(), ..Default::default() };
+        let r = Address { name: "Ann <Lee>".into(), email: "ann@example.com".into(), ..Default::default() };
+        merge_fields(&mut d, &r);
+        assert_eq!(d.subject, "Hi Ann");
+        assert_eq!(d.html_body, "<p>Dear Ann &lt;Lee&gt; (ann@example.com)</p>");
     }
 }

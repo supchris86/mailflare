@@ -3,6 +3,7 @@
 import { getLocale, t } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 import { setUndoSendSeconds, undoSendSeconds } from "@/lib/quick-steps";
+import { readingPane, setReadingPane, type ReadingPane } from "@/components/pane-layout";
 
 import { useEffect, useState } from "react";
 import { ChevronDown, ExternalLink, Monitor, Moon, Sun } from "lucide-react";
@@ -333,6 +334,8 @@ export function ReadingSection({ active }: { active: boolean }) {
           />
         </Row>
         <Divider />
+        <ReadingPaneRow />
+        <Divider />
         <Row title={t("按日期分组")} desc={t("邮件列表分成今天、昨天、上周、上月等可以收起的组，搜索结果也一样")}>
           <Switch
             checked={!!settings?.listDateGroups}
@@ -534,6 +537,20 @@ function UndoSendRow() {
       <OptionSelect className="w-36" value={String(secs)}
         onChange={(v) => { const n = Number(v); setSecs(n); setUndoSendSeconds(n); }}
         options={[["0", t("关闭")], ["5", t("{0} 秒", 5)], ["10", t("{0} 秒", 10)], ["20", t("{0} 秒", 20)], ["30", t("{0} 秒", 30)]]} />
+    </Row>
+  );
+}
+
+
+/** Reading pane on the right of the list or below it. */
+function ReadingPaneRow() {
+  useI18n();
+  const [v, setV] = useState<ReadingPane>("right");
+  useEffect(() => setV(readingPane()), []);
+  return (
+    <Row title={t("阅读窗格")} desc={t("在邮件列表的右侧或下方显示邮件")}>
+      <OptionSelect className="w-36" value={v} onChange={(x) => { const r = x as ReadingPane; setV(r); setReadingPane(r); }}
+        options={[["right", t("右侧")], ["bottom", t("底部")]]} />
     </Row>
   );
 }

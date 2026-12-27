@@ -181,6 +181,35 @@ function WidePanes({
   };
 
   const covering = !!overlay && !collapsed && !!(sidebar || list);
+  // Reading pane on the right (default) or below the list, as in Outlook (Settings → Appearance).
+  const below = useReadingPane() === "bottom" && id === "mail" && !collapsed && !!list && !overlay;
+
+  if (below) {
+    return (
+      <div ref={frameRef} className="relative h-full">
+        <ResizablePanelGroup orientation="horizontal" defaultLayout={legacy} onLayoutChanged={onLayoutChanged}>
+          {sidebar && (
+            <>
+              <ResizablePanel id="sidebar" panelRef={sidebarPanel} defaultSize={saved?.sidebar ?? sidebarWidth} minSize={180} maxSize={480}
+                groupResizeBehavior="preserve-pixel-size" className="bg-sidebar flex flex-col">
+                {sidebar}
+              </ResizablePanel>
+              <ResizableHandle />
+            </>
+          )}
+          <ResizablePanel id="detail" minSize={320} className="min-w-0">
+            <ResizablePanelGroup orientation="vertical">
+              <ResizablePanel id="list" defaultSize="40%" minSize={160} className="flex flex-col">{list}</ResizablePanel>
+              <ResizableHandle />
+              <ResizablePanel id="reading" minSize={200} className="min-h-0">
+                <div ref={detailRef} className="h-full">{detail}</div>
+              </ResizablePanel>
+            </ResizablePanelGroup>
+          </ResizablePanel>
+        </ResizablePanelGroup>
+      </div>
+    );
+  }
 
   return (
     <div ref={frameRef} className="relative h-full">
@@ -439,4 +468,29 @@ export function MobileNavButton({ kind, className }: { kind: "back" | "menu"; cl
       <Menu className="size-5" />
     </Button>
   );
+}
+
+/** Where the reading pane sits in Mail: "right" (default) or "bottom". Kept on this PC. */
+export type ReadingPane = "right" | "bottom";
+const READING_KEY = "post.readingPane";
+const readingListeners = new Set<() => void>();
+
+export function readingPane(): ReadingPane {
+  try { return window.localStorage.getItem(READING_KEY) === "bottom" ? "bottom" : "right"; } catch { return "right"; }
+}
+
+export function setReadingPane(v: ReadingPane): void {
+  try { window.localStorage.setItem(READING_KEY, v); } catch { /* storage off */ }
+  readingListeners.forEach((l) => l());
+}
+
+export function useReadingPane(): ReadingPane {
+  const [v, setV] = useState<ReadingPane>("right");
+  useLayoutEffect(() => {
+    setV(readingPane());
+    const l = () => setV(readingPane());
+    readingListeners.add(l);
+    return () => { readingListeners.delete(l); };
+  }, []);
+  return v;
 }

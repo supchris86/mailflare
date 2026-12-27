@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { undoSendSeconds } from "@/lib/quick-steps";
+import { MentionHelper } from "@/components/compose/mention-helper";
 
 import { QuoteDialog } from "@/components/compose/quote-dialog";
 import { DrivePicker } from "@/components/compose/drive-picker";
@@ -972,6 +973,10 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
 
       <div className="min-h-0 flex-1 overflow-hidden">
         <div className="czl-scroll flex h-full flex-col overflow-y-auto">
+          <MentionHelper editor={editor} onMention={(r) => {
+            const all = [...parseAddresses(to), ...parseAddresses(cc), ...parseAddresses(bcc)].map((a) => (a.email ?? "").toLowerCase());
+            if (!all.includes(r.email.toLowerCase())) setTo((cur) => (cur.trim() ? `${cur.replace(/[,;\s]+$/, "")}, ` : "") + (r.name ? `${r.name} <${r.email}>` : r.email));
+          }} />
           <RichEditor
             content={draft.html}
             placeholder={t("正文")}
@@ -1162,7 +1167,7 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
         <IconBtn
           label={separately ? t("分开发送：每位收件人单独收到一封") : t("分开发送")}
           active={separately}
-          onClick={() => setSeparately(!separately)}
+          onClick={() => { if (!separately) toast(t("分开发送：在主题或正文里写 {{name}}、{{first_name}} 或 {{email}}，每封会换成那位收件人的信息")); setSeparately(!separately); }}
         >
           <Users />
         </IconBtn>

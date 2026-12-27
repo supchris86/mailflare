@@ -1792,5 +1792,13 @@
   "稍后跟进": "Vyřídit později",
   "立即发送": "Odeslat hned",
   "管理快速步骤…": "Spravovat rychlé kroky…",
-  "这个文件夹里有 {0} 封来自 {1} 的邮件。": "V této složce je {0} zpráv od {1}."
+  "这个文件夹里有 {0} 封来自 {1} 的邮件。": "V této složce je {0} zpráv od {1}.",
+  "分开发送：在主题或正文里写 {{name}}、{{first_name}} 或 {{email}}，每封会换成那位收件人的信息": "Odeslat zvlášť: napište {{name}}, {{first_name}} nebo {{email}} do předmětu či textu a každá zpráva dostane údaje svého příjemce (hromadná korespondence)",
+  "忽略会话": "Ignorovat konverzaci",
+  "已忽略这个会话，之后的回复也会移到已删除": "Konverzace ignorována. Další odpovědi půjdou také do Odstraněných.",
+  "提及": "Zmínit",
+  "阅读窗格": "Podokno čtení",
+  "在邮件列表的右侧或下方显示邮件": "Zobrazit zprávy vpravo od seznamu nebo pod ním",
+  "右侧": "Vpravo",
+  "底部": "Dole"
 }

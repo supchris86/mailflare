@@ -84,6 +84,7 @@ import { useConversationView } from "@/lib/conversation-view";
 import { SourceDialog } from "@/components/source-dialog";
 import { SweepDialog } from "@/components/sweep-dialog";
 import { QuickStepsDialog, stepName } from "@/components/quick-steps-dialog";
+import { ignoreThread, ignoredKeys, unignoreThread } from "@/lib/ignored-threads";
 import { loadQuickSteps, onQuickStepsChange, orderedActions, type QuickStep } from "@/lib/quick-steps";
 import { TaskFlagItems, type ToolbarActions } from "@/components/email-toolbar";
 import { UserMenu } from "@/components/user-menu";
@@ -2043,6 +2044,32 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
     [markReadIds, flagIds, mutate, setLabelIds, moveIds, archiveIds, trashIds],
   );
 
+  // Ignore conversation: mute the thread now (to Deleted), and keep sending later replies there.
+  const ignoreConversation = useCallback(
+    async (email: EmailSummary) => {
+      if (!email.threadId) return;
+      ignoreThread(email.accountId, email.threadId);
+      const home = boxOf(email);
+      const members = (await api.threadEmails(email.accountId, email.id).catch(() => null)) ?? [];
+      const ids = members.length ? members.map((m) => m.id) : [email.id];
+      trashIds(ids.map((id) => emailKey({ accountId: email.accountId, id })));
+      toast(t("已忽略这个会话，之后的回复也会移到已删除"), {
+        action: { label: t("撤销"), onClick: () => {
+          unignoreThread(email.accountId, email.threadId);
+          if (home) void api.moveEmails(email.accountId, ids, home).then(reload).catch((err) => toast.error(errorMessage(err)));
+        } },
+      });
+    },
+    [trashIds, reload],
+  );
+  useEffect(() => {
+    if (currentKind === "trash" || emails.length === 0) return;
+    const ignored = ignoredKeys();
+    if (ignored.size === 0) return;
+    const hit = emails.filter((e) => e.threadId && ignored.has(`${e.accountId}/${e.threadId}`));
+    if (hit.length) trashIds(hit.map((e) => emailKey(e)));
+  }, [emails, currentKind, trashIds]);
+
   const menuActions = useMemo<EmailMenuActions>(
     () => ({
       reply: (email, all) => withDetail(email, (d) => startReply(d, all)),
@@ -2067,8 +2094,9 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
       quickSteps,
       runQuickStep,
       manageQuickSteps: (accountId) => setStepsEditor(accountId),
+      ignoreThread: (email) => void ignoreConversation(email),
     }),
-    [withDetail, startReply, setDraft, markReadOnReply, forwardAsAttachments, exportKeys, archiveIds, trashIds, moveIds, junkIds, markReadIds, toggleFlag, taskFlagIds, togglePin, setLabelIds, windows, openInWindow, quickSteps, runQuickStep],
+    [withDetail, startReply, setDraft, markReadOnReply, forwardAsAttachments, exportKeys, archiveIds, trashIds, moveIds, junkIds, markReadIds, toggleFlag, taskFlagIds, togglePin, setLabelIds, windows, openInWindow, quickSteps, runQuickStep, ignoreConversation],
   );
   // 会话行的右键菜单: 删除、归档、移动、垃圾邮件、标为已读作用于整个会话 (展开区里的成员行用 menuActions, 只作用于那一封)。
   const threadMenuActions = useMemo<EmailMenuActions>(
