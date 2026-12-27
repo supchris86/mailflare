@@ -60,6 +60,10 @@ jobs:
       - name: Patch Tasks & Notes CalDAV
         working-directory: upstream
         run: node ../ours/vps/patches/web/patch-tasks-dav.mjs . ../ours/vps/patches/web
+      # Post: the header's apps menu draws Post for Windows' icons (flat icon on a tinted circle).
+      - name: Patch apps menu icons
+        working-directory: upstream
+        run: node ../ours/vps/patches/web/patch-apps-menu.mjs . ../ours/vps/patches/web
       # Post: pdf.js (Drive's PDF viewer) may use WebAssembly for its image decoders; nothing else changes.
       - name: Allow WebAssembly in the page policy
         working-directory: upstream
