@@ -221,10 +221,8 @@ private fun PackageCard(p: Pkg, onTrack: () -> Unit, onRename: () -> Unit, onArc
                     )
                 }
             }
-            val day = dayText(p)
-            if (day.isNotEmpty()) {
-                Text(day, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 12.dp))
-            }
+            // The ETA, large (or when it was delivered).
+            EtaHero(p, Modifier.padding(top = 14.dp))
             LinearProgressIndicator(
                 progress = { p.progress },
                 color = if (delayed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,

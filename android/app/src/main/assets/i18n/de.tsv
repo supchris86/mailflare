@@ -540,7 +540,7 @@
 578	Ansehen
 579	Regel hinzugefügt
 580	Regel gespeichert
-581	Ich verspäte mich
+581	Verspätet
 582	S/MIME-Zertifikat
 583	S/MIME: aus
 584	S/MIME: signieren
@@ -835,3 +835,9 @@
 911	{0} · kommt heute
 912	Die Abbestellseite von {0} öffnet sich im Browser.
 923	„{0}“ verschwindet hier, in der Web-App und in Post für Windows. Eine weitere Versand-Mail dafür würde sie zurückbringen.
+924	Ankunft
+925	Erwartet am
+926	Heute
+927	Gestern
+928	in {0} Tag(en)
+929	Es gibt eine Verzögerung

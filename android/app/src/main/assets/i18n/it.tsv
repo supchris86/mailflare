@@ -540,7 +540,7 @@
 578	Esamina
 579	Regola aggiunta
 580	Regola salvata
-581	Sono in ritardo
+581	In ritardo
 582	Certificato S/MIME
 583	S/MIME: disattivato
 584	S/MIME: firma
@@ -835,3 +835,9 @@
 911	{0} · arriva oggi
 912	La pagina per annullare l'iscrizione di {0} si aprirà nel browser.
 923	«{0}» scompare qui, nell'app web e in Post per Windows. Un'altra email di spedizione lo riporterebbe.
+924	In arrivo
+925	Previsto
+926	Oggi
+927	Ieri
+928	tra {0} giorno/i
+929	C'è un ritardo

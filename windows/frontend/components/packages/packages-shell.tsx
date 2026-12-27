@@ -45,6 +45,66 @@ export function dayText(ms?: number | null) {
   if (diff === -1) return "yesterday";
   return local.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
 }
+export interface EtaInfo { tone: "soon" | "today" | "late" | "delivered"; kicker: string; big: string; low: string; day: Date; live?: boolean }
+
+/** The ETA as the card's headline: "Arriving / Tomorrow / Mon, Dec 29 · in 2 days", or how and when it was delivered. */
+export function etaInfo(p: Pkg): EtaInfo | null {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const fromEta = (ms: number) => { const d = new Date(ms); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+  const fromTime = (ms: number) => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+  const diff = (d: Date) => Math.round((+d - +today) / 86400000);
+  const weekday = (d: Date) => d.toLocaleDateString([], { weekday: "long" });
+  const long = (d: Date) => d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+  const short = (d: Date) => d.toLocaleDateString([], { month: "short", day: "numeric" });
+  if (p.status === "delivered") {
+    const d = fromTime(p.deliveredAt ?? p.updated), n = diff(d);
+    return { tone: "delivered", kicker: "Delivered", big: n === 0 ? "Today" : n === -1 ? "Yesterday" : n > -7 ? weekday(d) : short(d), low: long(d), day: d };
+  }
+  if (p.status === "out_for_delivery") return { tone: "today", kicker: "Arriving", big: "Today", low: "Out for delivery", day: today, live: true };
+  if (!p.eta) return null;
+  const d = fromEta(p.eta), k = diff(d);
+  if (k < 0) return { tone: "late", kicker: "Was expected", big: short(d), low: p.status === "exception" ? p.statusText || "There's a delay" : "Running late", day: d };
+  if (k === 0) return { tone: "today", kicker: "Arriving", big: "Today", low: long(d), day: d };
+  return { tone: "soon", kicker: "Arriving", big: k === 1 ? "Tomorrow" : k < 7 ? weekday(d) : short(d), low: `${k < 7 ? short(d) : weekday(d)} · in ${k} day${k === 1 ? "" : "s"}`, day: d };
+}
+
+const TONE = {
+  soon: { panel: "from-primary/15 to-primary/[0.03]", head: "bg-primary text-primary-foreground", kick: "text-primary" },
+  today: { panel: "from-primary/20 to-primary/[0.04]", head: "bg-primary text-primary-foreground", kick: "text-primary" },
+  late: { panel: "from-red-500/15 to-red-500/[0.03]", head: "bg-red-600 text-white", kick: "text-red-600 dark:text-red-400" },
+  delivered: { panel: "from-green-500/15 to-green-500/[0.03]", head: "bg-green-600 text-white", kick: "text-green-700 dark:text-green-400" },
+};
+
+/** A calendar tile and the day in large type. */
+export function EtaHero({ p, compact = false }: { p: Pkg; compact?: boolean }) {
+  const e = etaInfo(p);
+  if (!e) return null;
+  const t = TONE[e.tone];
+  return (
+    <div className={cn("flex items-center gap-4 rounded-2xl bg-gradient-to-br p-3.5", t.panel, compact ? "mt-2" : "mt-3")}>
+      <div aria-hidden className="bg-card w-[68px] shrink-0 overflow-hidden rounded-xl text-center shadow-[0_1px_3px_rgba(0,0,0,.12),0_4px_14px_rgba(0,0,0,.08)]">
+        <div className={cn("py-1 text-[11px] font-bold tracking-[0.12em]", t.head)}>{e.day.toLocaleDateString([], { month: "short" }).toUpperCase()}</div>
+        <div className="pt-1 text-[32px] leading-none font-bold tabular-nums">{e.day.getDate()}</div>
+        <div className="text-muted-foreground pt-1 pb-1.5 text-[11px] font-semibold tracking-[0.08em]">{e.day.toLocaleDateString([], { weekday: "short" }).toUpperCase()}</div>
+      </div>
+      <div className="min-w-0">
+        <div className={cn("flex items-center gap-1.5 text-xs font-bold tracking-[0.14em] uppercase", t.kick)}>
+          {e.live && (
+            <span className="relative flex size-2">
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-current opacity-60 motion-reduce:hidden" />
+              <span className="relative inline-flex size-2 rounded-full bg-current" />
+            </span>
+          )}
+          {e.kicker}
+        </div>
+        <div className={cn("truncate leading-tight font-bold tracking-tight", compact ? "text-3xl" : "text-4xl")}>{e.big}</div>
+        <div className="text-muted-foreground truncate text-sm">{e.low}</div>
+      </div>
+    </div>
+  );
+}
+
 export const arrivingToday = (p: Pkg) => p.status === "out_for_delivery" || (p.status !== "delivered" && !!p.eta && dayText(p.eta) === "today");
 
 export function PackagesShell({ active }: { active: boolean }) {
@@ -102,7 +162,7 @@ export function PackagesShell({ active }: { active: boolean }) {
   function Card({ p }: { p: Pkg }) {
     const step = p.status === "exception" ? 1 : STEPS.indexOf(p.status);
     const [label, bg, fg] = BADGE[p.carrier] ?? ["?", "#5f6368", "#fff"];
-    const line = p.status === "delivered" ? `Delivered ${dayText(p.deliveredAt ?? p.updated)}` : p.eta ? `Arriving ${dayText(p.eta)}` : p.status === "exception" ? "There's a delay" : "";
+    const line = etaInfo(p) ? "" : p.status === "exception" ? "There's a delay" : "";
     return (
       <div className={cn("bg-card border-border rounded-2xl border p-4", p.archived && "opacity-70")}>
         <div className="flex items-start gap-3">
@@ -113,6 +173,7 @@ export function PackagesShell({ active }: { active: boolean }) {
           </div>
           <span className={cn("bg-muted shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold", STATUS_COLOR[p.status])}>{p.statusText}</span>
         </div>
+        <EtaHero p={p} />
         <div className="mt-3 flex gap-1">
           {STEPS.map((s, i) => (
             <span key={s} className={cn("h-1.5 flex-1 rounded-full", i <= step ? (p.status === "delivered" ? "bg-green-600" : p.status === "exception" ? "bg-red-600" : "bg-primary") : "bg-muted")} />

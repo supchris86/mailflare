@@ -82,6 +82,7 @@ fun PackageEmailCard(accountId: Long, emailId: String, subject: String, from: St
                             }) { Text("Track") }
                         }
                     }
+                    EtaHero(p, Modifier.padding(top = 10.dp), compact = true)
                     LinearProgressIndicator(
                         progress = { p.progress },
                         color = if (delayed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,

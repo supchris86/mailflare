@@ -540,7 +540,7 @@
 578	Revisar
 579	Regla añadida
 580	Regla guardada
-581	Voy con retraso
+581	Con retraso
 582	Certificado S/MIME
 583	S/MIME: desactivado
 584	S/MIME: firmar
@@ -835,3 +835,9 @@
 911	{0} · llega hoy
 912	La página para cancelar la suscripción de {0} se abrirá en tu navegador.
 923	«{0}» desaparece aquí, en la app web y en Post para Windows. Otro correo de envío para él lo volvería a traer.
+924	Llega
+925	Se esperaba
+926	Hoy
+927	Ayer
+928	en {0} día{1}
+929	Hay un retraso

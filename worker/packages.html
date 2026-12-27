@@ -38,6 +38,23 @@ h2 { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; color: v
 .meta { color: var(--sub); font-size: 13px; margin-top: 1px; }
 .status { flex: none; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--muted); }
 .s-delivered { color: var(--ok); } .s-out_for_delivery { color: var(--primary); } .s-exception { color: var(--warn); } .s-in_transit { color: var(--amber); }
+/* The ETA, large: a calendar tile and the day in big type. */
+.eta { display: flex; align-items: center; gap: 16px; margin: 14px 0 4px; padding: 14px; border-radius: 16px; background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 14%, transparent), color-mix(in srgb, var(--primary) 4%, transparent)); }
+.eta.delivered { background: linear-gradient(135deg, color-mix(in srgb, var(--ok) 16%, transparent), color-mix(in srgb, var(--ok) 4%, transparent)); }
+.eta.late { background: linear-gradient(135deg, color-mix(in srgb, var(--warn) 16%, transparent), color-mix(in srgb, var(--warn) 4%, transparent)); }
+.cal { flex: none; width: 68px; border-radius: 14px; overflow: hidden; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.12), 0 4px 14px rgba(0,0,0,.08); text-align: center; }
+.cal .mo { background: var(--primary); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .12em; padding: 4px 0 3px; }
+.eta.delivered .cal .mo { background: var(--ok); } .eta.late .cal .mo { background: var(--warn); }
+@media (prefers-color-scheme: dark) { .cal .mo { color: #1f1f1f; } }
+.cal .dd { font-size: 32px; font-weight: 700; line-height: 1.05; padding: 4px 0 0; font-variant-numeric: tabular-nums; }
+.cal .wd { font-size: 11px; font-weight: 600; color: var(--sub); letter-spacing: .08em; padding-bottom: 6px; }
+.eta .kick { font-size: 12px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--primary); display: flex; align-items: center; gap: 6px; }
+.eta.delivered .kick { color: var(--ok); } .eta.late .kick { color: var(--warn); }
+.eta .big { font-size: clamp(30px, 6vw, 42px); font-weight: 700; line-height: 1.05; letter-spacing: -.02em; margin: 2px 0 3px; }
+.eta .lo { font-size: 14px; color: var(--sub); }
+.pulse { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.6s ease-out infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, currentColor 60%, transparent); } 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { .pulse { animation: none; } }
 .track { display: flex; gap: 4px; margin: 12px 0 8px; }
 .track i { flex: 1; height: 5px; border-radius: 3px; background: var(--muted); }
 .track i.on { background: var(--primary); } .track.done i.on { background: var(--ok); } .track.bad i.on { background: var(--warn); }
@@ -116,6 +133,42 @@ details summary { cursor: pointer; color: var(--sub); margin: 22px 4px 8px; font
     return local.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
   }
   function whenText(ms) { var d = new Date(ms); return d.toLocaleDateString([], { month: "short", day: "numeric" }) + ", " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
+  // The ETA as the card's headline: { tone, kicker, big, low, day } (day: the date on the tile), or null.
+  function etaInfo(p) {
+    var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    var fromEta = function (ms) { var d = new Date(ms); return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); };
+    var fromTime = function (ms) { var d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()); };
+    var diff = function (d) { return Math.round((d - today) / 86400000); };
+    var weekday = function (d) { return d.toLocaleDateString([], { weekday: "long" }); };
+    var long = function (d) { return d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }); };
+    var short = function (d) { return d.toLocaleDateString([], { month: "short", day: "numeric" }); };
+    if (p.status === "delivered") {
+      var dd = fromTime(p.deliveredAt || p.updated), n = diff(dd);
+      return { tone: "delivered", kicker: "Delivered", big: n === 0 ? "Today" : n === -1 ? "Yesterday" : n > -7 ? weekday(dd) : short(dd), low: long(dd), day: dd };
+    }
+    if (p.status === "out_for_delivery") return { tone: "today", kicker: "Arriving", big: "Today", low: "Out for delivery", day: today, live: true };
+    if (!p.eta) return null;
+    var d = fromEta(p.eta), k = diff(d);
+    if (k < 0) return { tone: "late", kicker: "Was expected", big: short(d), low: p.status === "exception" ? (p.statusText || "There's a delay") : "Running late", day: d };
+    if (k === 0) return { tone: "today", kicker: "Arriving", big: "Today", low: long(d), day: d };
+    return { tone: "soon", kicker: "Arriving", big: k === 1 ? "Tomorrow" : k < 7 ? weekday(d) : short(d), low: (k < 7 ? short(d) : weekday(d)) + " · in " + k + " day" + (k === 1 ? "" : "s"), day: d };
+  }
+  function etaBlock(p) {
+    var e = etaInfo(p);
+    if (!e) return null;
+    return el("div", { class: "eta" + (e.tone === "delivered" ? " delivered" : e.tone === "late" ? " late" : "") }, [
+      el("div", { class: "cal", "aria-hidden": "true" }, [
+        el("div", { class: "mo", text: e.day.toLocaleDateString([], { month: "short" }).toUpperCase() }),
+        el("div", { class: "dd", text: String(e.day.getDate()) }),
+        el("div", { class: "wd", text: e.day.toLocaleDateString([], { weekday: "short" }).toUpperCase() }),
+      ]),
+      el("div", {}, [
+        el("div", { class: "kick" }, [e.live ? el("span", { class: "pulse" }) : null, e.kicker]),
+        el("div", { class: "big", text: e.big }),
+        el("div", { class: "lo", text: e.low }),
+      ]),
+    ]);
+  }
   function arrivingToday(p) {
     if (p.status === "out_for_delivery") return true;
     return p.status !== "delivered" && p.eta && dayText(p.eta) === "today";
@@ -125,13 +178,15 @@ details summary { cursor: pointer; color: var(--sub); margin: 22px 4px 8px; font
     var step = p.status === "exception" ? 1 : STEPS.indexOf(p.status);
     var bar = el("div", { class: "track" + (p.status === "delivered" ? " done" : p.status === "exception" ? " bad" : "") }, STEPS.map(function (_, i) { return el("i", { class: i <= step ? "on" : "" }); }));
     var sub = [p.store, p.carrierName].filter(Boolean).join(" · ");
-    var etaLine = p.status === "delivered" ? "Delivered " + dayText(p.deliveredAt || p.updated) : p.eta ? "Arriving " + dayText(p.eta) : p.status === "exception" ? "There's a delay" : "";
+    var hero = etaBlock(p);
+    var etaLine = hero ? "" : p.status === "exception" ? "There's a delay" : "";
     var c = el("div", { class: "card" }, [
       el("div", { class: "row" }, [
         el("div", { class: "badge b-" + p.carrier, text: LABEL[p.carrier] || "?" }),
         el("div", { class: "main" }, [el("div", { class: "title", text: p.title || "Package", title: p.title }), el("div", { class: "meta", text: [sub, etaLine].filter(Boolean).join(" — ") })]),
         el("span", { class: "status s-" + p.status, text: p.statusText }),
       ]),
+      hero,
       bar,
       el("div", { class: "steps" }, STEP_TEXT.map(function (t) { return el("span", { text: t }); })),
       el("div", { class: "foot" }, [

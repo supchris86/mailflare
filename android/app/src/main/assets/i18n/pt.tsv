@@ -540,7 +540,7 @@
 578	Revisar
 579	Regra adicionada
 580	Regra salva
-581	Estou atrasado
+581	Atrasado
 582	Certificado S/MIME
 583	S/MIME: desativado
 584	S/MIME: assinar
@@ -835,3 +835,9 @@
 911	{0} · chega hoje
 912	A página de cancelamento de inscrição de {0} vai abrir no navegador.
 923	“{0}” some aqui, no app web e no Post para Windows. Outro e-mail de envio dele o traria de volta.
+924	Chega
+925	Era esperado
+926	Hoje
+927	Ontem
+928	em {0} dia{1}
+929	Há um atraso

@@ -13,7 +13,7 @@ import { openExternal } from "@/lib/external";
 import { htmlToText } from "@/lib/html";
 import type { EmailDetail } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { BADGE, STATUS_COLOR, dayText, packagesCall, type Pkg } from "./packages-shell";
+import { BADGE, EtaHero, STATUS_COLOR, dayText, packagesCall, type Pkg } from "./packages-shell";
 
 const SHIPPY = /track|ship|deliver|package|parcel|order|ups|usps|fedex|dhl|amazon/i;
 const seen = new Map<string, Pkg[]>();
@@ -63,6 +63,7 @@ export function PackageEmailCard({ email }: { email: EmailDetail }) {
                 </Button>
               )}
             </div>
+            <EtaHero p={p} compact />
             <div className="bg-muted mt-2.5 h-1.5 overflow-hidden rounded-full">
               <div className={cn("h-full rounded-full", p.status === "exception" ? "bg-red-500" : p.status === "delivered" ? "bg-green-600" : "bg-primary")} style={{ width: `${((step + 1) / 4) * 100}%` }} />
             </div>
