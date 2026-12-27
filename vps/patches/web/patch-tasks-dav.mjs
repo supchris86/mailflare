@@ -1,11 +1,15 @@
-// Post: Tasks & Notes over CalDAV. Copies post-tasks-dav.ts into the DAV code and wires it into the handler: its
+// Post: Tasks & Notes over CalDAV. Copies post-tasks-dav.ts into the DAV code and wires it into the handler (and adds the
+// CalDAV relay route, post-caldav-proxy.route.ts): its
 // collections are listed in the calendar home and its paths are answered before the calendar code.
 // Every edit must match exactly once, or the image build stops. Usage: node patch-tasks-dav.mjs <upstream dir> <patches dir>
-import { copyFileSync, readFileSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 const [root, patches] = process.argv.slice(2);
 copyFileSync(join(patches, "post-tasks-dav.ts"), join(root, "src/lib/dav/post-tasks.ts"));
+// The CalDAV relay the web page and Post for Windows use for other CalDAV servers.
+mkdirSync(join(root, "src/app/api/post-tasks/caldav"), { recursive: true });
+copyFileSync(join(patches, "post-caldav-proxy.route.ts"), join(root, "src/app/api/post-tasks/caldav/route.ts"));
 const file = join(root, "src/lib/dav/handler.ts");
 let src = readFileSync(file, "utf8");
 const edits = [
