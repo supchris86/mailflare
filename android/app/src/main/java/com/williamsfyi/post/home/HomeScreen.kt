@@ -570,9 +570,11 @@ private fun ThreadList(
     var pulled by remember(query) { mutableStateOf(false) }
     LaunchedEffect(refreshing) { if (!refreshing) pulled = false }
     val showSpinner = pulled && refreshing
+    Column(Modifier.fillMaxSize().padding(padding)) {
+    com.williamsfyi.post.ui.OfflineBanner()
     PullToRefreshBox(
         isRefreshing = showSpinner, onRefresh = { pulled = true; query.onRefresh() }, state = state,
-        modifier = Modifier.fillMaxSize().padding(padding),
+        modifier = Modifier.fillMaxWidth().weight(1f),
         indicator = {
             PullToRefreshDefaults.LoadingIndicator(state = state, isRefreshing = showSpinner, modifier = Modifier.align(Alignment.TopCenter))
         },
@@ -664,6 +666,7 @@ private fun ThreadList(
                 }
             }
         }
+    }
     }
 }
 

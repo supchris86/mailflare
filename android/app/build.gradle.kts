@@ -45,8 +45,8 @@ android {
         applicationId = "com.post.email"
         minSdk = 26
         targetSdk = 37
-        versionCode = 53
-        versionName = "1.0.52"
+        versionCode = 54
+        versionName = "1.0.53"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("boolean", "FIREBASE", (firebase != null).toString())
         firebase?.let {

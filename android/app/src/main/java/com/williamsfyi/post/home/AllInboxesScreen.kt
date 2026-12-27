@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -127,7 +128,9 @@ fun AllInboxesScreen(vip: Boolean, settings: Settings, onBack: () -> Unit, onOpe
             navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back") } },
         )
     }) { pad ->
-        PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refresh() }, modifier = Modifier.fillMaxSize().padding(pad)) {
+        androidx.compose.foundation.layout.Column(Modifier.fillMaxSize().padding(pad)) {
+        com.williamsfyi.post.ui.OfflineBanner()
+        PullToRefreshBox(isRefreshing = refreshing, onRefresh = { refresh() }, modifier = Modifier.fillMaxWidth().weight(1f)) {
             val list = entries
             when {
                 list == null -> {}
@@ -156,6 +159,7 @@ fun AllInboxesScreen(vip: Boolean, settings: Settings, onBack: () -> Unit, onOpe
                     }
                 }
             }
+        }
         }
     }
 }

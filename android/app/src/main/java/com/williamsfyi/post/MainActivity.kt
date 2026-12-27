@@ -358,6 +358,7 @@ private fun MailNav(
             )
         }
         composable("rules") { com.williamsfyi.post.settings.InboxRulesScreen { nav.popBackStack() } }
+        composable("sieve") { com.williamsfyi.post.settings.SieveScreen(accountId) { nav.popBackStack() } }
         composable("snoozed") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = false) { nav.popBackStack() } }
         composable("scheduled") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = true) { nav.popBackStack() } }
         composable("packages") { com.williamsfyi.post.packages.PackagesScreen(accountId) { nav.popBackStack() } }

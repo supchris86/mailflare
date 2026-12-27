@@ -71,6 +71,7 @@ import com.williamsfyi.post.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
@@ -172,8 +173,19 @@ fun SettingsScreen(
                 leadingContent = { Icon(Icons.Outlined.BeachAccess, null) }, modifier = Modifier.clickable { onOpen("vacation") })
             ListItem(headlineContent = { Text("Labels") }, supportingContent = { Text("Create, rename and delete labels") },
                 leadingContent = { Icon(Icons.AutoMirrored.Outlined.Label, null) }, modifier = Modifier.clickable { onOpen("folders") })
-            ListItem(headlineContent = { Text("Inbox rules") }, supportingContent = { Text("Mailflare's rules: sort, mark as spam or forward new mail") },
+            // Mailflare accounts use Mailflare's inbox rules; other JMAP servers get their Sieve filters.
+            var kind by remember(accountId) { mutableStateOf<String?>(null) }
+            LaunchedEffect(accountId) {
+                kind = when {
+                    prefs.mailflareOrigin(accountId) != null -> "mailflare"
+                    runCatching { com.williamsfyi.post.gateway.Gateway.isGatewayHost(AppDatabase.getInstance(app).accountDao().getAccountFuture(accountId).await().credentials.sessionResource?.toString()) }.getOrDefault(false) -> "gateway"
+                    else -> "jmap"
+                }
+            }
+            if (kind == "mailflare") ListItem(headlineContent = { Text("Inbox rules") }, supportingContent = { Text("Mailflare's rules: sort, mark as spam or forward new mail") },
                 leadingContent = { Icon(Icons.Outlined.FilterAlt, null) }, modifier = Modifier.clickable { onOpen("rules") })
+            if (kind == "jmap") ListItem(headlineContent = { Text("Filter rules") }, supportingContent = { Text("Your server's Sieve filters: sort, star, forward or delete new mail") },
+                leadingContent = { Icon(Icons.Outlined.FilterAlt, null) }, modifier = Modifier.clickable { onOpen("sieve") })
             var blockedOpen by remember { mutableStateOf(false) }
             if (blockedOpen) com.williamsfyi.post.settings.BlockedSendersDialog(accountId) { blockedOpen = false }
             ListItem(headlineContent = { Text("Blocked senders") }, supportingContent = { Text("People whose mail goes straight to Spam") },
