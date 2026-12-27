@@ -69,6 +69,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.williamsfyi.post.data.SieveApi
 import com.williamsfyi.post.data.SieveRule
 import com.williamsfyi.post.data.SieveRules
+import com.williamsfyi.post.i18n.I18n
 import com.williamsfyi.post.i18n.SnackbarHost
 import com.williamsfyi.post.i18n.Text
 import com.williamsfyi.post.ui.EmptyState
@@ -279,15 +280,18 @@ fun SieveScreen(accountId: Long, onBack: () -> Unit) {
     }
 }
 
+private fun tr(s: String) = I18n.tr(s)
+
 private fun describe(r: SieveRule, boxes: List<MailboxOverviewItem>): Pair<String, String> {
-    val field = FIELDS.firstOrNull { it.first == r.field }?.second ?: r.field
-    val op = OPS.firstOrNull { it.first == r.op }?.second ?: r.op
+    val field = tr(FIELDS.firstOrNull { it.first == r.field }?.second ?: r.field)
+    val op = tr(OPS.firstOrNull { it.first == r.op }?.second ?: r.op)
     val then = when (r.action) {
-        "move" -> "Move to " + (boxes.firstOrNull { it.id == r.folder }?.let { roleName(it.role, it.name) } ?: r.folderPath ?: "a label")
-        "forward" -> "Forward to ${r.forwardTo}" + if (r.keepCopy) " (keep a copy)" else ""
-        else -> ACTIONS.firstOrNull { it.first == r.action }?.second ?: r.action
+        "move" -> { val name = boxes.firstOrNull { it.id == r.folder }?.let { roleName(it.role, it.name) } ?: r.folderPath ?: tr("a label"); tr("Move to $name") }
+        "forward" -> { val to = r.forwardTo.orEmpty(); if (r.keepCopy) tr("Forward to $to (keep a copy)") else tr("Forward to $to") }
+        else -> tr(ACTIONS.firstOrNull { it.first == r.action }?.second ?: r.action)
     }
-    return "$field $op “${r.value}”" to then
+    val keep = if (r.stop && r.action !in setOf("read", "flag")) "" else tr(", then keep checking")
+    return "$field $op “${r.value}”" to then + keep
 }
 
 @Composable
@@ -302,7 +306,7 @@ private fun RuleRow(r: SieveRule, boxes: List<MailboxOverviewItem>, onClick: () 
                 Text("IF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                 Text(cond, style = MaterialTheme.typography.bodyLarge)
                 Text("THEN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 6.dp))
-                Text(then + if (r.stop && r.action !in setOf("read", "flag")) "" else ", then keep checking", style = MaterialTheme.typography.bodyMedium)
+                Text(then, style = MaterialTheme.typography.bodyMedium)
             }
             IconButton(onClick = onDelete) { Icon(Icons.Outlined.DeleteOutline, "Delete rule") }
         }
@@ -314,7 +318,7 @@ private fun Choice(label: String, options: List<Pair<String, String>>, selected:
     var open by remember { mutableStateOf(false) }
     Box {
         OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
-            Text(label + ": " + (options.firstOrNull { it.first == selected }?.second ?: "Choose"), maxLines = 1)
+            Text(tr(label) + ": " + tr(options.firstOrNull { it.first == selected }?.second ?: "Choose"), maxLines = 1)
         }
         DropdownMenu(open, { open = false }) {
             options.forEach { (k, v) -> DropdownMenuItem(text = { Text(v) }, onClick = { open = false; onSelect(k) }) }

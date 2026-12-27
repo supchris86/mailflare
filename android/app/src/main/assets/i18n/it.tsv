@@ -377,6 +377,7 @@
 403	Silenzia
 404	Silenziato
 405	Silenziato. Le nuove risposte salteranno la posta in arrivo.
+406	N nuovi mittenti vogliono contattarti
 407	Nome
 408	Nome (facoltativo)
 409	Nome che vedono gli altri
@@ -436,6 +437,7 @@
 463	Disattivato: le conversazioni restano da leggere finché non le segni come lette
 464	Meno recenti prima
 465	Attivo
+467	Con il Wi-Fi, conserva sul telefono il testo completo della posta più recente per leggerla offline
 468	Su ogni notifica
 469	In viaggio
 471	Configurazione una tantum: Post deve registrare la propria app di accesso presso {0}. Così la tua posta resta tra il telefono e {1}, senza nessun nostro server in mezzo.
@@ -841,3 +843,70 @@
 927	Ieri
 928	tra {0} giorno/i
 929	C'è un ritardo
+930	Azione
+931	Verifica
+932	Scegli
+933	Impossibile modificare
+934	Impossibile eliminare
+935	Impossibile scaricare lo script ({0})
+936	Impossibile caricare i filtri
+937	Impossibile aprire
+938	Impossibile salvare i filtri
+939	Impossibile attivare
+940	Impossibile caricare lo script sul server ({0})
+941	Eliminalo definitivamente
+942	Elimina regola
+943	Non controllare le regole successive
+944	Campo
+945	Regole di filtro
+946	Inoltralo
+947	Inoltra a {0}
+948	Inoltra a {0} (conserva una copia)
+949	Da, A o Oggetto
+950	SE
+951	Viene rimosso dal server.
+952	È in esecuzione. Eliminandolo si ferma, e la posta nuova non verrà filtrata finché non attivi un altro script.
+953	Viene scartato senza passare dal Cestino e non può essere recuperato.
+954	Conserva una copia anche qui
+955	Etichetta
+956	Altro per {0}
+957	Sposta in un’etichetta
+958	I miei filtri
+959	Nuovo script
+960	Ancora nessuna regola. Tocca Nuova regola per ordinare, aggiungere a speciali, inoltrare o eliminare la posta in arrivo.
+961	Questo account non esiste
+962	Non ancora sul server: aggiungi una regola
+963	Disattivate: è in esecuzione “{0}”
+964	Regole di Post
+965	Esegui questo script (disattiva quello attuale)
+966	In esecuzione
+967	Script sul server
+968	Server: {0}
+969	Mostro la posta salvata su questo telefono
+970	Aggiungilo a speciali
+971	ALLORA
+972	Lo script contiene un errore
+973	Il server ha accettato lo script.
+974	Il server ha risposto {0}
+975	Il server non ha creato lo script
+976	Il server ha rifiutato
+977	Il server esegue un solo script alla volta. Gli script scritti a mano o da un’altra app possono essere modificati qui in Sieve.
+978	Il server non ha inviato risposte
+979	Il server non ha restituito nulla
+980	A o Cc
+981	Disattiva
+982	Attiva
+983	Attivare le regole di Post?
+984	Senza titolo
+985	Quando la posta nuova…
+986	Sei offline
+987	Il tuo server di posta non offre filtri Sieve tramite JMAP. Stalwart, Cyrus e gli altri server che li offrono mostreranno qui i loro filtri.
+988	Il tuo server applica queste regole alla posta nuova prima che arrivi in Posta in arrivo, quindi funzionano su ogni dispositivo, anche con Post chiuso.
+989	Il tuo server esegue un solo script alla volta, quindi “{0}” smetterà di funzionare. Rimane sul server e puoi riattivarlo qui.
+990	I filtri Sieve del tuo server: ordina, aggiungi a speciali, inoltra o elimina la posta nuova
+991	un’etichetta
+992	finisce con
+993	inizia con
+994	, poi continua a controllare
+995	Mostra archiviate ({0})
+996	OK

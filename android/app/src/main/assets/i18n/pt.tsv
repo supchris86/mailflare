@@ -377,6 +377,7 @@
 403	Silenciar
 404	Silenciado
 405	Silenciado. Novas respostas não passarão pela sua caixa de entrada.
+406	N novos remetentes querem falar com você
 407	Nome
 408	Nome (opcional)
 409	Nome que as pessoas veem
@@ -436,6 +437,7 @@
 463	Desativado: as conversas ficam não lidas até você marcá-las como lidas
 464	Mais antigos primeiro
 465	Ativado
+467	No Wi-Fi, mantém no telefone o texto completo dos seus e-mails mais recentes para ler offline
 468	Em cada notificação
 469	A caminho
 471	Configuração única: o Post precisa registrar o próprio app de login em {0}. Assim seus e-mails ficam entre seu celular e {1}, sem nenhum servidor nosso no meio.
@@ -841,3 +843,70 @@
 927	Ontem
 928	em {0} dia{1}
 929	Há um atraso
+930	Ação
+931	Verificar
+932	Escolher
+933	Não foi possível alterar
+934	Não foi possível excluir
+935	Não foi possível baixar o script ({0})
+936	Não foi possível carregar os filtros
+937	Não foi possível abrir
+938	Não foi possível salvar os filtros
+939	Não foi possível ativar
+940	Não foi possível enviar o script ({0})
+941	Excluir para sempre
+942	Excluir regra
+943	Não verificar as regras seguintes
+944	Campo
+945	Regras de filtro
+946	Encaminhar
+947	Encaminhar para {0}
+948	Encaminhar para {0} (manter uma cópia)
+949	De, Para ou Assunto
+950	SE
+951	Ele é removido do servidor.
+952	Ele está em execução. Excluí-lo o interrompe, e os novos e-mails não serão filtrados até que outro script seja ativado.
+953	Ele é descartado sem passar pela Lixeira e não pode ser recuperado.
+954	Manter uma cópia aqui também
+955	Marcador
+956	Mais para {0}
+957	Mover para um marcador
+958	Meus filtros
+959	Novo script
+960	Nenhuma regra ainda. Toque em Nova regra para organizar, marcar com estrela, encaminhar ou excluir e-mails quando chegam.
+961	Essa conta não existe
+962	Ainda não está no servidor: adicione uma regra
+963	Desativadas: “{0}” está em execução
+964	Regras do Post
+965	Executar este script (desativa o que está em execução)
+966	Em execução
+967	Scripts no servidor
+968	Servidor: {0}
+969	Mostrando os e-mails salvos neste telefone
+970	Marcar com estrela
+971	ENTÃO
+972	O script tem um erro
+973	O servidor aceitou o script.
+974	O servidor respondeu {0}
+975	O servidor não criou o script
+976	O servidor recusou
+977	O servidor executa um script por vez. Scripts escritos à mão ou por outro app podem ser editados aqui em Sieve.
+978	O servidor não enviou respostas
+979	O servidor não retornou nada
+980	Para ou Cc
+981	Desativar
+982	Ativar
+983	Ativar as regras do Post?
+984	Sem título
+985	Quando o novo e-mail…
+986	Você está offline
+987	Seu servidor de e-mail não oferece filtros Sieve via JMAP. Stalwart, Cyrus e outros servidores que oferecem mostrarão seus filtros aqui.
+988	Seu servidor aplica estas regras aos novos e-mails antes que cheguem à sua caixa de entrada, então elas funcionam em todos os aparelhos, mesmo com o Post fechado.
+989	Seu servidor executa um script por vez, então “{0}” deixará de ser executado. Ele continua no servidor e você pode reativá-lo aqui.
+990	Os filtros Sieve do seu servidor: organize, marque com estrela, encaminhe ou exclua novos e-mails
+991	um marcador
+992	termina com
+993	começa com
+994	, e continuar verificando
+995	Mostrar arquivadas ({0})
+996	OK

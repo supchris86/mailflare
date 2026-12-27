@@ -377,6 +377,7 @@
 403	Ignorer
 404	Ignoré
 405	Ignoré. Les nouvelles réponses n’apparaîtront pas dans votre boîte.
+406	N nouveaux expéditeurs veulent vous écrire
 407	Nom
 408	Nom (facultatif)
 409	Nom visible par les autres
@@ -436,6 +437,7 @@
 463	Désactivé : les conversations restent non lues jusqu’à ce que vous les marquiez comme lues
 464	Plus anciens d’abord
 465	Activé
+467	En Wi-Fi, garde sur le téléphone le texte complet de vos messages récents pour les lire hors ligne
 468	Sur chaque notification
 469	En route
 471	Configuration unique : Post doit enregistrer sa propre app de connexion auprès de {0}. Vos e-mails circulent ainsi entre votre téléphone et {1}, sans aucun serveur à nous entre les deux.
@@ -841,3 +843,70 @@
 927	Hier
 928	dans {0} jour{1}
 929	Il y a un retard
+930	Action
+931	Vérifier
+932	Choisir
+933	Impossible de modifier
+934	Impossible de supprimer
+935	Impossible de télécharger le script ({0})
+936	Impossible de charger les filtres
+937	Impossible d’ouvrir
+938	Impossible d’enregistrer les filtres
+939	Impossible d’activer
+940	Impossible d’envoyer le script ({0})
+941	Le supprimer définitivement
+942	Supprimer la règle
+943	Ne pas vérifier les règles suivantes
+944	Champ
+945	Règles de filtrage
+946	Le transférer
+947	Transférer à {0}
+948	Transférer à {0} (garder une copie)
+949	De, À ou Objet
+950	SI
+951	Il est supprimé du serveur.
+952	Il est en cours d’exécution. Le supprimer l’arrête, et les nouveaux messages ne seront plus filtrés tant qu’un autre script n’est pas activé.
+953	Il est jeté sans passer par la Corbeille et ne peut pas être récupéré.
+954	Garder aussi une copie ici
+955	Libellé
+956	Plus d’options pour {0}
+957	Déplacer vers un libellé
+958	Mes filtres
+959	Nouveau script
+960	Aucune règle pour l’instant. Touchez Nouvelle règle pour trier, suivre, transférer ou supprimer les messages à leur arrivée.
+961	Ce compte n’existe pas
+962	Pas encore sur le serveur : ajoutez une règle
+963	Désactivées : « {0} » s’exécute à la place
+964	Règles Post
+965	Exécuter ce script (désactive celui en cours)
+966	En cours
+967	Scripts sur le serveur
+968	Serveur : {0}
+969	Affichage des messages enregistrés sur ce téléphone
+970	Le suivre
+971	ALORS
+972	Le script contient une erreur
+973	Le serveur a accepté le script.
+974	Le serveur a répondu {0}
+975	Le serveur n’a pas créé le script
+976	Le serveur a refusé
+977	Le serveur exécute un seul script à la fois. Les scripts écrits à la main ou par une autre app peuvent être modifiés ici en Sieve.
+978	Le serveur n’a envoyé aucune réponse
+979	Le serveur n’a rien renvoyé
+980	À ou Cc
+981	Désactiver
+982	Activer
+983	Activer les règles Post ?
+984	Sans titre
+985	Quand un nouveau message…
+986	Vous êtes hors ligne
+987	Votre serveur de messagerie ne propose pas de filtres Sieve via JMAP. Stalwart, Cyrus et les autres serveurs qui le font afficheront leurs filtres ici.
+988	Votre serveur applique ces règles aux nouveaux messages avant qu’ils n’arrivent dans votre boîte, elles fonctionnent donc sur tous vos appareils, même quand Post est fermé.
+989	Votre serveur exécute un seul script à la fois, donc « {0} » s’arrêtera. Il reste sur le serveur et vous pourrez le réactiver ici.
+990	Les filtres Sieve de votre serveur : trier, suivre, transférer ou supprimer les nouveaux messages
+991	un libellé
+992	se termine par
+993	commence par
+994	, puis continuer
+995	Afficher les archivés ({0})
+996	OK

@@ -377,6 +377,7 @@
 403	Stummschalten
 404	Stummgeschaltet
 405	Stummgeschaltet. Neue Antworten überspringen deinen Posteingang.
+406	N neue Absender möchten dich erreichen
 407	Name
 408	Name (optional)
 409	Name, den andere sehen
@@ -436,6 +437,7 @@
 463	Aus: Unterhaltungen bleiben ungelesen, bis du sie als gelesen markierst
 464	Älteste zuerst
 465	An
+467	Im WLAN wird der vollständige Text deiner neuesten Mails zum Offline-Lesen auf dem Telefon gespeichert
 468	Bei jeder Benachrichtigung
 469	Unterwegs
 471	Einmalige Einrichtung: Post muss eine eigene Anmelde-App bei {0} registrieren. So bleiben deine E-Mails zwischen deinem Telefon und {1}, ohne Server von uns dazwischen.
@@ -841,3 +843,70 @@
 927	Gestern
 928	in {0} Tag(en)
 929	Es gibt eine Verzögerung
+930	Aktion
+931	Prüfen
+932	Auswählen
+933	Konnte nicht geändert werden
+934	Konnte nicht gelöscht werden
+935	Skript konnte nicht heruntergeladen werden ({0})
+936	Filter konnten nicht geladen werden
+937	Konnte nicht geöffnet werden
+938	Filter konnten nicht gespeichert werden
+939	Konnte nicht eingeschaltet werden
+940	Skript konnte nicht hochgeladen werden ({0})
+941	Endgültig löschen
+942	Regel löschen
+943	Danach keine weiteren Regeln prüfen
+944	Feld
+945	Filterregeln
+946	Weiterleiten
+947	Weiterleiten an {0}
+948	Weiterleiten an {0} (Kopie behalten)
+949	Von, An oder Betreff
+950	WENN
+951	Es wird vom Server entfernt.
+952	Es läuft gerade. Löschen stoppt es, und neue Mails werden erst wieder gefiltert, wenn ein anderes Skript eingeschaltet ist.
+953	Sie wird verworfen, ohne in den Papierkorb zu gehen, und kann nicht wiederhergestellt werden.
+954	Auch hier eine Kopie behalten
+955	Label
+956	Mehr für {0}
+957	In ein Label verschieben
+958	Meine Filter
+959	Neues Skript
+960	Noch keine Regeln. Tippe auf Neue Regel, um Mails beim Eintreffen zu sortieren, zu markieren, weiterzuleiten oder zu löschen.
+961	Dieses Konto gibt es nicht
+962	Noch nicht auf dem Server: Regel hinzufügen
+963	Aus: Stattdessen läuft „{0}“
+964	Post-Regeln
+965	Dieses Skript ausführen (schaltet das laufende aus)
+966	Läuft
+967	Skripte auf dem Server
+968	Server: {0}
+969	Auf diesem Telefon gespeicherte Mails werden angezeigt
+970	Markieren
+971	DANN
+972	Das Skript enthält einen Fehler
+973	Der Server hat das Skript akzeptiert.
+974	Der Server antwortete {0}
+975	Der Server hat das Skript nicht angelegt
+976	Der Server hat abgelehnt
+977	Der Server führt immer nur ein Skript aus. Von Hand oder von einer anderen App geschriebene Skripte kannst du hier als Sieve bearbeiten.
+978	Der Server hat keine Antworten gesendet
+979	Der Server hat nichts zurückgesendet
+980	An oder Cc
+981	Ausschalten
+982	Einschalten
+983	Post-Regeln einschalten?
+984	Ohne Titel
+985	Wenn bei neuer Mail…
+986	Du bist offline
+987	Dein Mailserver bietet keine Sieve-Filter über JMAP an. Stalwart, Cyrus und andere Server, die das tun, zeigen ihre Filter hier an.
+988	Dein Mailserver wendet diese Regeln auf neue Mails an, bevor sie im Posteingang landen. Sie wirken also auf jedem Gerät, auch wenn Post geschlossen ist.
+989	Dein Server führt immer nur ein Skript aus, daher wird „{0}“ angehalten. Es bleibt auf dem Server und du kannst es hier wieder einschalten.
+990	Die Sieve-Filter deines Servers: neue Mails sortieren, markieren, weiterleiten oder löschen
+991	ein Label
+992	endet auf
+993	beginnt mit
+994	, dann weiter prüfen
+995	Archivierte anzeigen ({0})
+996	OK
