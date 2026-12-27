@@ -82,6 +82,9 @@ import { ShortcutsDialog } from "@/components/shortcuts-dialog";
 import { threadKey } from "@/lib/thread-rows";
 import { useConversationView } from "@/lib/conversation-view";
 import { SourceDialog } from "@/components/source-dialog";
+import { SweepDialog } from "@/components/sweep-dialog";
+import { QuickStepsDialog, stepName } from "@/components/quick-steps-dialog";
+import { loadQuickSteps, onQuickStepsChange, orderedActions, type QuickStep } from "@/lib/quick-steps";
 import { TaskFlagItems, type ToolbarActions } from "@/components/email-toolbar";
 import { UserMenu } from "@/components/user-menu";
 import {
@@ -2012,6 +2015,34 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
     [foundSource, commitDraft, reload],
   );
 
+  // Sweep and Quick Steps (Outlook-style inbox cleanup).
+  const [sweepEmail, setSweepEmail] = useState<EmailSummary | null>(null);
+  const [quickSteps, setQuickSteps] = useState<QuickStep[]>(() => loadQuickSteps());
+  const [stepsEditor, setStepsEditor] = useState<string | null>(null);
+  useEffect(() => onQuickStepsChange(() => setQuickSteps(loadQuickSteps())), []);
+  const runQuickStep = useCallback(
+    (keys: string[], step: QuickStep) => {
+      for (const a of orderedActions(step.actions)) {
+        switch (a.kind) {
+          case "read": markReadIds(keys, true); break;
+          case "unread": markReadIds(keys, false); break;
+          case "flag": flagIds(keys, true); break;
+          case "pin": mutate({ keys, patch: { isPinned: true }, op: (acc, ids) => api.setPinned(acc, ids, true) }); break;
+          case "label": setLabelIds(keys, a.label, true); break;
+          case "move": {
+            const mine = keys.filter((k) => parseEmailKey(k).accountId === a.accountId);
+            if (mine.length) moveIds(mine, a.accountId, a.mailboxId);
+            break;
+          }
+          case "archive": archiveIds(keys); break;
+          case "trash": trashIds(keys); break;
+        }
+      }
+      toast.success(t("已运行「{0}」", stepName(step)));
+    },
+    [markReadIds, flagIds, mutate, setLabelIds, moveIds, archiveIds, trashIds],
+  );
+
   const menuActions = useMemo<EmailMenuActions>(
     () => ({
       reply: (email, all) => withDetail(email, (d) => startReply(d, all)),
@@ -2032,8 +2063,12 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
       togglePin,
       setLabel: setLabelIds,
       openInWindow: windows ? (email) => void openInWindow(email) : undefined,
+      sweep: (email) => setSweepEmail(email),
+      quickSteps,
+      runQuickStep,
+      manageQuickSteps: (accountId) => setStepsEditor(accountId),
     }),
-    [withDetail, startReply, setDraft, markReadOnReply, forwardAsAttachments, exportKeys, archiveIds, trashIds, moveIds, junkIds, markReadIds, toggleFlag, taskFlagIds, togglePin, setLabelIds, windows, openInWindow],
+    [withDetail, startReply, setDraft, markReadOnReply, forwardAsAttachments, exportKeys, archiveIds, trashIds, moveIds, junkIds, markReadIds, toggleFlag, taskFlagIds, togglePin, setLabelIds, windows, openInWindow, quickSteps, runQuickStep],
   );
   // 会话行的右键菜单: 删除、归档、移动、垃圾邮件、标为已读作用于整个会话 (展开区里的成员行用 menuActions, 只作用于那一封)。
   const threadMenuActions = useMemo<EmailMenuActions>(
@@ -2875,6 +2910,13 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
 
       <SourceDialog target={sourceTarget} onClose={() => setSourceTarget(null)} />
       <ShortcutsDialog open={showShortcuts} onClose={() => setShowShortcuts(false)} />
+      <SweepDialog email={sweepEmail} mailboxId={sweepEmail ? boxOf(sweepEmail) : ""}
+        mailboxes={sweepEmail ? mailboxesByAccount[sweepEmail.accountId] ?? [] : []}
+        onClose={() => setSweepEmail(null)} onDone={reload} />
+      {stepsEditor !== null && (
+        <QuickStepsDialog open steps={quickSteps} accountId={stepsEditor} mailboxes={mailboxesByAccount[stepsEditor] ?? []}
+          onClose={() => setStepsEditor(null)} />
+      )}
     </div>
     </MessageMarksContext.Provider>
   );

@@ -27,6 +27,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { undoSendSeconds } from "@/lib/quick-steps";
 
 import { QuoteDialog } from "@/components/compose/quote-dialog";
 import { DrivePicker } from "@/components/compose/drive-picker";
@@ -635,7 +636,43 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
     then();
   }
 
+  // Undo send: an email waits a few seconds (Settings, before sending) and can be called back meanwhile.
+  const [holding, setHolding] = useState<number | null>(null);
+  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (holding === null) return;
+    const i = setInterval(() => tick((n) => n + 1), 250);
+    return () => clearInterval(i);
+  }, [holding]);
+  useEffect(() => () => { if (holdTimer.current) clearTimeout(holdTimer.current); }, []);
+
+  function undoHold() {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    setHolding(null);
+    toast(t("已撤销发送"));
+  }
+
+  function sendHeldNow() {
+    if (holdTimer.current) clearTimeout(holdTimer.current);
+    holdTimer.current = null;
+    setHolding(null);
+    void reallySend("");
+  }
+
   async function send(sendAt = "") {
+    if (sending || uploading || embedding || holding !== null) return;
+    const wait = sendAt ? 0 : undoSendSeconds();
+    if (wait > 0) {
+      setHolding(Date.now() + wait * 1000);
+      holdTimer.current = setTimeout(() => { holdTimer.current = null; setHolding(null); void reallySend(""); }, wait * 1000);
+      return;
+    }
+    await reallySend(sendAt);
+  }
+
+  async function reallySend(sendAt = "") {
     if (sending || uploading || embedding) return;
     setSending(true);
     await saving.current;
@@ -1278,6 +1315,15 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+      {holding !== null && (
+        <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4">
+          <div className="bg-popover text-popover-foreground flex items-center gap-3 rounded-full border px-4 py-2 shadow-lg">
+            <span className="text-sm">{t("{0} 秒后发送", Math.max(1, Math.ceil((holding - Date.now()) / 1000)))}</span>
+            <Button size="sm" variant="ghost" onClick={undoHold}>{t("撤销")}</Button>
+            <Button size="sm" onClick={sendHeldNow}>{t("立即发送")}</Button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

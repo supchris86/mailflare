@@ -25,6 +25,8 @@ licensed under the **GNU AGPL-3.0**; this folder keeps that license (see `LICENS
   takes a signed-in Mailflare session, so Tasks & Notes asks for the password (and code) once every 30 days.
 - Its own data folder (`post-windows`), install folder (`%LOCALAPPDATA%\Mailflare\Post`) and file
   associations, so it can sit next to CZL Mail.
+- **Inbox cleanup like Outlook**: Sweep (move everything from one sender in a folder, keep only the newest, or what's older
+  than 10 days), Quick Steps (one click runs several actions; make your own), and Undo send (Settings → before sending).
 - **Updates** come from this repo's releases tagged `post-windows-v<version>`.
 
 Everything else is CZL Mail's: local SQLite cache with JMAP push, conversations, rich compose, search,

@@ -2,6 +2,7 @@
 
 import { getLocale, t } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
+import { setUndoSendSeconds, undoSendSeconds } from "@/lib/quick-steps";
 
 import { useEffect, useState } from "react";
 import { ChevronDown, ExternalLink, Monitor, Moon, Sun } from "lucide-react";
@@ -415,6 +416,8 @@ export function ComposeSection({ active }: { active: boolean }) {
       </Card>
       <SectionTitle title={t("发送前检查")} small />
       <Card>
+        <UndoSendRow />
+        <Divider />
         <Row title={t("主题为空时提醒")}>
           <Switch checked={!!settings?.warnEmptySubject} disabled={!settings} onCheckedChange={(on) => save({ warnEmptySubject: on })} />
         </Row>
@@ -517,5 +520,20 @@ function CzechKeyboardRow() {
         />
       </Row>
     </>
+  );
+}
+
+
+/** Undo send: how long a sent email waits so it can be called back. */
+function UndoSendRow() {
+  useI18n();
+  const [secs, setSecs] = useState(10);
+  useEffect(() => setSecs(undoSendSeconds()), []);
+  return (
+    <Row title={t("撤销发送")} desc={t("点发送后等待一会儿，在此期间可以撤销")}>
+      <OptionSelect className="w-36" value={String(secs)}
+        onChange={(v) => { const n = Number(v); setSecs(n); setUndoSendSeconds(n); }}
+        options={[["0", t("关闭")], ["5", t("{0} 秒", 5)], ["10", t("{0} 秒", 10)], ["20", t("{0} 秒", 20)], ["30", t("{0} 秒", 30)]]} />
+    </Row>
   );
 }

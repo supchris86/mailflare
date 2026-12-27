@@ -27,6 +27,9 @@ import {
   Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
+import { Brush, Settings2, Zap } from "lucide-react";
+import { stepName } from "@/components/quick-steps-dialog";
+import type { QuickStep } from "@/lib/quick-steps";
 
 import {
   ContextMenu,
@@ -71,6 +74,12 @@ export interface EmailMenuActions {
   setLabel: (keys: string[], label: string, set: boolean) => void;
   /** 在新窗口中打开 (同 Outlook 双击); 不给时不显示 (手机上)。 */
   openInWindow?: (email: EmailSummary) => void;
+  /** Sweep: clear out everything from this email's sender in this folder. */
+  sweep?: (email: EmailSummary) => void;
+  /** Quick Steps on the email (or the selection), and the editor for them. */
+  quickSteps?: QuickStep[];
+  runQuickStep?: (keys: string[], step: QuickStep) => void;
+  manageQuickSteps?: (accountId: string) => void;
 }
 
 interface Props {
@@ -192,6 +201,29 @@ export function EmailContextMenu({
         )}
         <ContextMenuSeparator />
 
+        {actions.runQuickStep && actions.quickSteps && (
+          <ContextMenuSub>
+            <ContextMenuSubTrigger>
+              <Zap />
+              {t("快速步骤")}</ContextMenuSubTrigger>
+            <ContextMenuSubContent className="w-56">
+              {actions.quickSteps.map((q) => (
+                <ContextMenuItem key={q.id} onSelect={() => actions.runQuickStep?.(keys, q)}>
+                  <Zap />
+                  {stepName(q)}</ContextMenuItem>
+              ))}
+              <ContextMenuSeparator />
+              <ContextMenuItem onSelect={() => actions.manageQuickSteps?.(accountId)}>
+                <Settings2 />
+                {t("管理快速步骤…")}</ContextMenuItem>
+            </ContextMenuSubContent>
+          </ContextMenuSub>
+        )}
+        {actions.sweep && !batch && email.from?.[0]?.email && (
+          <ContextMenuItem onSelect={() => actions.sweep?.(email)}>
+            <Brush />
+            {t("清理…")}</ContextMenuItem>
+        )}
         <ContextMenuItem onSelect={() => actions.archive(keys)} disabled={currentKind === "archive"}>
           <Archive />
           {t("归档")}</ContextMenuItem>
