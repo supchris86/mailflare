@@ -23,8 +23,9 @@ export const DriveAppIcon = imageIcon("drive", "Drive");
 export const PackagesAppIcon = imageIcon("packages", "Packages");
 export const MailAppIcon = imageIcon("mail", "Mail");
 export const BookingAppIcon = imageIcon("booking", "Booking");
+export const SettingsAppIcon = imageIcon("settings", "Settings");
 
 /** True for the picture icons (they bring their own colours, so no tinted circle behind them). */
 export function isAppPicture(icon: unknown): boolean {
-  return [ContactsAppIcon, CalendarAppIcon, NotesAppIcon, CallsAppIcon, ClockAppIcon, DriveAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon].includes(icon as LucideIcon);
+  return [ContactsAppIcon, CalendarAppIcon, NotesAppIcon, CallsAppIcon, ClockAppIcon, DriveAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon].includes(icon as LucideIcon);
 }

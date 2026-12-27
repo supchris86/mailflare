@@ -1,13 +1,13 @@
 "use client";
 
-import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, isAppPicture } from "@/lib/app-icons";
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
 import { startFocusWatch } from "@/lib/focus-time";
 import { startOutbox } from "@/lib/outbox";
 import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bot, House, CircleArrowUp, Ellipsis, LoaderCircle, ListTodo, Mail, PanelRight, Settings } from "lucide-react";
+import { Bot, House, CircleArrowUp, Ellipsis, LoaderCircle, ListTodo, Mail, PanelRight } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
 import { MailflarePimGate } from "@/components/mailflare-pim-gate";
@@ -375,7 +375,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         )}
         <RailButton item={{ label: t("AI 助手"), icon: Bot, shortcut: `${MOD}5` }} active={module === "assistant"} onClick={() => void go("assistant")} />
         <RailButton
-          item={{ label: t("设置"), icon: Settings, shortcut: `${MOD},` }}
+          item={{ label: t("设置"), icon: SettingsAppIcon, shortcut: `${MOD},` }}
           active={module === "settings"}
           onClick={() => go("settings")}
         />
@@ -660,7 +660,7 @@ function BottomNav({
   const updateBadge = !!update;
   const more: { id: Module; label: string; icon: typeof Mail }[] = [
     ...items.filter((i) => !primaryIds.includes(i.id)),
-    { id: "settings", label: t("设置"), icon: Settings },
+    { id: "settings", label: t("设置"), icon: SettingsAppIcon },
   ];
   const moreActive = more.some((i) => i.id === module);
   // 尺寸与选中态照 iOS 的标签栏: 49pt 高、图标 24、10pt 字, 当前模块用品牌深色 (与桌面模块栏的选中字色一致)。

@@ -4,9 +4,9 @@
 // of Post (mail, contacts, events, Drive, notes) with "Ask" for Mailflare's assistant, quick-create buttons, a few
 // questions for the assistant, and today at a glance. The web app's home page (worker/home.html) matches it.
 
-import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, isAppPicture } from "@/lib/app-icons";
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlarmClock, ArrowRight, Package, CalendarDays, FileText, HardDrive, LayoutGrid, Loader2, Mail, MailOpen, NotebookPen, Plus, Search, Settings, Sparkles, Square, UserRound, Video, X } from "lucide-react";
+import { AlarmClock, ArrowRight, Package, CalendarDays, FileText, HardDrive, LayoutGrid, Loader2, Mail, MailOpen, NotebookPen, Plus, Search, Sparkles, Square, UserRound, Video, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -35,7 +35,7 @@ const APPS: { id: Module; label: string; icon: typeof Mail; color: string }[] = 
   { id: "calls", label: "Calls", icon: CallsAppIcon, color: "#0B8043" },
   { id: "booking", label: "Booking", icon: BookingAppIcon, color: "#1A73E8" },
   { id: "packages", label: "Packages", icon: PackagesAppIcon, color: "#8D6E63" },
-  { id: "settings", label: "Settings", icon: Settings, color: "#5F6368" },
+  { id: "settings", label: "Settings", icon: SettingsAppIcon, color: "#5F6368" },
 ];
 const PROMPTS = ["Summarize my unread mail", "What's on my calendar this week?", "Which emails are waiting on my reply?"];
 const HERE = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"; } catch { return "UTC"; } })();

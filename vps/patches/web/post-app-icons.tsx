@@ -1,6 +1,5 @@
 // Post: the web app's apps menu draws the same icons as Post for Windows' apps grid: Post's own picture icons for
-// Mail, Contacts, Calendar, Tasks & Notes, Calls, Clock, Drive, Packages and Booking (public/post-icons), and a Lucide
-// icon (ISC licence) on a tinted circle for Settings. Apps it doesn't know keep the picture they registered.
+// Mail, Contacts, Calendar, Tasks & Notes, Calls, Clock, Drive, Packages and Booking (public/post-icons), and Settings. Apps it doesn't know keep the picture they registered.
 // Copied to src/components/post-app-icons.tsx by patch-apps-menu.mjs.
 import { AppIcon } from "@/design-system";
 
@@ -16,7 +15,7 @@ const ART: Record<string, Art> = {
 	calls: { picture: "/post-icons/calls.png", color: "#0B8043", svg: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>' },
 	booking: { picture: "/post-icons/booking.png", color: "#1A73E8", svg: '<path d="M8 2v3"/><path d="M16 2v3"/><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18"/><path d="m9 15 2 2 4-4"/>' },
 	packages: { picture: "/post-icons/packages.png", color: "#8D6E63", svg: '<path d="M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z"/><path d="M12 22V12"/><polyline points="3.29 7 12 12 20.71 7"/><path d="m7.5 4.27 9 5.15"/>' },
-	settings: { color: "#5F6368", svg: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>' },
+	settings: { picture: "/post-icons/settings.png", color: "#5F6368", svg: '<path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0 2.34 2.34 0 0 0 3.319 1.915 2.34 2.34 0 0 1 2.33 4.033 2.34 2.34 0 0 0 0 3.831 2.34 2.34 0 0 1-2.33 4.033 2.34 2.34 0 0 0-3.319 1.915 2.34 2.34 0 0 1-4.659 0 2.34 2.34 0 0 0-3.32-1.915 2.34 2.34 0 0 1-2.33-4.033 2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle cx="12" cy="12" r="3"/>' },
 };
 
 /** Which of Post's apps an entry is, from its link and name (booking before calendar: bookings live under it). */
