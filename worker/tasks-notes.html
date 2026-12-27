@@ -475,6 +475,963 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
   var SAVE_AFTER_MS = 1000;     // autosave once typing has stopped for this long
   var POLL_MS = 30000;          // pick up changes from other devices and family members
   var TOMBSTONE_DAYS = 30;
+  /* tn-open:begin (built by tools/build-tn-open.mjs from windows/frontend/lib/tn-open.ts; don't edit here) */
+"use strict";
+var TnOpen = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __export = (target, all2) => {
+    for (var name in all2)
+      __defProp(target, name, { get: all2[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+
+  // windows/frontend/lib/tn-open.ts
+  var tn_open_exports = {};
+  __export(tn_open_exports, {
+    account: () => account,
+    add: () => add,
+    all: () => all,
+    applyNote: () => applyNote,
+    applyTodo: () => applyTodo,
+    calendar: () => calendar,
+    components: () => components,
+    escapeText: () => escapeText,
+    exportMarkdown: () => exportMarkdown,
+    exportNotesIcs: () => exportNotesIcs,
+    exportReminders: () => exportReminders,
+    importInto: () => importInto,
+    init: () => init,
+    instant: () => instant,
+    label: () => label,
+    normalize: () => normalize,
+    noteLines: () => noteLines,
+    noteMarkdown: () => noteMarkdown,
+    owns: () => owns,
+    parseIcs: () => parseIcs,
+    parseMarkdown: () => parseMarkdown,
+    readFiles: () => readFiles,
+    remove: () => remove,
+    rename: () => rename,
+    repeatOf: () => repeatOf,
+    spaces: () => spaces,
+    sync: () => sync,
+    syncAll: () => syncAll,
+    todoLines: () => todoLines,
+    uid: () => uid,
+    unescapeText: () => unescapeText,
+    unzip: () => unzip,
+    zip: () => zip
+  });
+  var host = null;
+  function init(h) {
+    host = h;
+    load();
+  }
+  var H = () => {
+    if (!host) throw new Error("Tasks & Notes isn't ready");
+    return host;
+  };
+  var now = () => Date.now();
+  var uid = () => Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+  var list = (d, k) => Array.isArray(d[k]) ? d[k] : d[k] = [];
+  var escapeText = (s) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+  var unescapeText = (s) => s.replace(/\\([nN,;\\])/g, (_, c) => c === "n" || c === "N" ? "\n" : c);
+  function fold(line) {
+    const enc = new TextEncoder();
+    if (enc.encode(line).length <= 75) return line;
+    const out = [];
+    let cur = "", size = 0;
+    for (const ch of line) {
+      const n = enc.encode(ch).length;
+      if (size + n > (out.length ? 74 : 75)) {
+        out.push(cur);
+        cur = "";
+        size = 0;
+      }
+      cur += ch;
+      size += n;
+    }
+    out.push(cur);
+    return out.join("\r\n ");
+  }
+  function parseLine(line) {
+    let quoted = false, colon = -1;
+    for (let i = 0; i < line.length; i++) {
+      const c = line[i];
+      if (c === '"') quoted = !quoted;
+      else if (c === ":" && !quoted) {
+        colon = i;
+        break;
+      }
+    }
+    if (colon < 1) return null;
+    const head = line.slice(0, colon);
+    const parts = [];
+    let cur = "";
+    quoted = false;
+    for (const c of head) {
+      if (c === '"') quoted = !quoted;
+      if (c === ";" && !quoted) {
+        parts.push(cur);
+        cur = "";
+      } else cur += c;
+    }
+    parts.push(cur);
+    const params = {};
+    for (const p of parts.slice(1)) {
+      const eq = p.indexOf("=");
+      if (eq > 0) params[p.slice(0, eq).trim().toUpperCase()] = p.slice(eq + 1).replace(/^"|"$/g, "");
+    }
+    return { name: parts[0].trim().toUpperCase().replace(/^.*\./, ""), params, value: line.slice(colon + 1), raw: line };
+  }
+  function parseIcs(text) {
+    const lines = [];
+    for (const raw of text.replace(/^\uFEFF/, "").split(/\r\n|\n|\r/)) {
+      if ((raw.startsWith(" ") || raw.startsWith("	")) && lines.length) lines[lines.length - 1] += raw.slice(1);
+      else if (raw) lines.push(raw);
+    }
+    const roots = [], stack = [];
+    for (const l of lines) {
+      const p = parseLine(l);
+      if (!p) continue;
+      if (p.name === "BEGIN") {
+        const c = { name: p.value.trim().toUpperCase(), props: [], children: [] };
+        (stack.length ? stack[stack.length - 1].children : roots).push(c);
+        stack.push(c);
+      } else if (p.name === "END") stack.pop();
+      else if (stack.length) stack[stack.length - 1].props.push(p);
+    }
+    return roots;
+  }
+  var first = (c, n) => c.props.find((p) => p.name === n);
+  var textOf = (c, n) => {
+    const p = first(c, n);
+    return p ? unescapeText(p.value) : void 0;
+  };
+  var render = (c) => [`BEGIN:${c.name}`, ...c.props.map((p) => p.raw), ...c.children.map(render), `END:${c.name}`].join("\r\n");
+  var components = (text) => parseIcs(text).filter((c) => c.name === "VCALENDAR").flatMap((c) => c.children).filter((c) => c.name === "VTODO" || c.name === "VJOURNAL");
+  var utc = (ms) => new Date(ms).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  var pad = (n) => String(n).padStart(2, "0");
+  var localDate = (ms) => {
+    const d = new Date(ms);
+    return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  };
+  function instant(p) {
+    const m = /^(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2})(\d{2})(Z?))?$/.exec(p.value.trim());
+    if (!m) return null;
+    const [, y, mo, d, hh, mi, s, z] = m;
+    if (hh === void 0 || (p.params.VALUE ?? "").toUpperCase() === "DATE") return { ms: new Date(+y, +mo - 1, +d, 9, 0, 0).getTime(), allDay: true };
+    if (z) return { ms: Date.UTC(+y, +mo - 1, +d, +hh, +mi, +s), allDay: false };
+    const tz = p.params.TZID;
+    if (tz) {
+      try {
+        const guess = Date.UTC(+y, +mo - 1, +d, +hh, +mi, +s);
+        const f = new Intl.DateTimeFormat("en-US", { timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" });
+        const parts = Object.fromEntries(f.formatToParts(new Date(guess)).map((x) => [x.type, x.value]));
+        const asZone = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second);
+        return { ms: guess - (asZone - guess), allDay: false };
+      } catch {
+      }
+    }
+    return { ms: new Date(+y, +mo - 1, +d, +hh, +mi, +s).getTime(), allDay: false };
+  }
+  var REPEAT_TO_RRULE = { daily: "FREQ=DAILY", weekly: "FREQ=WEEKLY", biweekly: "FREQ=WEEKLY;INTERVAL=2", monthly: "FREQ=MONTHLY", yearly: "FREQ=YEARLY" };
+  function repeatOf(rule) {
+    if (!rule) return { repeat: "never", exact: true };
+    const parts = Object.fromEntries(rule.toUpperCase().split(";").map((p) => p.split("=")));
+    const interval = Number(parts.INTERVAL ?? 1);
+    const simple = Object.keys(parts).every((k) => ["FREQ", "INTERVAL", "WKST"].includes(k));
+    const map = { DAILY: "daily", WEEKLY: interval === 2 ? "biweekly" : "weekly", MONTHLY: "monthly", YEARLY: "yearly" };
+    const repeat = map[parts.FREQ] ?? "never";
+    return { repeat, exact: simple && repeat !== "never" && (interval === 1 || parts.FREQ === "WEEKLY" && interval === 2) };
+  }
+  var toIcsPriority = (p) => p >= 3 ? 1 : p === 2 ? 5 : p === 1 ? 9 : 0;
+  var fromIcsPriority = (p) => !p ? 0 : p <= 4 ? 3 : p === 5 ? 2 : 1;
+  var TODO_FIELDS = /* @__PURE__ */ new Set(["UID", "DTSTAMP", "CREATED", "LAST-MODIFIED", "SUMMARY", "DESCRIPTION", "DUE", "PRIORITY", "STATUS", "COMPLETED", "PERCENT-COMPLETE", "RRULE", "SEQUENCE"]);
+  var NOTE_FIELDS = /* @__PURE__ */ new Set(["UID", "DTSTAMP", "CREATED", "LAST-MODIFIED", "SUMMARY", "DESCRIPTION", "DTSTART", "CATEGORIES", "CLASS", "SEQUENCE", "STATUS"]);
+  var extras = (c, known, keepRrule) => ({
+    lines: c.props.filter((p) => !known.has(p.name) || p.name === "RRULE" && keepRrule).map((p) => p.raw),
+    children: c.children.map(render)
+  });
+  function calendar(inner) {
+    return ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Post//Tasks & Notes//EN", ...inner, "END:VCALENDAR", ""].map((l) => l.includes("\r\n") ? l : fold(l)).join("\r\n");
+  }
+  function todoLines(item) {
+    const extra = item.davExtra ?? { lines: [], children: [] };
+    const repeat = item.repeat || "never";
+    const kept = extra.lines.find((l) => /^RRULE[:;]/i.test(l));
+    const keptRrule = kept && repeatOf(kept.slice(kept.indexOf(":") + 1)).repeat === repeat ? kept : void 0;
+    const updated = Number(item.updated) || now();
+    return [
+      "BEGIN:VTODO",
+      `UID:${escapeText(String(item.davUid || item.id))}`,
+      `DTSTAMP:${utc(updated)}`,
+      ...item.created ? [`CREATED:${utc(Number(item.created))}`] : [],
+      `LAST-MODIFIED:${utc(updated)}`,
+      `SUMMARY:${escapeText(String(item.title ?? ""))}`,
+      ...item.notes ? [`DESCRIPTION:${escapeText(String(item.notes))}`] : [],
+      ...item.due != null && item.due !== "" ? [item.dueAllDay ? `DUE;VALUE=DATE:${localDate(Number(item.due))}` : `DUE:${utc(Number(item.due))}`] : [],
+      ...Number(item.priority) ? [`PRIORITY:${toIcsPriority(Number(item.priority))}`] : [],
+      `STATUS:${item.done ? "COMPLETED" : "NEEDS-ACTION"}`,
+      ...item.done ? [`COMPLETED:${utc(Number(item.doneAt) || updated)}`, "PERCENT-COMPLETE:100"] : [],
+      ...repeat !== "never" && REPEAT_TO_RRULE[repeat] && !keptRrule ? [`RRULE:${REPEAT_TO_RRULE[repeat]}`] : [],
+      ...extra.lines.filter((l) => !/^RRULE[:;]/i.test(l) || l === keptRrule),
+      ...extra.children,
+      "END:VTODO"
+    ];
+  }
+  function noteLines(note, labels) {
+    const all2 = String(note.text ?? "").split(/\r?\n/);
+    const i = all2.findIndex((l) => l.trim());
+    const summary = i >= 0 ? all2[i].trim() : "";
+    const rest = i >= 0 ? all2.slice(i + 1).join("\n").replace(/^\n+/, "") : "";
+    const names = (Array.isArray(note.labels) ? note.labels : []).map((id) => labels.find((l) => l.id === id && !l.deleted)?.name).filter(Boolean);
+    const extra = note.davExtra ?? { lines: [], children: [] };
+    const updated = Number(note.updated) || now();
+    return [
+      "BEGIN:VJOURNAL",
+      `UID:${escapeText(String(note.davUid || note.id))}`,
+      `DTSTAMP:${utc(updated)}`,
+      ...note.created ? [`CREATED:${utc(Number(note.created))}`, `DTSTART:${utc(Number(note.created))}`] : [],
+      `LAST-MODIFIED:${utc(updated)}`,
+      `SUMMARY:${escapeText(summary)}`,
+      ...rest ? [`DESCRIPTION:${escapeText(rest)}`] : [],
+      ...names.length ? [`CATEGORIES:${names.map(escapeText).join(",")}`] : [],
+      ...note.private ? ["CLASS:PRIVATE"] : [],
+      "STATUS:FINAL",
+      ...extra.lines,
+      ...extra.children,
+      "END:VJOURNAL"
+    ];
+  }
+  function applyTodo(o, c) {
+    o.title = textOf(c, "SUMMARY") ?? "";
+    o.notes = textOf(c, "DESCRIPTION") ?? "";
+    const dueProp = first(c, "DUE") ?? first(c, "DTSTART");
+    const due = dueProp ? instant(dueProp) : null;
+    if (due) {
+      o.due = due.ms;
+      if (due.allDay) o.dueAllDay = true;
+      else delete o.dueAllDay;
+    } else {
+      o.due = null;
+      delete o.dueAllDay;
+    }
+    o.priority = fromIcsPriority(Number(textOf(c, "PRIORITY") ?? 0) || 0);
+    const status = (textOf(c, "STATUS") ?? "").toUpperCase();
+    const completed = first(c, "COMPLETED");
+    const done = status === "COMPLETED" || !!completed || Number(textOf(c, "PERCENT-COMPLETE") ?? 0) >= 100;
+    if (done && !o.done) o.doneAt = completed && instant(completed)?.ms || now();
+    if (!done) o.doneAt = null;
+    o.done = done;
+    const rule = first(c, "RRULE")?.value;
+    const rr = repeatOf(rule);
+    o.repeat = rr.repeat;
+    o.davExtra = extras(c, TODO_FIELDS, !!rule && !rr.exact);
+    const u = textOf(c, "UID");
+    if (u && u !== o.id) o.davUid = u;
+    else delete o.davUid;
+  }
+  function categories(c) {
+    const out = [];
+    for (const p of c.props.filter((x) => x.name === "CATEGORIES")) {
+      let cur = "";
+      for (let i = 0; i < p.value.length; i++) {
+        const ch = p.value[i];
+        if (ch === "\\" && i + 1 < p.value.length) {
+          cur += p.value.slice(i, i + 2);
+          i++;
+        } else if (ch === ",") {
+          out.push(unescapeText(cur).trim());
+          cur = "";
+        } else cur += ch;
+      }
+      out.push(unescapeText(cur).trim());
+    }
+    return out.filter(Boolean);
+  }
+  function applyNote(o, c, labelFor) {
+    const summary = (textOf(c, "SUMMARY") ?? "").trim();
+    const desc = textOf(c, "DESCRIPTION") ?? "";
+    o.text = summary ? desc ? `${summary}
+${desc}` : summary : desc;
+    delete o.html;
+    const cls = (textOf(c, "CLASS") ?? "").toUpperCase();
+    o.private = cls === "PRIVATE" || cls === "CONFIDENTIAL";
+    o.labels = categories(c).map(labelFor);
+    o.davExtra = extras(c, NOTE_FIELDS, false);
+    const created = first(c, "CREATED");
+    if (created && !o.created) o.created = instant(created)?.ms ?? now();
+    const u = textOf(c, "UID");
+    if (u && u !== o.id) o.davUid = u;
+    else delete o.davUid;
+  }
+  function noteMarkdown(note, labels) {
+    const names = (Array.isArray(note.labels) ? note.labels : []).map((id) => labels.find((l) => l.id === id && !l.deleted)?.name).filter(Boolean);
+    const head = [];
+    if (names.length) head.push(`labels: [${names.map((n) => JSON.stringify(n)).join(", ")}]`);
+    if (note.pinned) head.push("pinned: true");
+    if (note.private) head.push("private: true");
+    if (note.created) head.push(`created: ${new Date(Number(note.created)).toISOString()}`);
+    if (note.updated) head.push(`updated: ${new Date(Number(note.updated)).toISOString()}`);
+    return (head.length ? `---
+${head.join("\n")}
+---
+
+` : "") + String(note.text ?? "").trimEnd() + "\n";
+  }
+  function parseMarkdown(md, fallbackTitle) {
+    let body = md.replace(/\r\n/g, "\n").replace(/^\uFEFF/, "");
+    const labels = [];
+    let pinned = false, priv = false, created = null;
+    if (body.startsWith("---\n")) {
+      const end = body.indexOf("\n---", 4);
+      if (end > 0) {
+        for (const line of body.slice(4, end).split("\n")) {
+          const k = line.split(":")[0].trim().toLowerCase(), v = line.slice(line.indexOf(":") + 1).trim();
+          if (k === "labels" || k === "tags") labels.push(...v.replace(/^\[|\]$/g, "").split(",").map((s) => s.trim().replace(/^["']|["']$/g, "").replace(/^#/, "")).filter(Boolean));
+          else if (k === "pinned") pinned = v === "true";
+          else if (k === "private") priv = v === "true";
+          else if (k === "created" || k === "date") {
+            const t = Date.parse(v);
+            if (!Number.isNaN(t)) created = t;
+          }
+        }
+        body = body.slice(end + 4).replace(/^\n+/, "");
+      }
+    }
+    let text = body.trimEnd();
+    const line1 = text.split("\n")[0] ?? "";
+    if (line1.startsWith("# ")) text = line1.slice(2).trim() + text.slice(line1.length);
+    else if (fallbackTitle && text && !line1.includes(fallbackTitle)) text = `${fallbackTitle}
+${text}`;
+    if (!text && fallbackTitle) text = fallbackTitle;
+    return { text, labels: [...new Set(labels)], pinned, private: priv, created };
+  }
+  var CRC = (() => {
+    const t = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = c & 1 ? 3988292384 ^ c >>> 1 : c >>> 1;
+      t[n] = c >>> 0;
+    }
+    return t;
+  })();
+  var crc32 = (b) => {
+    let c = 4294967295;
+    for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ c >>> 8;
+    return (c ^ 4294967295) >>> 0;
+  };
+  function zip(files) {
+    const enc = new TextEncoder();
+    const parts = [], central = [];
+    let offset = 0;
+    const d = /* @__PURE__ */ new Date();
+    const time = d.getHours() << 11 | d.getMinutes() << 5 | d.getSeconds() >> 1;
+    const date = d.getFullYear() - 1980 << 9 | d.getMonth() + 1 << 5 | d.getDate();
+    for (const f of files) {
+      const name = enc.encode(f.name), crc = crc32(f.data);
+      const lh = new DataView(new ArrayBuffer(30));
+      lh.setUint32(0, 67324752, true);
+      lh.setUint16(4, 20, true);
+      lh.setUint16(6, 2048, true);
+      lh.setUint16(8, 0, true);
+      lh.setUint16(10, time, true);
+      lh.setUint16(12, date, true);
+      lh.setUint32(14, crc, true);
+      lh.setUint32(18, f.data.length, true);
+      lh.setUint32(22, f.data.length, true);
+      lh.setUint16(26, name.length, true);
+      lh.setUint16(28, 0, true);
+      parts.push(new Uint8Array(lh.buffer), name, f.data);
+      const ch = new DataView(new ArrayBuffer(46));
+      ch.setUint32(0, 33639248, true);
+      ch.setUint16(4, 20, true);
+      ch.setUint16(6, 20, true);
+      ch.setUint16(8, 2048, true);
+      ch.setUint16(10, 0, true);
+      ch.setUint16(12, time, true);
+      ch.setUint16(14, date, true);
+      ch.setUint32(16, crc, true);
+      ch.setUint32(20, f.data.length, true);
+      ch.setUint32(24, f.data.length, true);
+      ch.setUint16(28, name.length, true);
+      ch.setUint32(42, offset, true);
+      central.push(new Uint8Array(ch.buffer), name);
+      offset += 30 + name.length + f.data.length;
+    }
+    const size = central.reduce((n, p) => n + p.length, 0);
+    const end = new DataView(new ArrayBuffer(22));
+    end.setUint32(0, 101010256, true);
+    end.setUint16(8, files.length, true);
+    end.setUint16(10, files.length, true);
+    end.setUint32(12, size, true);
+    end.setUint32(16, offset, true);
+    const all2 = [...parts, ...central, new Uint8Array(end.buffer)];
+    const out = new Uint8Array(all2.reduce((n, p) => n + p.length, 0));
+    let at = 0;
+    for (const p of all2) {
+      out.set(p, at);
+      at += p.length;
+    }
+    return out;
+  }
+  async function inflateRaw(data) {
+    const ds = new globalThis.DecompressionStream("deflate-raw");
+    const stream = new Blob([data]).stream().pipeThrough(ds);
+    return new Uint8Array(await new Response(stream).arrayBuffer());
+  }
+  async function unzip(data) {
+    const v = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    let end = -1;
+    for (let i = data.length - 22; i >= Math.max(0, data.length - 65557); i--) if (v.getUint32(i, true) === 101010256) {
+      end = i;
+      break;
+    }
+    if (end < 0) throw new Error("Not a zip file");
+    const count = v.getUint16(end + 10, true);
+    let p = v.getUint32(end + 16, true);
+    const out = [];
+    const dec = new TextDecoder();
+    for (let i = 0; i < count; i++) {
+      if (v.getUint32(p, true) !== 33639248) break;
+      const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
+      const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true), local = v.getUint32(p + 42, true);
+      const name = dec.decode(data.subarray(p + 46, p + 46 + nlen));
+      p += 46 + nlen + xlen + clen;
+      if (name.endsWith("/")) continue;
+      const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+      const raw = data.subarray(start, start + csize);
+      if (method === 0) out.push({ name, data: raw });
+      else if (method === 8) out.push({ name, data: await inflateRaw(raw) });
+    }
+    return out;
+  }
+  async function readFiles(files) {
+    const out = { reminders: [], notes: [] };
+    const dec = new TextDecoder();
+    const one = async (name, data) => {
+      const lower = name.toLowerCase();
+      if (lower.endsWith(".zip")) {
+        for (const f of await unzip(data)) await one(f.name.split("/").pop() ?? f.name, f.data);
+        return;
+      }
+      const text = dec.decode(data);
+      if (lower.endsWith(".ics") || text.trimStart().startsWith("BEGIN:VCALENDAR")) {
+        for (const c of components(text)) {
+          const o = { id: "" };
+          if (c.name === "VTODO") {
+            applyTodo(o, c);
+            const listName = textOf(c, "X-POST-LIST") ?? null;
+            o.davExtra.lines = o.davExtra.lines.filter((l) => !/^X-POST-LIST/i.test(l));
+            out.reminders.push({ item: o, list: listName });
+          } else {
+            const names = [];
+            applyNote(o, c, (n) => {
+              names.push(n);
+              return n;
+            });
+            delete o.labels;
+            out.notes.push({ note: o, labels: names });
+          }
+        }
+      } else if (/\.(md|markdown|txt)$/.test(lower)) {
+        const md = parseMarkdown(text, /\.(md|markdown)$/.test(lower) ? name.replace(/\.[^.]+$/, "").trim() : void 0);
+        if (md.text.trim()) out.notes.push({ note: { id: "", text: md.text, pinned: md.pinned, private: md.private, ...md.created ? { created: md.created } : {} }, labels: md.labels });
+      }
+    };
+    for (const f of files) await one(f.name, f.data);
+    return out;
+  }
+  var cleanForImport = (o) => {
+    for (const k of ["davName", "davEtag", "davSynced", "davColl"]) delete o[k];
+    return o;
+  };
+  function importInto(imp, spaceOfList, defaultList, notesSpace) {
+    const h = H();
+    const touched = /* @__PURE__ */ new Set();
+    for (const { item, list: name } of imp.reminders) {
+      let target = defaultList;
+      if (name) {
+        const sp2 = defaultList?.sp ?? "my";
+        const d2 = h.doc(sp2, "reminders");
+        let l = list(d2, "lists").find((x) => !x.deleted && String(x.name).toLowerCase() === name.toLowerCase());
+        if (!l) {
+          l = { id: uid(), name: name.slice(0, 80), pos: list(d2, "lists").reduce((m, x) => Math.max(m, Number(x.pos) || 0), 0) + 1, created: now(), updated: now() };
+          list(d2, "lists").push(l);
+        }
+        target = { sp: sp2, id: l.id };
+      }
+      if (!target) {
+        const d2 = h.doc("my", "reminders");
+        const l = { id: uid(), name: "Imported", pos: list(d2, "lists").length, created: now(), updated: now() };
+        list(d2, "lists").push(l);
+        target = { sp: "my", id: l.id };
+      }
+      const sp = spaceOfList(target.id) ?? target.sp;
+      const d = h.doc(sp, "reminders");
+      const pos = list(d, "items").reduce((m, x) => Math.max(m, Number(x.pos) || 0), 0) + 1;
+      list(d, "items").push(cleanForImport({ ...item, id: uid(), listId: target.id, pos, created: item.created || now(), updated: now(), repeat: item.repeat || "never" }));
+      touched.add(sp);
+    }
+    if (imp.notes.length) {
+      const d = h.doc(notesSpace, "notes");
+      const labelId = (name) => {
+        const clean = name.trim().slice(0, 60);
+        const l = list(d, "labels").find((x) => !x.deleted && String(x.name).toLowerCase() === clean.toLowerCase());
+        if (l) return l.id;
+        const n = { id: uid(), name: clean, created: now(), updated: now() };
+        list(d, "labels").push(n);
+        return n.id;
+      };
+      for (const { note, labels } of imp.notes) list(d, "notes").push(cleanForImport({ ...note, id: uid(), labels: labels.map(labelId), created: note.created || now(), updated: now() }));
+    }
+    for (const sp of touched) h.written(sp, "reminders");
+    if (imp.notes.length) h.written(notesSpace, "notes");
+    return { reminders: imp.reminders.length, notes: imp.notes.length };
+  }
+  function exportReminders(spaces2, label2) {
+    const comps = [];
+    let count = 0;
+    for (const sp of spaces2) {
+      const d = H().doc(sp, "reminders");
+      const lists = new Map(list(d, "lists").filter((l) => !l.deleted).map((l) => [l.id, l]));
+      for (const it of list(d, "items").filter((i) => !i.deleted && lists.has(i.listId))) {
+        const lines = todoLines(it);
+        const l = lists.get(it.listId);
+        lines.splice(lines.length - 1, 0, `X-POST-LIST:${escapeText(String(l.name) + (label2(sp) ? ` (${label2(sp)})` : ""))}`);
+        comps.push(...lines);
+        count++;
+      }
+    }
+    return { text: calendar(comps), count };
+  }
+  function exportNotesIcs(spaces2) {
+    const comps = [];
+    let count = 0;
+    for (const sp of spaces2) {
+      const d = H().doc(sp, "notes");
+      for (const n of list(d, "notes").filter((x) => !x.deleted)) {
+        comps.push(...noteLines(n, list(d, "labels")));
+        count++;
+      }
+    }
+    return { text: calendar(comps), count };
+  }
+  function exportMarkdown(spaces2, label2) {
+    const enc = new TextEncoder();
+    const files = [];
+    const used = /* @__PURE__ */ new Set();
+    for (const sp of spaces2) {
+      const d = H().doc(sp, "notes");
+      for (const n of list(d, "notes").filter((x) => !x.deleted)) {
+        const title = (String(n.text ?? "").split("\n").map((s) => s.trim()).find(Boolean) ?? "Note").replace(/[\\/:*?"<>|#]/g, " ").trim().slice(0, 60) || "Note";
+        const base = (label2(sp) ? `${label2(sp)}/` : "") + title;
+        let name = `${base}.md`, i = 2;
+        while (used.has(name.toLowerCase())) name = `${base} ${i++}.md`;
+        used.add(name.toLowerCase());
+        files.push({ name, data: enc.encode(noteMarkdown(n, list(d, "labels"))) });
+      }
+    }
+    return { data: zip(files), count: files.length };
+  }
+  var ACCOUNTS = "post.tasks-notes.caldav";
+  var accounts = [];
+  function load() {
+    try {
+      accounts = JSON.parse(H().get(ACCOUNTS) ?? "[]");
+    } catch {
+      accounts = [];
+    }
+  }
+  function save() {
+    H().set(ACCOUNTS, JSON.stringify(accounts));
+  }
+  var PREFIX = "d-";
+  var owns = (sp) => sp.startsWith(PREFIX);
+  var all = () => accounts.slice();
+  var spaces = () => accounts.map((a) => PREFIX + a.id);
+  var account = (sp) => accounts.find((a) => PREFIX + a.id === sp) ?? null;
+  var label = (sp) => account(sp)?.label ?? null;
+  var update = (id, patch) => {
+    accounts = accounts.map((a) => a.id === id ? { ...a, ...patch } : a);
+    save();
+  };
+  async function keyFor() {
+    const db = await new Promise((ok, no) => {
+      const r = indexedDB.open("post-tn-open", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("keys");
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => no(r.error);
+    });
+    const got = await new Promise((ok) => {
+      const r = db.transaction("keys").objectStore("keys").get("caldav");
+      r.onsuccess = () => ok(r.result);
+      r.onerror = () => ok(void 0);
+    });
+    if (got) return got;
+    const k = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+    await new Promise((ok) => {
+      const t = db.transaction("keys", "readwrite");
+      t.objectStore("keys").put(k, "caldav");
+      t.oncomplete = ok;
+      t.onerror = ok;
+    });
+    return k;
+  }
+  var b64 = (b) => btoa(String.fromCharCode(...b));
+  var unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function seal(plain) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const c = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await keyFor(), new TextEncoder().encode(plain));
+    return b64(iv) + ":" + b64(new Uint8Array(c));
+  }
+  async function open(sealed) {
+    const [iv, d] = sealed.split(":");
+    const p = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(iv) }, await keyFor(), unb64(d));
+    return new TextDecoder().decode(p);
+  }
+  var DavError = class extends Error {
+    constructor(msg, status) {
+      super(msg);
+      this.status = status;
+    }
+  };
+  var DAV = "DAV:";
+  var CALDAV = "urn:ietf:params:xml:ns:caldav";
+  var APPLE = "http://apple.com/ns/ical/";
+  var xesc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  var Client = class {
+    constructor(user, pass) {
+      this.user = user;
+      this.pass = pass;
+    }
+    async send(method, url, opts = {}) {
+      let at = url;
+      for (let hop = 0; hop < 5; hop++) {
+        const r = await H().relay({ url: at, method, username: this.user, password: this.pass, ...opts });
+        if (r.status === 401) throw new DavError("The server didn't accept the user name and password", 401);
+        if ([301, 302, 303, 307, 308].includes(r.status) && r.location) {
+          const next = new URL(r.location, at);
+          if (next.host !== new URL(at).host) throw new DavError("The server redirected to another server", r.status);
+          at = next.toString();
+          continue;
+        }
+        return { ...r, url: at };
+      }
+      throw new DavError("Too many redirects", 310);
+    }
+    async multistatus(method, url, depth, body) {
+      const r = await this.send(method, url, { depth, body, contentType: "application/xml; charset=utf-8" });
+      if (r.status !== 207) throw new DavError(`The server answered ${method} with ${r.status}`, r.status);
+      const doc = new DOMParser().parseFromString(r.body, "application/xml");
+      const responses = Array.from(doc.getElementsByTagNameNS(DAV, "response")).map((resp) => {
+        const hrefEl = resp.getElementsByTagNameNS(DAV, "href")[0];
+        const props = [];
+        let status = 200;
+        for (const ps of Array.from(resp.getElementsByTagNameNS(DAV, "propstat"))) {
+          const st = ps.getElementsByTagNameNS(DAV, "status")[0]?.textContent ?? "";
+          if (/ 2\d\d /.test(st)) {
+            const p = ps.getElementsByTagNameNS(DAV, "prop")[0];
+            if (p) props.push(...Array.from(p.children));
+          }
+        }
+        const own = Array.from(resp.children).find((c) => c.localName === "status" && c.namespaceURI === DAV)?.textContent;
+        if (own) status = Number(/ (\d{3}) /.exec(own)?.[1] ?? 200);
+        return { href: new URL(hrefEl?.textContent?.trim() ?? "", r.url).toString(), props, status };
+      });
+      return { responses, at: r.url };
+    }
+  };
+  var prop = (props, ns, name) => props.find((p) => p.namespaceURI === ns && p.localName === name);
+  var ptext = (props, ns, name) => prop(props, ns, name)?.textContent?.trim() || null;
+  var propfindBody = (props) => `<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:" xmlns:c="${CALDAV}" xmlns:a="${APPLE}" xmlns:cs="http://calendarserver.org/ns/"><d:prop>${props.map(([p, n]) => `<${p}:${n}/>`).join("")}</d:prop></d:propfind>`;
+  function normalize(server) {
+    const s = server.trim();
+    if (!s) return null;
+    try {
+      const u = new URL(s.includes("://") ? s : `https://${s}`);
+      return u.protocol === "https:" ? u.toString() : null;
+    } catch {
+      return null;
+    }
+  }
+  async function discover(c, server, knownHome) {
+    let home = knownHome;
+    if (!home) {
+      for (const start of [new URL("/.well-known/caldav", server).toString(), server]) {
+        try {
+          const { responses: responses2, at } = await c.multistatus("PROPFIND", start, "0", propfindBody([["d", "current-user-principal"], ["c", "calendar-home-set"]]));
+          const r = responses2[0];
+          const homeHref = r && prop(r.props, CALDAV, "calendar-home-set")?.getElementsByTagNameNS(DAV, "href")[0]?.textContent?.trim();
+          if (homeHref) {
+            home = new URL(homeHref, at).toString();
+            break;
+          }
+          const pHref = r && prop(r.props, DAV, "current-user-principal")?.getElementsByTagNameNS(DAV, "href")[0]?.textContent?.trim();
+          if (pHref) {
+            const p = await c.multistatus("PROPFIND", new URL(pHref, at).toString(), "0", propfindBody([["c", "calendar-home-set"]]));
+            const h2 = p.responses[0] && prop(p.responses[0].props, CALDAV, "calendar-home-set")?.getElementsByTagNameNS(DAV, "href")[0]?.textContent?.trim();
+            if (h2) {
+              home = new URL(h2, p.at).toString();
+              break;
+            }
+          }
+        } catch (e) {
+          if (e instanceof DavError && e.status === 401) throw e;
+        }
+      }
+      home ?? (home = server);
+    }
+    const { responses } = await c.multistatus("PROPFIND", home, "1", propfindBody([["d", "resourcetype"], ["d", "displayname"], ["c", "supported-calendar-component-set"], ["a", "calendar-color"]]));
+    const colls = [];
+    for (const r of responses) {
+      const type = prop(r.props, DAV, "resourcetype");
+      if (!type || !type.getElementsByTagNameNS(CALDAV, "calendar").length) continue;
+      const comps = Array.from(prop(r.props, CALDAV, "supported-calendar-component-set")?.getElementsByTagNameNS(CALDAV, "comp") ?? []).map((e) => (e.getAttribute("name") ?? "").toUpperCase());
+      const name = ptext(r.props, DAV, "displayname") ?? decodeURIComponent(new URL(r.href).pathname.split("/").filter(Boolean).pop() ?? "Tasks");
+      const color = ptext(r.props, APPLE, "calendar-color")?.slice(0, 7) ?? null;
+      if (!comps.length || comps.includes("VTODO")) colls.push({ href: r.href, comp: "VTODO", name, color });
+      if (comps.includes("VJOURNAL")) colls.push({ href: r.href, comp: "VJOURNAL", name, color });
+    }
+    return { home, colls };
+  }
+  async function add(labelText, server, username, password) {
+    const url = normalize(server);
+    if (!url) throw new Error("Enter the server's address (https://\u2026)");
+    const c = new Client(username, password);
+    let found;
+    try {
+      found = await discover(c, url, null);
+    } catch (e) {
+      throw new Error(e instanceof DavError && e.status === 401 ? "The server didn't accept that user name and password" : e.message);
+    }
+    if (!found.colls.length) throw new Error("No task lists or journals were found at that address");
+    const a = { id: uid().slice(0, 10), label: labelText.trim() || new URL(url).host, server: url, username: username.trim(), secret: await seal(password), home: found.home, colls: found.colls, lastSync: 0, problem: null };
+    accounts = [...accounts, a];
+    save();
+    return PREFIX + a.id;
+  }
+  function remove(sp) {
+    accounts = accounts.filter((a) => PREFIX + a.id !== sp);
+    save();
+  }
+  function rename(sp, text) {
+    const a = account(sp);
+    if (a && text.trim()) update(a.id, { label: text.trim() });
+  }
+  var dirty = (o) => (Number(o.updated) || 0) > (Number(o.davSynced) || -1);
+  var memberName = (o) => o.davName ? String(o.davName) : null;
+  var dropId = (arr, id) => {
+    const i = arr.findIndex((x) => x.id === id);
+    if (i >= 0) arr.splice(i, 1);
+  };
+  var running = /* @__PURE__ */ new Map();
+  async function syncAll() {
+    for (const sp of spaces()) await sync(sp).catch(() => {
+    });
+  }
+  function sync(sp) {
+    const prev = running.get(sp);
+    if (prev) return prev;
+    const job = (async () => {
+      const a = account(sp);
+      if (!a) return;
+      try {
+        const c = new Client(a.username, await open(a.secret));
+        const { home, colls } = await discover(c, a.server, a.home);
+        update(a.id, { home, colls });
+        await syncLists(c, sp, home, colls.filter((x) => x.comp === "VTODO"));
+        for (const coll of colls.filter((x) => x.comp === "VTODO")) await syncReminders(c, sp, coll);
+        await syncNotes(c, sp, colls.filter((x) => x.comp === "VJOURNAL"));
+        update(a.id, { lastSync: now(), problem: null });
+      } catch (e) {
+        update(a.id, { problem: e instanceof DavError && e.status === 401 ? "The server no longer accepts the password" : e.message || "Couldn't reach the server" });
+        throw e;
+      } finally {
+        H().written(sp, "reminders");
+        H().written(sp, "notes");
+      }
+    })().finally(() => running.delete(sp));
+    running.set(sp, job);
+    return job;
+  }
+  async function syncLists(c, sp, home, todo) {
+    const d = H().doc(sp, "reminders");
+    for (const l of list(d, "lists").slice()) {
+      const href = l.davHref;
+      const name = String(l.name || "Reminders");
+      if (l.deleted && href) {
+        await c.send("DELETE", href).catch(() => {
+        });
+        dropId(list(d, "lists"), l.id);
+        for (const it of list(d, "items").filter((i) => i.listId === l.id)) dropId(list(d, "items"), it.id);
+      } else if (!href && !l.deleted) {
+        const url = new URL(crypto.randomUUID() + "/", home.endsWith("/") ? home : home + "/").toString();
+        const r = await c.send("MKCALENDAR", url, { contentType: "application/xml; charset=utf-8", body: `<?xml version="1.0" encoding="utf-8"?><c:mkcalendar xmlns:d="DAV:" xmlns:c="${CALDAV}"><d:set><d:prop><d:displayname>${xesc(name)}</d:displayname><c:supported-calendar-component-set><c:comp name="VTODO"/></c:supported-calendar-component-set></d:prop></d:set></c:mkcalendar>` });
+        if (r.status < 200 || r.status > 299) throw new DavError(`The server didn't make the list \u201C${name}\u201D (${r.status})`, r.status);
+        l.davHref = url;
+        l.davSynced = l.updated;
+      } else if (href && dirty(l)) {
+        await c.send("PROPPATCH", href, { contentType: "application/xml; charset=utf-8", body: `<?xml version="1.0" encoding="utf-8"?><d:propertyupdate xmlns:d="DAV:"><d:set><d:prop><d:displayname>${xesc(name)}</d:displayname></d:prop></d:set></d:propertyupdate>` }).catch(() => {
+        });
+        l.davSynced = l.updated;
+      }
+    }
+    const byHref = new Map(list(d, "lists").map((l) => [l.davHref, l]));
+    todo.forEach((coll, i) => {
+      const l = byHref.get(coll.href);
+      if (!l) list(d, "lists").push({ id: uid(), name: coll.name, pos: i, davHref: coll.href, color: coll.color ?? "", created: now(), updated: now(), davSynced: now() });
+      else if (l.name !== coll.name && !dirty(l)) {
+        const t = now();
+        l.name = coll.name;
+        l.updated = t;
+        l.davSynced = t;
+      }
+    });
+    const live = new Set(todo.map((x) => x.href));
+    for (const l of list(d, "lists").filter((x) => x.davHref && !live.has(x.davHref))) {
+      dropId(list(d, "lists"), l.id);
+      for (const it of list(d, "items").filter((i) => i.listId === l.id)) dropId(list(d, "items"), it.id);
+    }
+  }
+  async function etags(c, coll) {
+    const { responses } = await c.multistatus("PROPFIND", coll, "1", propfindBody([["d", "getetag"], ["d", "resourcetype"]]));
+    const base = new URL(coll).pathname.replace(/\/?$/, "/");
+    const out = /* @__PURE__ */ new Map();
+    for (const r of responses) {
+      const path = new URL(r.href).pathname;
+      if (!path.startsWith(base) || path === base) continue;
+      const rest = path.slice(base.length).replace(/\/$/, "");
+      if (!rest || rest.includes("/")) continue;
+      if (prop(r.props, DAV, "resourcetype")?.children.length) continue;
+      out.set(decodeURIComponent(rest), ptext(r.props, DAV, "getetag") ?? "");
+    }
+    return out;
+  }
+  async function multiget(c, coll, names) {
+    const out = /* @__PURE__ */ new Map();
+    const base = new URL(coll);
+    for (let i = 0; i < names.length; i += 50) {
+      const chunk = names.slice(i, i + 50);
+      const body = `<?xml version="1.0" encoding="utf-8"?><c:calendar-multiget xmlns:d="DAV:" xmlns:c="${CALDAV}"><d:prop><d:getetag/><c:calendar-data/></d:prop>${chunk.map((n) => `<d:href>${xesc(new URL(encodeURIComponent(n), base).pathname)}</d:href>`).join("")}</c:calendar-multiget>`;
+      const { responses } = await c.multistatus("REPORT", coll, "1", body);
+      for (const r of responses) {
+        const name = decodeURIComponent(new URL(r.href).pathname.split("/").filter(Boolean).pop() ?? "");
+        const text = ptext(r.props, CALDAV, "calendar-data");
+        if (text) out.set(name, { text, etag: ptext(r.props, DAV, "getetag") ?? "" });
+      }
+    }
+    return out;
+  }
+  async function push(c, coll, arr, mine, ics) {
+    const written = /* @__PURE__ */ new Set();
+    for (const o of mine) {
+      const name = memberName(o);
+      const url = (n) => new URL(encodeURIComponent(n), coll.endsWith("/") ? coll : coll + "/").toString();
+      if (o.deleted) {
+        if (name) await c.send("DELETE", url(name), { ifMatch: o.davEtag || void 0 }).catch(() => {
+        });
+        dropId(arr, o.id);
+      } else if (!name) {
+        const n = `${o.id}.ics`;
+        const r = await c.send("PUT", url(n), { body: ics(o), contentType: "text/calendar; charset=utf-8", ifNoneMatch: "*" });
+        if (r.status < 200 || r.status > 299) throw new DavError(`The server didn't take \u201C${String(o.title ?? o.text ?? "").slice(0, 40)}\u201D (${r.status})`, r.status);
+        o.davName = n;
+        o.davEtag = r.etag ?? "";
+        o.davSynced = o.updated;
+        written.add(n);
+      } else if (dirty(o)) {
+        const r = await c.send("PUT", url(name), { body: ics(o), contentType: "text/calendar; charset=utf-8", ifMatch: o.davEtag || void 0 });
+        if (r.status >= 200 && r.status <= 299) {
+          o.davEtag = r.etag ?? "";
+          o.davSynced = o.updated;
+          written.add(name);
+        } else if (r.status === 412) {
+          o.davEtag = "";
+          o.davSynced = o.updated;
+        } else if (r.status === 404 || r.status === 410) {
+          delete o.davName;
+          delete o.davEtag;
+        } else throw new DavError(`The server didn't take a change (${r.status})`, r.status);
+      }
+    }
+    return written;
+  }
+  async function pull(c, coll, arr, filter, pushed, apply) {
+    const remote = await etags(c, coll);
+    const local = new Map(arr.filter(filter).filter((o) => memberName(o)).map((o) => [memberName(o), o]));
+    const want = [...remote].filter(([n, e]) => /\.ics$/i.test(n) && (!local.get(n) || !local.get(n).davEtag || local.get(n).davEtag !== e || pushed.has(n))).map(([n]) => n);
+    const bodies = want.length ? await multiget(c, coll, want) : /* @__PURE__ */ new Map();
+    for (const [n, { text, etag }] of bodies) {
+      const comp = components(text)[0];
+      if (!comp) continue;
+      const existing = local.get(n);
+      const o = existing ? { ...existing } : { id: uid(), created: now() };
+      if (!apply(o, comp)) continue;
+      const t = Math.max(now(), (Number(existing?.updated) || 0) + 1);
+      Object.assign(o, { davName: n, davEtag: etag || remote.get(n) || "", updated: t, davSynced: t });
+      delete o.deleted;
+      if (existing) {
+        for (const k of Object.keys(existing)) delete existing[k];
+        Object.assign(existing, o);
+      } else arr.push(o);
+    }
+    for (const o of arr.filter((x) => filter(x) && memberName(x) && !remote.has(memberName(x)))) dropId(arr, o.id);
+  }
+  async function syncReminders(c, sp, coll) {
+    const d = H().doc(sp, "reminders");
+    const l = list(d, "lists").find((x) => x.davHref === coll.href);
+    if (!l) return;
+    const items = list(d, "items");
+    const mine = items.filter((i) => i.listId === l.id);
+    const pushed = await push(c, coll.href, items, mine, (o) => calendar(todoLines(o)));
+    await pull(c, coll.href, items, (o) => o.listId === l.id, pushed, (o, comp) => {
+      if (comp.name !== "VTODO") return false;
+      o.listId = l.id;
+      if (o.pos == null) o.pos = items.reduce((m, x) => Math.max(m, Number(x.pos) || 0), 0) + 1;
+      applyTodo(o, comp);
+      return true;
+    });
+  }
+  async function syncNotes(c, sp, colls) {
+    const d = H().doc(sp, "notes");
+    const notes = list(d, "notes");
+    const live = new Set(colls.map((x) => x.href));
+    for (const n of notes.filter((x) => x.davColl && !live.has(x.davColl))) dropId(notes, n.id);
+    if (colls[0]) for (const n of notes.filter((x) => !x.davColl)) n.davColl = colls[0].href;
+    for (const coll of colls) {
+      const mine = notes.filter((x) => x.davColl === coll.href);
+      const pushed = await push(c, coll.href, notes, mine, (o) => calendar(noteLines(o, list(d, "labels"))));
+      await pull(c, coll.href, notes, (o) => o.davColl === coll.href, pushed, (o, comp) => {
+        if (comp.name !== "VJOURNAL") return false;
+        o.davColl = coll.href;
+        applyNote(o, comp, (name) => {
+          const ls = list(d, "labels");
+          const found = ls.find((x) => !x.deleted && String(x.name).toLowerCase() === name.toLowerCase());
+          if (found) return found.id;
+          const nl = { id: uid(), name: name.slice(0, 60), created: now(), updated: now() };
+          ls.push(nl);
+          return nl.id;
+        });
+        return true;
+      });
+    }
+  }
+  return __toCommonJS(tn_open_exports);
+})();
+/* tn-open:end */
   var REPEATS = [["never", "Never"], ["daily", "Every Day"], ["weekly", "Every Week"], ["biweekly", "Every 2 Weeks"], ["monthly", "Every Month"], ["yearly", "Every Year"]];
 
   function $(sel, root) { return (root || document).querySelector(sel); }
@@ -509,6 +1466,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     return span;
   }
   var ICONS = {
+    link: '<path d="M10 14a5 5 0 0 0 7.07 0l3-3a5 5 0 0 0-7.07-7.07l-1 1"/><path d="M14 10a5 5 0 0 0-7.07 0l-3 3a5 5 0 0 0 7.07 7.07l1-1"/>',
     menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
     search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>',
     grid: '<circle cx="6" cy="6" r="1.4"/><circle cx="12" cy="6" r="1.4"/><circle cx="18" cy="6" r="1.4"/><circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/><circle cx="6" cy="18" r="1.4"/><circle cx="12" cy="18" r="1.4"/><circle cx="18" cy="18" r="1.4"/>',
@@ -670,6 +1628,22 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
   function save(k) {
     if (saving[k]) { pending[k] = true; return Promise.resolve(); }
     var parts = k.split(":"), space = parts[0], kind = parts[1];
+    if (TnOpen.owns(space)) {
+      // Another CalDAV account: the changes go to its server (through Mailflare's relay).
+      var before = edits[k] || 0;
+      saving[k] = true; davKeep();
+      setStatus("Saving to " + spaceName(space) + "…");
+      return TnOpen.sync(space).then(function () {
+        saving[k] = false; edits[k] = Math.max(0, (edits[k] || 0) - before); davKeep();
+        if (edits[k] || pending[k]) { pending[k] = false; clearTimeout(timers[k]); timers[k] = setTimeout(function () { save(k); }, 200); }
+        else if (!anyDirty()) setStatus("Saved");
+        renderLight();
+      }).catch(function (err) {
+        saving[k] = false;
+        setStatus("Couldn't save to " + spaceName(space) + ". Retrying…", true);
+        clearTimeout(timers[k]); timers[k] = setTimeout(function () { save(k); }, 15000);
+      });
+    }
     if (!S.spaces[space]) return Promise.resolve();
     var startEdits = edits[k] || 0;
     saving[k] = true;
@@ -705,7 +1679,32 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
         jobs.push(readRemote(space, kind).then(function (r) { mergeInto(docOf(space, kind), r.doc); S.fileIds[k] = r.ids; }));
       });
     });
+    if (TnOpen.spaces().length && now() - davSyncedAt > 120000) { davSyncedAt = now(); jobs.push(TnOpen.syncAll().catch(function () {})); }
     return Promise.all(jobs).then(function () { renderLight(); scheduleAlerts(); }).catch(function (err) { if (err && err.status === 401) signedOut(); });
+  }
+
+  // -------------------------------------------------------------------------------------------
+  // Open protocols (TnOpen, above): other CalDAV accounts as spaces of their own, and import/export.
+  // Their documents are kept in this browser (they don't live in Drive).
+  // -------------------------------------------------------------------------------------------
+  var DAV_DOCS = "post.tasks-notes.caldav-docs:" + ME, davSyncedAt = 0;
+  function davKeep() {
+    var keep = {};
+    Object.keys(S.docs).forEach(function (k) { if (TnOpen.owns(k)) keep[k] = S.docs[k]; });
+    try { localStorage.setItem(DAV_DOCS, JSON.stringify(keep)); } catch (e) {}
+  }
+  function davInit() {
+    TnOpen.init({
+      relay: function (req) {
+        return fetch("/api/post-tasks/caldav", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(req) })
+          .then(function (r) { return r.json().catch(function () { return {}; }).then(function (b) { if (!r.ok) throw new Error(b.error || ("Mailflare answered " + r.status)); return b; }); });
+      },
+      doc: function (sp, kind) { return docOf(sp, kind); },
+      written: function () { davKeep(); if (S.ready) { renderLight(); scheduleAlerts(); } },
+      get: function (k) { try { return localStorage.getItem(k + ":" + ME); } catch (e) { return null; } },
+      set: function (k, v) { try { localStorage.setItem(k + ":" + ME, v); } catch (e) {} },
+    });
+    try { var kept = JSON.parse(localStorage.getItem(DAV_DOCS) || "{}"); Object.keys(kept).forEach(function (k) { S.docs[k] = kept[k]; }); } catch (e) {}
   }
 
   // -------------------------------------------------------------------------------------------
@@ -716,7 +1715,11 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     section: "notes", scope: "all", listId: null, day: null, month: null,
     noteId: null, remId: null, q: "", editLists: false, editLabels: false, view: "list", newListSpace: "my", sessionDone: {}
   };
-  function spacesOrder() { return S.spaces.fam ? ["my", "fam"] : ["my"]; }
+  function spacesOrder() { return (S.spaces.fam ? ["my", "fam"] : ["my"]).concat(TnOpen.spaces()); }
+  // What a space is called next to "Mine": "Family", or another CalDAV account's name (Connections).
+  function spaceName(sp) { return sp === "fam" ? "Family" : TnOpen.owns(sp) ? (TnOpen.label(sp) || "CalDAV") : null; }
+  function otherSpaces() { return spacesOrder().filter(function (sp) { return sp !== "my"; }); }
+  function davNoteSpaces() { return TnOpen.spaces().filter(function (sp) { var a = TnOpen.account(sp); return a && a.colls.some(function (c) { return c.comp === "VJOURNAL"; }); }); }
   function allNotes() {
     var out = [];
     spacesOrder().forEach(function (sp) { (docOf(sp, "notes").notes || []).forEach(function (n) { if (!n.deleted) out.push({ n: n, sp: sp }); }); });
@@ -725,7 +1728,8 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
   function allLists() {
     var out = [];
     spacesOrder().forEach(function (sp) { (docOf(sp, "reminders").lists || []).forEach(function (l) { if (!l.deleted) out.push({ l: l, sp: sp }); }); });
-    out.sort(function (a, b) { return (a.sp === b.sp ? 0 : a.sp === "my" ? -1 : 1) || (a.l.pos || 0) - (b.l.pos || 0); });
+    var order = spacesOrder();
+    out.sort(function (a, b) { return (order.indexOf(a.sp) - order.indexOf(b.sp)) || (a.l.pos || 0) - (b.l.pos || 0); });
     return out;
   }
   function allItems() {
@@ -1003,7 +2007,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
   function newNote() {
     leaveNote();
     var lab = labelScope() ? findLabel(labelScope()) : null;
-    var sp = lab ? lab.sp : S.scope === "fam" && S.spaces.fam ? "fam" : "my";
+    var sp = lab ? lab.sp : S.scope === "fam" && S.spaces.fam ? "fam" : davNoteSpaces().indexOf(S.scope) >= 0 ? S.scope : "my";
     var n = { id: uid(), text: "", created: now(), updated: now() };
     if (lab) n.labels = [lab.l.id];
     docOf(sp, "notes").notes.push(n);
@@ -1197,6 +2201,110 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     document.body.appendChild(ov);
     input.focus(); input.select();
   }
+  // -------------------------------------------------------------------------------------------
+  // Connections: Mailflare's CalDAV address, other CalDAV accounts, import and export.
+  // -------------------------------------------------------------------------------------------
+  function download(name, data, type) {
+    var a = h("a", { href: URL.createObjectURL(new Blob([data], { type: type })), download: name });
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 30000);
+  }
+  function openConnections() {
+    closeOverlay();
+    var day = new Date().toISOString().slice(0, 10);
+    var body = h("div", { style: "display:flex;flex-direction:column;gap:14px;max-height:70vh;overflow:auto;padding-right:4px" });
+    var ov = h("div", { class: "overlay", onclick: function (e) { if (e.target === ov) closeOverlay(); } },
+      h("div", { class: "dialog", role: "dialog", "aria-modal": "true", style: "max-width:560px;width:100%" },
+        h("h2", { text: "Connections" }), body,
+        h("div", { class: "acts" }, h("button", { class: "btn plain", text: "Done", onclick: closeOverlay }))));
+    function sec(title, text) { var d = h("div", { style: "display:flex;flex-direction:column;gap:8px" }, h("h3", { text: title, style: "margin:0;font-size:15px" }), text ? h("p", { text: text, style: "margin:0;color:var(--sub);font-size:13px" }) : null); body.appendChild(d); return d; }
+    function copyRow(label, value) {
+      return h("div", { style: "display:flex;gap:8px;align-items:center;font-size:13px" }, h("span", { text: label, style: "width:84px;color:var(--sub)" }),
+        h("code", { text: value, style: "flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:4px 8px;border-radius:6px;background:var(--hover,rgba(127,127,127,.12))" }),
+        h("button", { class: "btn plain", text: "Copy", onclick: function () { navigator.clipboard.writeText(value).then(function () { toast("Copied"); }); } }));
+    }
+
+    var dav = sec("Use Tasks & Notes in other apps", "Mailflare serves your reminders lists as task lists and your notes as journals over CalDAV, so Tasks.org, jtx Board, Thunderbird, Apple Reminders and other apps sync them both ways. Add a CalDAV account there with these details and an app password.");
+    api("/api/app-passwords").then(function (r) {
+      var d = r && r.dav;
+      if (!d || !d.enabled || !d.calendarSync) { dav.appendChild(h("p", { text: "Calendar sync (CalDAV) is off on this Mailflare. An administrator turns it on in Admin → General.", style: "margin:0;font-size:13px" })); return; }
+      dav.appendChild(copyRow("Server", String(d.origin || "").replace(/\/+$/, "") + "/dav/"));
+      dav.appendChild(copyRow("User name", d.email || MEINFO.email || ""));
+      dav.appendChild(h("a", { class: "btn plain", href: MAIL + "/settings/app-passwords", target: XT || "_blank", rel: "noopener", text: "Make an app password", style: "align-self:flex-start" }));
+    }).catch(function () { dav.appendChild(h("p", { text: "Couldn't read the address from Mailflare.", style: "margin:0;font-size:13px" })); });
+
+    var acc = sec("Other CalDAV accounts", "Task lists and journals from Nextcloud, Fastmail, iCloud, Radicale or any CalDAV server, next to yours. Mailflare relays the requests; the password stays in this browser.");
+    var accList = h("div", { style: "display:flex;flex-direction:column;gap:6px" });
+    acc.appendChild(accList);
+    function drawAccounts() {
+      accList.innerHTML = "";
+      TnOpen.all().forEach(function (a) {
+        var sp = "d-" + a.id;
+        var info = a.problem || (a.colls.filter(function (c) { return c.comp === "VTODO"; }).length + " lists, " + a.colls.filter(function (c) { return c.comp === "VJOURNAL"; }).length + " journals · " + (a.lastSync ? "synced " + new Date(a.lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "not synced yet"));
+        accList.appendChild(h("div", { style: "display:flex;gap:8px;align-items:center;border:1px solid var(--line,rgba(127,127,127,.25));border-radius:10px;padding:8px 10px" },
+          h("div", { style: "flex:1;min-width:0" }, h("div", { text: a.label, style: "font-weight:600" }), h("div", { text: info, style: "font-size:12px;color:" + (a.problem ? "#d93025" : "var(--sub)") })),
+          h("button", { class: "btn plain", text: "Sync", onclick: function () { TnOpen.sync(sp).then(function () { toast("Synced " + a.label); drawAccounts(); render(); }, function (e) { toast(e.message || "Couldn't sync"); drawAccounts(); }); } }),
+          h("button", { class: "btn plain", text: "Remove", onclick: function () { TnOpen.remove(sp); delete S.docs[sp + ":notes"]; delete S.docs[sp + ":reminders"]; davKeep(); drawAccounts(); render(); } })));
+      });
+    }
+    drawAccounts();
+    var f = { label: h("input", { type: "text", placeholder: "Name (e.g. Nextcloud)" }), server: h("input", { type: "url", placeholder: "Server (https://…)", value: "https://" }),
+      user: h("input", { type: "text", placeholder: "User name", autocomplete: "off" }), pass: h("input", { type: "password", placeholder: "Password (or app password)", autocomplete: "new-password" }) };
+    var err = h("p", { style: "margin:0;color:#d93025;font-size:13px" });
+    var presets = h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" }, [["Nextcloud", "https://"], ["Fastmail", "https://caldav.fastmail.com"], ["iCloud", "https://caldav.icloud.com"], ["Other", "https://"]].map(function (p) {
+      return h("button", { class: "btn plain", text: p[0], onclick: function () { if (p[0] !== "Other") f.label.value = p[0]; f.server.value = p[1]; f.server.focus(); } });
+    }));
+    var addBtn = h("button", { class: "btn plain", text: "Add account", onclick: function () {
+      err.textContent = ""; addBtn.disabled = true; addBtn.textContent = "Checking…";
+      TnOpen.add(f.label.value, f.server.value, f.user.value, f.pass.value).then(function (sp) {
+        f.pass.value = ""; toast("Added"); drawAccounts();
+        return TnOpen.sync(sp).catch(function () {}).then(function () { drawAccounts(); render(); });
+      }).catch(function (e) { err.textContent = e.message || "Couldn't add the account"; }).then(function () { addBtn.disabled = false; addBtn.textContent = "Add account"; });
+    } });
+    acc.appendChild(h("details", null, h("summary", { text: "Add a CalDAV account", style: "cursor:pointer;font-size:14px" }),
+      h("div", { style: "display:flex;flex-direction:column;gap:6px;margin-top:8px" }, presets,
+        h("div", { class: "field" }, f.label), h("div", { class: "field" }, f.server), h("div", { class: "field" }, f.user), h("div", { class: "field" }, f.pass), err, addBtn)));
+
+    var io = sec("Import and export", null);
+    var spaces = spacesOrder();
+    var file = h("input", { type: "file", multiple: "multiple", accept: ".ics,.md,.markdown,.txt,.zip", style: "display:none" });
+    var importBox = h("div");
+    file.addEventListener("change", function () {
+      var files = Array.prototype.slice.call(file.files || []);
+      file.value = "";
+      Promise.all(files.map(function (x) { return x.arrayBuffer().then(function (b) { return { name: x.name, data: new Uint8Array(b) }; }); }))
+        .then(TnOpen.readFiles).then(function (imp) {
+          if (!imp.reminders.length && !imp.notes.length) { toast("Nothing to import in that file"); return; }
+          importBox.innerHTML = "";
+          var listSel = h("select", null), spaceSel = h("select", null);
+          allLists().forEach(function (L) { listSel.appendChild(h("option", { value: L.l.id, text: L.l.name + (L.sp !== "my" ? " (" + spaceName(L.sp) + ")" : "") })); });
+          listSel.appendChild(h("option", { value: "", text: "A new list" }));
+          spaces.forEach(function (sp) { if (sp === "my" || sp === "fam" || davNoteSpaces().indexOf(sp) >= 0) spaceSel.appendChild(h("option", { value: sp, text: spaceName(sp) || "Mine" })); });
+          importBox.appendChild(h("div", { style: "display:flex;flex-direction:column;gap:6px;border:1px solid var(--line,rgba(127,127,127,.25));border-radius:10px;padding:10px" },
+            imp.reminders.length ? h("div", { text: imp.reminders.length + " reminders. Lists named in the file are used (made when missing); the rest go to:" }) : null,
+            imp.reminders.length ? listSel : null,
+            imp.notes.length ? h("div", { text: imp.notes.length + " notes, to:" }) : null,
+            imp.notes.length && spaceSel.options.length > 1 ? spaceSel : null,
+            h("button", { class: "btn plain", text: "Import", onclick: function () {
+              var L = findList(listSel.value);
+              var r = TnOpen.importInto(imp, function (id) { var x = findList(id); return x ? x.sp : null; }, L ? { sp: L.sp, id: L.l.id } : null, spaceSel.value || "my");
+              importBox.innerHTML = "";
+              if (imp.reminders.length) touch(L ? L.sp : "my", "reminders");
+              if (imp.notes.length) touch(spaceSel.value || "my", "notes");
+              render();
+              toast([r.reminders ? r.reminders + " reminders" : "", r.notes ? r.notes + " notes" : ""].filter(Boolean).join(" and ") + " imported");
+            } })));
+        }).catch(function (e) { toast("Couldn't read the file: " + (e.message || e)); });
+    });
+    io.appendChild(h("div", { style: "display:flex;gap:6px;flex-wrap:wrap" },
+      h("button", { class: "btn plain", text: "Export reminders (.ics)", onclick: function () { var r = TnOpen.exportReminders(spaces, spaceName); download("Reminders " + day + ".ics", r.text, "text/calendar"); toast("Exported " + r.count + " reminders"); } }),
+      h("button", { class: "btn plain", text: "Export notes (Markdown)", onclick: function () { var r = TnOpen.exportMarkdown(spaces, spaceName); download("Notes " + day + ".zip", r.data, "application/zip"); toast("Exported " + r.count + " notes"); } }),
+      h("button", { class: "btn plain", text: "Export notes (.ics)", onclick: function () { var r = TnOpen.exportNotesIcs(spaces); download("Notes " + day + ".ics", r.text, "text/calendar"); toast("Exported " + r.count + " notes"); } }),
+      h("button", { class: "btn plain", text: "Import…", onclick: function () { file.click(); } }), file));
+    io.appendChild(importBox);
+    document.body.appendChild(ov);
+  }
+
   function signedOut() {
     S.ready = false;
     var app = $("#app"); app.innerHTML = "";
@@ -2103,10 +3211,12 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     var notes = allNotes();
     var scopes = [["all", "All Notes", "notes"], ["my", "My Notes", "note"]];
     if (S.spaces.fam) scopes.push(["fam", "Family Notes", "family"]);
-    if (!S.spaces.fam) scopes = [["my", "Notes", "note"]];
+    davNoteSpaces().forEach(function (sp) { scopes.push([sp, spaceName(sp) + " Notes", "notes"]); });
+    var single = !S.spaces.fam && !davNoteSpaces().length;
+    if (single) scopes = [["my", "Notes", "note"]];
     scopes.forEach(function (s) {
       var count = notes.filter(function (x) { return s[0] === "all" || x.sp === s[0]; }).length;
-      side.appendChild(nav({ icon: s[2], label: s[1], count: count, on: isNotes && (S.scope === s[0] || (!S.spaces.fam && s[0] === "my")),
+      side.appendChild(nav({ icon: s[2], label: s[1], count: count, on: isNotes && (S.scope === s[0] || (single && s[0] === "my")),
         onclick: function () { leaveNote(); S.section = "notes"; S.scope = s[0]; S.noteId = null; S.view = "list"; render(); } }));
     });
 
@@ -2143,7 +3253,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
         h("span", { class: "mini", role: "button", title: "Move down", onclick: function (e) { e.stopPropagation(); moveList(x, 1); } }, icon("down", 16)),
         h("span", { class: "mini", role: "button", title: "Rename", onclick: function (e) { e.stopPropagation(); renameList(x); } }, icon("pencil", 16)),
         h("span", { class: "mini", role: "button", title: "Delete list", onclick: function (e) { e.stopPropagation(); deleteList(x); } }, icon("trash", 16))) : null;
-      side.appendChild(nav({ icon: x.sp === "fam" ? "family" : "list", label: x.l.name, count: S.editLists ? null : openCount(x.l.id), extra: extra,
+      side.appendChild(nav({ icon: x.sp === "fam" ? "family" : "list", label: x.l.name + (TnOpen.owns(x.sp) ? " · " + spaceName(x.sp) : ""), count: S.editLists ? null : openCount(x.l.id), extra: extra,
         on: S.section === "reminders" && S.listId === x.l.id,
         onclick: function () { leaveNote(); S.section = "reminders"; S.listId = x.l.id; S.remId = null; S.sessionDone = {}; S.view = "list"; render(); } }));
     });
@@ -2151,12 +3261,12 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
       onclick: function () { leaveNote(); S.section = "reminders"; S.listId = "@done"; S.remId = null; S.view = "list"; render(); } }));
 
     var nl = h("input", { type: "text", placeholder: "Create New List…", maxlength: "80", "data-focus": "newlist", "aria-label": "New list name" });
-    nl.addEventListener("keydown", function (e) { if (e.key === "Enter" && nl.value.trim()) createList(nl.value, S.newListSpace); });
+    nl.addEventListener("keydown", function (e) { if (e.key === "Enter" && nl.value.trim()) createList(nl.value, spacesOrder().indexOf(S.newListSpace) >= 0 ? S.newListSpace : "my"); });
     var row = h("div", { class: "newlist" }, nl);
-    if (S.spaces.fam) row.appendChild(h("div", { class: "seg", role: "group", "aria-label": "Who can see the new list" },
-      h("button", { class: S.newListSpace === "my" ? "on" : "", text: "Me", onclick: function () { S.newListSpace = "my"; render(); } }),
-      h("button", { class: S.newListSpace === "fam" ? "on" : "", text: "Family", onclick: function () { S.newListSpace = "fam"; render(); } })));
+    if (otherSpaces().length) row.appendChild(h("div", { class: "seg", role: "group", "aria-label": "Where the new list goes" },
+      ["my"].concat(otherSpaces()).map(function (sp) { return h("button", { class: (spacesOrder().indexOf(S.newListSpace) >= 0 ? S.newListSpace : "my") === sp ? "on" : "", text: spaceName(sp) || "Me", onclick: function () { S.newListSpace = sp; render(); } }); })));
     side.appendChild(row);
+    side.appendChild(nav({ icon: "link", label: "Connections, import & export", onclick: openConnections }));
     if (installPrompt) side.appendChild(h("button", { class: "install", onclick: installApp }, h("img", { src: "/tasks-notes/icon-192.png", alt: "" }), "Install Tasks & Notes"));
     side.appendChild(h("div", { id: "status", class: "status" + (S.statusErr ? " err" : ""), text: S.status || "" }));
     return side;
@@ -2174,7 +3284,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
       var notes = visibleNotes();
       var labNow = labelScope() ? findLabel(labelScope()) : null;
       if (labelScope() && !labNow) S.scope = "all";
-      var title = labNow ? labNow.l.name : S.scope === "fam" ? "Family Notes" : S.scope === "my" && S.spaces.fam ? "My Notes" : S.spaces.fam ? "All Notes" : "Notes";
+      var title = labNow ? labNow.l.name : S.scope === "fam" ? "Family Notes" : TnOpen.owns(S.scope) ? spaceName(S.scope) + " Notes" : S.scope === "my" && (S.spaces.fam || davNoteSpaces().length) ? "My Notes" : (S.spaces.fam || davNoteSpaces().length) ? "All Notes" : "Notes";
       var viewBtn = h("button", { class: "icon-btn", "aria-label": "View options", title: "View options", onclick: function (e) { e.stopPropagation(); S.viewMenu = !S.viewMenu; render(); } }, icon("sliders"));
       pane.appendChild(paneHead(title + " (" + notes.length + ")", null, h("span", { style: "display:flex;gap:2px;margin-left:auto" }, viewBtn, h("button", { class: "icon-btn", "aria-label": "New note", title: "New note", onclick: newNote }, icon("plus")))));
       if (S.viewMenu) pane.appendChild(viewMenu());
@@ -2200,7 +3310,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     var L = S.listId ? findList(S.listId) : null;
     if (!L) { var first = allLists()[0]; if (first) { S.listId = first.l.id; L = first; } }
     if (!L) { pane.appendChild(paneHead("Reminders")); pane.appendChild(h("div", { class: "empty", text: "Create a list to get started." })); return pane; }
-    pane.appendChild(paneHead(L.l.name, L.sp === "fam" ? "Shared with family" : null));
+    pane.appendChild(paneHead(L.l.name, L.sp === "fam" ? "Shared with family" : TnOpen.owns(L.sp) ? "On " + spaceName(L.sp) : null));
     var sc2 = h("div", { class: "scroll" });
     listItems(L.l.id).forEach(function (x) { sc2.appendChild(remRow(x)); });
     if (!S.q) sc2.appendChild(newRemRow(L.l.id));
@@ -2233,7 +3343,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     var n = x.n;
     var row = h("div", { class: "row" + (S.noteId === n.id ? " on" : ""), role: "button", tabindex: "0", onclick: function () { if (row.classList.contains("swiped")) { row.classList.remove("swiped"); return; } openNote(n.id); },
       onkeydown: function (e) { if (e.key === "Enter") openNote(n.id); } },
-      h("div", { class: "line1" }, n.pinned ? h("span", { class: "pin", title: "Pinned" }, icon("pin", 14)) : null, h("span", { class: "t", text: noteTitle(n) }), x.sp === "fam" && S.scope === "all" ? h("span", { class: "tag", text: "Family" }) : null, h("span", { class: "d", text: listDate(n.updated || n.created) })),
+      h("div", { class: "line1" }, n.pinned ? h("span", { class: "pin", title: "Pinned" }, icon("pin", 14)) : null, h("span", { class: "t", text: noteTitle(n) }), x.sp !== "my" && S.scope === "all" ? h("span", { class: "tag", text: spaceName(x.sp) }) : null, h("span", { class: "d", text: listDate(n.updated || n.created) })),
       NV.preview ? h("div", { class: "p", text: notePreview(n) || " " }) : null,
       noteLabels(x).length ? h("div", { class: "labels" }, noteLabels(x).map(function (y) { return h("span", { class: "lbl-chip", text: y.l.name }); })) : null,
       h("button", { class: "icon-btn hdel", "aria-label": "Delete note", title: "Delete", onclick: function (e) { e.stopPropagation(); deleteNote(n.id, true); } }, icon("trash", 18)),
@@ -2446,7 +3556,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     pane.appendChild(h("div", { class: "pane-h" },
       h("button", { class: "icon-btn back", "aria-label": "Back to notes", onclick: function () { leaveNote(); S.noteId = null; S.view = "list"; render(); } }, icon("left")),
       h("h1", { text: noteTitle(n) }),
-      x.sp === "fam" ? h("span", { class: "sub", text: "Family" }) : null,
+      x.sp !== "my" ? h("span", { class: "sub", text: spaceName(x.sp) }) : null,
       // Done finishes the note: saves it (an empty one is discarded) and goes back to the list, ready for the next.
       h("button", { class: "btn plain only-mobile", text: "Done", onmousedown: function (e) { e.preventDefault(); }, onclick: function () {
         ta.blur();
@@ -2507,7 +3617,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     rep.value = i.repeat || "never";
     rep.addEventListener("change", function () { i.repeat = rep.value; changed(); render(); });
     var listSel = h("select", { "aria-label": "List" });
-    allLists().forEach(function (L) { listSel.appendChild(h("option", { value: L.l.id, text: L.l.name + (L.sp === "fam" ? " (Family)" : "") })); });
+    allLists().forEach(function (L) { listSel.appendChild(h("option", { value: L.l.id, text: L.l.name + (L.sp !== "my" ? " (" + spaceName(L.sp) + ")" : "") })); });
     listSel.value = i.listId;
     listSel.addEventListener("change", function () { moveItem(x, listSel.value); S.listId = listSel.value; render(); });
     var notes = h("textarea", { "data-focus": "d-notes", "aria-label": "Notes" }); notes.value = i.notes || "";
@@ -2578,6 +3688,7 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
 
   var app = $("#app");
   app.appendChild(h("div", { class: "empty", style: "height:100%", text: "Loading Tasks & Notes…" }));
+  davInit();
   setupSpaces().then(function () {
     var jobs = [];
     Object.keys(S.spaces).forEach(function (space) {
@@ -2588,7 +3699,8 @@ div.note-text { overflow-y: auto; min-height: 0; white-space: pre-wrap; overflow
     return Promise.all(jobs);
   }).then(function () {
     S.ready = true;
-    if (!S.spaces.fam) S.scope = "my";
+    if (!S.spaces.fam && !davNoteSpaces().length) S.scope = "my";
+    if (TnOpen.spaces().length) { davSyncedAt = now(); TnOpen.syncAll().then(function () { renderLight(); }); }
     ensureDefaults();
     openFromHash();
     setStatus(S.status || "Saved to Mailflare Drive");

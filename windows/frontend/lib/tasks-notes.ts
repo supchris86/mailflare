@@ -6,9 +6,11 @@
 
 import { useSyncExternalStore } from "react";
 import { drive, DriveSignedOut } from "@/lib/mailflare";
+import * as open from "@/lib/tn-open";
 
-export type Space = "my" | "fam";
-type Kind = "notes" | "reminders";
+/** "my", "fam" (the family's shared folder), or "d-…" (another CalDAV account, see tn-open.ts). */
+export type Space = string;
+export type Kind = "notes" | "reminders";
 type Obj = Record<string, unknown> & { id: string; updated?: number; deleted?: boolean };
 type Doc = { v: number; notes?: Obj[]; labels?: Obj[]; lists?: Obj[]; items?: Obj[] } & Record<string, unknown>;
 
@@ -51,7 +53,17 @@ function load() {
     // A damaged copy is replaced on the next sync.
   }
 }
-if (typeof window !== "undefined") load();
+if (typeof window !== "undefined") {
+  load();
+  // Other CalDAV accounts and import/export (tn-open.ts) work on the same documents.
+  open.init({
+    relay: async (req) => JSON.parse(await drive.call("POST", "/api/post-tasks/caldav", req)),
+    doc: (sp, kind) => doc(sp, kind),
+    written: () => { persist(); bump(); },
+    get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
+    set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* full */ } },
+  });
+}
 
 function persist() {
   try {
@@ -72,6 +84,16 @@ export function useTasksNotes(): TnState {
     () => state,
     () => state,
   );
+}
+
+/** Saves a space's document after a change made outside these functions (an import). */
+export function markChanged(sp: Space, kind: Kind) { change(sp, kind, () => {}); }
+
+/** Forgets a space's documents (another CalDAV account removed). */
+export function forgetSpace(sp: Space) {
+  delete docs[`${sp}:notes`]; delete docs[`${sp}:reminders`];
+  dirty.delete(`${sp}:notes`); dirty.delete(`${sp}:reminders`);
+  persist(); bump();
 }
 
 /** Forget this PC's copy (signing out of Drive). */
@@ -160,7 +182,13 @@ async function remove(id: string) {
   try { await drive.call("DELETE", `/api/drive/items/${enc(id)}`); } catch { /* ignore */ }
 }
 
-const spaceList = (): Space[] => (spaces.fam ? ["my", "fam"] : ["my"]);
+const spaceList = (): Space[] => [...(spaces.fam ? ["my", "fam"] : ["my"]), ...open.spaces()];
+
+/** What a space is called next to "Mine": "Family", another CalDAV account's name, or null for yours. */
+export function spaceLabel(sp: Space): string | null { return sp === "fam" ? "Family" : open.owns(sp) ? open.label(sp) : null; }
+/** Spaces besides yours, in order. */
+export function otherSpaces(): Space[] { return spaceList().filter((s) => s !== "my"); }
+export { open };
 let syncing: Promise<boolean> | null = null;
 const saving = new Map<string, Promise<void>>();
 
@@ -173,9 +201,11 @@ export function sync(): Promise<boolean> {
   if (syncing) return syncing;
   syncing = (async () => {
     bump({ syncing: true });
+    // Other CalDAV accounts don't need Mailflare Drive.
+    await open.syncAll().catch(() => {});
     try {
       await setupSpaces(); // each time, so a family folder shared later is found
-      for (const sp of spaceList()) for (const kind of ["notes", "reminders"] as Kind[]) {
+      for (const sp of spaceList().filter((x) => !open.owns(x))) for (const kind of ["notes", "reminders"] as Kind[]) {
         if (dirty.has(`${sp}:${kind}`)) { await save(sp, kind); continue; }
         const r = await readRemote(sp, kind);
         merge(doc(sp, kind), r.doc);
@@ -200,6 +230,7 @@ function save(sp: Space, kind: Kind): Promise<void> {
   const key = `${sp}:${kind}`;
   const prev = saving.get(key) ?? Promise.resolve();
   const next = prev.catch(() => {}).then(async () => {
+    if (open.owns(sp)) { await open.sync(sp); dirty.delete(key); persist(); return; }
     if (!spaces[sp]) await setupSpaces();
     const folder = spaces[sp];
     if (!folder) return;
@@ -272,7 +303,7 @@ export function lists(): TnList[] {
   return spaceList()
     .flatMap((sp) => arr(doc(sp, "reminders"), "lists").filter((o) => !o.deleted)
       .map((o) => ({ sp, id: o.id, name: String(o.name ?? "Reminders"), pos: num(o.pos) })))
-    .sort((a, b) => (a.sp === b.sp ? a.pos - b.pos : a.sp === "my" ? -1 : 1));
+    .sort((a, b) => (a.sp === b.sp ? a.pos - b.pos : spaceList().indexOf(a.sp) - spaceList().indexOf(b.sp)));
 }
 
 export function items(): TnItem[] {
@@ -412,7 +443,9 @@ export function setDone(it: TnItem, done: boolean) {
     o.done = done; o.doneAt = done ? now() : null; o.updated = now();
     const rep = String(o.repeat || "never");
     if (done && typeof o.due === "number" && rep !== "never") {
-      arr(d, "items").push({ ...structuredClone(o), id: uid(), done: false, doneAt: null, due: nextDue(o.due, rep), created: now(), updated: now() });
+      const copy: Obj = { ...structuredClone(o), id: uid(), done: false, doneAt: null, due: nextDue(o.due, rep), created: now(), updated: now() };
+      for (const k of ["davName", "davEtag", "davSynced", "davUid"]) delete copy[k];
+      arr(d, "items").push(copy);
       o.repeat = "never";
     }
   });

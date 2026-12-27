@@ -5,7 +5,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  Bell, CalendarClock, Check, ExternalLink, GripVertical, Loader2, Lock, NotebookPen, Pin, PinOff, Plus, RefreshCw, Search,
+  Bell, CalendarClock, Check, Cloud, ExternalLink, GripVertical, Loader2, Lock, NotebookPen, Pin, PinOff, Plus, RefreshCw, Search,
   ShieldCheck, SlidersHorizontal, Sun, Tag, Trash2, Users, X,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -86,14 +86,17 @@ export function TasksNotesShell({ active, origin }: { active: boolean; origin: s
           <Button variant="ghost" size="icon" aria-label="Sync" onClick={() => void tn.sync()}>
             <RefreshCw className={cn("size-4", st.syncing && "animate-spin")} />
           </Button>
+          <ConnectionsButton origin={status.origin ?? origin} email={status.email ?? ""} />
         </div>
         <nav className="flex-1 overflow-y-auto px-2 pb-4 text-sm">
           <Heading>Notes</Heading>
           <NavItem icon={NotebookPen} active={view.kind === "notes" && view.scope === "all" && !view.label} onClick={() => setView({ kind: "notes", scope: "all" })}>All notes</NavItem>
-          {st.hasFamily && (
+          {tn.otherSpaces().length > 0 && (
             <>
               <NavItem icon={Lock} active={view.kind === "notes" && view.scope === "my" && !view.label} onClick={() => setView({ kind: "notes", scope: "my" })}>My notes</NavItem>
-              <NavItem icon={Users} active={view.kind === "notes" && view.scope === "fam" && !view.label} onClick={() => setView({ kind: "notes", scope: "fam" })}>Family notes</NavItem>
+              {tn.otherSpaces().filter((sp) => sp === "fam" || tn.open.account(sp)?.colls.some((c) => c.comp === "VJOURNAL")).map((sp) => (
+                <NavItem key={sp} icon={sp === "fam" ? Users : Cloud} active={view.kind === "notes" && view.scope === sp && !view.label} onClick={() => setView({ kind: "notes", scope: sp })}>{tn.spaceLabel(sp)} notes</NavItem>
+              ))}
             </>
           )}
           {allLabels.map((l) => (
@@ -106,8 +109,8 @@ export function TasksNotesShell({ active, origin }: { active: boolean; origin: s
           <NavItem icon={Sun} active={view.kind === "today"} onClick={() => setView({ kind: "today" })}>Today</NavItem>
           <NavItem icon={CalendarClock} active={view.kind === "scheduled"} onClick={() => setView({ kind: "scheduled" })}>Scheduled</NavItem>
           {allLists.map((l) => (
-            <NavItem key={l.id} icon={l.sp === "fam" ? Users : Bell} active={view.kind === "list" && view.id === l.id}
-              onClick={() => setView({ kind: "list", sp: l.sp, id: l.id })}>{l.name}</NavItem>
+            <NavItem key={l.id} icon={l.sp === "fam" ? Users : tn.open.owns(l.sp) ? Cloud : Bell} active={view.kind === "list" && view.id === l.id}
+              onClick={() => setView({ kind: "list", sp: l.sp, id: l.id })}>{l.name}{l.sp !== "my" && l.sp !== "fam" ? <span className="text-muted-foreground"> · {tn.spaceLabel(l.sp)}</span> : null}</NavItem>
           ))}
           <AddRow placeholder="New list" onAdd={(name) => { const id = tn.addList("my", name); setView({ kind: "list", sp: "my", id }); }} />
         </nav>
@@ -224,11 +227,11 @@ function NotesView({ view, labels }: { view: Extract<View, { kind: "notes" }>; l
     (!q || n.text.toLowerCase().includes(q.toLowerCase()))), prefs.sort);
   const pinned = prefs.pinnedFirst ? shown.filter((n) => n.pinned) : [];
   const others = prefs.pinnedFirst ? shown.filter((n) => !n.pinned) : shown;
-  const title = view.label ? labels.find((l) => l.id === view.label)?.name ?? "Label" : view.scope === "my" ? "My notes" : view.scope === "fam" ? "Family notes" : "Notes";
+  const title = view.label ? labels.find((l) => l.id === view.label)?.name ?? "Label" : view.scope === "my" ? "My notes" : view.scope === "all" ? "Notes" : `${tn.spaceLabel(view.scope) ?? ""} notes`;
   const current = all.find((n) => n.id === open) ?? null;
 
   function newNote() {
-    const sp: tn.Space = view.scope === "fam" ? "fam" : "my";
+    const sp: tn.Space = view.scope !== "all" && (view.scope === "fam" || tn.open.owns(view.scope)) ? view.scope : "my";
     setOpen(tn.addNote(sp, "", view.label));
   }
   // Post: "New note" from the home page.
@@ -391,6 +394,7 @@ function NoteGrid({ notes, labels, prefs, onOpen }: { notes: tn.TnNote[]; labels
           <>
             {n.pinned && <Pin className="text-primary size-4 shrink-0" />}
             {n.sp === "fam" && <Users className="text-muted-foreground size-4 shrink-0" />}
+            {tn.open.owns(n.sp) && <Cloud className="text-muted-foreground size-4 shrink-0" />}
             {canDrag && <GripVertical className="text-muted-foreground size-4 shrink-0 cursor-grab opacity-0 transition-opacity group-hover:opacity-100" aria-hidden />}
           </>
         );
@@ -700,5 +704,178 @@ function AddRow({ placeholder, onAdd, big }: { placeholder: string; onAdd: (text
       <input value={text} onChange={(e) => setText(e.target.value)} placeholder={placeholder}
         className={cn("placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent outline-none", big ? "py-2 text-base" : "py-1 text-sm")} />
     </form>
+  );
+}
+
+
+// ── Connections: CalDAV, other CalDAV accounts, import and export (lib/tn-open.ts) ──
+
+function ConnectionsButton({ origin, email }: { origin: string; email: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button variant="ghost" size="icon" aria-label="Connections, import and export" title="Connections, import and export" onClick={() => setOpen(true)}>
+        <Cloud className="size-4" />
+      </Button>
+      {open && <ConnectionsDialog origin={origin} email={email} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+async function saveFile(name: string, data: Uint8Array | string, type: string) {
+  const blob = new Blob([data as BlobPart], { type });
+  const w = window as unknown as { showSaveFilePicker?: (o: unknown) => Promise<{ createWritable: () => Promise<{ write: (b: Blob) => Promise<void>; close: () => Promise<void> }> }> };
+  if (w.showSaveFilePicker) {
+    try {
+      const h = await w.showSaveFilePicker({ suggestedName: name });
+      const out = await h.createWritable(); await out.write(blob); await out.close();
+      return true;
+    } catch (e) { if ((e as Error).name === "AbortError") return false; }
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30_000);
+  return true;
+}
+
+function ConnectionsDialog({ origin, email, onClose }: { origin: string; email: string; onClose: () => void }) {
+  const st = tn.useTasksNotes();
+  void st.version;
+  const [adding, setAdding] = useState(false);
+  const [form, setForm] = useState({ label: "", server: "https://", user: "", password: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [imported, setImported] = useState<tn.open.Imported | null>(null);
+  const [notesSpace, setNotesSpace] = useState("my");
+  const [target, setTarget] = useState<string>("");
+  const fileRef = useRef<HTMLInputElement>(null);
+  const accounts = tn.open.all();
+  const day = new Date().toISOString().slice(0, 10);
+  const spaces = ["my", ...tn.otherSpaces()];
+  const davUrl = origin ? `${origin.replace(/\/+$/, "")}/dav/` : "";
+
+  async function add() {
+    setBusy(true); setError("");
+    try {
+      const sp = await tn.open.add(form.label, form.server, form.user, form.password);
+      setForm({ label: "", server: "https://", user: "", password: "" }); setAdding(false);
+      await tn.open.sync(sp).catch(() => {});
+      toast.success("Added. Its lists are in the sidebar.");
+    } catch (e) { setError((e as Error).message); } finally { setBusy(false); }
+  }
+
+  async function pick(files: FileList | null) {
+    if (!files?.length) return;
+    try {
+      const read = await tn.open.readFiles(await Promise.all([...files].map(async (f) => ({ name: f.name, data: new Uint8Array(await f.arrayBuffer()) }))));
+      if (!read.reminders.length && !read.notes.length) { toast.error("Nothing to import in that file"); return; }
+      setImported(read);
+      setTarget(tn.lists().find((l) => l.sp === "my")?.id ?? "");
+    } catch (e) { toast.error(`Couldn't read the file: ${(e as Error).message}`); }
+  }
+
+  function doImport() {
+    if (!imported) return;
+    const l = tn.lists().find((x) => x.id === target) ?? null;
+    const r = tn.open.importInto(imported, (id) => tn.lists().find((x) => x.id === id)?.sp ?? null, l ? { sp: l.sp, id: l.id } : null, notesSpace);
+    setImported(null);
+    toast.success([r.reminders ? `${r.reminders} reminders` : "", r.notes ? `${r.notes} notes` : ""].filter(Boolean).join(" and ") + " imported");
+    // Saved like any edit.
+    if (r.reminders) tn.markChanged(l?.sp ?? "my", "reminders");
+    if (r.notes) tn.markChanged(notesSpace, "notes");
+  }
+
+  const copy = (text: string) => { void navigator.clipboard.writeText(text); toast.success("Copied"); };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader><DialogTitle>Connections</DialogTitle></DialogHeader>
+
+        <section className="space-y-2">
+          <h3 className="text-sm font-semibold">Use Tasks & Notes in other apps</h3>
+          <p className="text-muted-foreground text-sm">Mailflare serves your reminders lists as task lists and your notes as journals over CalDAV, so Tasks.org, jtx Board, Thunderbird, Apple Reminders and other apps sync them both ways. Add a CalDAV account there with these details and an app password.</p>
+          {davUrl && <div className="flex items-center gap-2 text-sm"><span className="text-muted-foreground w-20">Server</span><code className="bg-muted flex-1 truncate rounded px-2 py-1">{davUrl}</code><Button size="sm" variant="outline" onClick={() => copy(davUrl)}>Copy</Button></div>}
+          {email && <div className="flex items-center gap-2 text-sm"><span className="text-muted-foreground w-20">User name</span><code className="bg-muted flex-1 truncate rounded px-2 py-1">{email}</code><Button size="sm" variant="outline" onClick={() => copy(email)}>Copy</Button></div>}
+          {origin && <Button size="sm" variant="outline" onClick={() => openExternal(`${origin.replace(/\/+$/, "")}/settings/app-passwords`)}><ExternalLink className="size-3.5" /> Make an app password</Button>}
+        </section>
+
+        <section className="space-y-2 border-t pt-4">
+          <h3 className="text-sm font-semibold">Other CalDAV accounts</h3>
+          <p className="text-muted-foreground text-sm">Task lists and journals from Nextcloud, Fastmail, iCloud, Radicale or any CalDAV server, next to yours. Mailflare relays the requests; the password stays on this PC.</p>
+          {accounts.map((a) => (
+            <div key={a.id} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
+              <Cloud className="text-muted-foreground size-4" />
+              <div className="min-w-0 flex-1">
+                <div className="truncate font-medium">{a.label}</div>
+                <div className={cn("truncate text-xs", a.problem ? "text-destructive" : "text-muted-foreground")}>
+                  {a.problem ?? `${a.colls.filter((c) => c.comp === "VTODO").length} lists, ${a.colls.filter((c) => c.comp === "VJOURNAL").length} journals · ${a.lastSync ? `synced ${new Date(a.lastSync).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : "not synced yet"}`}
+                </div>
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => void tn.open.sync("d-" + a.id).then(() => toast.success("Synced"), (e) => toast.error((e as Error).message))}>Sync</Button>
+              <Button size="sm" variant="ghost" onClick={() => { tn.open.remove("d-" + a.id); tn.forgetSpace("d-" + a.id); }}>Remove</Button>
+            </div>
+          ))}
+          {adding ? (
+            <div className="space-y-2 rounded-md border p-3">
+              <div className="flex flex-wrap gap-1">
+                {[["Nextcloud", "https://"], ["Fastmail", "https://caldav.fastmail.com"], ["iCloud", "https://caldav.icloud.com"], ["Other", "https://"]].map(([n, u]) => (
+                  <Button key={n} size="sm" variant="outline" onClick={() => setForm((f) => ({ ...f, label: n === "Other" ? f.label : n, server: u }))}>{n}</Button>
+                ))}
+              </div>
+              <Input placeholder="Name" value={form.label} onChange={(e) => setForm({ ...form, label: e.target.value })} />
+              <Input placeholder="Server (https://…)" value={form.server} onChange={(e) => setForm({ ...form, server: e.target.value })} />
+              <Input placeholder="User name" value={form.user} onChange={(e) => setForm({ ...form, user: e.target.value })} />
+              <Input type="password" placeholder="Password (or app password)" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+              {error && <p className="text-destructive text-sm">{error}</p>}
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button>
+                <Button size="sm" disabled={busy || form.server.length < 9 || !form.password} onClick={() => void add()}>{busy ? <Loader2 className="size-4 animate-spin" /> : "Add"}</Button>
+              </div>
+            </div>
+          ) : <Button size="sm" variant="outline" onClick={() => setAdding(true)}><Plus className="size-4" /> Add a CalDAV account</Button>}
+        </section>
+
+        <section className="space-y-2 border-t pt-4">
+          <h3 className="text-sm font-semibold">Import and export</h3>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={() => { const r = tn.open.exportReminders(spaces, tn.spaceLabel); void saveFile(`Reminders ${day}.ics`, r.text, "text/calendar").then((ok) => ok && toast.success(`Exported ${r.count} reminders`)); }}>Export reminders (.ics)</Button>
+            <Button size="sm" variant="outline" onClick={() => { const r = tn.open.exportMarkdown(spaces, tn.spaceLabel); void saveFile(`Notes ${day}.zip`, r.data, "application/zip").then((ok) => ok && toast.success(`Exported ${r.count} notes`)); }}>Export notes (Markdown)</Button>
+            <Button size="sm" variant="outline" onClick={() => { const r = tn.open.exportNotesIcs(spaces); void saveFile(`Notes ${day}.ics`, r.text, "text/calendar").then((ok) => ok && toast.success(`Exported ${r.count} notes`)); }}>Export notes (.ics)</Button>
+            <Button size="sm" variant="outline" onClick={() => fileRef.current?.click()}>Import…</Button>
+            <input ref={fileRef} type="file" multiple accept=".ics,.md,.markdown,.txt,.zip" className="hidden" onChange={(e) => { void pick(e.target.files); e.target.value = ""; }} />
+          </div>
+          {imported && (
+            <div className="space-y-2 rounded-md border p-3 text-sm">
+              {imported.reminders.length > 0 && (
+                <div className="space-y-1">
+                  <div className="font-medium">{imported.reminders.length} reminders</div>
+                  <div className="text-muted-foreground text-xs">Lists named in the file are used (made when missing); the rest go to:</div>
+                  <select className="bg-background w-full rounded border px-2 py-1" value={target} onChange={(e) => setTarget(e.target.value)}>
+                    {tn.lists().map((l) => <option key={l.id} value={l.id}>{l.name}{tn.spaceLabel(l.sp) ? ` · ${tn.spaceLabel(l.sp)}` : ""}</option>)}
+                    <option value="">A new list</option>
+                  </select>
+                </div>
+              )}
+              {imported.notes.length > 0 && (
+                <div className="space-y-1">
+                  <div className="font-medium">{imported.notes.length} notes</div>
+                  {spaces.length > 1 && (
+                    <select className="bg-background w-full rounded border px-2 py-1" value={notesSpace} onChange={(e) => setNotesSpace(e.target.value)}>
+                      {spaces.map((sp) => <option key={sp} value={sp}>{tn.spaceLabel(sp) ?? "Mine"}</option>)}
+                    </select>
+                  )}
+                </div>
+              )}
+              <div className="flex justify-end gap-2">
+                <Button size="sm" variant="ghost" onClick={() => setImported(null)}>Cancel</Button>
+                <Button size="sm" onClick={doImport}>Import</Button>
+              </div>
+            </div>
+          )}
+        </section>
+        <DialogFooter><Button variant="outline" onClick={onClose}>Done</Button></DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
