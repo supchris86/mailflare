@@ -1,12 +1,13 @@
 "use client";
 
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, isAppPicture } from "@/lib/app-icons";
 import { startFocusWatch } from "@/lib/focus-time";
 import { startOutbox } from "@/lib/outbox";
 import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { AlarmClock, Bot, CalendarCheck, House, Package, Video, CalendarDays, CircleArrowUp, Ellipsis, FolderOpen, HardDrive, LoaderCircle, ListTodo, Mail, NotebookPen, PanelRight, Settings, UsersRound } from "lucide-react";
+import { Bot, CalendarCheck, House, CircleArrowUp, Ellipsis, LoaderCircle, ListTodo, Mail, PanelRight, Settings } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
 import { MailflarePimGate } from "@/components/mailflare-pim-gate";
@@ -77,10 +78,10 @@ const MODULE_FEATURE: Partial<Record<Module, Feature>> = { calendar: "calendars"
 const getNav: () => ({ id: Module; label: string; icon: typeof Mail; shortcut: string }[]) = () => ([
   { id: "mail", label: t("邮件"), icon: Mail, shortcut: `${MOD}1` },
   { id: "todo", label: tContext("module", "待办"), icon: ListTodo, shortcut: `${MOD}7` },
-  { id: "calendar", label: t("日历"), icon: CalendarDays, shortcut: `${MOD}2` },
-  { id: "contacts", label: t("通讯录"), icon: UsersRound, shortcut: `${MOD}3` },
-  { id: "files", label: t("文件"), icon: FolderOpen, shortcut: `${MOD}4` },
-  { id: "notes", label: t("笔记"), icon: NotebookPen, shortcut: `${MOD}6` },
+  { id: "calendar", label: t("日历"), icon: CalendarAppIcon, shortcut: `${MOD}2` },
+  { id: "contacts", label: t("通讯录"), icon: ContactsAppIcon, shortcut: `${MOD}3` },
+  { id: "files", label: t("文件"), icon: DriveAppIcon, shortcut: `${MOD}4` },
+  { id: "notes", label: t("笔记"), icon: NotesAppIcon, shortcut: `${MOD}6` },
 ]);
 
 /**
@@ -320,16 +321,16 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
 
   const nav = getNav()
     .filter((item) => (item.id !== "notes" || notesEnabled) && !hidden.has(item.id))
-    .map((item) => (item.id === "files" && mfOrigin ? { ...item, label: "Drive", icon: HardDrive } : item));
+    .map((item) => (item.id === "files" && mfOrigin ? { ...item, label: "Drive", icon: DriveAppIcon } : item));
   // Post: the home page (Google-style: search all of Post, ask the assistant, quick-create) comes first.
   nav.unshift({ id: "home", label: "Home", icon: House, shortcut: "" });
   // Post: signed in to Mailflare, the rail also holds Tasks & Notes (native) and Mailflare's plugins.
   if (mfOrigin) {
-    nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotebookPen, shortcut: `${MOD}6` });
-    nav.push({ id: "clock", label: "Clock", icon: AlarmClock, shortcut: "" });
-    nav.push({ id: "calls", label: "Calls", icon: Video, shortcut: "" });
+    nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotesAppIcon, shortcut: `${MOD}6` });
+    nav.push({ id: "clock", label: "Clock", icon: ClockAppIcon, shortcut: "" });
+    nav.push({ id: "calls", label: "Calls", icon: CallsAppIcon, shortcut: "" });
     nav.push({ id: "booking", label: "Booking", icon: CalendarCheck, shortcut: "" });
-    nav.push({ id: "packages", label: "Packages", icon: Package, shortcut: "" });
+    nav.push({ id: "packages", label: "Packages", icon: PackagesAppIcon, shortcut: "" });
     // The native Calendar replaces Mailflare's Calendar page once the account has it (CalDAV).
     const nativeCalendar = !hidden.has("calendar");
     const nativeContacts = !hidden.has("contacts");
@@ -504,7 +505,7 @@ function RailButton({
             active && SELECTED_NAV,
           )}
         >
-          <Icon className="size-5" />
+          <Icon className={isAppPicture(Icon) ? "size-6" : "size-5"} />
           {count > 0 ? (
             <UnreadBadge count={count} className="ring-sidebar absolute top-0.5 right-0.5 ring-2" />
           ) : badge && <span className="bg-destructive ring-sidebar absolute top-1.5 right-1.5 size-2 rounded-full ring-2" />}

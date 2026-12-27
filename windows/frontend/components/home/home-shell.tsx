@@ -4,6 +4,7 @@
 // of Post (mail, contacts, events, Drive, notes) with "Ask" for Mailflare's assistant, quick-create buttons, a few
 // questions for the assistant, and today at a glance. The web app's home page (worker/home.html) matches it.
 
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, isAppPicture } from "@/lib/app-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlarmClock, ArrowRight, CalendarCheck, Package, CalendarDays, FileText, HardDrive, LayoutGrid, Loader2, Mail, MailOpen, NotebookPen, Plus,
@@ -29,14 +30,14 @@ interface AgentMsg { role: "user" | "assistant"; text: string; tools: { name: st
 
 const APPS: { id: Module; label: string; icon: typeof Mail; color: string }[] = [
   { id: "mail", label: "Mail", icon: Mail, color: "#4285F4" },
-  { id: "calendar", label: "Calendar", icon: CalendarDays, color: "#34A853" },
-  { id: "contacts", label: "Contacts", icon: UserRound, color: "#EA4335" },
-  { id: "files", label: "Drive", icon: HardDrive, color: "#FBBC05" },
-  { id: "tasks", label: "Tasks & Notes", icon: NotebookPen, color: "#9334E6" },
-  { id: "clock", label: "Clock", icon: AlarmClock, color: "#F57C00" },
-  { id: "calls", label: "Calls", icon: Video, color: "#0B8043" },
+  { id: "calendar", label: "Calendar", icon: CalendarAppIcon, color: "#34A853" },
+  { id: "contacts", label: "Contacts", icon: ContactsAppIcon, color: "#EA4335" },
+  { id: "files", label: "Drive", icon: DriveAppIcon, color: "#FBBC05" },
+  { id: "tasks", label: "Tasks & Notes", icon: NotesAppIcon, color: "#9334E6" },
+  { id: "clock", label: "Clock", icon: ClockAppIcon, color: "#F57C00" },
+  { id: "calls", label: "Calls", icon: CallsAppIcon, color: "#0B8043" },
   { id: "booking", label: "Booking", icon: CalendarCheck, color: "#1A73E8" },
-  { id: "packages", label: "Packages", icon: Package, color: "#8D6E63" },
+  { id: "packages", label: "Packages", icon: PackagesAppIcon, color: "#8D6E63" },
   { id: "settings", label: "Settings", icon: Settings, color: "#5F6368" },
 ];
 const PROMPTS = ["Summarize my unread mail", "What's on my calendar this week?", "Which emails are waiting on my reply?"];
@@ -245,7 +246,8 @@ export function HomeShell({ active, origin, email }: { active: boolean; origin: 
             <div className="grid grid-cols-3 gap-1">
               {APPS.filter((a) => origin || !["tasks", "clock", "calls", "booking", "packages"].includes(a.id)).map((a) => (
                 <button key={a.id} type="button" onClick={() => { setAppsOpen(false); go(a.id); }} className="hover:bg-accent flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-xs">
-                  <span className="flex size-11 items-center justify-center rounded-full" style={{ background: `${a.color}1f`, color: a.color }}><a.icon className="size-5" /></span>
+                  {isAppPicture(a.icon) ? <span className="flex size-11 items-center justify-center"><a.icon className="size-10" /></span>
+                    : <span className="flex size-11 items-center justify-center rounded-full" style={{ background: `${a.color}1f`, color: a.color }}><a.icon className="size-5" /></span>}
                   {a.label}
                 </button>
               ))}

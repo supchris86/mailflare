@@ -1,8 +1,9 @@
 // Post for Windows: what Post knows about the Mailflare it's signed in to: its plugins (shown in the left rail and
 // opened inside Post) and Mailflare Drive (for the native Tasks & Notes).
 
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon } from "@/lib/app-icons";
 import { useEffect, useState } from "react";
-import { AlarmClock, CalendarDays, CalendarCheck, HardDrive, LayoutGrid, UsersRound, Video, type LucideIcon } from "lucide-react";
+import { CalendarCheck, LayoutGrid, type LucideIcon } from "lucide-react";
 import { api, hasRuntime } from "@/lib/api";
 
 type NativeApp = Record<string, (...args: unknown[]) => Promise<unknown>>;
@@ -23,11 +24,11 @@ export interface MailflarePlugin {
 
 /** Mailflare's plugins, in the order of its apps menu. Each opens at <server><path> inside Post. */
 export const MAILFLARE_PLUGINS: MailflarePlugin[] = [
-  { id: "calendar", label: "Calendar", path: "/calendar", icon: CalendarDays },
-  { id: "contacts", label: "Contacts", path: "/contacts", icon: UsersRound },
-  { id: "drive", label: "Drive", path: "/drive", icon: HardDrive },
-  { id: "clock", label: "Clock", path: "/clock", icon: AlarmClock },
-  { id: "calls", label: "Calls", path: "/calls", icon: Video },
+  { id: "calendar", label: "Calendar", path: "/calendar", icon: CalendarAppIcon },
+  { id: "contacts", label: "Contacts", path: "/contacts", icon: ContactsAppIcon },
+  { id: "drive", label: "Drive", path: "/drive", icon: DriveAppIcon },
+  { id: "clock", label: "Clock", path: "/clock", icon: ClockAppIcon },
+  { id: "calls", label: "Calls", path: "/calls", icon: CallsAppIcon },
   { id: "booking", label: "Booking", path: "/booking", icon: CalendarCheck },
   { id: "apps", label: "All apps", path: "/launch", icon: LayoutGrid },
 ];
