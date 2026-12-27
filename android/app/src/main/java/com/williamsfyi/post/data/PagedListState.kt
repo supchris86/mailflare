@@ -41,7 +41,10 @@ fun <T : Any> LiveData<PagedList<T>>.collectAsPagedState(): PagedListState<T> {
         var pending: PagedList<T>? = null
         var pendingCallback: PagedList.Callback? = null
         fun ready(next: PagedList<T>, prev: PagedList<T>?): Boolean {
-            if (prev == null || prev.size == 0 || next.size == 0) return true
+            if (prev == null || prev.size == 0) return true
+            // A sync rewrites the list's rows inside one transaction, and Room can hand out an empty list in the
+            // middle of it. An empty list after a full one waits, so it doesn't flash "You're all caught up".
+            if (next.size == 0) return false
             val at = ((prev.lastKey as? Int) ?: 0).coerceIn(0, next.size - 1)
             return next[at] != null
         }
@@ -63,10 +66,10 @@ fun <T : Any> LiveData<PagedList<T>>.collectAsPagedState(): PagedListState<T> {
             }
             pendingCallback = cb
             next.addWeakCallback(null, cb)
-            next.loadAround(((list?.lastKey as? Int) ?: 0).coerceIn(0, maxOf(0, next.size - 1)))
-            // Never wait long: show it anyway after a moment.
+            if (next.size > 0) next.loadAround(((list?.lastKey as? Int) ?: 0).coerceIn(0, next.size - 1))
+            // Never wait long: show it anyway after a moment (longer for an empty list, which a full one usually follows).
             main.removeCallbacksAndMessages(null)
-            main.postDelayed({ if (pending === next) show(next) }, 400)
+            main.postDelayed({ if (pending === next) show(next) }, if (next.size == 0) 1500L else 400L)
         }
         source.observe(owner, observer)
         onDispose {
