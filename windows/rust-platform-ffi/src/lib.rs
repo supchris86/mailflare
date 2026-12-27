@@ -27,6 +27,11 @@ pub mod window;
 #[allow(unsafe_code)]
 pub mod webview;
 
+// Post: keyboard input (Win+H opens Windows voice typing for dictation).
+#[cfg(windows)]
+#[allow(unsafe_code)]
+pub mod input;
+
 // Post: the taskbar jump list (New email, New event, New contact).
 #[cfg(windows)]
 #[allow(unsafe_code)]
