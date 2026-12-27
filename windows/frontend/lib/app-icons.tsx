@@ -1,5 +1,5 @@
 /**
- * Post's app icons (Contacts, Calendar, Tasks & Notes, Calls, Clock, Drive, Packages): pictures in public/app-icons,
+ * Post's app icons (Mail, Contacts, Calendar, Tasks & Notes, Calls, Clock, Drive, Packages, Booking): pictures in public/app-icons,
  * wrapped so they slot in wherever a Lucide icon component is used (className sets the size).
  */
 import type { LucideIcon } from "lucide-react";
@@ -21,8 +21,10 @@ export const CallsAppIcon = imageIcon("calls", "Calls");
 export const ClockAppIcon = imageIcon("clock", "Clock");
 export const DriveAppIcon = imageIcon("drive", "Drive");
 export const PackagesAppIcon = imageIcon("packages", "Packages");
+export const MailAppIcon = imageIcon("mail", "Mail");
+export const BookingAppIcon = imageIcon("booking", "Booking");
 
 /** True for the picture icons (they bring their own colours, so no tinted circle behind them). */
 export function isAppPicture(icon: unknown): boolean {
-  return [ContactsAppIcon, CalendarAppIcon, NotesAppIcon, CallsAppIcon, ClockAppIcon, DriveAppIcon, PackagesAppIcon].includes(icon as LucideIcon);
+  return [ContactsAppIcon, CalendarAppIcon, NotesAppIcon, CallsAppIcon, ClockAppIcon, DriveAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon].includes(icon as LucideIcon);
 }

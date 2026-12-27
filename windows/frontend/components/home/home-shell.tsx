@@ -4,12 +4,9 @@
 // of Post (mail, contacts, events, Drive, notes) with "Ask" for Mailflare's assistant, quick-create buttons, a few
 // questions for the assistant, and today at a glance. The web app's home page (worker/home.html) matches it.
 
-import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, isAppPicture } from "@/lib/app-icons";
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, isAppPicture } from "@/lib/app-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlarmClock, ArrowRight, CalendarCheck, Package, CalendarDays, FileText, HardDrive, LayoutGrid, Loader2, Mail, MailOpen, NotebookPen, Plus,
-  Search, Settings, Sparkles, Square, UserRound, Video, X,
-} from "lucide-react";
+import { AlarmClock, ArrowRight, Package, CalendarDays, FileText, HardDrive, LayoutGrid, Loader2, Mail, MailOpen, NotebookPen, Plus, Search, Settings, Sparkles, Square, UserRound, Video, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -29,14 +26,14 @@ interface Rec { name: string; email: string }
 interface AgentMsg { role: "user" | "assistant"; text: string; tools: { name: string; state: string }[]; pending?: boolean }
 
 const APPS: { id: Module; label: string; icon: typeof Mail; color: string }[] = [
-  { id: "mail", label: "Mail", icon: Mail, color: "#4285F4" },
+  { id: "mail", label: "Mail", icon: MailAppIcon, color: "#4285F4" },
   { id: "calendar", label: "Calendar", icon: CalendarAppIcon, color: "#34A853" },
   { id: "contacts", label: "Contacts", icon: ContactsAppIcon, color: "#EA4335" },
   { id: "files", label: "Drive", icon: DriveAppIcon, color: "#FBBC05" },
   { id: "tasks", label: "Tasks & Notes", icon: NotesAppIcon, color: "#9334E6" },
   { id: "clock", label: "Clock", icon: ClockAppIcon, color: "#F57C00" },
   { id: "calls", label: "Calls", icon: CallsAppIcon, color: "#0B8043" },
-  { id: "booking", label: "Booking", icon: CalendarCheck, color: "#1A73E8" },
+  { id: "booking", label: "Booking", icon: BookingAppIcon, color: "#1A73E8" },
   { id: "packages", label: "Packages", icon: PackagesAppIcon, color: "#8D6E63" },
   { id: "settings", label: "Settings", icon: Settings, color: "#5F6368" },
 ];

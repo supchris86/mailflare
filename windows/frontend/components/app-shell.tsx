@@ -1,13 +1,13 @@
 "use client";
 
-import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, isAppPicture } from "@/lib/app-icons";
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, isAppPicture } from "@/lib/app-icons";
 import { startFocusWatch } from "@/lib/focus-time";
 import { startOutbox } from "@/lib/outbox";
 import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bot, CalendarCheck, House, CircleArrowUp, Ellipsis, LoaderCircle, ListTodo, Mail, PanelRight, Settings } from "lucide-react";
+import { Bot, House, CircleArrowUp, Ellipsis, LoaderCircle, ListTodo, Mail, PanelRight, Settings } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
 import { MailflarePimGate } from "@/components/mailflare-pim-gate";
@@ -76,7 +76,7 @@ const MOD = typeof navigator !== "undefined" && /Mac/i.test(navigator.userAgent)
 const MODULE_FEATURE: Partial<Record<Module, Feature>> = { calendar: "calendars", contacts: "contacts", files: "files", notes: "files", todo: "calendars" };
 
 const getNav: () => ({ id: Module; label: string; icon: typeof Mail; shortcut: string }[]) = () => ([
-  { id: "mail", label: t("邮件"), icon: Mail, shortcut: `${MOD}1` },
+  { id: "mail", label: t("邮件"), icon: MailAppIcon, shortcut: `${MOD}1` },
   { id: "todo", label: tContext("module", "待办"), icon: ListTodo, shortcut: `${MOD}7` },
   { id: "calendar", label: t("日历"), icon: CalendarAppIcon, shortcut: `${MOD}2` },
   { id: "contacts", label: t("通讯录"), icon: ContactsAppIcon, shortcut: `${MOD}3` },
@@ -329,7 +329,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotesAppIcon, shortcut: `${MOD}6` });
     nav.push({ id: "clock", label: "Clock", icon: ClockAppIcon, shortcut: "" });
     nav.push({ id: "calls", label: "Calls", icon: CallsAppIcon, shortcut: "" });
-    nav.push({ id: "booking", label: "Booking", icon: CalendarCheck, shortcut: "" });
+    nav.push({ id: "booking", label: "Booking", icon: BookingAppIcon, shortcut: "" });
     nav.push({ id: "packages", label: "Packages", icon: PackagesAppIcon, shortcut: "" });
     // The native Calendar replaces Mailflare's Calendar page once the account has it (CalDAV).
     const nativeCalendar = !hidden.has("calendar");
