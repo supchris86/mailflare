@@ -67,11 +67,11 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import com.williamsfyi.post.i18n.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.Text
+import com.williamsfyi.post.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -533,7 +533,15 @@ private fun EmailCard(
                     val smimeEnveloped = attachments.any { com.williamsfyi.post.smime.SMime.isEnveloped(it.type) }
                     var smimeShown by remember(email.id) { mutableStateOf(false) }
                     if (smimeSigned || smimeEnveloped) com.williamsfyi.post.smime.SmimeBox(email.id, address, extras, settings) { smimeShown = it }
-                    if (!smimeShown) when (email.encryptionStatus) {
+                    // OpenKeychain (OpenPGP): mail Autocrypt couldn't open, or with an OpenPGP block in its text.
+                    val pgpCtx = LocalContext.current
+                    val pgpText = remember(email.id) { email.textBodies.joinToString("\n") }
+                    val inlinePgp = remember(pgpText) { com.williamsfyi.post.pgp.OpenPgp.inlineBlock(pgpText) != null }
+                    val wantPgp = !smimeShown && remember(email.id) { com.williamsfyi.post.pgp.OpenPgp.enabled(pgpCtx, extras.accountId) } &&
+                        (email.encryptionStatus == rs.ltt.android.entity.EncryptionStatus.FAILED || inlinePgp || attachments.any { it.type == "application/pgp-encrypted" })
+                    var pgpShown by remember(email.id) { mutableStateOf(false) }
+                    if (wantPgp) com.williamsfyi.post.pgp.PgpBox(email.id, if (inlinePgp) pgpText else null, extras, settings) { pgpShown = it }
+                    if (!smimeShown && !pgpShown) when (email.encryptionStatus) {
                         rs.ltt.android.entity.EncryptionStatus.CLEARTEXT -> Body(email, extras, settings, address, onTrustSender)
                         else -> EncryptedBody(email, settings, onRetryDecrypt)
                     }

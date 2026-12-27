@@ -1,0 +1,837 @@
+0	  Novo
+1	  Salvar esta mensagem
+2	 (app Mailflare)
+3	 (manter uma cópia)
+4	 (responda direto na notificação)
+5	 e mais {0}
+7	(sem remetente)
+8	(sem assunto)
+9	(sem título)
+10	. O Post continua conectado enquanto isso.
+11	. A pessoa precisa primeiro enviar uma mensagem assinada para você.
+12	1 novo remetente quer falar com você
+13	1 pessoa está esperando sua resposta
+14	1 parâmetro de rastreamento removido.
+15	15 min
+16	Verificação em duas etapas
+17	2,1 GB de 15 GB usados
+18	A AOL exige uma senha de app em Segurança da conta na sua conta AOL.
+19	Token de API
+20	Token de API necessário
+21	Sobre o Post
+22	Aceitar
+23	Conta {0}: {1}
+24	Contas
+25	Adicionar
+26	Adicionar Gmail, Outlook ou outro e-mail
+27	Adicionar um pacote
+28	Adicionar conta
+29	Adicionar outra conta
+30	Adicione pelo menos um destinatário
+31	Adicionar estrela
+32	Adicionar aos VIPs
+33	Adicionar à agenda
+34	Adicionando sua caixa…
+35	Adicionando {0}…
+36	Depois de 1 minuto
+37	Depois de uma data…
+38	Depois de {0} minutos
+39	Tudo
+40	Todas as caixas de entrada
+41	Todos os e-mails
+42	Todos os remetentes
+43	Permitir
+44	Sempre
+45	Sempre conectado
+46	Sempre conectado: conectado
+47	Sempre conectado: conectando…
+48	Sempre conectado: reconecta quando a rede voltar
+49	Sempre para este remetente
+50	Sempre mostrar
+51	Um app de e-mail para o Mailflare e qualquer outro servidor de e-mail JMAP.
+52	Quando quiser!
+53	Bloqueio do app
+54	O bloqueio do app não está disponível
+55	ID do aplicativo (cliente)
+56	Aplicar
+57	Arquivar
+58	Arquivar tudo
+59	Arquivar tudo de {0}?
+60	Arquivado
+61	Arquivado · Desfazer
+63	Chega sex., 26 dez.
+64	Chega hoje
+65	Chega amanhã
+66	Perguntar antes de enviar quando um remetente pedir
+67	Perguntar antes de enviar para {0} ou mais pessoas
+68	Perguntar antes de enviar se você mencionar um anexo sem anexar nada
+69	Perguntar antes de mostrar
+70	Pedir digital, rosto ou bloqueio de tela para abrir o Post
+71	Pedindo um código de login à Microsoft…
+72	Anexar um arquivo
+73	Anexar arquivos
+74	Anexo
+75	Anexos
+76	Cor automática
+77	Respostas automáticas
+78	As respostas automáticas estão desativadas
+79	As respostas automáticas estão ativadas
+80	Respostas automáticas enquanto você estiver fora
+81	Voltar
+82	Voltar ao Post
+83	Voltar à lista
+84	Fazer backup da chave
+85	Voltar {0}
+86	Economia de bateria, a cada 15 minutos
+87	Economia de bateria: verifica a cada 15 minutos
+88	Antes de uma data…
+89	Bloquear
+90	Bloquear rastreadores de e-mail
+91	Bloquear {0}
+92	Bloquear {0}?
+93	Remetentes bloqueados
+94	{0} bloqueado
+95	Negrito
+96	Lista com marcadores
+97	Podemos marcar outro horário?
+98	Não é possível criptografar: nem todos os destinatários compartilharam uma chave. Desative a criptografia para enviar.
+99	Cancelar
+100	Cancelar envio (manter nos Rascunhos)
+102	Trocar foto
+103	Falha na verificação
+104	Verificar links antes de abrir
+105	Confira os endereços dos destinatários
+106	Verificando o código…
+107	Verifica a cada 15 minutos (sem conexão direta neste servidor)
+108	Escolha Agendar envio no menu de uma nova mensagem.
+109	Escolha um certificado instalado nas configurações do Android para ler e-mails S/MIME (e enviá-los, quando o servidor envia o e-mail sem alterações; o Mailflare não faz isso)
+110	Escolha primeiro uma chave no OpenKeychain
+111	Escolher uma foto
+112	Escolha até três, na ordem em que devem aparecer.
+113	Escolha primeiro seu certificado S/MIME nas Configurações
+114	Escolher seu certificado
+115	Escolhido
+116	Escolhida no OpenKeychain. Limpe para escolher de novo na próxima assinatura
+117	Limpeza
+118	Limpar
+119	Limpar filtros
+120	Limpar seleção
+121	ID do cliente
+122	Segredo do cliente
+123	Valor do segredo do cliente
+124	Fechar
+125	Fechar e salvar rascunho
+126	Código
+127	Cor e foto
+128	Escrever
+129	Escrever e-mail
+130	Confirme que é você
+131	Conectado
+132	O modo Conectado mantém uma conexão aberta com seu servidor de e-mail, sem serviços do Google; o Android mostra uma
+133	Conectado ao seu servidor de e-mail
+134	Conectado a {0} contas
+135	Conectado: o Post pode ler e enviar desta caixa.
+136	Conectando…
+137	Conexão com seu servidor de e-mail
+138	Fotos dos contatos
+139	Continuar para {0}
+140	Copiar
+141	Copiar o código e abrir a Microsoft
+142	Não foi possível conectar: {0}
+143	Não foi possível criar a pasta
+144	Não foi possível descriptografar uma mensagem
+145	Não foi possível descriptografar esta mensagem
+146	Não foi possível descriptografar {0} mensagens
+147	Não foi possível excluir
+148	Não foi possível excluir.
+149	Não foi possível baixar a mensagem
+150	Não foi possível baixar {0}
+151	Não foi possível exportar: {0}
+152	Nenhum servidor Mailflare encontrado para esse endereço. Digite o servidor.
+153	Nenhum servidor de e-mail encontrado para {0}. Digite o endereço do seu servidor.
+154	Não foi possível importar: {0}
+155	Não foi possível carregar
+156	Não foi possível carregar suas identidades
+157	Não foi possível carregar seus pacotes
+158	Não foi possível procurar um backup
+159	Não foi possível criar o marcador
+160	Não foi possível mover
+161	Não foi possível acessar o Mailflare.
+162	Não foi possível acessar o OpenKeychain. Ele está instalado?
+163	Não foi possível acessar o Rastreamento de pacotes. Verifique sua conexão.
+164	Não foi possível acessar seus e-mails. Verifique sua conexão.
+165	Não foi possível acessar {0}.
+166	Não foi possível acessar {0}. Verifique a conexão e tente de novo.
+167	Não foi possível ler a assinatura
+168	Não foi possível renomear a pasta
+169	Não foi possível salvar
+170	Não foi possível salvar o backup
+171	Não foi possível salvar o marcador
+172	Não foi possível salvar a regra.
+173	Não foi possível agendar esta mensagem
+174	Não foi possível enviar a confirmação de leitura
+175	Não foi possível enviar a resposta. Abra a mensagem para tentar de novo.
+176	Não foi possível enviar com S/MIME
+177	Não foi possível enviar. A mensagem foi mantida para você corrigir.
+178	Não foi possível iniciar o e-mail instantâneo agora
+179	Não foi possível iniciar as outras contas (
+180	Não foi possível cancelar a inscrição automaticamente: abra uma das mensagens e use Cancelar inscrição
+181	Não foi possível cancelar a inscrição. Tente o link no e-mail.
+182	Criar
+183	Criar, renomear e excluir marcadores
+184	Conta atual
+185	Escuro
+186	Data
+187	Descriptografado com o OpenKeychain
+188	Excluir
+189	Excluir tudo
+190	Excluir tudo de {0}?
+191	Excluir este pacote?
+192	Excluir esta regra?
+193	Excluir {0}
+194	Excluir “{0}”?
+195	Excluído
+196	Entregue
+198	Entregue qua., 24 dez.
+199	Entregue hoje
+200	Descartar
+201	Documentos
+202	Não me lembrar
+203	Não enviar
+204	Concluído
+205	Baixar mensagens com antecedência
+206	Rascunho
+207	Rascunho descartado
+208	Rascunho salvo
+209	Rascunhos
+210	Cor dinâmica
+211	Cada conta tem seu próprio canal, então cada uma pode ter seu próprio som
+212	Editar
+213	Editar rascunho
+214	Editar regra
+215	E-mail
+216	Endereço de e-mail
+217	Esvaziar agora
+218	Esvaziando {0}
+219	Criptografar por padrão
+220	Criptografado
+221	Mensagem criptografada
+222	Criptografado com S/MIME
+223	Criptografado com S/MIME ·
+224	Criptografado com S/MIME. Escolha seu certificado em Configurações → S/MIME para ler.
+225	Criptografado. Desativar a criptografia
+226	Criptografia
+227	Criptografia indisponível para estes destinatários
+228	Criptografia de ponta a ponta
+229	E-mails com criptografia de ponta a ponta e sua chave
+230	Criptografia de ponta a ponta. O assunto não é criptografado.
+231	Criptografia de ponta a ponta
+232	A criptografia de ponta a ponta exige que o servidor envie seu e-mail exatamente como o Post o escreve e repasse os
+233	Digite o código de 6 dígitos do seu app autenticador ou um código de recuperação.
+234	Digite o código de 6 dígitos do seu app autenticador.
+235	Digite o servidor como um endereço https, como mail.example.com.
+236	Digite primeiro seu endereço de e-mail (ou o servidor).
+237	Digite seu endereço de e-mail completo.
+238	Digite sua senha.
+239	Erro: {0}
+241	Evento cancelado
+242	Todos dos e-mails neste celular, os mais ativos primeiro.
+243	Todo o resto
+244	Exportar configurações
+245	{0} configurações exportadas.
+246	O Fastmail exige uma senha de app em Configurações → Privacidade e segurança.
+247	Filtrar
+248	Procurando seu Mailflare…
+249	Procurando seus servidores de e-mail…
+250	Procurando seu servidor…
+251	Conclua em {0}
+252	Conclua o login no navegador e toque em Voltar ao Post. A conta aparece aqui quando {0} trouxer você de volta.
+253	Concluindo o login…
+255	O Firebase não está funcionando para esta conta
+256	O Firebase recusou: {0}
+257	O Firebase funciona como o Gmail: o Firebase Cloud Messaging do Google acorda o Post quando chega e-mail, sem manter uma conexão aberta
+258	Firebase: novos e-mails chegam pelo Google, sem conexão aberta
+259	Firebase: configurando…
+260	Principal
+261	Abas Principal e Outros quando Promoções do Mailflare está ativado
+262	Caixa de entrada prioritária
+263	Pasta
+264	Lembretes de acompanhamento
+265	Acompanhamentos
+266	Para o Gmail, Fazer login com o Google (acima) é o mais fácil (ou use aqui uma senha de app).
+269	Verificação de anexo esquecido
+270	Encaminhar
+271	Encaminhar como anexo
+272	Encaminhar para
+273	Encaminhado
+274	Encaminhar para outro endereço exige que você confirme que é você. Adicione esta regra no app web.
+275	Encontramos um backup da chave na sua caixa. Digite o código de configuração de 36 dígitos mostrado quando ele foi criado. Isso substitui a chave deste celular.
+276	De
+278	De {0}
+283	Geral
+284	O Gmail exige uma senha de app: ative a verificação em duas etapas e crie uma em myaccount.google.com/apppasswords.
+285	Gmail, Outlook ou outro e-mail
+286	Gmail, Outlook.com, iCloud, Yahoo, Fastmail, o do trabalho ou qualquer outra caixa IMAP ou POP3. O Post se conecta a partir deste celular; sua senha fica aqui, criptografada.
+287	Voltar
+288	Ir para a caixa de entrada
+290	O Google Play Services não respondeu
+292	Entendi
+293	Entendi, obrigado.
+294	Entendi, obrigado. Vou dar uma olhada e te respondo logo.
+295	Fico feliz em ajudar.
+296	Com anexo
+297	Com anexos
+298	Ocultar Cc
+299	Ocultar arquivados
+300	Ocultar senha
+301	Ocultar configurações do servidor
+302	Como esta conta aparece no Post e nas notificações
+303	Como você aparece ao enviar
+304	Já anotei
+306	Imagens da web
+307	As imagens da web estão ocultas.
+308	Imediatamente
+309	Importar configurações
+310	Importante
+311	{0} configurações importadas.
+312	Em 1 dia
+313	Em 2 dias
+314	Em 3 dias
+317	Em uma semana
+318	Caixa de entrada
+319	Caixa de entrada (não lidos)
+320	Caixa de entrada ({0}
+321	Regras da caixa de entrada
+322	As regras ficam guardadas no Mailflare. Para gerenciá-las aqui, faça login no Post com “Fazer login com o Mailflare” (Configurações → Contas). Você também pode editá-las no app web.
+323	Entrada
+324	Contém:
+325	O e-mail instantâneo está ativado
+326	E-mail instantâneo, ações rápidas, horário silencioso, sons
+328	Pedido de login inválido
+329	Convite
+330	Resposta ao convite
+331	Itálico
+332	Os e-mails dela são removidos deste celular. Seus e-mails continuam no servidor.
+333	Manter uma cópia no Post
+334	Mantém o Post conectado para os novos e-mails chegarem na hora. Você pode ocultar esta notificação aqui.
+335	Continua recebendo e-mails depois de reiniciar. Desativado, o Post fica fechado até você abrir, o que pode deixar o celular iniciar um pouco mais rápido. As notificações push do Firebase chegam de qualquer forma; com Sempre conectado, os e-mails esperam até você abrir o Post.
+336	Chave restaurada
+337	Atalhos de teclado
+338	Marcador removido
+339	Marcado como {0}
+340	Marcadores
+341	Marcadores atualizados
+342	Verificação de lista grande de destinatários
+343	Últimos 30 dias
+344	Últimos 7 dias
+345	Último ano
+346	Mais tarde hoje
+347	Deixa eu verificar e te retorno.
+348	Claro
+349	Link
+353	Carregar configurações de um arquivo exportado
+354	Carregando sua caixa…
+355	Bloquear depois de
+360	Marcador {0} criado
+361	E-mail
+362	Os e-mails continuam chegando no horário silencioso, só que sem som nem vibração.
+363	Tipo de e-mail
+364	Caixa de correio
+365	O Mailflare verifica os novos e-mails com estas regras, em ordem, antes que cheguem à sua caixa de entrada.
+366	O Mailflare não enviou um login.
+367	O Mailflare não fez seu login ({0}).
+368	O Mailflare respondeu {0}
+369	Regras do Mailflare: organizar, marcar como spam ou encaminhar novos e-mails
+370	Marcar tudo como lido
+371	Marcar como lido
+372	Marcar como lido ao abrir
+373	Marcar como spam
+374	Marcar como lido
+375	Marcar como não lido
+376	Correspondência
+377	Usar as cores do seu plano de fundo
+378	Mensagem
+379	Texto da mensagem
+380	As mensagens em {0} ficam guardadas até você esvaziar.
+382	O Microsoft 365 não aceita senhas para POP3 nem para enviar. Faça login na página da Microsoft com o código abaixo; o Post nunca vê sua senha.
+383	Código de login da Microsoft
+384	A Microsoft desativou
+385	A Microsoft desativou o login com senha para esta caixa. Use Fazer login com a Microsoft (POP3) abaixo: você faz login na página da Microsoft e o Post nunca vê a senha.
+386	A Microsoft desativou o login com senha para esta caixa. Use Fazer login com a Microsoft no topo: você faz login na página da Microsoft e o Post nunca vê a senha.
+387	Falha no login da Microsoft
+388	Mais
+389	Mover de volta
+390	Mover para
+391	Mover para Principal
+392	Mover para a Caixa de entrada
+393	Mover para Outros
+394	Mover para a Lixeira
+395	Mover para {0}
+396	Movido de volta
+397	Movido para Principal
+398	Movido para a Caixa de entrada
+399	Movido para Outros
+400	Movido para a Lixeira
+401	Movido para {0}
+402	Mover entre Principal e Outros exige Fazer login com o Mailflare (Configurações → Contas).
+403	Silenciar
+404	Silenciado
+405	Silenciado. Novas respostas não passarão pela sua caixa de entrada.
+407	Nome
+408	Nome (opcional)
+409	Nome que as pessoas veem
+410	Nunca mostrar
+411	Novo marcador
+412	Os novos e-mails de todas as suas contas aparecem aqui.
+413	Os novos e-mails aparecerão aqui.
+414	Nova regra
+415	Os novos remetentes aparecem aqui.
+416	Novo modelo
+417	Mais recentes primeiro
+418	Newsletters e e-mails de empresas, os mais ativos primeiro. Cancele a inscrição ou apague o que enviaram.
+419	Próxima
+420	Próxima conversa
+421	Próxima semana
+422	Nenhum app pode abrir este arquivo
+423	Sem anexos
+424	Ainda sem certificado para
+425	Nenhum acompanhamento
+426	Nenhum backup da chave encontrado na sua caixa
+427	Sem marcador
+428	Ainda não há marcadores. Crie um abaixo.
+429	Sem conexão direta para a conta {0}
+430	Nenhum e-mail de VIPs
+431	Ainda não há e-mails neste celular.
+432	Sem notificações
+433	Ninguém está bloqueado. Para bloquear alguém, abra um dos e-mails da pessoa e escolha ⋮ → Bloquear.
+434	Ninguém esperando
+435	Ainda não há pacotes
+436	Sem problema nenhum.
+437	Ainda sem resposta de {0}
+438	Ainda sem resposta de {0} · enviado
+439	Nenhum resultado
+440	Ainda não há regras.
+441	Sem endereço de envio
+442	O serviço de contas não tem sessão de login
+443	Sem assinatura
+444	Nenhum assinante pôde ser verificado
+445	Nenhuma inscrição nos e-mails deste celular.
+446	Ainda não há modelos. Salve as respostas que você envia com frequência e adicione-as com um toque.
+447	Nenhum e-mail não lido
+448	Sem problemas!
+449	Nenhum
+450	Ainda não disponível no Mailflare
+451	Não disponível neste servidor
+452	Não criptografado. Ativar a criptografia
+453	Agora não
+454	Não salvo
+455	Sem estrela
+456	Nada em {0}
+457	Nada corresponde a “{0}”.
+458	Nada agendado
+459	Nada adiado
+460	Notificações
+461	Lista numerada
+462	Desativado
+463	Desativado: as conversas ficam não lidas até você marcá-las como lidas
+464	Mais antigos primeiro
+465	Ativado
+468	Em cada notificação
+469	A caminho
+471	Configuração única: o Post precisa registrar o próprio app de login em {0}. Assim seus e-mails ficam entre seu celular e {1}, sem nenhum servidor nosso no meio.
+472	Só pastas vazias podem ser excluídas
+473	Só marcadores vazios podem ser excluídos. Remova-o primeiro das conversas.
+474	Abrir
+475	Abrir o OpenKeychain
+476	Abra o Post para ler seus e-mails.
+477	Abra uma conversa e escolha ⋮ → Adicionar aos VIPs para ver aqui os e-mails dessa pessoa, de todas as contas.
+478	Abrir conversa
+479	Abrir convite
+480	Abrir o link?
+481	Abrir menu
+482	Abrir regras no app web
+484	O OpenKeychain pediu algo que o Post não consegue mostrar
+485	O OpenKeychain não conseguiu fazer isso
+486	O OpenKeychain criptografa só o texto: remova os anexos ou escolha Assinar
+487	O OpenKeychain precisa que você desbloqueie esta mensagem
+488	O OpenKeychain parou inesperadamente
+489	OpenKeychain: {0}
+490	OpenPGP: desativado
+491	OpenPGP: assinar
+492	OpenPGP: assinar e criptografar
+493	Abre o Mailflare no navegador. Já fez login lá? É só tocar em Continuar.
+494	Ou com uma senha:
+495	Organizador: {0}
+496	Outros
+497	Outro e-mail
+498	Saiu para entrega
+499	Saída (SMTP)
+500	O Outlook.com não aceita senhas de apps de e-mail: use Fazer login com a Microsoft acima.
+501	O Outlook.com não aceita mais senhas de outros apps. Fazer login com a Microsoft chegará em breve ao Post.
+502	PDFs
+503	O POP3 baixa seus e-mails para este celular e os deixa no servidor, para seus outros dispositivos também recebê-los. As pastas e o status de leitura ficam neste celular.
+504	Pacote
+505	O Rastreamento de pacotes respondeu {0}.
+506	O Rastreamento de pacotes não aceitou o login desta conta.
+507	Pacote adicionado
+508	Pacote atrasado
+509	Pacotes
+510	Os pacotes funcionam com uma conta Mailflare.
+511	Senha
+512	Senha ou senha de app
+513	Cole o token de API das configurações do seu provedor.
+514	Pessoas cujos e-mails vão direto para o Spam
+515	Fotos
+516	Escolha uma conversa para ler aqui
+517	Escolher data e hora
+518	Fixar no topo
+519	Fixado
+520	Fixado no topo
+521	Fixado no topo da sua caixa de entrada
+522	Porta
+525	O Post está bloqueado
+526	O Post está bloqueado. Abra-o para ler seus e-mails.
+527	O Post precisa do ID do aplicativo (cliente) do app de login no Microsoft Entra. No app: Permissões de API → adicione POP.AccessAsUser.All e SMTP.Send (Office 365 Exchange Online); Autenticação → Permitir fluxos de clientes públicos: Sim.
+528	O Post abre a página de login de {0} no navegador. Depois, toque em Voltar ao Post.
+529	O Post vai pedir a {0} que pare de enviar esses e-mails. Pode levar alguns dias.
+530	Post {0}
+533	Conversa anterior
+534	Imprimir ou salvar como PDF
+535	Privacidade e inicialização
+536	Política de privacidade
+537	Ações rápidas
+538	Sugestões de resposta rápida abaixo da mensagem mais recente, criadas no seu celular
+539	Silêncio a partir de
+540	Horário silencioso
+541	Silêncio até
+543	Citação
+545	Confirmação de leitura enviada
+546	Confirmações de leitura
+548	Leitura
+549	Lê e-mails OpenPGP que o Autocrypt não consegue abrir e pode assinar ou criptografar o que você envia (⋮ ao escrever)
+550	Recebido, obrigado.
+551	URI de redirecionamento
+552	Atualizar
+553	Lembrar se não houver resposta
+554	Lembrar se não houver resposta em {0} dia{1}
+555	Lembrete: em {0} dia{1}
+556	Remover
+557	Remover dos VIPs
+558	Remover pixels ocultos que avisam os remetentes quando você abre o e-mail
+559	Remover rastreamento de links
+560	Remover foto
+561	Remover {0}
+562	Removido dos VIPs
+563	Renomear
+564	Renomear marcador
+565	Renomear {0}
+566	Renomeado
+567	Respondido
+568	Responder
+569	Responder a todos
+570	Lembretes de resposta
+571	Resposta enviada
+572	Denunciar spam
+573	Denunciado como spam
+574	Redefinir
+575	Restaurar
+576	Restaurar do backup
+577	Restaurar sua chave
+578	Revisar
+579	Regra adicionada
+580	Regra salva
+581	Estou atrasado
+582	Certificado S/MIME
+583	S/MIME: desativado
+584	S/MIME: assinar
+585	S/MIME: assinar e criptografar
+589	Salvar
+590	Salvar suas configurações em um arquivo (contas e chaves não incluídas)
+591	Salvo
+592	Agendar envio
+593	Agendados
+594	Agendado para {0}
+595	Barrar
+596	Triagem
+597	Pesquisar
+598	Pesquisar anexos e mensagens
+599	Pesquisar nos e-mails
+600	Selecionar
+601	Selecionar conversa
+602	Selecionado
+603	Enviar
+604	Enviar (toque e segure para enviar depois)
+605	Enviar uma confirmação de leitura?
+606	Enviar mesmo assim?
+607	Enviar depois
+608	Remetente
+609	Logos dos remetentes
+610	Endereço do remetente
+611	Enviando…
+612	Enviando…  Desfazer
+613	Enviados
+614	Enviado, criptografado com o OpenKeychain
+615	Enviado, assinado
+616	Enviado, assinado e criptografado
+617	Enviado, assinado com o OpenKeychain
+618	Servidor
+619	Servidor (opcional)
+620	Configurações do servidor
+621	Configurar Fazer login com a Microsoft
+622	Configure primeiro uma digital, rosto ou bloqueio de tela nas configurações do celular.
+623	Configure primeiro um bloqueio de tela (PIN, padrão ou senha) nas configurações do celular.
+626	Configurações
+627	Código de configuração
+628	Compartilhe sua chave com as pessoas para quem você escreve e criptografe e-mails para quem compartilhou a delas. Só vocês podem ler.
+631	E-mails de envio da UPS, USPS, FedEx, DHL e Amazon aparecem aqui sozinhos. Você também pode adicionar um código de rastreamento.
+632	Mostrar
+633	Mostrar Cc
+634	Mostrar logos de empresas em vez de iniciais (obtidos do serviço de ícones do Google)
+635	Mostrar conversa
+636	Mostrar só
+637	Mostrar senha
+638	Mostrar no topo da caixa quem espera sua resposta há 3 a 14 dias
+639	Mostrar fotos dos contatos do seu celular. Lidas só no seu celular.
+640	Mostra para onde um link leva, com Abrir e Copiar
+641	Fazer login
+642	Fazer login no Post
+643	Fazer login com o Google
+644	Fazer login com o Mailflare
+645	Fazer login com a Microsoft
+646	Fazer login com a Microsoft (POP3)
+647	Fazer login com {0}
+648	Sair
+649	Sair de {0}
+650	Sair de {0}?
+651	O login foi cancelado.
+652	Assinatura
+653	Assinaturas e nomes
+654	Assinado (chave não confirmada no OpenKeychain)
+655	Assinado por {0}
+656	Assinado por {0}, mas {1}
+658	Login feito
+659	Login feito, mas não foi possível abrir a caixa: {0}
+660	Assinado com um certificado de outro endereço
+661	Assinado com uma chave revogada
+662	Assinado com uma chave expirada
+663	Assinado com uma chave insegura
+664	Assinado, e a chave está confirmada
+665	Assinado, mas o OpenKeychain não tem a chave do remetente
+666	Fazendo login em {0}…
+667	Chave de assinatura
+668	Silêncio das {0} às {1}
+669	Respostas inteligentes
+670	Adiar
+671	Adie uma conversa e ela volta para a caixa de entrada quando você escolher.
+672	Adiar até
+673	Adiados
+674	Adiado até {0}
+675	Algo deu errado
+676	Desculpe, não posso.
+677	Desculpe, estou alguns minutos atrasado. Chego já.
+678	Ordenar
+679	Ordenar por
+680	Sons e canais
+681	Combinado, até lá.
+682	Combinado.
+683	Spam
+684	Planilhas
+685	Estrela
+686	Adicionar ou remover estrela
+687	Com estrela
+688	Iniciar quando o celular ligar
+689	Armazenamento
+690	Tachado
+691	Remove utm_, fbclid, gclid e similares dos links que você abre
+692	Assunto
+693	Assunto (opcional)
+694	Inscrições
+695	Deslizar para a esquerda
+696	Deslizar para a direita
+697	Trocar de conta
+698	Padrão do sistema
+699	Toque em Desfazer para recuperar
+700	Avise que você prefere e-mail criptografado. Quando os dois lados preferem, os novos e-mails são criptografados automaticamente.
+701	Modelos
+702	Testar conexão
+703	Testando a conexão…
+704	Texto
+705	Tamanho do texto
+706	Muito obrigado!
+707	Obrigado!
+708	Obrigado
+709	Muito obrigado! Agradeço de verdade.
+710	Obrigado!
+711	Obrigado, agradeço muito!
+712	Obrigado, vou dar uma olhada.
+713	Obrigado, recebido!
+714	Esse código não desbloqueou o backup
+715	Esse código não funcionou. Tente o mais recente.
+716	Esse não é um arquivo de configurações do Post.
+717	Esse servidor não oferece JMAP no endereço habitual. Digite o endereço (pergunte ao seu provedor).
+718	Esse link de login expirou. Tente de novo.
+719	Esse token não foi aceito.
+720	Para mim está ótimo.
+721	Tudo bem, obrigado por avisar.
+722	O serviço de contas não forneceu um endereço de login
+723	O serviço de contas forneceu um endereço de login inesperado
+724	O serviço de contas não forneceu uma senha de app
+725	O certificado não é de uma autoridade em que este celular confia
+726	O código expirou antes de o login terminar. Comece de novo.
+727	Não foi possível adicionar a caixa
+728	A caixa foi adicionada, mas nenhuma conta apareceu ainda. Tente de novo daqui a pouco.
+729	A mensagem foi alterada depois de assinada
+730	A chave das outras contas está faltando. Remova-as nas Configurações e adicione-as de novo.
+731	O login das outras contas está faltando. Remova-as nas Configurações e adicione-as de novo.
+733	O servidor não enviou a mensagem
+734	O servidor não aceitou a mensagem
+735	A assinatura não confere
+736	A assinatura está faltando
+737	Os e-mails dessa pessoa irão para Principal
+738	Os e-mails dessa pessoa irão para Outros
+739	Os e-mails dessa pessoa irão para o Spam, e esta conversa vai para lá agora. Você pode desbloquear em Configurações → Remetentes bloqueados.
+740	Tema
+741	Depois
+742	Estes são os nomes habituais; confirme com seu provedor se o teste falhar.
+743	Este Mailflare ainda não tem Fazer login com o Mailflare. Use sua senha.
+744	Esta conta
+745	Esta conta não tem pasta de Rascunhos
+746	Este app é software livre sob a Licença Pública Geral GNU v3.
+747	Esta versão do Post ainda não inclui outras contas.
+749	Esta mensagem vai para {0} pessoas.
+750	Esta mensagem foi criptografada para uma chave que este celular não tem. Se você fez backup da chave em outro dispositivo, restaure em Configurações → Criptografia.
+751	Esta mensagem não foi criptografada para o seu certificado
+752	Este celular não consegue bloquear apps com digital, rosto ou bloqueio de tela.
+753	Este servidor permite um marcador por conversa. Os e-mails com marcador ficam guardados nele.
+754	Este servidor não tem caixa para {0}.
+755	Este servidor faz login nos apps com um token. Crie um para JMAP nas configurações do seu provedor e cole aqui.
+756	Este fim de semana
+757	Hora
+758	Dica: a pesquisa encontra remetentes, destinatários, assuntos e texto. Os chips adicionam from:, to:, subject:, has:attachment e datas after:/before:.
+759	Para
+762	Para {0}
+763	Para {0} · verificação
+764	Amanhã
+765	Tentativas demais. Espere um minuto e tente de novo.
+766	Rastrear
+767	Código de rastreamento
+768	Código de rastreamento {0}
+769	Lixeira
+770	Tentar de novo
+771	Desativar bloqueio do app
+772	Ativar bloqueio do app
+773	Ativar a triagem
+775	Desbloquear
+776	Desfazer
+777	Desfazer envio
+779	UnifiedPush (sem Google)
+780	O UnifiedPush ainda não está funcionando
+781	UnifiedPush, pelo ntfy, sem Google
+782	UnifiedPush: novos e-mails chegam pelo seu app UnifiedPush (ntfy), sem Google
+783	UnifiedPush: configurando…
+784	Desconhecido
+785	Desbloquear
+786	Desbloquear o Post
+787	Desbloqueie com sua digital, rosto ou bloqueio de tela.
+788	Reativar som
+789	Som reativado
+790	Desafixar
+791	Desafixado
+792	Não lidos
+793	Não lidos ({0}
+794	Cancelar adiamento
+795	Cancelar inscrição
+796	Cancelar inscrição de {0}?
+797	Inscrição de {0} cancelada
+799	Usar outro servidor
+800	Usar suas chaves do OpenKeychain para e-mails OpenPGP
+801	Use seu endereço de e-mail e sua senha.
+802	Usar digital, rosto ou bloqueio de tela
+804	Nome de usuário (se não for seu e-mail)
+805	Usando “{0}” para descriptografar e assinar
+806	E-mails de VIPs
+807	VIPs
+808	Resposta de férias
+809	Verificar
+810	Versão {0} · licenças
+811	Ver no escuro
+812	Ver no claro
+813	Ver com tema claro
+814	Aguardando seu login…
+815	Aguardando sua resposta
+816	Aguardando {0}…
+817	Aguardando na triagem
+819	Quando
+820	Quando um pacote sai para entrega, é entregue ou atrasa
+821	Ao enviar uma mensagem, escolha ⋮ → Lembrar se não houver resposta. Se ninguém responder a tempo, ela aparece aqui.
+822	Quando?
+823	Com a triagem ativada, os e-mails de alguém novo esperam aqui, sem notificação, até você aprovar. Quem já te escreveu e quem você escreve passa direto.
+824	E-mail do trabalho só com POP3? Abra as Configurações do servidor e escolha POP3.
+825	Funciona com o Mailflare e qualquer servidor de e-mail JMAP, como Fastmail ou Stalwart. Sua senha vai só para o seu servidor de e-mail.
+826	Escrever um e-mail
+827	Anote este código de configuração
+828	E-mail ou senha incorretos.
+831	O Yahoo exige uma senha de app em Segurança da conta na sua conta Yahoo.
+832	Sim, está ótimo.
+833	Você decide quem entra
+834	Você está em dia
+835	De nada!
+836	Seu login no Mailflare terminou. Faça login com o Mailflare de novo para gerenciar as regras aqui.
+837	Sua caixa de entrada aparece aqui depois do login.
+838	Sua chave
+839	Sua chave está guardada na sua caixa como “Autocrypt Setup Message”, protegida por este código. Você vai precisar dele para restaurar a chave. O Post não pode mostrá-lo de novo.
+840	Seus e-mails continuam protegidos no caminho até seu servidor e de volta.
+841	Seu servidor de e-mail não oferece respostas automáticas por JMAP. Configure-as no app web dele.
+842	Sua mensagem\n\n  Assunto: {0}\n\nfoi lida em {1}.
+843	Sua mensagem menciona
+844	Sua mensagem menciona um anexo, mas nada foi anexado.
+845	Seu nome (mostrado ao enviar)
+846	Seu celular precisa de uma atualização de segurança para fazer isso.
+847	Sua chave secreta fica neste celular. Faça backup para ler e-mails criptografados em outro dispositivo ou depois de reinstalar o Post.
+848	Seu servidor envia novos e-mails na hora
+849	Seu servidor acorda o Post quando chega e-mail
+853	e nenhuma notificação fixa. O aviso é criptografado e não traz nada do e-mail; depois o Post o busca no seu servidor.
+854	encaminhar para {0}
+858	O iCloud exige uma senha específica de app em account.apple.com (Início de sessão e segurança).
+859	iCloud, Yahoo, Fastmail, e-mail do trabalho e outras caixas IMAP
+861	os dados de chave dos e-mails recebidos. O Mailflare ainda não faz nenhuma das duas coisas, então o Post deixa a criptografia desativada para esta conta.
+862	nenhum app UnifiedPush (como o ntfy) está instalado
+863	sem conexão com o servidor de e-mail
+866	notificação, que você pode ocultar em Sons e canais. 15 min verifica a cada 15 minutos.
+868	ou use sua senha
+872	o app UnifiedPush não respondeu
+873	o app UnifiedPush recusou: {0}
+874	o servidor de e-mail não aceitou o registro ({0}{1}
+875	o servidor de e-mail só aceita UnifiedPush pelo seu próprio servidor ntfy ou pelo ntfy.sh
+876	esta conta não está conectada ao Mailflare com uma chave de dispositivo
+877	esta cópia do Post foi compilada sem o Firebase
+881	desativado
+883	não lidos na Caixa de entrada
+884	aguardando o app UnifiedPush enviar o endereço
+886	{0} KB
+887	{0} arquivados
+888	{0} pediu para ser avisado quando você ler esta mensagem.
+889	{0} conversa{1}
+890	{0} não oferece um link para cancelar a inscrição
+891	{0} é VIP: os e-mails dessa pessoa ficam em VIPs e notificam com prioridade
+892	{0} está atrasado
+893	{0} não é um endereço válido
+894	{0} mensagens
+895	{0} mensagem/ns
+896	{0} movidos para a Lixeira
+897	{0} novos remetentes querem falar com você
+898	{0} novo{1} remetente{1}
+899	{0} de 36 dígitos
+900	{0} de {1} usados
+901	{0} ou mais
+902	{0} pessoas estão esperando sua resposta
+903	{0} fixados no topo
+904	{0} denunciados como spam
+905	{0} segundos
+906	{0} hoje
+907	{0} rastreador(es)
+908	{0} parâmetros de rastreamento removidos.
+909	{0} foi entregue
+911	{0} · chega hoje
+912	A página de cancelamento de inscrição de {0} vai abrir no navegador.
+923	“{0}” some aqui, no app web e no Post para Windows. Outro e-mail de envio dele o traria de volta.

@@ -27,9 +27,9 @@ object RichText {
 
     /** Whether the text uses any formatting (otherwise it goes as plain text only). */
     @JvmStatic
-    fun hasFormatting(text: String): Boolean =
+    fun hasFormatting(text: String): Boolean = !text.contains("-----BEGIN PGP") && (
         BOLD.containsMatchIn(text) || STRIKE.containsMatchIn(text) || LINK.containsMatchIn(text) || CODE.containsMatchIn(text) ||
-            ITALIC.containsMatchIn(text) || text.lineSequence().any { LIST.containsMatchIn(it) && !it.trimStart().startsWith("-- ") }
+            ITALIC.containsMatchIn(text) || text.lineSequence().any { LIST.containsMatchIn(it) && !it.trimStart().startsWith("-- ") })
 
     private fun esc(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;")
 

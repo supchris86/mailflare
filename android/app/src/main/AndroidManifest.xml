@@ -20,6 +20,7 @@
     <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
 
     <queries>
+        <package android:name="org.sufficientlysecure.keychain" />
         <package android:name="com.google.android.gms" />
         <!-- Sign in with Mailflare: the other Post apps that may sign in through Post (SsoProvider). -->
         <package android:name="com.post.calendar" />

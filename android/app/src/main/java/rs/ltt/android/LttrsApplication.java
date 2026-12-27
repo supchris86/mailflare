@@ -49,6 +49,7 @@ public class LttrsApplication extends Application {
     @Override
     public void onCreate() {
         super.onCreate();
+        com.williamsfyi.post.i18n.I18n.INSTANCE.init(this);
         // Post: other accounts (IMAP) run through the gateway inside Post; start it with Post when they're set up.
         com.williamsfyi.post.gateway.Gateway.INSTANCE.startIfUsed(this);
         AttachmentNotification.createChannel(getApplicationContext());

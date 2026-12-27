@@ -95,3 +95,6 @@
 -dontwarn org.immutables.value.**
 -dontwarn lombok.NonNull
 -dontwarn lombok.Generated
+
+# OpenKeychain (OpenPGP API): its result parcels are found by class name.
+-keep class org.openintents.openpgp.** { *; }

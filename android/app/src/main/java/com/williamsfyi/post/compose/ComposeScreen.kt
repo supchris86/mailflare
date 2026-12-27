@@ -48,9 +48,9 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
+import com.williamsfyi.post.i18n.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import com.williamsfyi.post.i18n.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
@@ -236,6 +236,55 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
             }
         }
     }
+    // OpenKeychain (OpenPGP): the text is signed, or signed and encrypted, by OpenKeychain, then sent as usual.
+    var pgp by remember { mutableStateOf<String?>(null) }
+    val pgpReady = remember(currentAccountId) { com.williamsfyi.post.pgp.OpenPgp.enabled(app, currentAccountId) }
+    var pgpBusy by remember { mutableStateOf(false) }
+    var pgpRetry by remember { mutableStateOf<((android.content.Intent?) -> Unit)?>(null) }
+    val pgpLauncher = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.StartIntentSenderForResult()) { r ->
+        val again = pgpRetry
+        pgpRetry = null
+        if (r.resultCode == android.app.Activity.RESULT_OK && again != null) again(r.data) else pgpBusy = false
+    }
+    fun sendPgp(mode: String, answer: android.content.Intent?) {
+        val identity = vm.currentIdentity() ?: run { pgpBusy = false; return }
+        kotlinx.coroutines.MainScope().launch {
+            val P = com.williamsfyi.post.pgp.OpenPgp
+            fun ask(r: com.williamsfyi.post.pgp.OpenPgp.Result.NeedsUser) {
+                pgpRetry = { data -> sendPgp(mode, data) }
+                pgpLauncher.launch(androidx.activity.result.IntentSenderRequest.Builder(r.intent.intentSender).build())
+            }
+            // First, which key signs (OpenKeychain asks once).
+            if (P.signKey(app, currentAccountId) == 0L) {
+                when (val r = P.run(app, (answer ?: android.content.Intent()).setAction(P.ACTION_GET_SIGN_KEY_ID), null)) {
+                    is com.williamsfyi.post.pgp.OpenPgp.Result.NeedsUser -> { ask(r); return@launch }
+                    is com.williamsfyi.post.pgp.OpenPgp.Result.Failure -> { pgpBusy = false; snackbar.showSnackbar("OpenKeychain: ${r.message}"); return@launch }
+                    is com.williamsfyi.post.pgp.OpenPgp.Result.Success -> {
+                        val key = r.data.getLongExtra(P.EXTRA_SIGN_KEY_ID, 0L)
+                        if (key == 0L) { pgpBusy = false; snackbar.showSnackbar("Choose a key in OpenKeychain first"); return@launch }
+                        P.setSignKey(app, currentAccountId, key)
+                        sendPgp(mode, null); return@launch
+                    }
+                }
+            }
+            val data = (answer ?: android.content.Intent()).putExtra(P.EXTRA_SIGN_KEY_ID, P.signKey(app, currentAccountId))
+            if (mode == "encrypt") {
+                val everyone = (EmailAddressUtil.parse(to.orEmpty()) + EmailAddressUtil.parse(cc.orEmpty())).mapNotNull { it.email } + listOfNotNull(identity.email)
+                data.setAction(P.ACTION_SIGN_AND_ENCRYPT).putExtra(P.EXTRA_USER_IDS, everyone.distinct().toTypedArray()).putExtra(P.EXTRA_ASCII_ARMOR, true)
+            } else data.setAction(P.ACTION_CLEARTEXT_SIGN)
+            when (val r = P.run(app, data, body.orEmpty().toByteArray())) {
+                is com.williamsfyi.post.pgp.OpenPgp.Result.NeedsUser -> ask(r)
+                is com.williamsfyi.post.pgp.OpenPgp.Result.Failure -> { pgpBusy = false; snackbar.showSnackbar("OpenKeychain: ${r.message}") }
+                is com.williamsfyi.post.pgp.OpenPgp.Result.Success -> {
+                    vm.body.value = String(r.output, Charsets.UTF_8)
+                    scheduleFollowUp()
+                    UndoSend.schedule(vm, undoSeconds)
+                    onClose(if (mode == "encrypt") "Sent, encrypted with OpenKeychain" else "Sent, signed with OpenKeychain")
+                }
+            }
+        }
+    }
+
     fun send(force: Boolean = false) {
         val recipients = EmailAddressUtil.parse(to.orEmpty())
         val bad = recipients.firstOrNull { !EmailAddressUtil.isValid(it) }
@@ -256,6 +305,14 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                 if (prefs.manyRecipients in 1..count) warns += "This message goes to $count people."
                 if (warns.isNotEmpty() && !force) { warnings = warns; return }
                 smime?.let { if (!smimeSending) sendSmime(it); return }
+                pgp?.let { mode ->
+                    if (mode == "encrypt" && attachments.isNotEmpty()) {
+                        kotlinx.coroutines.MainScope().launchSnack(snackbar, "OpenKeychain encrypts the text only: remove the attachments, or choose Sign")
+                        return
+                    }
+                    if (!pgpBusy) { pgpBusy = true; sendPgp(mode, null) }
+                    return
+                }
                 scheduleFollowUp()
                 UndoSend.schedule(vm, undoSeconds); onClose(null)
             }
@@ -303,6 +360,15 @@ fun ComposeScreen(args: ComposeArgs, currentAccountId: Long, undoSeconds: Int, o
                     ) { Icon(Icons.AutoMirrored.Filled.Send, "Send (hold to send later)", tint = MaterialTheme.colorScheme.primary) }
                     IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                     DropdownMenu(menu, onDismissRequest = { menu = false }) {
+                        if (pgpReady) {
+                            listOf(null to "OpenPGP: off", "sign" to "OpenPGP: sign", "encrypt" to "OpenPGP: sign and encrypt").forEach { (m, label) ->
+                                DropdownMenuItem(text = { Text(label) }, trailingIcon = { if (pgp == m) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) },
+                                    onClick = {
+                                        menu = false; pgp = m
+                                        if (m != null && canEncrypt) vm.setUserEncryptionChoice(ComposeViewModel.UserEncryptionChoice.CLEARTEXT)
+                                    })
+                            }
+                        }
                         // S/MIME (like Sterna), for accounts whose server sends messages as they are (not Mailflare).
                         if (smimeReady) {
                             DropdownMenuItem(text = { Text("S/MIME: off") }, trailingIcon = { if (smime == null) Icon(androidx.compose.material.icons.Icons.Outlined.Check, null) }, onClick = { menu = false; smime = null })

@@ -1,5 +1,6 @@
 package com.williamsfyi.post.home
 
+import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.CleaningServices
 import androidx.compose.material.icons.outlined.FilterAlt
@@ -78,11 +79,11 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
+import com.williamsfyi.post.i18n.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
+import com.williamsfyi.post.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -287,6 +288,16 @@ fun HomeScreen(
         }
     }
 
+    // How full the mailbox is, for the menu (checked when the menu opens, at most every few minutes).
+    var quota by remember(accountId) { mutableStateOf<com.williamsfyi.post.data.JmapExtras.Quota?>(null) }
+    var quotaAt by remember(accountId) { mutableStateOf(0L) }
+    LaunchedEffect(accountId, drawer.isOpen) {
+        if (drawer.isOpen && System.currentTimeMillis() - quotaAt > 5 * 60_000) {
+            quotaAt = System.currentTimeMillis()
+            quota = com.williamsfyi.post.data.JmapExtras(app, accountId).quota() ?: quota
+        }
+    }
+
     fun act(ids: List<String>, action: SwipeAction) {
         if (ids.isEmpty()) return
         if (action == SwipeAction.ARCHIVE || action == SwipeAction.DELETE) swiped.addAll(ids.filter { it !in swiped })
@@ -330,6 +341,7 @@ fun HomeScreen(
                 onAttachments = { scope.launch { drawer.close() }; onAttachments() },
                 onScreener = { scope.launch { drawer.close() }; onScreener() },
                 onCleanUp = { scope.launch { drawer.close() }; onCleanUp() },
+                quota = quota,
                 onAddAccount = { scope.launch { drawer.close() }; onAddAccount() },
                 onSettings = { scope.launch { drawer.close() }; onSettings() },
                 onPackages = if (hasPackages) ({ scope.launch { drawer.close() }; onPackages() }) else null,
@@ -729,6 +741,7 @@ private fun MailDrawer(
     onAttachments: () -> Unit = {},
     onScreener: () -> Unit = {},
     onCleanUp: () -> Unit = {},
+    quota: com.williamsfyi.post.data.JmapExtras.Quota? = null,
 ) {
     var showAccounts by remember { mutableStateOf(false) }
     val ctx0 = LocalContext.current.applicationContext
@@ -807,6 +820,7 @@ private fun MailDrawer(
                 selected = false, onClick = onPackages,
             )
             NavigationDrawerItem(label = { Text("Settings") }, icon = { Icon(Icons.Outlined.Settings, null) }, selected = false, onClick = onSettings)
+            quota?.let { QuotaMeter(it) }
             Spacer(Modifier.height(16.dp))
         }
     }
@@ -956,5 +970,33 @@ private fun ScreenerCard(count: Int, onOpen: () -> Unit) {
             }
             Text("Review", style = MaterialTheme.typography.labelLarge, color = cs.secondary, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold)
         }
+    }
+}
+
+
+private fun bytesText(b: Long): String = when {
+    b >= 1L shl 30 -> "%.1f GB".format(b / (1L shl 30).toDouble())
+    b >= 1L shl 20 -> "%.0f MB".format(b / (1L shl 20).toDouble())
+    else -> "${maxOf(1, b / 1024)} KB"
+}
+
+/** Storage: "2.1 GB of 15 GB used", with a bar that turns amber, then red, as it fills. */
+@Composable
+private fun QuotaMeter(q: com.williamsfyi.post.data.JmapExtras.Quota) {
+    if (q.limit <= 0) return
+    val f = (q.used.toFloat() / q.limit).coerceIn(0f, 1f)
+    val cs = MaterialTheme.colorScheme
+    val color = when { f >= 0.95f -> cs.error; f >= 0.8f -> androidx.compose.ui.graphics.Color(0xFFF59E0B); else -> cs.primary }
+    Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(androidx.compose.material.icons.Icons.Outlined.Cloud, null, Modifier.size(18.dp), tint = cs.onSurfaceVariant)
+            Text("Storage", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(start = 8.dp).weight(1f))
+            Text("${(f * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = color, fontWeight = FontWeight.Bold)
+        }
+        androidx.compose.material3.LinearProgressIndicator(
+            progress = { f }, color = color, trackColor = cs.surfaceContainerHighest,
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).height(6.dp).clip(RoundedCornerShape(3.dp)),
+        )
+        Text("${bytesText(q.used)} of ${bytesText(q.limit)} used", style = MaterialTheme.typography.bodySmall, color = cs.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
     }
 }

@@ -1,7 +1,7 @@
 package com.williamsfyi.post
 
 import androidx.compose.ui.unit.dp
-import androidx.compose.material3.Text
+import com.williamsfyi.post.i18n.Text
 import androidx.compose.material.icons.outlined.Email
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size

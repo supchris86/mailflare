@@ -1,5 +1,6 @@
 package com.williamsfyi.post.settings
 
+import androidx.compose.material.icons.outlined.Key
 import androidx.compose.material.icons.outlined.PersonOutline
 import androidx.compose.material.icons.outlined.GppGood
 import androidx.compose.material.icons.outlined.Quickreply
@@ -66,7 +67,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
+import com.williamsfyi.post.i18n.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -177,6 +178,20 @@ fun SettingsScreen(
             if (blockedOpen) com.williamsfyi.post.settings.BlockedSendersDialog(accountId) { blockedOpen = false }
             ListItem(headlineContent = { Text("Blocked senders") }, supportingContent = { Text("People whose mail goes straight to Spam") },
                 leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.Block, null) }, modifier = Modifier.clickable { blockedOpen = true })
+            // OpenKeychain (OpenPGP), when it's installed.
+            if (com.williamsfyi.post.pgp.OpenPgp.installed(context)) {
+                var pgpOn by remember(accountId) { mutableStateOf(com.williamsfyi.post.pgp.OpenPgp.enabled(context, accountId)) }
+                ListItem(headlineContent = { Text("OpenKeychain") },
+                    supportingContent = { Text(if (pgpOn) "Reads OpenPGP mail Autocrypt can't open, and can sign or encrypt what you send (⋮ in Compose)" else "Use your OpenKeychain keys for OpenPGP mail") },
+                    leadingContent = { Icon(androidx.compose.material.icons.Icons.Outlined.Key, null) },
+                    trailingContent = { Switch(pgpOn, { v -> com.williamsfyi.post.pgp.OpenPgp.setEnabled(context, accountId, v); pgpOn = v }) },
+                    modifier = Modifier.clickable { val v = !pgpOn; com.williamsfyi.post.pgp.OpenPgp.setEnabled(context, accountId, v); pgpOn = v })
+                if (pgpOn && com.williamsfyi.post.pgp.OpenPgp.signKey(context, accountId) != 0L) {
+                    ListItem(headlineContent = { Text("Signing key") },
+                        supportingContent = { Text("Chosen in OpenKeychain. Clear it to choose again the next time you sign") },
+                        trailingContent = { TextButton(onClick = { com.williamsfyi.post.pgp.OpenPgp.setSignKey(context, accountId, 0L); pgpOn = pgpOn }) { Text("Clear") } })
+                }
+            }
             var smimeAlias by remember(accountId) { mutableStateOf(com.williamsfyi.post.smime.SMime.alias(context, accountId)) }
             ListItem(headlineContent = { Text("S/MIME certificate") },
                 supportingContent = { Text(smimeAlias?.let { "Using “$it” to decrypt and sign" } ?: "Choose a certificate installed in Android's settings, to read S/MIME mail (and send it, where the server sends mail unchanged; Mailflare doesn't)") },

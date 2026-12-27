@@ -1,0 +1,837 @@
+0	  Neu
+1	  Diese Nachricht speichern
+2	 (Mailflare-App)
+3	 (Kopie behalten)
+4	 (direkt in der Benachrichtigung antworten)
+5	 und {0} weitere
+7	(kein Absender)
+8	(kein Betreff)
+9	(kein Titel)
+10	. Post bleibt so lange verbunden.
+11	. Die Person muss dir zuerst eine signierte Nachricht schicken.
+12	1 neuer Absender möchte dich erreichen
+13	1 Person wartet auf deine Antwort
+14	1 Tracking-Parameter entfernt.
+15	15 Min.
+16	Bestätigung in zwei Schritten
+17	2,1 GB von 15 GB belegt
+18	AOL braucht ein App-Passwort aus „Kontosicherheit“ in deinem AOL-Konto.
+19	API-Token
+20	API-Token erforderlich
+21	Über Post
+22	Annehmen
+23	Konto {0}: {1}
+24	Konten
+25	Hinzufügen
+26	Gmail, Outlook oder andere E-Mail hinzufügen
+27	Sendung hinzufügen
+28	Konto hinzufügen
+29	Weiteres Konto hinzufügen
+30	Füge mindestens einen Empfänger hinzu
+31	Markieren
+32	Zu VIPs hinzufügen
+33	Zum Kalender hinzufügen
+34	Postfach wird hinzugefügt…
+35	{0} wird hinzugefügt…
+36	Nach 1 Minute
+37	Nach einem Datum…
+38	Nach {0} Minuten
+39	Alle
+40	Alle Posteingänge
+41	Alle E-Mails
+42	Alle Absender
+43	Zulassen
+44	Immer
+45	Immer verbunden
+46	Immer verbunden: verbunden
+47	Immer verbunden: verbindet…
+48	Immer verbunden: verbindet erneut, sobald das Netz zurück ist
+49	Immer für diesen Absender
+50	Immer anzeigen
+51	Eine E-Mail-App für Mailflare und jeden anderen JMAP-Mailserver.
+52	Jederzeit!
+53	App-Sperre
+54	App-Sperre ist nicht verfügbar
+55	Anwendungs-ID (Client)
+56	Anwenden
+57	Archivieren
+58	Alle archivieren
+59	Alles von {0} archivieren?
+60	Archiviert
+61	Archiviert · Rückgängig
+63	Ankunft Fr., 26. Dez.
+64	Kommt heute
+65	Kommt morgen
+66	Fragen, bevor eine gesendet wird, wenn ein Absender darum bittet
+67	Fragen, bevor an {0} oder mehr Personen gesendet wird
+68	Fragen, wenn du einen Anhang erwähnst, aber keiner dabei ist
+69	Vor dem Anzeigen fragen
+70	Fingerabdruck, Gesicht oder Displaysperre zum Öffnen von Post verlangen
+71	Anmeldecode wird bei Microsoft angefordert…
+72	Datei anhängen
+73	Dateien anhängen
+74	Anhang
+75	Anhänge
+76	Automatische Farbe
+77	Automatische Antworten
+78	Automatische Antworten sind aus
+79	Automatische Antworten sind an
+80	Automatische Antworten während deiner Abwesenheit
+81	Zurück
+82	Zurück zu Post
+83	Zurück zur Liste
+84	Schlüssel sichern
+85	Zurück {0}
+86	Energiesparen, alle 15 Minuten
+87	Energiesparen: prüft alle 15 Minuten
+88	Vor einem Datum…
+89	Blockieren
+90	E-Mail-Tracker blockieren
+91	{0} blockieren
+92	{0} blockieren?
+93	Blockierte Absender
+94	{0} blockiert
+95	Fett
+96	Aufzählung
+97	Können wir einen anderen Termin finden?
+98	Verschlüsseln nicht möglich: Nicht alle Empfänger haben einen Schlüssel geteilt. Schalte die Verschlüsselung zum Senden aus.
+99	Abbrechen
+100	Senden abbrechen (in Entwürfen behalten)
+102	Foto ändern
+103	Prüfung fehlgeschlagen
+104	Links vor dem Öffnen prüfen
+105	Prüfe die Adressen der Empfänger
+106	Code wird geprüft…
+107	Prüft alle 15 Minuten (keine Live-Verbindung auf diesem Server)
+108	Wähle „Senden planen“ im Menü einer neuen Nachricht.
+109	Wähle ein in den Android-Einstellungen installiertes Zertifikat, um S/MIME-Mails zu lesen (und zu senden, wenn der Server Mails unverändert versendet; Mailflare tut das nicht)
+110	Wähle zuerst einen Schlüssel in OpenKeychain
+111	Foto auswählen
+112	Wähle bis zu drei, in der gewünschten Reihenfolge.
+113	Wähle zuerst dein S/MIME-Zertifikat in den Einstellungen
+114	Zertifikat auswählen
+115	Ausgewählt
+116	In OpenKeychain ausgewählt. Lösche ihn, um beim nächsten Signieren neu zu wählen
+117	Aufräumen
+118	Löschen
+119	Filter zurücksetzen
+120	Auswahl aufheben
+121	Client-ID
+122	Client-Geheimnis
+123	Wert des Client-Geheimnisses
+124	Schließen
+125	Schließen und Entwurf speichern
+126	Code
+127	Farbe und Foto
+128	Schreiben
+129	E-Mail schreiben
+130	Bestätige, dass du es bist
+131	Verbunden
+132	„Verbunden“ hält stattdessen eine Verbindung zu deinem Mailserver offen, ganz ohne Google-Dienste; Android zeigt dafür eine dezente dauerhafte
+133	Mit deinem Mailserver verbunden
+134	Mit {0} Konten verbunden
+135	Verbunden: Post kann aus diesem Postfach lesen und senden.
+136	Verbindet…
+137	Verbindung zu deinem Mailserver
+138	Kontaktfotos
+139	Weiter zu {0}
+140	Kopieren
+141	Code kopieren und Microsoft öffnen
+142	Verbindung fehlgeschlagen: {0}
+143	Ordner konnte nicht erstellt werden
+144	Eine Nachricht konnte nicht entschlüsselt werden
+145	Diese Nachricht konnte nicht entschlüsselt werden
+146	{0} Nachrichten konnten nicht entschlüsselt werden
+147	Löschen fehlgeschlagen
+148	Konnte nicht gelöscht werden.
+149	Nachricht konnte nicht heruntergeladen werden
+150	{0} konnte nicht heruntergeladen werden
+151	Export fehlgeschlagen: {0}
+152	Für diese Adresse wurde kein Mailflare-Server gefunden. Gib den Server ein.
+153	Für {0} wurde kein Mailserver gefunden. Gib die Adresse deines Servers ein.
+154	Import fehlgeschlagen: {0}
+155	Laden fehlgeschlagen
+156	Deine Identitäten konnten nicht geladen werden
+157	Deine Sendungen konnten nicht geladen werden
+158	Suche nach einer Sicherung fehlgeschlagen
+159	Label konnte nicht erstellt werden
+160	Konnte nicht verschoben werden
+161	Mailflare ist nicht erreichbar.
+162	OpenKeychain ist nicht erreichbar. Ist es installiert?
+163	Sendungsverfolgung ist nicht erreichbar. Prüfe deine Verbindung.
+164	Deine E-Mails sind nicht erreichbar. Prüfe deine Verbindung.
+165	{0} ist nicht erreichbar.
+166	{0} ist nicht erreichbar. Prüfe die Verbindung und versuche es erneut.
+167	Signatur konnte nicht gelesen werden
+168	Ordner konnte nicht umbenannt werden
+169	Speichern fehlgeschlagen
+170	Sicherung konnte nicht gespeichert werden
+171	Label konnte nicht gespeichert werden
+172	Regel konnte nicht gespeichert werden.
+173	Diese Nachricht konnte nicht geplant werden
+174	Lesebestätigung konnte nicht gesendet werden
+175	Antwort konnte nicht gesendet werden. Öffne die Nachricht, um es erneut zu versuchen.
+176	Senden mit S/MIME fehlgeschlagen
+177	Senden fehlgeschlagen. Die Nachricht wurde behalten, damit du sie korrigieren kannst.
+178	Sofort-Mail kann gerade nicht gestartet werden
+179	Andere Konten konnten nicht gestartet werden (
+180	Automatisches Abbestellen nicht möglich: Öffne eine ihrer Nachrichten und tippe auf Abbestellen
+181	Abbestellen fehlgeschlagen. Versuche den Link in der E-Mail.
+182	Erstellen
+183	Labels erstellen, umbenennen und löschen
+184	Aktuelles Konto
+185	Dunkel
+186	Datum
+187	Mit OpenKeychain entschlüsselt
+188	Löschen
+189	Alle löschen
+190	Alles von {0} löschen?
+191	Diese Sendung löschen?
+192	Diese Regel löschen?
+193	{0} löschen
+194	„{0}“ löschen?
+195	Gelöscht
+196	Zugestellt
+198	Zugestellt am Mi., 24. Dez.
+199	Heute zugestellt
+200	Verwerfen
+201	Dokumente
+202	Nicht erinnern
+203	Nicht senden
+204	Fertig
+205	Nachrichten vorab herunterladen
+206	Entwurf
+207	Entwurf verworfen
+208	Entwurf gespeichert
+209	Entwürfe
+210	Dynamische Farbe
+211	Jedes Konto hat einen eigenen Kanal und kann daher einen eigenen Ton haben
+212	Bearbeiten
+213	Entwurf bearbeiten
+214	Regel bearbeiten
+215	E-Mail
+216	E-Mail-Adresse
+217	Jetzt leeren
+218	{0} wird geleert
+219	Standardmäßig verschlüsseln
+220	Verschlüsselt
+221	Verschlüsselte Nachricht
+222	Mit S/MIME verschlüsselt
+223	Mit S/MIME verschlüsselt ·
+224	Mit S/MIME verschlüsselt. Wähle dein Zertifikat unter Einstellungen → S/MIME, um sie zu lesen.
+225	Verschlüsselt. Verschlüsselung ausschalten
+226	Verschlüsselung
+227	Verschlüsselung für diese Empfänger nicht verfügbar
+228	Ende-zu-Ende-verschlüsselt
+229	Ende-zu-Ende-verschlüsselte Mails und dein Schlüssel
+230	Ende-zu-Ende-verschlüsselt. Der Betreff ist es nicht.
+231	Ende-zu-Ende-Verschlüsselung
+232	Ende-zu-Ende-Verschlüsselung erfordert, dass der Server deine Mails genau so versendet, wie Post sie schreibt, und die
+233	Gib den 6-stelligen Code aus deiner Authenticator-App oder einen Wiederherstellungscode ein.
+234	Gib den 6-stelligen Code aus deiner Authenticator-App ein.
+235	Gib den Server als https-Adresse ein, z. B. mail.example.com.
+236	Gib zuerst deine E-Mail-Adresse (oder den Server) ein.
+237	Gib deine vollständige E-Mail-Adresse ein.
+238	Gib dein Passwort ein.
+239	Fehler: {0}
+241	Termin abgesagt
+242	Alle aus den E-Mails auf diesem Telefon, die aktivsten zuerst.
+243	Alles andere
+244	Einstellungen exportieren
+245	{0} Einstellungen exportiert.
+246	Fastmail braucht ein App-Passwort aus Einstellungen → Datenschutz & Sicherheit.
+247	Filtern
+248	Dein Mailflare wird gesucht…
+249	Deine Mailserver werden gesucht…
+250	Dein Server wird gesucht…
+251	Auf {0} abschließen
+252	Schließe die Anmeldung im Browser ab und tippe dann auf „Zurück zu Post“. Das Konto erscheint hier, sobald {0} dich zurückschickt.
+253	Anmeldung wird abgeschlossen…
+255	Firebase funktioniert für dieses Konto nicht
+256	Firebase hat abgelehnt: {0}
+257	Firebase funktioniert wie Gmail: Googles Firebase Cloud Messaging weckt Post, wenn Mail eintrifft, ohne dauerhaft offene Verbindung
+258	Firebase: Neue Mails kommen über Google, ohne offene Verbindung
+259	Firebase: wird eingerichtet…
+260	Relevant
+261	Tabs „Relevant“ und „Sonstige“, wenn Mailflares Werbung-Ordner aktiv ist
+262	Relevanter Posteingang
+263	Ordner
+264	Erinnerungen zum Nachfassen
+265	Nachfassen
+266	Für Gmail ist „Mit Google anmelden“ oben am einfachsten (oder nutze hier ein App-Passwort).
+269	Prüfung auf vergessene Anhänge
+270	Weiterleiten
+271	Als Anhang weiterleiten
+272	Weiterleiten an
+273	Weitergeleitet
+274	Für die Weiterleitung an eine andere Adresse musst du bestätigen, dass du es bist. Füge diese Regel in der Web-App hinzu.
+275	In deinem Postfach wurde eine Schlüsselsicherung gefunden. Gib den 36-stelligen Einrichtungscode ein, der beim Erstellen angezeigt wurde. Er ersetzt den Schlüssel auf diesem Telefon.
+276	Von
+278	Von {0}
+283	Allgemein
+284	Gmail braucht ein App-Passwort: Aktiviere die Bestätigung in zwei Schritten und erstelle eins unter myaccount.google.com/apppasswords.
+285	Gmail, Outlook oder andere E-Mail
+286	Gmail, Outlook.com, iCloud, Yahoo, Fastmail, deine Arbeits-Mail oder jedes andere IMAP- oder POP3-Postfach. Post verbindet sich von diesem Telefon aus; dein Passwort bleibt verschlüsselt hier.
+287	Zurück
+288	Zum Posteingang
+290	Google Play-Dienste haben nicht geantwortet
+292	Verstanden
+293	Verstanden, danke.
+294	Verstanden, danke. Ich schaue es mir an und melde mich bald.
+295	Gern geschehen.
+296	Mit Anhang
+297	Mit Anhängen
+298	Cc ausblenden
+299	Archivierte ausblenden
+300	Passwort ausblenden
+301	Servereinstellungen ausblenden
+302	So sieht dieses Konto in Post und seinen Benachrichtigungen aus
+303	So erscheinst du beim Senden
+304	Ich habe ihn notiert
+306	Bilder aus dem Web
+307	Bilder aus dem Web sind ausgeblendet.
+308	Sofort
+309	Einstellungen importieren
+310	Wichtig
+311	{0} Einstellungen importiert.
+312	In 1 Tag
+313	In 2 Tagen
+314	In 3 Tagen
+317	In einer Woche
+318	Posteingang
+319	Posteingang (ungelesen)
+320	Posteingang ({0}
+321	Posteingangsregeln
+322	Posteingangsregeln werden auf Mailflare gespeichert. Um sie hier zu verwalten, melde dich bei Post mit „Mit Mailflare anmelden“ an (Einstellungen → Konten). Du kannst sie auch in der Web-App bearbeiten.
+323	Eingehend
+324	Enthält:
+325	Sofort-Mail ist an
+326	Sofort-Mail, Schnellaktionen, Ruhezeiten, Töne
+328	Ungültige Anmeldeanfrage
+329	Einladung
+330	Antwort auf Einladung
+331	Kursiv
+332	Die E-Mails werden von diesem Telefon entfernt. Deine E-Mails bleiben auf dem Server.
+333	Kopie in Post behalten
+334	Hält Post verbunden, damit neue Mails sofort ankommen. Du kannst diese Benachrichtigung hier ausblenden.
+335	Neue Mails kommen auch nach einem Neustart weiter. Wenn aus, bleibt Post geschlossen, bis du es öffnest – das Telefon startet dann etwas schneller. Firebase-Push kommt trotzdem; bei „Immer verbunden“ warten Mails, bis du Post öffnest.
+336	Schlüssel wiederhergestellt
+337	Tastenkürzel
+338	Label entfernt
+339	Label {0} vergeben
+340	Labels
+341	Labels aktualisiert
+342	Prüfung bei vielen Empfängern
+343	Letzte 30 Tage
+344	Letzte 7 Tage
+345	Letztes Jahr
+346	Später heute
+347	Ich prüfe das und melde mich.
+348	Hell
+349	Link
+353	Einstellungen aus einer exportierten Datei laden
+354	Postfach wird geladen…
+355	Sperren nach
+360	Label {0} erstellt
+361	E-Mail
+362	E-Mails kommen auch während der Ruhezeiten an, nur ohne Ton oder Vibration.
+363	E-Mail-Typ
+364	Postfach
+365	Mailflare prüft neue E-Mails der Reihe nach anhand dieser Regeln, bevor sie deinen Posteingang erreichen.
+366	Mailflare hat keine Anmeldung gesendet.
+367	Mailflare hat dich nicht angemeldet ({0}).
+368	Mailflare meldet {0}
+369	Mailflare-Regeln: neue E-Mails sortieren, als Spam markieren oder weiterleiten
+370	Alle als gelesen markieren
+371	Als gelesen markieren
+372	Beim Öffnen als gelesen markieren
+373	Als Spam markieren
+374	Gelesen
+375	Ungelesen
+376	Bedingung
+377	Farben deines Hintergrundbilds übernehmen
+378	Nachricht
+379	Nachrichtentext
+380	Nachrichten in {0} bleiben, bis du ihn leerst.
+382	Microsoft 365 akzeptiert keine Passwörter für POP3 oder das Senden. Melde dich auf der Seite von Microsoft mit dem Code unten an; Post sieht dein Passwort nie.
+383	Microsoft-Anmeldecode
+384	Microsoft hat deaktiviert
+385	Microsoft hat die Anmeldung per Passwort für dieses Postfach deaktiviert. Nutze unten „Mit Microsoft anmelden (POP3)“: Du meldest dich auf der Seite von Microsoft an und Post sieht das Passwort nie.
+386	Microsoft hat die Anmeldung per Passwort für dieses Postfach deaktiviert. Nutze oben „Mit Microsoft anmelden“: Du meldest dich auf der Seite von Microsoft an und Post sieht das Passwort nie.
+387	Microsoft-Anmeldung fehlgeschlagen
+388	Mehr
+389	Zurückverschieben
+390	Verschieben nach
+391	Nach „Relevant“ verschieben
+392	In den Posteingang verschieben
+393	Nach „Sonstige“ verschieben
+394	In den Papierkorb
+395	Nach {0} verschieben
+396	Zurückverschoben
+397	Nach „Relevant“ verschoben
+398	In den Posteingang verschoben
+399	Nach „Sonstige“ verschoben
+400	In den Papierkorb verschoben
+401	Nach {0} verschoben
+402	Zum Verschieben zwischen „Relevant“ und „Sonstige“ ist „Mit Mailflare anmelden“ nötig (Einstellungen → Konten).
+403	Stummschalten
+404	Stummgeschaltet
+405	Stummgeschaltet. Neue Antworten überspringen deinen Posteingang.
+407	Name
+408	Name (optional)
+409	Name, den andere sehen
+410	Nie anzeigen
+411	Neues Label
+412	Neue E-Mails aus all deinen Konten erscheinen hier.
+413	Neue E-Mails erscheinen hier.
+414	Neue Regel
+415	Neue Absender erscheinen hier.
+416	Neue Vorlage
+417	Neueste zuerst
+418	Newsletter und Firmen-Mails, die aktivsten zuerst. Abbestellen oder alles löschen, was sie geschickt haben.
+419	Weiter
+420	Nächste Unterhaltung
+421	Nächste Woche
+422	Keine App kann diese Datei öffnen
+423	Keine Anhänge
+424	Noch kein Zertifikat für
+425	Nichts zum Nachfassen
+426	Keine Schlüsselsicherung in deinem Postfach gefunden
+427	Kein Label
+428	Noch keine Labels. Erstelle unten eins.
+429	Keine Live-Verbindung für Konto {0}
+430	Keine E-Mails von VIPs
+431	Noch keine E-Mails auf diesem Telefon.
+432	Keine Benachrichtigungen
+433	Niemand ist blockiert. Um jemanden zu blockieren, öffne eine seiner E-Mails und wähle ⋮ → Blockieren.
+434	Niemand wartet
+435	Noch keine Sendungen
+436	Kein Problem.
+437	Noch keine Antwort von {0}
+438	Noch keine Antwort von {0} · gesendet
+439	Keine Ergebnisse
+440	Noch keine Regeln.
+441	Keine Absenderadresse
+442	Keine Anmeldesitzung vom Kontodienst
+443	Keine Signatur
+444	Kein Unterzeichner konnte geprüft werden
+445	Keine Abos in den E-Mails auf diesem Telefon.
+446	Noch keine Vorlagen. Speichere Antworten, die du oft sendest, und füge sie mit einem Tipp ein.
+447	Keine ungelesenen E-Mails
+448	Keine Sorge!
+449	Keine
+450	Auf Mailflare noch nicht verfügbar
+451	Auf diesem Server nicht verfügbar
+452	Nicht verschlüsselt. Verschlüsselung einschalten
+453	Nicht jetzt
+454	Nicht gespeichert
+455	Nicht markiert
+456	Nichts in {0}
+457	Nichts passt zu „{0}“.
+458	Nichts geplant
+459	Nichts zurückgestellt
+460	Benachrichtigungen
+461	Nummerierte Liste
+462	Aus
+463	Aus: Unterhaltungen bleiben ungelesen, bis du sie als gelesen markierst
+464	Älteste zuerst
+465	An
+468	Bei jeder Benachrichtigung
+469	Unterwegs
+471	Einmalige Einrichtung: Post muss eine eigene Anmelde-App bei {0} registrieren. So bleiben deine E-Mails zwischen deinem Telefon und {1}, ohne Server von uns dazwischen.
+472	Nur leere Ordner können gelöscht werden
+473	Nur leere Labels können gelöscht werden. Entferne es zuerst aus seinen Unterhaltungen.
+474	Öffnen
+475	OpenKeychain öffnen
+476	Öffne Post, um deine E-Mails zu lesen.
+477	Öffne eine Unterhaltung und wähle ⋮ → Zu VIPs hinzufügen, um die E-Mails dieser Person aus allen Konten hier zu sehen.
+478	Unterhaltung öffnen
+479	Einladung öffnen
+480	Link öffnen?
+481	Menü öffnen
+482	Regeln in der Web-App öffnen
+484	OpenKeychain hat nach etwas gefragt, das Post nicht anzeigen kann
+485	OpenKeychain konnte es nicht ausführen
+486	OpenKeychain verschlüsselt nur den Text: Entferne die Anhänge oder wähle „Signieren“
+487	OpenKeychain braucht dich, um diese Nachricht zu entsperren
+488	OpenKeychain wurde unerwartet beendet
+489	OpenKeychain: {0}
+490	OpenPGP: aus
+491	OpenPGP: signieren
+492	OpenPGP: signieren und verschlüsseln
+493	Öffnet Mailflare im Browser. Schon angemeldet? Tippe einfach auf „Weiter“.
+494	Oder mit einem Passwort:
+495	Organisator: {0}
+496	Sonstige
+497	Andere E-Mail
+498	In Zustellung
+499	Ausgehend (SMTP)
+500	Outlook.com akzeptiert keine Passwörter von Mail-Apps: Nutze oben „Mit Microsoft anmelden“.
+501	Outlook.com akzeptiert keine Passwörter anderer Apps mehr. „Mit Microsoft anmelden“ kommt bald zu Post.
+502	PDFs
+503	POP3 lädt deine E-Mails auf dieses Telefon und lässt sie auf dem Server, damit deine anderen Geräte sie auch bekommen. Ordner und Lesestatus werden auf diesem Telefon gespeichert.
+504	Sendung
+505	Sendungsverfolgung antwortete {0}.
+506	Sendungsverfolgung hat die Anmeldung dieses Kontos nicht akzeptiert.
+507	Sendung hinzugefügt
+508	Sendung verspätet
+509	Sendungen
+510	Sendungen funktionieren mit einem Mailflare-Konto.
+511	Passwort
+512	Passwort oder App-Passwort
+513	Füge das API-Token aus den Einstellungen deines Anbieters ein.
+514	Personen, deren E-Mails direkt im Spam landen
+515	Fotos
+516	Wähle eine Unterhaltung, um sie hier zu lesen
+517	Datum und Uhrzeit wählen
+518	Oben anheften
+519	Angeheftet
+520	Oben angeheftet
+521	Oben in deinem Posteingang angeheftet
+522	Port
+525	Post ist gesperrt
+526	Post ist gesperrt. Öffne es, um deine E-Mails zu lesen.
+527	Post braucht die Anwendungs-ID (Client) der Anmelde-App aus Microsoft Entra. In der App: API-Berechtigungen → POP.AccessAsUser.All und SMTP.Send hinzufügen (Office 365 Exchange Online); Authentifizierung → Öffentliche Clientflows zulassen: Ja.
+528	Post öffnet die Anmeldeseite von {0} im Browser. Tippe danach auf „Zurück zu Post“.
+529	Post bittet {0}, dir diese E-Mails nicht mehr zu schicken. Das kann einige Tage dauern.
+530	Post {0}
+533	Vorherige Unterhaltung
+534	Drucken oder als PDF speichern
+535	Datenschutz und Start
+536	Datenschutzerklärung
+537	Schnellaktionen
+538	Schnellantwort-Vorschläge unter der neuesten Nachricht, auf deinem Telefon erstellt
+539	Ruhe ab
+540	Ruhezeiten
+541	Ruhe bis
+543	Zitat
+545	Lesebestätigung gesendet
+546	Lesebestätigungen
+548	Lesen
+549	Liest OpenPGP-Mails, die Autocrypt nicht öffnen kann, und kann deine Mails signieren oder verschlüsseln (⋮ beim Schreiben)
+550	Erhalten, danke.
+551	Weiterleitungs-URI
+552	Aktualisieren
+553	Erinnern, wenn keine Antwort kommt
+554	Erinnern, wenn in {0} Tag(en) keine Antwort kommt
+555	Erinnerung: in {0} Tag(en)
+556	Entfernen
+557	Aus VIPs entfernen
+558	Versteckte Pixel entfernen, die Absendern verraten, wann du ihre E-Mail öffnest
+559	Link-Tracking entfernen
+560	Foto entfernen
+561	{0} entfernen
+562	Aus VIPs entfernt
+563	Umbenennen
+564	Label umbenennen
+565	{0} umbenennen
+566	Umbenannt
+567	Beantwortet
+568	Antworten
+569	Allen antworten
+570	Antwort-Hinweise
+571	Antwort gesendet
+572	Spam melden
+573	Als Spam gemeldet
+574	Zurücksetzen
+575	Wiederherstellen
+576	Aus Sicherung wiederherstellen
+577	Schlüssel wiederherstellen
+578	Ansehen
+579	Regel hinzugefügt
+580	Regel gespeichert
+581	Ich verspäte mich
+582	S/MIME-Zertifikat
+583	S/MIME: aus
+584	S/MIME: signieren
+585	S/MIME: signieren und verschlüsseln
+589	Speichern
+590	Einstellungen in einer Datei speichern (ohne Konten und Schlüssel)
+591	Gespeichert
+592	Senden planen
+593	Geplant
+594	Geplant für {0}
+595	Aussortieren
+596	Filter
+597	Suchen
+598	Anhänge und Nachrichten durchsuchen
+599	In E-Mails suchen
+600	Auswählen
+601	Unterhaltung auswählen
+602	Ausgewählt
+603	Senden
+604	Senden (gedrückt halten für später)
+605	Lesebestätigung senden?
+606	Trotzdem senden?
+607	Später senden
+608	Absender
+609	Absender-Logos
+610	Adresse des Absenders
+611	Wird gesendet…
+612	Wird gesendet…  Rückgängig
+613	Gesendet
+614	Gesendet, mit OpenKeychain verschlüsselt
+615	Gesendet, signiert
+616	Gesendet, signiert und verschlüsselt
+617	Gesendet, mit OpenKeychain signiert
+618	Server
+619	Server (optional)
+620	Servereinstellungen
+621	„Mit Microsoft anmelden“ einrichten
+622	Richte zuerst Fingerabdruck, Gesicht oder eine Displaysperre in den Telefoneinstellungen ein.
+623	Richte zuerst eine Displaysperre (PIN, Muster oder Passwort) in den Telefoneinstellungen ein.
+626	Einstellungen
+627	Einrichtungscode
+628	Teile deinen Schlüssel mit den Menschen, denen du schreibst, und verschlüssele Mails an alle, die ihren geteilt haben. Nur ihr könnt sie lesen.
+631	Versand-Mails von UPS, USPS, FedEx, DHL und Amazon erscheinen hier automatisch. Du kannst auch eine Sendungsnummer hinzufügen.
+632	Anzeigen
+633	Cc anzeigen
+634	Firmenlogos statt Initialen anzeigen (über Googles Icon-Dienst abgerufen)
+635	Unterhaltung anzeigen
+636	Nur anzeigen
+637	Passwort anzeigen
+638	Oben im Posteingang zeigen, wer seit 3 bis 14 Tagen auf deine Antwort wartet
+639	Fotos aus den Kontakten deines Telefons zeigen. Nur auf deinem Telefon gelesen.
+640	Zeigt, wohin ein Link führt, mit „Öffnen“ und „Kopieren“
+641	Anmelden
+642	Bei Post anmelden
+643	Mit Google anmelden
+644	Mit Mailflare anmelden
+645	Mit Microsoft anmelden
+646	Mit Microsoft anmelden (POP3)
+647	Mit {0} anmelden
+648	Abmelden
+649	Von {0} abmelden
+650	Von {0} abmelden?
+651	Die Anmeldung wurde abgebrochen.
+652	Signatur
+653	Signaturen und Namen
+654	Signiert (Schlüssel in OpenKeychain nicht bestätigt)
+655	Signiert von {0}
+656	Signiert von {0}, aber {1}
+658	Angemeldet
+659	Angemeldet, aber das Postfach ließ sich nicht öffnen: {0}
+660	Mit einem Zertifikat für eine andere Adresse signiert
+661	Mit einem widerrufenen Schlüssel signiert
+662	Mit einem abgelaufenen Schlüssel signiert
+663	Mit einem unsicheren Schlüssel signiert
+664	Signiert, und der Schlüssel ist bestätigt
+665	Signiert, aber OpenKeychain hat den Schlüssel des Absenders nicht
+666	Anmeldung bei {0}…
+667	Signaturschlüssel
+668	Stumm von {0} bis {1}
+669	Intelligente Antworten
+670	Zurückstellen
+671	Stell eine Unterhaltung zurück, und sie kommt zur gewählten Zeit in deinen Posteingang zurück.
+672	Zurückstellen bis
+673	Zurückgestellt
+674	Zurückgestellt bis {0}
+675	Etwas ist schiefgelaufen
+676	Tut mir leid, das geht nicht.
+677	Sorry, ich bin ein paar Minuten zu spät. Ich bin gleich da.
+678	Sortieren
+679	Sortieren nach
+680	Töne und Kanäle
+681	Klingt gut, bis dann.
+682	Klingt gut.
+683	Spam
+684	Tabellen
+685	Markieren
+686	Markieren oder Markierung entfernen
+687	Markiert
+688	Beim Einschalten des Telefons starten
+689	Speicherplatz
+690	Durchgestrichen
+691	Entfernt utm_, fbclid, gclid und Ähnliches aus Links, die du öffnest
+692	Betreff
+693	Betreff (optional)
+694	Abos
+695	Nach links wischen
+696	Nach rechts wischen
+697	Konto wechseln
+698	Systemstandard
+699	Tippe auf „Rückgängig“, um es zurückzuholen
+700	Zeige anderen, dass du verschlüsselte Mails bevorzugst. Wenn beide Seiten es bevorzugen, werden neue Mails automatisch verschlüsselt.
+701	Vorlagen
+702	Verbindung testen
+703	Verbindung wird getestet…
+704	Text
+705	Textgröße
+706	Vielen, vielen Dank!
+707	Danke!
+708	Danke
+709	Vielen Dank! Das weiß ich sehr zu schätzen.
+710	Danke!
+711	Danke, das weiß ich sehr zu schätzen!
+712	Danke, ich schaue es mir an.
+713	Danke, ist angekommen!
+714	Mit diesem Code ließ sich die Sicherung nicht entsperren
+715	Dieser Code hat nicht funktioniert. Versuche den neuesten.
+716	Das ist keine Post-Einstellungsdatei.
+717	Dieser Server bietet JMAP nicht unter der üblichen Adresse an. Gib seine Adresse ein (frag deinen Anbieter).
+718	Dieser Anmeldelink ist abgelaufen. Versuche es erneut.
+719	Dieses Token wurde nicht akzeptiert.
+720	Das passt mir.
+721	Kein Problem, danke für die Info.
+722	Der Kontodienst hat keine Anmeldeadresse geliefert
+723	Der Kontodienst hat eine unerwartete Anmeldeadresse geliefert
+724	Der Kontodienst hat kein App-Passwort geliefert
+725	Das Zertifikat stammt nicht von einer Stelle, der dieses Telefon vertraut
+726	Der Code ist abgelaufen, bevor die Anmeldung fertig war. Fang neu an.
+727	Das Postfach konnte nicht hinzugefügt werden
+728	Das Postfach wurde hinzugefügt, aber noch ist kein Konto erschienen. Versuche es gleich noch einmal.
+729	Die Nachricht wurde nach dem Signieren verändert
+730	Der Schlüssel der anderen Konten fehlt. Entferne sie in den Einstellungen und füge sie erneut hinzu.
+731	Die Anmeldung der anderen Konten fehlt. Entferne sie in den Einstellungen und füge sie erneut hinzu.
+733	Der Server hat die Nachricht nicht gesendet
+734	Der Server hat die Nachricht nicht angenommen
+735	Die Signatur stimmt nicht
+736	Die Signatur fehlt
+737	Ihre E-Mails landen in „Relevant“
+738	Ihre E-Mails landen in „Sonstige“
+739	Ihre E-Mails landen im Spam, und diese Unterhaltung wird jetzt dorthin verschoben. Du kannst die Blockierung unter Einstellungen → Blockierte Absender aufheben.
+740	Design
+741	Dann
+742	Das sind die üblichen Namen; prüfe sie mit deinem Anbieter, falls der Test fehlschlägt.
+743	Dieses Mailflare hat „Mit Mailflare anmelden“ noch nicht. Nutze dein Passwort.
+744	Dieses Konto
+745	Dieses Konto hat keinen Entwürfe-Ordner
+746	Diese App ist freie Software unter der GNU General Public License v3.
+747	Diese Version von Post enthält noch keine anderen Konten.
+749	Diese Nachricht geht an {0} Personen.
+750	Diese Nachricht wurde für einen Schlüssel verschlüsselt, den dieses Telefon nicht hat. Wenn du auf einem anderen Gerät eine Sicherung erstellt hast, stelle sie unter Einstellungen → Verschlüsselung wieder her.
+751	Diese Nachricht wurde nicht für dein Zertifikat verschlüsselt
+752	Dieses Telefon kann Apps nicht per Fingerabdruck, Gesicht oder Displaysperre sperren.
+753	Dieser Server erlaubt ein Label pro Unterhaltung. E-Mails mit Label werden unter dem Label abgelegt.
+754	Dieser Server hat kein Postfach für {0}.
+755	Dieser Server meldet Apps mit einem Token an. Erstelle eins für JMAP in den Einstellungen deines Anbieters und füge es hier ein.
+756	Dieses Wochenende
+757	Uhrzeit
+758	Tipp: Die Suche findet Absender, Empfänger, Betreffe und Text. Chips fügen from:, to:, subject:, has:attachment und after:/before:-Daten hinzu.
+759	An
+762	An {0}
+763	An {0} · Prüfung
+764	Morgen
+765	Zu viele Versuche. Warte eine Minute und versuche es erneut.
+766	Verfolgen
+767	Sendungsnummer
+768	Sendungsnummer {0}
+769	Papierkorb
+770	Erneut versuchen
+771	App-Sperre ausschalten
+772	App-Sperre einschalten
+773	Filter einschalten
+775	Blockierung aufheben
+776	Rückgängig
+777	Senden rückgängig machen
+779	UnifiedPush (ohne Google)
+780	UnifiedPush funktioniert noch nicht
+781	UnifiedPush über ntfy, ohne Google
+782	UnifiedPush: Neue Mails kommen über deine UnifiedPush-App (ntfy), ohne Google
+783	UnifiedPush: wird eingerichtet…
+784	Unbekannt
+785	Entsperren
+786	Post entsperren
+787	Mit Fingerabdruck, Gesicht oder Displaysperre entsperren.
+788	Stummschaltung aufheben
+789	Stummschaltung aufgehoben
+790	Lösen
+791	Gelöst
+792	Ungelesen
+793	Ungelesen ({0}
+794	Nicht mehr zurückstellen
+795	Abbestellen
+796	{0} abbestellen?
+797	{0} abbestellt
+799	Anderen Server verwenden
+800	Deine OpenKeychain-Schlüssel für OpenPGP-Mails verwenden
+801	Nutze deine E-Mail-Adresse und dein Passwort.
+802	Fingerabdruck, Gesicht oder Displaysperre verwenden
+804	Benutzername (falls nicht deine E-Mail)
+805	„{0}“ wird zum Entschlüsseln und Signieren verwendet
+806	VIP-Mails
+807	VIPs
+808	Abwesenheitsnotiz
+809	Bestätigen
+810	Version {0} · Lizenzen
+811	Dunkel anzeigen
+812	Hell anzeigen
+813	Im hellen Design anzeigen
+814	Warte auf deine Anmeldung…
+815	Wartet auf deine Antwort
+816	Warte auf {0}…
+817	Wartet im Filter
+819	Wann
+820	Wenn eine Sendung in Zustellung geht, zugestellt wird oder sich verspätet
+821	Wähle beim Senden ⋮ → Erinnern, wenn keine Antwort kommt. Antwortet niemand rechtzeitig, erscheint sie hier.
+822	Wann?
+823	Mit eingeschaltetem Filter warten E-Mails von neuen Absendern hier, ohne Benachrichtigung, bis du zustimmst. Wer dir schon geschrieben hat und wem du schreibst, kommt direkt durch.
+824	Arbeits-Mail nur mit POP3? Öffne die Servereinstellungen und wähle POP3.
+825	Funktioniert mit Mailflare und jedem JMAP-Mailserver wie Fastmail oder Stalwart. Dein Passwort geht nur an deinen Mailserver.
+826	E-Mail schreiben
+827	Notiere diesen Einrichtungscode
+828	Falsche E-Mail oder falsches Passwort.
+831	Yahoo braucht ein App-Passwort aus „Kontosicherheit“ in deinem Yahoo-Konto.
+832	Ja, das passt.
+833	Du entscheidest, wer reinkommt
+834	Du bist auf dem neuesten Stand
+835	Gern geschehen!
+836	Deine Mailflare-Anmeldung ist abgelaufen. Melde dich erneut mit Mailflare an, um Regeln hier zu verwalten.
+837	Dein Posteingang erscheint hier, sobald du angemeldet bist.
+838	Dein Schlüssel
+839	Dein Schlüssel ist in deinem Postfach als „Autocrypt Setup Message“ gespeichert und mit diesem Code gesichert. Du brauchst ihn zum Wiederherstellen. Post kann ihn nicht noch einmal anzeigen.
+840	Deine E-Mails sind auf dem Weg zu und von deinem Server weiterhin geschützt.
+841	Dein Mailserver bietet keine automatischen Antworten über JMAP. Richte sie in seiner Web-App ein.
+842	Deine Nachricht\n\n  Betreff: {0}\n\nwurde am {1} gelesen.
+843	Deine Nachricht erwähnt
+844	Deine Nachricht erwähnt einen Anhang, aber nichts ist angehängt.
+845	Dein Name (beim Senden angezeigt)
+846	Dein Telefon braucht ein Sicherheitsupdate, um das zu tun.
+847	Dein geheimer Schlüssel liegt auf diesem Telefon. Sichere ihn, um verschlüsselte Mails auf einem anderen Gerät oder nach einer Neuinstallation von Post zu lesen.
+848	Dein Server schickt neue Mails sofort
+849	Dein Server weckt Post, wenn Mail eintrifft
+853	und ohne dauerhafte Benachrichtigung. Das Wecksignal ist verschlüsselt und enthält nichts über die E-Mail; Post holt sie dann von deinem Server.
+854	weiterleiten an {0}
+858	iCloud braucht ein app-spezifisches Passwort von account.apple.com (Anmeldung und Sicherheit).
+859	iCloud, Yahoo, Fastmail, Arbeits-Mail und andere IMAP-Postfächer
+861	Schlüsseldaten in eingehenden Mails weiterleitet. Mailflare kann beides noch nicht, daher lässt Post die Verschlüsselung für dieses Konto aus.
+862	keine UnifiedPush-App (wie ntfy) installiert
+863	keine Verbindung zum Mailserver
+866	Benachrichtigung, die du unter „Töne und Kanäle“ ausblenden kannst. „15 Min.“ prüft alle 15 Minuten.
+868	oder nutze dein Passwort
+872	die UnifiedPush-App hat nicht geantwortet
+873	die UnifiedPush-App hat abgelehnt: {0}
+874	der Mailserver hat die Registrierung nicht angenommen ({0}{1}
+875	der Mailserver nimmt UnifiedPush nur über deinen eigenen ntfy-Server oder ntfy.sh an
+876	dieses Konto ist nicht mit einem Geräteschlüssel bei Mailflare angemeldet
+877	diese Version von Post wurde ohne Firebase erstellt
+881	ausgeschaltet
+883	ungelesen im Posteingang
+884	warte, bis die UnifiedPush-App ihre Adresse sendet
+886	{0} KB
+887	{0} archiviert
+888	{0} möchte benachrichtigt werden, wenn du diese Nachricht liest.
+889	{0} Unterhaltung(en)
+890	{0} bietet keinen Abbestell-Link
+891	{0} ist VIP: Die E-Mails sind in VIPs und benachrichtigen mit Priorität
+892	{0} verspätet sich
+893	{0} ist keine gültige Adresse
+894	{0} Nachrichten
+895	{0} Nachricht(en)
+896	{0} in den Papierkorb verschoben
+897	{0} neue Absender möchten dich erreichen
+898	{0} neue(r) Absender
+899	{0} von 36 Ziffern
+900	{0} von {1} belegt
+901	{0} oder mehr
+902	{0} Personen warten auf deine Antwort
+903	{0} oben angeheftet
+904	{0} als Spam gemeldet
+905	{0} Sekunden
+906	{0} heute
+907	{0} Tracker
+908	{0} Tracking-Parameter entfernt.
+909	{0} wurde zugestellt
+911	{0} · kommt heute
+912	Die Abbestellseite von {0} öffnet sich im Browser.
+923	„{0}“ verschwindet hier, in der Web-App und in Post für Windows. Eine weitere Versand-Mail dafür würde sie zurückbringen.

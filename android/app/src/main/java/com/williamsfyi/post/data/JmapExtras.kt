@@ -1,5 +1,7 @@
 package com.williamsfyi.post.data
 
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.MediaType.Companion.toMediaType
 import android.app.Application
 import rs.ltt.android.repository.MuaAccess
 import rs.ltt.jmap.common.entity.Email
@@ -31,6 +33,8 @@ data class HtmlBody(val html: String, val inline: Map<String, EmailBodyPart>, va
  * JMAP features Ltt.rs doesn't cover, made over the same connection: HTML bodies, the vacation
  * auto-reply, signatures, and creating, renaming and deleting folders.
  */
+private val quotaHttp by lazy { okhttp3.OkHttpClient.Builder().connectTimeout(15, java.util.concurrent.TimeUnit.SECONDS).readTimeout(20, java.util.concurrent.TimeUnit.SECONDS).build() }
+
 class JmapExtras(private val app: Application, val accountId: Long) {
 
     companion object {
@@ -278,6 +282,31 @@ class JmapExtras(private val app: Application, val accountId: Long) {
     }
 
     // Vacation auto-reply (RFC 8621 §8), when the server offers it.
+
+    /** How full the mailbox is (JMAP Quota, RFC 9425): used and limit in bytes, or null when the server doesn't say. */
+    data class Quota(val used: Long, val limit: Long, val name: String?)
+
+    suspend fun quota(): Quota? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        runCatching {
+            val m = mua()
+            val session = m.jmapClient.session.await()
+            val account = rs.ltt.android.database.AppDatabase.getInstance(app).accountDao().getAccount(accountId) ?: return@runCatching null
+            val req = org.json.JSONObject()
+                .put("using", org.json.JSONArray(listOf("urn:ietf:params:jmap:core", "urn:ietf:params:jmap:quota")))
+                .put("methodCalls", org.json.JSONArray().put(org.json.JSONArray().put("Quota/get").put(org.json.JSONObject().put("accountId", m.accountId).put("ids", org.json.JSONObject.NULL)).put("q")))
+            val builder = okhttp3.Request.Builder().url(session.apiUrl)
+                .post(req.toString().toRequestBody("application/json".toMediaType()))
+            account.credentials.asHttpAuthentication().authenticate(builder)
+            val body = quotaHttp.newCall(builder.build()).execute().use { if (it.isSuccessful) it.body?.string() else null } ?: return@runCatching null
+            val call = org.json.JSONObject(body).optJSONArray("methodResponses")?.optJSONArray(0) ?: return@runCatching null
+            if (call.optString(0) != "Quota/get") return@runCatching null
+            val list = call.optJSONObject(1)?.optJSONArray("list") ?: return@runCatching null
+            // The mail storage quota: octets, for Mail (or every type).
+            val all = (0 until list.length()).map { list.getJSONObject(it) }.filter { it.optString("resourceType") == "octets" && it.has("hardLimit") }
+            val q = all.firstOrNull { it.optJSONArray("types")?.toString()?.contains("Mail") == true } ?: all.firstOrNull() ?: return@runCatching null
+            Quota(q.optLong("used"), q.optLong("hardLimit"), q.optString("name").ifBlank { null })
+        }.getOrNull()
+    }
 
     suspend fun supportsVacation(): Boolean =
         runCatching { mua().jmapClient.session.await().getCapability(VacationResponseCapability::class.java) != null }.getOrDefault(false)
