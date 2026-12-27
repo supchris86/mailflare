@@ -3483,6 +3483,12 @@ input:focus { border-color:var(--primary); box-shadow:0 0 0 1px var(--primary); 
 a { color:var(--primary); } [hidden] { display:none !important; }
 </style></head><body><main>
 <div class="title"><img src="https://${EARTH_HOST}/icon.png" alt=""><div><h1>Earth</h1><p class="sub">Sign in with your Post account</p></div></div>
+<section class="card" id="saved" hidden>
+  <h2>Signed in with Post</h2>
+  <p>You already signed in on this phone as <b id="saved-email"></b>. Use the same Earth link here too, with no password.</p>
+  <button class="btn" type="button" id="use-saved">Continue</button>
+  <button class="btn ghost" type="button" id="other">Use another account</button>
+</section>
 <section class="card" id="login">
   <h2>Sign in with Post</h2>
   <p>Use your Post (Mailflare) email and password. Earth fills in your Earth link for you.</p>
@@ -3545,7 +3551,7 @@ a { color:var(--primary); } [hidden] { display:none !important; }
       .then(function (res) { return res.json().catch(function () { return {}; }); })
       .then(function (j) {
         post("/api/auth/logout", {}, token).catch(function () {});
-        if (j && j.connected && j.link) return done({ earthLink: j.link, email: email });
+        if (j && j.connected && j.link) { remember(email, j.link); return done({ earthLink: j.link, email: email }); }
         reset(); $("login").hidden = true; $("nolink").hidden = false;
       }, offline);
   }
@@ -3584,6 +3590,18 @@ a { color:var(--primary); } [hidden] { display:none !important; }
     verify($("code-in").value.replace(/\\s+/g, ""), false).catch(offline);
   };
   $("again").onclick = function () { $("nolink").hidden = true; $("login").hidden = false; $("f2").hidden = true; $("f1").hidden = false; fail(""); };
+  // The Earth app and both watch faces each open this page. After the first sign-in the link is kept in this
+  // page's storage inside the Pebble app, so the others can use it without the password again.
+  var KEY = "earth-pebble-link";
+  function remember(e, link) { try { localStorage.setItem(KEY, JSON.stringify({ email: e, link: link })); } catch (x) { /* storage off */ } }
+  var saved = null;
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "null"); } catch (x) { saved = null; }
+  if (saved && saved.email && /^https:\\/\\//.test(saved.link || "")) {
+    $("saved-email").textContent = saved.email;
+    $("saved").hidden = false; $("login").hidden = true;
+    $("use-saved").onclick = function () { done({ earthLink: saved.link, email: saved.email }); };
+    $("other").onclick = function () { try { localStorage.removeItem(KEY); } catch (x) {} $("saved").hidden = true; $("login").hidden = false; };
+  }
 })();</script></body></html>`;
   return new Response(html, { headers: {
     ...SECURITY_HEADERS, "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store",
