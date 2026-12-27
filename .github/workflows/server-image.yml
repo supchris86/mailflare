@@ -56,6 +56,10 @@ jobs:
       - name: Patch realtime upgrade
         working-directory: upstream
         run: node ../ours/vps/patches/web/patch-realtime-upgrade.mjs server/index.ts
+      # Post: Tasks & Notes over CalDAV (reminders lists as VTODO, notes as VJOURNAL, in the calendar home).
+      - name: Patch Tasks & Notes CalDAV
+        working-directory: upstream
+        run: node ../ours/vps/patches/web/patch-tasks-dav.mjs . ../ours/vps/patches/web
       # Post: pdf.js (Drive's PDF viewer) may use WebAssembly for its image decoders; nothing else changes.
       - name: Allow WebAssembly in the page policy
         working-directory: upstream
