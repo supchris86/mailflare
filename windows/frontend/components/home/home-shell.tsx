@@ -34,7 +34,7 @@ const APPS: { id: Module; label: string; icon: typeof Mail; color: string }[] = 
   { id: "clock", label: "Clock", icon: ClockAppIcon, color: "#F57C00" },
   { id: "calls", label: "Calls", icon: CallsAppIcon, color: "#0B8043" },
   { id: "booking", label: "Booking", icon: BookingAppIcon, color: "#1A73E8" },
-  { id: "messages", label: "Messages", icon: MessagesAppIcon, color: "#7C4DFF" },
+  { id: "messages", label: "Messages", icon: MessagesAppIcon, color: "#1A73E8" },
   { id: "packages", label: "Packages", icon: PackagesAppIcon, color: "#8D6E63" },
   { id: "settings", label: "Settings", icon: SettingsAppIcon, color: "#5F6368" },
 ];

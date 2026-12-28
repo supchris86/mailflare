@@ -33,7 +33,7 @@ const MANIFEST = {
   scope: "/messages",
   display: "standalone",
   background_color: "#f6f8fc",
-  theme_color: "#7c4dff",
+  theme_color: "#1a73e8",
   icons: [
     { src: "/messages/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
     { src: "/messages/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

@@ -11,8 +11,8 @@
 <link rel="apple-touch-icon" href="/messages/apple-touch-icon.png">
 <link rel="manifest" href="/messages/manifest.webmanifest">
 <style>
-:root { --bg: #f6f8fc; --fg: #202124; --card: #fff; --muted: #eef1f6; --line: #dadce0; --sub: #5f6368; --primary: #6d3df0; --on-primary: #fff; --mine: #6d3df0; --on-mine: #fff; --theirs: #eceff4; --warn: #c5221f; --sel: #ece6ff; }
-@media (prefers-color-scheme: dark) { :root { --bg: #1f1f1f; --fg: #e8eaed; --card: #2a2a2c; --muted: #303134; --line: #3c4043; --sub: #9aa0a6; --primary: #c2a8ff; --on-primary: #21005e; --mine: #5b34c9; --on-mine: #f3edff; --theirs: #333437; --warn: #f28b82; --sel: #3a3150; } }
+:root { --bg: #f6f8fc; --fg: #202124; --card: #fff; --muted: #eef1f6; --line: #dadce0; --sub: #5f6368; --primary: #1a73e8; --on-primary: #fff; --mine: #1a73e8; --on-mine: #fff; --theirs: #eceff4; --warn: #c5221f; --sel: #e3edfd; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1f1f1f; --fg: #e8eaed; --card: #2a2a2c; --muted: #303134; --line: #3c4043; --sub: #9aa0a6; --primary: #8ab4f8; --on-primary: #062e6f; --mine: #1b5fc2; --on-mine: #eaf1fe; --theirs: #333437; --warn: #f28b82; --sel: #263a57; } }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
@@ -186,7 +186,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
   var $ = function (s) { return document.querySelector(s); };
   var API = "/messages/api/";
   var REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
-  var COLORS = ["#7c4dff", "#1a73e8", "#e8710a", "#188038", "#d93025", "#9334e6", "#00897b", "#c2185b", "#5f6368", "#f9ab00"];
+  var COLORS = ["#1a73e8", "#7c4dff", "#e8710a", "#188038", "#d93025", "#9334e6", "#00897b", "#c2185b", "#5f6368", "#f9ab00"];
   var state = { status: null, chats: [], open: null, msgs: [], next: null, loadingOlder: false, replyTo: null, read: null, contacts: null, picked: [], filter: "" };
   var es = null, toastTimer, typingTimer, lastTyping = 0;
 

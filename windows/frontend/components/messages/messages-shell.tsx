@@ -27,7 +27,7 @@ interface Step { loginId: string; stepId: string; display?: string; data?: strin
 interface Contact { name: string; numbers: string[] }
 
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
-const COLORS = ["#7c4dff", "#1a73e8", "#e8710a", "#188038", "#d93025", "#9334e6", "#00897b", "#c2185b", "#5f6368", "#f9ab00"];
+const COLORS = ["#1a73e8", "#7c4dff", "#e8710a", "#188038", "#d93025", "#9334e6", "#00897b", "#c2185b", "#5f6368", "#f9ab00"];
 const errText = (e: unknown) => String(e instanceof Error ? e.message : e).replace(/^\d+\s*/, "");
 const room = (id: string) => encodeURIComponent(id);
 export const messagesCall = <T,>(verb: "GET" | "POST", path: string, body?: unknown) => native<T>("MessagesCall", verb, path, body === undefined ? "" : JSON.stringify(body));
