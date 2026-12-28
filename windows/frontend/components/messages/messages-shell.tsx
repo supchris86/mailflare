@@ -35,7 +35,14 @@ export const messagesCall = <T,>(verb: "GET" | "POST", path: string, body?: unkn
 
 // A chat to open when Messages mounts (a notification clicked while it wasn't open yet).
 let pendingChat = "";
+// The Messages web app's "Sign in with Google" opened Post (czlmail://messages/pair): start the sign-in.
+let pairRequested = false;
 export function requestOpenChat(id: string) {
+  if (id === "pair") {
+    pairRequested = true;
+    window.dispatchEvent(new CustomEvent("post:messages-pair"));
+    return;
+  }
   pendingChat = id;
   window.dispatchEvent(new CustomEvent("post:open-chat", { detail: id }));
 }
@@ -206,6 +213,19 @@ function Pairing({ onDone }: { onDone: () => void }) {
     try { const values = await signIn(); setBusy(false); await submit(values); }
     catch (e) { setBusy(false); setError(errText(e)); }
   };
+  // Asked for by the web app's button: go straight to Google's sign-in once the pairing step is ready.
+  const [asked, setAsked] = useState(() => pairRequested);
+  useEffect(() => {
+    const on = () => setAsked(true);
+    window.addEventListener("post:messages-pair", on);
+    return () => window.removeEventListener("post:messages-pair", on);
+  }, []);
+  useEffect(() => {
+    if (!asked || !signIn || manual || busy || !step || step.type !== "cookies" || step.cookies?.extractJs) return;
+    pairRequested = false;
+    setAsked(false);
+    void googleSignIn();
+  }, [asked, signIn, manual, busy, step]); // eslint-disable-line react-hooks/exhaustive-deps
   const copyLink = () => { void navigator.clipboard.writeText(GOOGLE_SIGNIN).then(() => toast("Link copied")); };
   const emoji = step && (step.display === "emoji" || step.display === "code");
   const lead = emoji ? "Last step: confirm it's you on your phone."
@@ -362,6 +382,15 @@ export function MessagesShell({ active }: { active: boolean }) {
     if (waiting) queueMicrotask(() => select(waiting));
     return () => window.removeEventListener("post:open-chat", go);
   }, [select]);
+
+  // The web app's "Sign in with Google" while this account is already paired: nothing to do but say so.
+  const paired = !!status?.paired;
+  useEffect(() => {
+    const on = () => { if (paired) { pairRequested = false; toast.success("Messages is already linked to your phone"); } };
+    window.addEventListener("post:messages-pair", on);
+    if (paired && pairRequested) on();
+    return () => window.removeEventListener("post:messages-pair", on);
+  }, [paired]);
 
   const current = chats.find((c) => c.id === open) ?? null;
   // A new message or receipt in the open chat: reload it.

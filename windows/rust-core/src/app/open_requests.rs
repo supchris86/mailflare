@@ -313,6 +313,14 @@ fn parse_mail_link(raw: &str) -> Option<OpenRequest> {
             ..OpenRequest::default()
         });
     }
+    // Post: `czlmail://messages/pair` from the Messages web app's "Sign in with Google" (a browser can't read a
+    // Google sign-in; Post can, and the pairing it makes is the same for every app on that Mailflare account).
+    if let [messages, pair] = parts.as_slice()
+        && messages.eq_ignore_ascii_case("messages")
+        && pair.eq_ignore_ascii_case("pair")
+    {
+        return Some(OpenRequest::target("messages", "", "pair"));
+    }
     let [kind, acc, id] = parts.as_slice() else {
         return None;
     };
@@ -415,6 +423,9 @@ mod tests {
     #[test]
     fn notify_links() {
         assert_eq!(parse_notify_link("czlmail://notify/acc1%2Fmsg%3A2"), Some("acc1/msg:2".to_owned()));
+        let pair = parse_arg("czlmail://messages/pair/").unwrap();
+        assert_eq!((pair.kind.as_str(), pair.id.as_str()), ("messages", "pair"));
+        assert!(parse_arg("czlmail://messages/other").is_none());
         assert_eq!(parse_notify_link("czlmail://notify/"), Some(String::new()));
         assert_eq!(parse_notify_link("czlmail://email/a/b"), None);
         // Not an open request of its own: handle_args sends it to notification_activated.

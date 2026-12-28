@@ -137,6 +137,10 @@ header.top .brand img { width: 34px; height: 34px; border-radius: 9px; }
 .pair-code { background: var(--muted); padding: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
 .qr { width: 280px; height: 280px; border-radius: 20px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .pair-swap { color: var(--primary); }
+.google-box { width: 300px; max-width: 100%; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
+.google-btn { width: 100%; height: 52px; border: 0; border-radius: 999px; background: var(--primary); color: var(--on-primary, #fff); font: inherit; font-size: 16px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 10px; cursor: pointer; }
+.google-btn:hover { filter: brightness(1.06); }
+.google-btn svg { width: 20px; height: 20px; }
 .emoji-box { width: 200px; height: 200px; border-radius: 28px; background: var(--card); display: flex; align-items: center; justify-content: center; font-size: 112px; line-height: 1; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .paste-box { width: 320px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
 .paste-label { font-size: 14px; font-weight: 600; }
@@ -351,14 +355,14 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
   // Pairing. Google Messages now pairs with the Google account (QR codes are gone in the US): sign in to Google in a
   // private window, paste that session here, then tap the matching emoji on the phone. A QR code is still offered.
   function showPairing(flow) {
-    flow = flow === "qr" ? "qr" : "google";
+    flow = flow === "qr" || flow === "google" ? flow : "app";
     $("#newBtn").hidden = true;
     var stepLi = function (n, kids) { return el("li", null, [el("span", { class: "n", text: String(n) }), el("span", null, kids)]); };
     var side = el("div", { class: "pair-code" });
     var steps = el("ol", { class: "steps" });
     var lead = el("p", { class: "pair-lead" });
-    var swap = el("a", { href: "#", class: "pair-swap", onclick: function (ev) { ev.preventDefault(); showPairing(flow === "qr" ? "google" : "qr"); } },
-      [flow === "qr" ? "Sign in with your Google account instead" : "Pair with a QR code instead"]);
+    var swap = el("a", { href: "#", class: "pair-swap", onclick: function (ev) { ev.preventDefault(); showPairing(flow === "app" ? "google" : flow === "google" ? "qr" : "app"); } },
+      [flow === "app" ? "Other ways to sign in" : flow === "google" ? "Pair with a QR code instead" : "Sign in with Google instead"]);
     var box = el("div", { class: "pair" }, [
       el("div", { class: "pair-text" }, [
         el("img", { src: "/messages/icon-192.png", alt: "" }),
@@ -395,6 +399,34 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
       }
       return api("pair/wait", { loginId: step.loginId, stepId: step.stepId }).then(waitFor);
     };
+    if (flow === "app") {
+      // A web page can't read a Google sign-in (browsers keep google.com's cookies to google.com), so the button opens
+      // Post for Windows or Mac, which can. The pairing it makes is for this Mailflare account, so this page picks it
+      // up by itself.
+      lead.textContent = "Google Messages pairs with your Google account now. Sign in once and confirm on your phone.";
+      steps.replaceChildren(
+        stepLi(1, ["Press ", el("b", { text: "Sign in with Google" }), ". Post for Windows or Mac opens Google's own sign-in."]),
+        stepLi(2, ["Sign in with the Google account your phone's Google Messages uses."]),
+        stepLi(3, ["Tap the matching emoji in Google Messages on your phone. This page fills in by itself."]));
+      var note = el("p", { class: "pair-note", text: "Opens Post for Windows or Mac. No Post on this computer? Use “Other ways to sign in”." });
+      var watching = false;
+      var watch = function () {
+        if (watching) return;
+        watching = true;
+        (function poll() {
+          if (pairing !== my) return;
+          api("status").then(function (st) { if (pairing !== my) return; if (st.paired) { pairing = null; location.reload(); } else setTimeout(poll, 3000); },
+            function () { if (pairing === my) setTimeout(poll, 5000); });
+        })();
+      };
+      var g = el("button", { class: "google-btn", type: "button", onclick: function () {
+        location.href = "czlmail://messages/pair";
+        note.textContent = "Finish signing in in Post. This page fills in once your phone confirms.";
+        watch();
+      } }, [svg("M21.35 11.1H12v2.98h5.35c-.23 1.4-1.66 4.1-5.35 4.1-3.22 0-5.85-2.67-5.85-5.96S8.78 6.26 12 6.26c1.84 0 3.07.78 3.77 1.45l2.57-2.47C16.69 3.7 14.55 2.75 12 2.75 6.89 2.75 2.75 6.89 2.75 12S6.89 21.25 12 21.25c5.34 0 8.88-3.75 8.88-9.04 0-.61-.07-1.07-.15-1.53z"), "Sign in with Google"]);
+      side.replaceChildren(el("div", { class: "google-box" }, [g, note]));
+      return;
+    }
     if (flow === "qr") {
       lead.textContent = "Pair your phone once. Your texts keep coming from your number, and you can read and reply here.";
       steps.replaceChildren(
