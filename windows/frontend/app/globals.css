@@ -521,21 +521,29 @@ html.native.keyboard-open body {
   }
   html.win[data-app-shell] :is(h1, h2, h3) { font-family: var(--font-heading); }
 
+  /* Post for Mac: Apple's system typeface (San Francisco), as in Mail and Finder. */
+  html.mac[data-app-shell] {
+    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Geist", system-ui, sans-serif;
+    --font-heading: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Geist", system-ui, sans-serif;
+  }
+
   /* Mica (Windows 11, window.rs): the rail and the sign-in page are see-through, so Windows' Mica material
      shows behind them as in Outlook and Mail; the main area (app-shell's <main>) stays solid. */
-  html.win.mica {
+  html:is(.win, .mac).mica {
     background: transparent;
   }
   /* A tint of Post's own background over Mica, so the page reads right even before the window's theme
      has caught up with Post's. */
-  html.win.mica body {
+  html:is(.win, .mac).mica body {
     background: color-mix(in srgb, var(--background) 72%, transparent);
   }
-  html.win.mica { --sidebar: transparent; }
+  /* The Mac's sidebar material is lighter than Mica: a thinner tint lets it show. */
+  html.mac.mica body { background: color-mix(in srgb, var(--background) 45%, transparent); }
+  html:is(.win, .mac).mica { --sidebar: transparent; }
   /* Drawers that slide over content keep a solid surface. */
-  html.win.mica .bg-sidebar.absolute { background-color: var(--card); }
-  html.win.mica:not(.dark) { --sidebar-accent: rgb(0 0 0 / 0.055); }
-  html.win.mica.dark { --sidebar-accent: rgb(255 255 255 / 0.06); }
+  html:is(.win, .mac).mica .bg-sidebar.absolute { background-color: var(--card); }
+  html:is(.win, .mac).mica:not(.dark) { --sidebar-accent: rgb(0 0 0 / 0.055); }
+  html:is(.win, .mac).mica.dark { --sidebar-accent: rgb(255 255 255 / 0.06); }
 
   /* Fluent menus: acrylic surface, 8px corners, soft shadow, 32px rows with 4px-rounded highlights. */
   html.win :is([data-slot="context-menu-content"], [data-slot="context-menu-sub-content"],

@@ -156,7 +156,17 @@ fn app_webview(builder: Builder<'_>) -> Builder<'_> {
         // 顶行按钮点不动。Overlay 不带工具栏, 这片区域除红绿灯外都交给网页。
         builder = builder
             .title_bar_style(tauri::TitleBarStyle::Overlay)
-            .hidden_title(true);
+            .hidden_title(true)
+            // Post for Mac: the Mac's frosted sidebar material behind the rail and folder pane (the page leaves
+            // those see-through, globals.css `.mica`), like Mail and Finder. Needs macOSPrivateApi (tauri.conf.json).
+            .theme(Some(tauri::Theme::Dark))
+            .transparent(true)
+            .effects(
+                tauri::window::EffectsBuilder::new()
+                    .effect(tauri::window::Effect::Sidebar)
+                    .state(tauri::window::EffectState::FollowsWindowActiveState)
+                    .build(),
+            );
     }
     // 关掉 WebView2 自带的浏览器快捷键 (F5 / Ctrl+R 刷新、Ctrl+F、Ctrl+P 等, 同 Wails 的默认):
     // 界面的快捷键表 (lib/shortcuts.ts) 按这些键可自由绑定来设计; 复制粘贴不受影响。

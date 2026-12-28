@@ -120,7 +120,10 @@ pub(crate) async fn czl_call(
         "WindowMica" => {
             #[cfg(windows)]
             return Ok(Value::Bool(czlmail_platform_ffi::window::has_mica()));
-            #[cfg(not(windows))]
+            // Post for Mac: the window always has the Mac's sidebar material (window.rs).
+            #[cfg(target_os = "macos")]
+            return Ok(Value::Bool(true));
+            #[cfg(not(any(windows, target_os = "macos")))]
             return Ok(Value::Bool(false));
         }
         // Post: the display size (zoom) the page picked for this screen; the window's plugin views follow it.

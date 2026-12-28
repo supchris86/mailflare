@@ -15,6 +15,8 @@ mod drop;
 mod host;
 mod instance;
 mod logging;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 #[cfg(any(target_os = "macos", test))]
 mod notification;
 mod plugins;
@@ -172,6 +174,12 @@ fn setup(
             tracing::warn!(%err, "jump list");
         }
     });
+
+    // Post for Mac: New Email / New Event / New Contact in the menu bar's File menu.
+    #[cfg(target_os = "macos")]
+    if let Err(err) = mac_menu::install(handle) {
+        tracing::warn!(%err, "menu bar");
+    }
 
     if window::HIDE_ON_CLOSE {
         shell.tray().install(handle)?;

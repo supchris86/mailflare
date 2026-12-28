@@ -52,10 +52,23 @@ jobs:
           if (-not $v) { $v = (Get-Content VERSION -Raw).Trim() }
           "version=$v" >> $env:GITHUB_OUTPUT
 
+      # Post for Mac shares windows/: a Mac-only change shouldn't fail here. If this version is already
+      # published, skip (bump windows/VERSION for a new Windows release).
+      - name: Already published?
+        id: pub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $draft = gh release view "post-windows-v${{ steps.v.outputs.version }}" --json isDraft --jq .isDraft 2>$null
+          if ($draft -eq 'false') { "skip=true" >> $env:GITHUB_OUTPUT; Write-Host "::notice::post-windows-v${{ steps.v.outputs.version }} is already published; nothing to build" }
+          exit 0
+
       - name: Build
+        if: steps.pub.outputs.skip != 'true'
         run: ./build.ps1 "v${{ steps.v.outputs.version }}"
 
       - name: Draft release
+        if: steps.pub.outputs.skip != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

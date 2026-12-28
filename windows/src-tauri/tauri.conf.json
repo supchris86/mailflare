@@ -9,6 +9,7 @@
   },
   "app": {
     "windows": [],
+    "macOSPrivateApi": true,
     "security": {
       "capabilities": ["main"],
       "csp": {
