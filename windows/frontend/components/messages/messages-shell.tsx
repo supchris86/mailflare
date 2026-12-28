@@ -369,9 +369,10 @@ export function MessagesShell({ active }: { active: boolean }) {
   useEffect(() => {
     if (!active || !status?.paired) return;
     void loadChats();
-    const t = setInterval(() => void loadChats(), 4000);
+    // Quicker while a chat is open, so "… is typing…" shows up (and goes away) about when it does on the phone.
+    const t = setInterval(() => void loadChats(), open ? 1500 : 4000);
     return () => clearInterval(t);
-  }, [active, status?.paired, loadChats]);
+  }, [active, status?.paired, loadChats, open]);
   // Tell the core which chat is on screen (no notification for it).
   useEffect(() => { void messagesCall("GET", `open/${active && open ? open : ""}`).catch(() => {}); }, [active, open]);
   useEffect(() => {
@@ -391,6 +392,15 @@ export function MessagesShell({ active }: { active: boolean }) {
     if (paired && pairRequested) on();
     return () => window.removeEventListener("post:messages-pair", on);
   }, [paired]);
+
+  // Tell the other side you're typing (Google Messages shows it), at most every 6 seconds while typing.
+  const lastTyping = useRef(0);
+  const typingNow = () => {
+    const now = Date.now();
+    if (!open || now - lastTyping.current < 6000) return;
+    lastTyping.current = now;
+    void messagesCall("POST", `chats/${room(open)}/typing`, { on: true }).catch(() => {});
+  };
 
   const current = chats.find((c) => c.id === open) ?? null;
   // A new message or receipt in the open chat: reload it.
@@ -585,7 +595,7 @@ export function MessagesShell({ active }: { active: boolean }) {
                     rows={1}
                     placeholder="Text message"
                     className="max-h-40 resize-none bg-transparent py-2 outline-none [field-sizing:content]"
-                    onChange={(e) => setText(e.target.value)}
+                    onChange={(e) => { setText(e.target.value); typingNow(); }}
                     onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void upload(e.clipboardData.files); } }}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendText(); } }}
                   />
