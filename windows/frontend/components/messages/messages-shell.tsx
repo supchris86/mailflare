@@ -23,7 +23,7 @@ interface Media { url: string | null; thumb: string | null; mime: string; size: 
 interface Reaction { key: string; count: number; mine: boolean; myId?: string }
 interface Msg { id: string; ts: number; fromMe: boolean; sender: string; senderName: string; kind: string; text: string; media?: Media; replyTo?: string; edited?: boolean; reactions?: Reaction[]; pending?: boolean; failed?: boolean }
 interface Status { paired: boolean; state?: string; message?: string; phone?: string; error?: string; live?: { state: string; message: string } }
-interface Step { loginId: string; stepId: string; type?: string; display?: string; data?: string; qr?: string; instructions?: string; done?: boolean; cookies?: { url: string; fields: { id: string; required: boolean }[]; browserOnly: boolean } }
+interface Step { loginId: string; stepId: string; type?: string; display?: string; data?: string; qr?: string; instructions?: string; done?: boolean; cookies?: { url: string; fields: { id: string; required: boolean }[]; browserOnly: boolean; extractJs?: string } }
 const GOOGLE_SIGNIN = "https://accounts.google.com/AccountChooser?continue=https://messages.google.com/web/config";
 interface Contact { name: string; numbers: string[] }
 
@@ -161,24 +161,44 @@ function Pairing({ onDone }: { onDone: () => void }) {
     messagesCall<Step>("POST", "pair/start", { flow }).then((s) => waitFrom(s, token)).catch((e) => { if (live.current === token) setError(errText(e)); });
     return () => { live.current++; };
   }, [flow, attempt, waitFrom]);
+  const rt = (window as unknown as { runtime?: { GoogleSignIn?: () => Promise<Record<string, string>>; GoogleBotGuard?: (script: string) => Promise<string>; GoogleClose?: () => Promise<void> } }).runtime;
+  // Google's security check: the step after the cookies, when Google asks for it.
+  const check = step?.type === "cookies" && !!step.cookies?.extractJs;
   const submit = async (values?: Record<string, string>) => {
-    if (!step || (!values && !pasted.trim())) { setError("Paste the copied request first."); return; }
-    if (step.cookies?.browserOnly) { setError("Google asked for an extra security check Post can't run here. Try again in a few minutes."); return; }
+    if (!step || (!values && !pasted.trim())) { setError(check ? "Paste the result of the security check first." : "Paste the copied request first."); return; }
     const token = live.current;
     setBusy(true); setError("");
     try {
-      const next = await messagesCall<Step>("POST", "pair/cookies", values ? { loginId: step.loginId, stepId: step.stepId, values } : { loginId: step.loginId, stepId: step.stepId, fields: step.cookies?.fields.map((f) => f.id), pasted });
+      const body = values ? { loginId: step.loginId, stepId: step.stepId, values }
+        : check ? { loginId: step.loginId, stepId: step.stepId, values: { botguard_token: pasted.trim() } }
+        : { loginId: step.loginId, stepId: step.stepId, fields: step.cookies?.fields.map((f) => f.id), pasted };
+      let next = await messagesCall<Step>("POST", "pair/cookies", body);
       setPasted("");
-      if (next.type === "cookies") throw new Error("Google asked for an extra security check Post can't run here. Try again in a few minutes.");
+      if (next.type === "cookies" && next.cookies?.extractJs) {
+        if (values && rt?.GoogleBotGuard) {
+          // Post's sign-in window is still open on Messages for web: the check runs there by itself.
+          const result = await rt.GoogleBotGuard(next.cookies.extractJs);
+          next = await messagesCall<Step>("POST", "pair/cookies", { loginId: next.loginId, stepId: next.stepId, values: { botguard_token: result } });
+        } else { setStep(next); return; }
+      }
+      if (values) void rt?.GoogleClose?.();
+      if (next.type === "cookies") throw new Error("Google turned the security check down. Start again.");
       void waitFrom(next, token).catch((e) => { if (live.current === token) setError(errText(e)); });
     } catch (e) {
+      if (values) void rt?.GoogleClose?.();
       const msg = errText(e);
       setError(msg);
       if (!/sign-in cookies were found|reply, not the request/.test(msg)) setAttempt((a) => a + 1);
     } finally { setBusy(false); }
   };
+  const copyCheck = () => {
+    const js = step?.cookies?.extractJs;
+    if (!js) return;
+    const wrapped = `(async () => { const r = await (${js}); const t = r && r.botguard_token; try { copy(t); } catch (e) {} console.log(t); console.log("%cCopied. Go back to Messages and paste it.", "font-size:16px;color:#1a73e8"); })();`;
+    void navigator.clipboard.writeText(wrapped).then(() => toast("Security check copied"));
+  };
   // Post's own Google sign-in window (Windows and Mac): reads the sign-in itself, nothing to copy or paste.
-  const signIn = (window as unknown as { runtime?: { GoogleSignIn?: () => Promise<Record<string, string>> } }).runtime?.GoogleSignIn;
+  const signIn = rt?.GoogleSignIn;
   const [manual, setManual] = useState(false);
   const googleSignIn = async () => {
     if (!signIn) return;
@@ -189,10 +209,15 @@ function Pairing({ onDone }: { onDone: () => void }) {
   const copyLink = () => { void navigator.clipboard.writeText(GOOGLE_SIGNIN).then(() => toast("Link copied")); };
   const emoji = step && (step.display === "emoji" || step.display === "code");
   const lead = emoji ? "Last step: confirm it's you on your phone."
+    : check ? "Google wants a quick security check from the window you signed in with."
     : flow === "qr" ? "Pair your phone once. Your texts keep coming from your number, and you can read and reply here."
     : signIn && !manual ? "Google Messages pairs with your Google account now. Sign in once, then confirm on your phone."
     : "Google Messages pairs with your Google account now. Sign in once in a private window, bring that sign-in here, and confirm on your phone.";
-  const steps: React.ReactNode[] = emoji ? [
+  const steps: React.ReactNode[] = check ? [
+    <>Go back to the private window (still on Messages for web), press <b>F12</b> and open <b>Console</b>.</>,
+    <>Press <b>Copy check</b>, paste it into the Console and press <b>Enter</b>. (Chrome may ask you to type <b>allow pasting</b> first.) After a few seconds it says <b>Copied</b>.</>,
+    <>Paste the result here and press <b>Continue</b>.</>,
+  ] : emoji ? [
     <>Google Messages on your phone shows a few emoji (open it if it doesn’t).</>,
     <>Tap the one that matches the emoji here.</>,
   ] : flow === "qr" ? [
@@ -243,6 +268,14 @@ function Pairing({ onDone }: { onDone: () => void }) {
               </div>
               <p className="max-w-[280px] text-center text-[13px] text-muted-foreground">The code refreshes by itself until you scan it.</p>
             </>
+          ) : check ? (
+            <div className="flex w-[320px] max-w-full flex-col gap-2.5">
+              <Button variant="outline" className="self-start rounded-full px-5" onClick={copyCheck}>Copy check</Button>
+              <label htmlFor="mf-google-check" className="text-sm font-semibold">The result</label>
+              <Textarea id="mf-google-check" value={pasted} onChange={(e) => setPasted(e.target.value)} rows={5} spellCheck={false} autoComplete="off"
+                placeholder="Paste what the check copied" className="min-h-[110px] resize-y rounded-2xl font-mono text-xs" />
+              <Button className="self-start rounded-full px-6" onClick={() => void submit()} disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />}Continue</Button>
+            </div>
           ) : signIn && !manual ? (
             <div className="flex w-[300px] max-w-full flex-col items-center gap-4 text-center">
               <Button size="lg" className="h-12 w-full rounded-full text-base" onClick={() => void googleSignIn()} disabled={busy || !step}>

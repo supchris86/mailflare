@@ -418,17 +418,43 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
     var go = el("button", { class: "pill-btn primary", text: "Continue" });
     side.replaceChildren(el("div", { class: "paste-box" }, [el("label", { class: "paste-label", text: "Your Google sign-in" }), area, err, go,
       el("p", { class: "pair-note", text: "Only the Google sign-in cookies are kept, on your own server, to link Google Messages." })]));
+    // Google's security check: its script has to run in the signed-in Messages for web page, so it's run from that
+    // window's developer tools console, and what it copies is pasted back here.
+    var securityCheck = function (step) {
+      if (pairing !== my) return;
+      lead.textContent = "Google wants a quick security check from the window you signed in with.";
+      var wrapped = "(async () => { const r = await (" + step.cookies.extractJs + "); const t = r && r.botguard_token; try { copy(t); } catch (e) {} console.log(t); console.log(\"%cCopied. Go back to Messages and paste it.\", \"font-size:16px;color:#1a73e8\"); })();";
+      var copyCheck = el("button", { class: "pill-btn", text: "Copy check", onclick: function () {
+        (navigator.clipboard ? navigator.clipboard.writeText(wrapped) : Promise.reject()).then(function () { toast("Security check copied"); }, function () { toast("Couldn't copy: allow clipboard access and try again"); });
+      } });
+      steps.replaceChildren(
+        stepLi(1, ["Go back to the private window (still on Messages for web), press ", el("b", { text: "F12" }), " and open ", el("b", { text: "Console" }), "."]),
+        stepLi(2, ["Press ", copyCheck, ", paste it into the Console and press ", el("b", { text: "Enter" }), ". (Chrome may ask you to type ", el("b", { text: "allow pasting" }), " first.) After a few seconds it says ", el("b", { text: "Copied" }), "."]),
+        stepLi(3, ["Paste the result here and press ", el("b", { text: "Continue" }), "."]));
+      var box2 = el("textarea", { class: "paste", rows: "5", placeholder: "Paste what the check copied", spellcheck: "false", autocomplete: "off" });
+      var err2 = el("p", { class: "pair-err-text" });
+      var go2 = el("button", { class: "pill-btn primary", text: "Continue" });
+      side.replaceChildren(el("div", { class: "paste-box" }, [el("label", { class: "paste-label", text: "The result" }), box2, err2, go2]));
+      go2.addEventListener("click", function () {
+        if (!box2.value.trim()) { err2.textContent = "Paste the result of the check first."; return; }
+        go2.disabled = true; err2.textContent = "";
+        api("pair/cookies", { loginId: step.loginId, stepId: step.stepId, values: { botguard_token: box2.value.trim() } }).then(function (next) {
+          if (next.type === "cookies") throw new Error("Google turned the security check down. Start again.");
+          return waitFor(next);
+        }).catch(function (e) { if (pairing !== my) return; go2.disabled = false; err2.textContent = (e && e.message) || "That didn't work"; });
+      });
+    };
     var started = api("pair/start", { flow: "google" });
     started.catch(fail);
     go.addEventListener("click", function () {
       if (!area.value.trim()) { err.textContent = "Paste the copied request first."; return; }
       go.disabled = true; err.textContent = "";
       started.then(function (step) {
-        if (step.cookies && step.cookies.browserOnly) throw new Error("Google asked for an extra security check this page can't run. Try again in a few minutes.");
         return api("pair/cookies", { loginId: step.loginId, stepId: step.stepId, fields: (step.cookies && step.cookies.fields || []).map(function (f) { return f.id; }), pasted: area.value });
       }).then(function (next) {
         area.value = "";
-        if (next.type === "cookies") throw new Error("Google asked for an extra security check this page can't run. Try again in a few minutes.");
+        if (next.type === "cookies" && next.cookies && next.cookies.extractJs) return securityCheck(next);
+        if (next.type === "cookies") throw new Error("Google turned the sign-in down. Start again.");
         return waitFor(next);
       }).catch(function (e) {
         if (pairing !== my) return;

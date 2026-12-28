@@ -115,7 +115,9 @@ fn run_app() -> tauri::Result<()> {
             bridge::czl_window,
             bridge::czl_open_url,
             drop::czl_drop_file,
-            google::czl_google_signin
+            google::czl_google_signin,
+            google::czl_google_botguard,
+            google::czl_google_close
         ])
         .on_window_event(on_window_event)
         .setup(move |app| {

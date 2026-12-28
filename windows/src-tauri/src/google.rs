@@ -70,11 +70,63 @@ pub(crate) async fn czl_google_signin(app: AppHandle<Wry>) -> Result<HashMap<Str
             .map(|c| (c.name().to_owned(), c.value().to_owned()))
             .collect();
         if found.contains_key("SID") && found.contains_key("OSID") {
-            close(&app);
+            // Kept open for Google's security check, which has to run in this signed-in page (a hidden page's timers
+            // can be slowed down); closed by czl_google_botguard or czl_google_close.
+            let _ = window.set_title("Finishing sign-in…");
             tracing::info!(count = found.len(), "google sign-in done");
             return Ok(found);
         }
     }
     close(&app);
     Err("2988 Google sign-in took too long. Try again.".to_owned())
+}
+
+/**
+ * Google's security check (BotGuard): runs the bridge's own script (it comes from mautrix-gmessages through
+ * messages-api) in the signed-in Messages for web page, and answers with the token it makes. The script's answer comes
+ * back through the page address's #fragment, since a page's script can't answer Post directly.
+ */
+#[tauri::command]
+pub(crate) async fn czl_google_botguard(app: AppHandle<Wry>, script: String) -> Result<String, String> {
+    let Some(window) = app.get_webview_window(LABEL) else {
+        return Err("2987 The Google sign-in window is gone: sign in again".to_owned());
+    };
+    if script.len() > 200_000 {
+        return Err("2987 unexpected security check".to_owned());
+    }
+    let wrapped = format!(
+        "(async () => {{ let r; try {{ r = await ({script}); }} catch (e) {{ r = {{ botguard_token: JSON.stringify({{ error: String(e) }}) }}; }} location.hash = 'mfbg=' + encodeURIComponent((r && r.botguard_token) || ''); }})();"
+    );
+    window.eval(&wrapped).map_err(|err| {
+        tracing::warn!(%err, "botguard eval");
+        "2987 couldn't run Google's security check".to_owned()
+    })?;
+    let mut waited = 0.0_f32;
+    while waited < 40.0 {
+        pause().await;
+        waited += 0.8;
+        let Some(window) = app.get_webview_window(LABEL) else {
+            return Err("2987 The Google sign-in window was closed".to_owned());
+        };
+        let Some(fragment) = window.url().ok().and_then(|u| u.fragment().map(str::to_owned)) else {
+            continue;
+        };
+        if let Some(value) = fragment.strip_prefix("mfbg=") {
+            close(&app);
+            let token = percent_encoding::percent_decode_str(value).decode_utf8_lossy().into_owned();
+            if token.is_empty() {
+                return Err("2987 Google's security check gave nothing back. Try again.".to_owned());
+            }
+            tracing::info!("google security check done");
+            return Ok(token);
+        }
+    }
+    close(&app);
+    Err("2987 Google's security check took too long. Try again.".to_owned())
+}
+
+/// Closes the Google sign-in window once it isn't needed.
+#[tauri::command]
+pub(crate) fn czl_google_close(app: AppHandle<Wry>) {
+    close(&app);
 }

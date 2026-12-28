@@ -177,6 +177,8 @@
     BrowserOpenURL: function (url) { tauri.invoke("czl_open_url", { url: url }); },
     // Messages: Google sign-in in a private window of its own; answers with the sign-in cookies.
     GoogleSignIn: function () { return tauri.invoke("czl_google_signin"); },
+    GoogleBotGuard: function (script) { return tauri.invoke("czl_google_botguard", { script: script }); },
+    GoogleClose: function () { return tauri.invoke("czl_google_close"); },
     WindowMinimise: function () { win("minimise"); },
     WindowToggleMaximise: function () { win("toggleMaximise"); },
     WindowIsMaximised: function () { return win("isMaximised"); },
