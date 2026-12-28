@@ -76,6 +76,17 @@ id = "8e25971c27ce495797959529031c9868"   # mailflare-mail-queue
 [observability]
 enabled = true
 
+# Messages (worker/messages.js) imports its icons: PNGs as bytes, the SVG as text. (.html files are text by default.)
+[[rules]]
+type = "Data"
+globs = ["**/*.png"]
+fallthrough = true
+
+[[rules]]
+type = "Text"
+globs = ["**/*.svg"]
+fallthrough = true
+
 # Plain variables already live in the dashboard (Settings > Variables and Secrets) and keep_vars keeps them.
 # Anything you uncomment here REPLACES the dashboard value on every deploy, so only uncomment a line
 # after filling in the real value. A placeholder left here would break that feature.
@@ -90,6 +101,7 @@ NTFY_URL = "https://ntfy.williamsfyi.com"            # your ntfy server on the V
 NTFY_TOPIC = "mail-chris"
 WORKER_ORIGIN = "https://actions.williamsfyi.com" # where notification buttons point
 EARTH_CLIENT_ID = "1056220433078-vm45vrkf4u3sjltdif4odvr8sod28okl.apps.googleusercontent.com"   # Google Cloud > Earth OAuth client
+MESSAGES_URL = "https://messages.williamsfyi.com"   # messages-api on the VPS, behind Caddy (messages/README.md)
 ACCESS_TEAM_DOMAIN = "williamsfyi.cloudflareaccess.com"
 ACCESS_AUD = "2dc6e00a69cfd9e5aa9f229ff8c28d53e0896873daaf44e9d6f8d762fa4589ae"   # Access app > Mailflare > Overview > Application Audience (AUD) Tag
 
@@ -100,6 +112,7 @@ ACCESS_AUD = "2dc6e00a69cfd9e5aa9f229ff8c28d53e0896873daaf44e9d6f8d762fa4589ae" 
 #   PINS_SECRET              derives one Pebble pins token per mailbox
 #   NTFY_TOKEN               ntfy publish/clear/delete
 #   EARTH_CLIENT_SECRET      the Earth OAuth client's secret (Google Cloud > Credentials); never leaves the Worker
+#   MESSAGES_SECRET          shared with messages-api on the VPS (MESSAGES_SECRET in messages/.env)
 #   one JMAP token per mailbox, named by that mailbox's "jmap" field in FAMILY_MAILBOXES
 #
 # Email Routing: point williamsfyi.com's addresses at this Worker in the Cloudflare dashboard.

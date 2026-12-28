@@ -4,7 +4,7 @@
 // of Post (mail, contacts, events, Drive, notes) with "Ask" for Mailflare's assistant, quick-create buttons, a few
 // questions for the assistant, and today at a glance. The web app's home page (worker/home.html) matches it.
 
-import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MessagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlarmClock, ArrowRight, Package, CalendarDays, FileText, HardDrive, LayoutGrid, Loader2, Mail, MailOpen, NotebookPen, Plus, Search, Sparkles, Square, UserRound, Video, X } from "lucide-react";
 import { toast } from "sonner";
@@ -34,6 +34,7 @@ const APPS: { id: Module; label: string; icon: typeof Mail; color: string }[] = 
   { id: "clock", label: "Clock", icon: ClockAppIcon, color: "#F57C00" },
   { id: "calls", label: "Calls", icon: CallsAppIcon, color: "#0B8043" },
   { id: "booking", label: "Booking", icon: BookingAppIcon, color: "#1A73E8" },
+  { id: "messages", label: "Messages", icon: MessagesAppIcon, color: "#7C4DFF" },
   { id: "packages", label: "Packages", icon: PackagesAppIcon, color: "#8D6E63" },
   { id: "settings", label: "Settings", icon: SettingsAppIcon, color: "#5F6368" },
 ];
@@ -241,7 +242,7 @@ export function HomeShell({ active, origin, email }: { active: boolean; origin: 
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 rounded-3xl p-3">
             <div className="grid grid-cols-3 gap-1">
-              {APPS.filter((a) => origin || !["tasks", "clock", "calls", "booking", "packages"].includes(a.id)).map((a) => (
+              {APPS.filter((a) => origin || !["tasks", "clock", "calls", "booking", "packages", "messages"].includes(a.id)).map((a) => (
                 <button key={a.id} type="button" onClick={() => { setAppsOpen(false); go(a.id); }} className="hover:bg-accent flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-xs">
                   {isAppPicture(a.icon) ? <span className="flex size-11 items-center justify-center"><a.icon className="size-10" /></span>
                     : <span className="flex size-11 items-center justify-center rounded-full" style={{ background: `${a.color}1f`, color: a.color }}><a.icon className="size-5" /></span>}

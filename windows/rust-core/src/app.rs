@@ -125,6 +125,7 @@ mod calls_api;
 mod booking_api;
 mod agent_api;
 mod packages_api;
+mod messages_api;
 #[cfg_attr(not(windows), allow(unused_imports))]
 pub(crate) use clock_api::clock_tag;
 mod eml_drag;
@@ -321,6 +322,9 @@ impl App {
             return Some(result);
         }
         if let Some(result) = packages_api::dispatch(self, method, args).await {
+            return Some(result);
+        }
+        if let Some(result) = messages_api::dispatch(self, method, args).await {
             return Some(result);
         }
         if let Some(result) = agent_api::dispatch(self, method, args).await {

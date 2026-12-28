@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/switch";
 import { Events, api, errorMessage, onEvent, type Calendar, type IntegrationStatus, type OpenRequest } from "@/lib/api";
 import { supports } from "@/lib/account-features";
 import { requestCalendarOpen, requestOpenContact, requestOpenEmail, requestOpenFileEmail, requestOpenTask, send } from "@/lib/app-bus";
+import { requestOpenChat } from "@/components/messages/messages-shell";
 import { onFileDrop } from "@/lib/file-drop";
 
 const ONBOARD_KEY = "czlmail.onboarded.integration";
@@ -78,6 +79,10 @@ export function Integration() {
         } else if (r.kind === "booking") {
           // Post: a new-booking notification clicked.
           send("navigate", { module: "booking" });
+        } else if (r.kind === "messages") {
+          // Post: a new-text notification clicked: open that chat.
+          requestOpenChat(r.id ?? "");
+          send("navigate", { module: "messages" });
         } else if (r.kind === "packages") {
           // Post: a package notification clicked.
           send("navigate", { module: "packages" });

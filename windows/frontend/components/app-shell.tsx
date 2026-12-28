@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MessagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
 import { startFocusWatch } from "@/lib/focus-time";
 import { startOutbox } from "@/lib/outbox";
 import { t, tContext } from "@/lib/i18n";
@@ -17,6 +17,7 @@ import { CallsShell } from "@/components/calls/calls-shell";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { HomeShell } from "@/components/home/home-shell";
 import { PackagesShell } from "@/components/packages/packages-shell";
+import { MessagesShell } from "@/components/messages/messages-shell";
 import { MAILFLARE_PLUGINS, useMailflareOrigin } from "@/lib/mailflare";
 import { flushNotes, noteApi, noteEvents, type NoteConfig } from "@/lib/notes/api";
 
@@ -326,6 +327,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
   nav.unshift({ id: "home", label: "Home", icon: House, shortcut: "" });
   // Post: signed in to Mailflare, the rail also holds Tasks & Notes (native) and Mailflare's plugins.
   if (mfOrigin) {
+    nav.push({ id: "messages", label: "Messages", icon: MessagesAppIcon, shortcut: "" });
     nav.push({ id: "tasks", label: "Tasks & Notes", icon: NotesAppIcon, shortcut: `${MOD}6` });
     nav.push({ id: "clock", label: "Clock", icon: ClockAppIcon, shortcut: "" });
     nav.push({ id: "calls", label: "Calls", icon: CallsAppIcon, shortcut: "" });
@@ -414,6 +416,9 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         )}
         {visited.has("home") && (
           <Pane show={module === "home"}><HomeShell active={module === "home"} origin={mfOrigin} email={(accounts ?? []).find((a) => a.isPersonal)?.name ?? ""} /></Pane>
+        )}
+        {mfOrigin && visited.has("messages") && (
+          <Pane show={module === "messages"}><MessagesShell active={module === "messages"} /></Pane>
         )}
         {mfOrigin && visited.has("packages") && (
           <Pane show={module === "packages"}><PackagesShell active={module === "packages"} /></Pane>

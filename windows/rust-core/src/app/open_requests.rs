@@ -172,6 +172,11 @@ impl App {
             self.queue_open_requests(vec![OpenRequest::target("packages", "", "")]);
             return;
         }
+        // Post: a new text clicked: open that chat in Messages.
+        if let Some(chat) = action_id.strip_prefix("messages:") {
+            self.queue_open_requests(vec![OpenRequest::target("messages", "", chat)]);
+            return;
+        }
         if action_id == "booking:" {
             self.queue_open_requests(vec![OpenRequest::target("booking", "", "")]);
             return;

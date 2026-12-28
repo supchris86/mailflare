@@ -1,0 +1,18 @@
+{
+  "name": "mailflare-messages-api",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Translator between mautrix-gmessages (Matrix) and Mailflare's Messages app",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
+  }
+}

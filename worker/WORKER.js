@@ -56,7 +56,8 @@ function retiredAppRedirect(url) {
 const WORKER_APPS = [
   { id: "worker-tasks-notes", href: "/tasks-notes", labelKey: "Tasks & Notes", icon: "/tasks-notes/icon-192.png", menu: true, order: 70 },
   { id: "worker-clock", href: "/clock", labelKey: "Clock", icon: "/clock/icon-192.png", menu: true, order: 72 },
-  { id: "worker-packages", href: "/packages", labelKey: "Packages", icon: "/packages/icon.svg", menu: true, order: 74 }
+  { id: "worker-packages", href: "/packages", labelKey: "Packages", icon: "/packages/icon.svg", menu: true, order: 74 },
+  { id: "worker-messages", href: "/messages", labelKey: "Messages", icon: "/messages/icon.svg", menu: true, order: 69 }
 ];
 
 /** Mailflare's /api/apps answer with the Worker's apps added (only for a signed-in answer that lists apps). */
@@ -116,6 +117,8 @@ import { env as WORKER_ENV } from "cloudflare:workers";
 // Package Tracking (worker/packages.js): shipping emails become packages at mail.williamsfyi.com/packages.
 import { PackageStore, handlePackages, packagesOnInbound, packagePinsFor } from "./packages.js";
 export { PackageStore };
+// Messages (worker/messages.js): Google Messages texts at mail.williamsfyi.com/messages, through messages-api on the VPS.
+import { handleMessages } from "./messages.js";
 
 function parseFamily(raw) {
   try {
@@ -808,6 +811,9 @@ const WORKER_ENTRY = {
       if (url.hostname === POST_HOST) return handlePostSite(request, url);
       if (url.hostname === APP_HOST && (url.pathname === "/packages" || url.pathname.startsWith("/packages/"))) {
         return await handlePackages(request, env, url, { env, ctx, json, deny, notFound, methodNotAllowed, SECURITY_HEADERS, APP_ORIGIN, getFamilyRoute, verifyAppUser, ntfyBase, clockStub });
+      }
+      if (url.hostname === APP_HOST && (url.pathname === "/messages" || url.pathname.startsWith("/messages/"))) {
+        return await handleMessages(request, env, url, { env, ctx, json, deny, notFound, methodNotAllowed, SECURITY_HEADERS, APP_ORIGIN, getFamilyRoute, verifyAppUser });
       }
       if (url.hostname === APP_HOST) {
         const res = await handleAppHost(request, env, url);

@@ -37,3 +37,18 @@ ntfy.example.com {
 	}
 	reverse_proxy 127.0.0.1:2586
 }
+
+# Messages (messages/): messages-api on localhost. Only the Worker calls it (MESSAGES_SECRET); everything else is refused
+# by messages-api itself. Long-lived requests: pairing waits up to 90 s and live updates stream.
+messages.example.com {
+	import security_headers
+	request_body {
+		max_size 110MB
+	}
+	reverse_proxy 127.0.0.1:8090 {
+		flush_interval -1
+		transport http {
+			read_timeout 0
+		}
+	}
+}

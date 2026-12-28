@@ -1,0 +1,662 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1f1f1f" media="(prefers-color-scheme: dark)">
+<title>Messages</title>
+<link rel="icon" href="/messages/icon.svg">
+<link rel="apple-touch-icon" href="/messages/apple-touch-icon.png">
+<link rel="manifest" href="/messages/manifest.webmanifest">
+<style>
+:root { --bg: #f6f8fc; --fg: #202124; --card: #fff; --muted: #eef1f6; --line: #dadce0; --sub: #5f6368; --primary: #6d3df0; --on-primary: #fff; --mine: #6d3df0; --on-mine: #fff; --theirs: #eceff4; --warn: #c5221f; --sel: #ece6ff; }
+@media (prefers-color-scheme: dark) { :root { --bg: #1f1f1f; --fg: #e8eaed; --card: #2a2a2c; --muted: #303134; --line: #3c4043; --sub: #9aa0a6; --primary: #c2a8ff; --on-primary: #21005e; --mine: #5b34c9; --on-mine: #f3edff; --theirs: #333437; --warn: #f28b82; --sel: #3a3150; } }
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+button { font: inherit; color: inherit; cursor: pointer; }
+a { color: var(--primary); }
+header.top { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+header.top .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-size: 20px; font-weight: 600; }
+header.top .brand img { width: 34px; height: 34px; border-radius: 9px; }
+.grow { flex: 1; }
+.pill-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; font-size: 14px; }
+.pill-btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); font-weight: 600; }
+.pill-btn:disabled { opacity: .55; cursor: default; }
+.icon-btn { border: 0; background: transparent; border-radius: 999px; width: 40px; height: 40px; display: inline-flex; align-items: center; justify-content: center; color: var(--sub); }
+.icon-btn:hover { background: var(--muted); color: var(--fg); }
+.icon-btn svg { width: 22px; height: 22px; }
+.banner { flex: none; margin: 0 16px 8px; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, var(--warn) 14%, var(--card)); display: flex; align-items: center; gap: 10px; font-size: 14px; }
+.banner[hidden] { display: none; }
+.shell { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 0 12px; padding: 0 12px 12px; }
+.pane { background: var(--card); border-radius: 22px; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* Chat list */
+.list-head { padding: 12px 12px 6px; display: flex; gap: 8px; align-items: center; }
+.search { flex: 1; display: flex; align-items: center; gap: 8px; background: var(--muted); border-radius: 999px; padding: 0 14px; }
+.search input { flex: 1; border: 0; background: transparent; color: var(--fg); font: inherit; padding: 10px 0; outline: none; min-width: 0; }
+.search svg { width: 18px; height: 18px; color: var(--sub); flex: none; }
+.chats { flex: 1; overflow-y: auto; padding: 4px 6px 10px; }
+.chat { display: flex; gap: 12px; align-items: center; padding: 10px; border-radius: 16px; cursor: pointer; border: 0; width: 100%; text-align: left; background: transparent; }
+.chat:hover { background: var(--muted); }
+.chat.on { background: var(--sel); }
+.chat .txt { flex: 1; min-width: 0; }
+.chat .row1 { display: flex; gap: 8px; align-items: baseline; }
+.chat .name { flex: 1; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat .time { font-size: 12px; color: var(--sub); flex: none; }
+.chat .last { font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat.unread .name, .chat.unread .last, .chat.unread .time { font-weight: 700; color: var(--fg); }
+.chat .dot { flex: none; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 10px; background: var(--primary); color: var(--on-primary); font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-weight: 600; color: #fff; overflow: hidden; font-size: 17px; background: #8e8e93; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar svg { width: 24px; height: 24px; }
+.avatar.small { width: 32px; height: 32px; font-size: 13px; }
+/* Thread */
+.thread-head { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); }
+.thread-head .who { flex: 1; min-width: 0; }
+.thread-head .who b { display: block; font-weight: 600; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.thread-head .who span { font-size: 12px; color: var(--sub); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.back { display: none; }
+.msgs { flex: 1; overflow-y: auto; padding: 12px 16px 6px; display: flex; flex-direction: column; gap: 2px; }
+.day { align-self: center; font-size: 12px; color: var(--sub); margin: 14px 0 8px; font-weight: 500; }
+.m { display: flex; gap: 8px; align-items: flex-end; max-width: 78%; position: relative; align-self: flex-start; }
+.m.me { align-self: flex-end; flex-direction: row-reverse; }
+.m .col { display: flex; flex-direction: column; min-width: 0; }
+.m.me .col { align-items: flex-end; }
+.m .sender { font-size: 12px; color: var(--sub); margin: 8px 12px 2px; }
+.bubble { background: var(--theirs); padding: 8px 13px; border-radius: 20px; white-space: pre-wrap; overflow-wrap: anywhere; position: relative; }
+.m.me .bubble { background: var(--mine); color: var(--on-mine); }
+.m.me .bubble a { color: inherit; }
+.m.deleted .bubble { background: transparent; border: 1px dashed var(--line); color: var(--sub); font-style: italic; }
+.m.notice .bubble { background: transparent; color: var(--sub); font-size: 13px; }
+.bubble.media { padding: 0; background: transparent !important; overflow: hidden; border-radius: 18px; }
+.bubble.media img, .bubble.media video { display: block; max-width: min(320px, 60vw); max-height: 360px; border-radius: 18px; cursor: zoom-in; background: var(--muted); }
+.bubble.media audio { display: block; width: 260px; }
+.file { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 16px; background: var(--muted); color: var(--fg); text-decoration: none; }
+.file svg { width: 22px; height: 22px; }
+.caption { margin-top: 4px; }
+.quote { font-size: 13px; padding: 6px 10px; margin: 0 0 4px; border-left: 3px solid var(--primary); background: var(--muted); border-radius: 8px; color: var(--sub); max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.reacts { display: flex; gap: 4px; margin: -6px 10px 2px; position: relative; z-index: 1; flex-wrap: wrap; }
+.react { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 1px 7px; font-size: 13px; }
+.react.mine { border-color: var(--primary); background: var(--sel); }
+.meta { font-size: 11px; color: var(--sub); margin: 2px 12px 6px; }
+.tools { position: absolute; top: -6px; display: none; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); z-index: 3; }
+.m.me .tools { right: 100%; margin-right: 4px; } .m:not(.me) .tools { left: 100%; margin-left: 4px; }
+.m:hover .tools, .m.tools-on .tools { display: flex; }
+.tools button { border: 0; background: transparent; border-radius: 999px; padding: 3px 5px; font-size: 16px; line-height: 1; }
+.tools button:hover { background: var(--muted); }
+.typing { font-size: 12px; color: var(--sub); padding: 0 18px 4px; min-height: 18px; }
+.compose { flex: none; display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px 10px; }
+.compose .box { flex: 1; background: var(--muted); border-radius: 24px; padding: 4px 6px 4px 14px; display: flex; flex-direction: column; }
+.compose textarea { border: 0; background: transparent; color: var(--fg); font: inherit; resize: none; outline: none; max-height: 160px; padding: 9px 0; width: 100%; }
+.replying { font-size: 12px; color: var(--sub); padding: 6px 4px 0; display: flex; gap: 6px; align-items: center; }
+.replying[hidden] { display: none; }
+.replying span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.send { background: var(--primary); color: var(--on-primary); border: 0; width: 44px; height: 44px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.send:disabled { opacity: .45; }
+.send svg { width: 22px; height: 22px; }
+.empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: var(--sub); padding: 30px; gap: 10px; }
+.empty img { width: 88px; height: 88px; border-radius: 22px; opacity: .95; }
+.empty h2 { color: var(--fg); margin: 6px 0 0; font-size: 22px; font-weight: 600; }
+.empty p { margin: 0; max-width: 420px; }
+/* Pairing */
+.pair { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: center; padding: 30px; }
+.pair ol { padding-left: 20px; line-height: 1.7; }
+.pair h2 { font-size: 26px; margin: 0 0 8px; font-weight: 600; }
+.qr { width: 300px; height: 300px; border-radius: 20px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 12px; }
+.qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.86); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: zoom-out; }
+.lightbox img, .lightbox video { max-width: 94vw; max-height: 92vh; }
+dialog { border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--fg); padding: 20px; width: min(460px, 94vw); }
+dialog::backdrop { background: rgba(0,0,0,.4); }
+dialog h3 { margin: 0 0 12px; font-weight: 600; }
+dialog input, dialog textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--fg); font: inherit; margin: 4px 0 12px; }
+dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.chipx { display: inline-flex; align-items: center; gap: 4px; background: var(--sel); border-radius: 999px; padding: 4px 6px 4px 12px; font-size: 13px; }
+.chipx button { border: 0; background: transparent; padding: 0 4px; }
+.suggest { max-height: 220px; overflow-y: auto; margin: -6px 0 10px; }
+.suggest button { display: flex; width: 100%; gap: 10px; align-items: center; border: 0; background: transparent; text-align: left; padding: 6px 8px; border-radius: 10px; }
+.suggest button:hover { background: var(--muted); }
+.suggest small { color: var(--sub); display: block; }
+.menu { position: absolute; right: 16px; top: 54px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.18); padding: 6px; z-index: 10; min-width: 220px; }
+.menu[hidden] { display: none; }
+.menu button { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 10px; }
+.menu button:hover { background: var(--muted); }
+.toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #323232; color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 14px; opacity: 0; transition: opacity .2s; pointer-events: none; z-index: 30; }
+.toast.on { opacity: 1; }
+.drop { outline: 3px dashed var(--primary); outline-offset: -8px; }
+@media (max-width: 760px) {
+  .shell { grid-template-columns: 1fr; padding: 0 0 0; }
+  .pane { border-radius: 0; }
+  body.in-chat .list-pane { display: none; }
+  body:not(.in-chat) .thread-pane { display: none; }
+  .back { display: inline-flex; }
+  header.top { padding: 8px 12px; }
+  body.in-chat header.top { display: none; }
+  .m { max-width: 88%; }
+  .pair { grid-template-columns: 1fr; padding: 20px; }
+  .qr { margin: 0 auto; width: min(300px, 80vw); height: min(300px, 80vw); }
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/launch" title="All apps"><img src="/messages/icon.svg" alt="">Messages</a>
+  <span class="grow"></span>
+  <button class="pill-btn primary" id="newBtn" hidden>
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+    Start chat
+  </button>
+  <button class="icon-btn" id="menuBtn" title="More" aria-label="More"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
+</header>
+<div class="menu" id="menu" hidden>
+  <button id="notifyBtn">Turn on notifications</button>
+  <button id="unpairBtn">Unpair your phone</button>
+  <button id="aboutBtn">About Messages</button>
+</div>
+<div class="banner" id="banner" hidden><span id="bannerText" class="grow"></span><button class="pill-btn" id="bannerBtn" hidden>Pair again</button></div>
+<div class="shell" id="shell">
+  <section class="pane list-pane">
+    <div class="list-head">
+      <label class="search"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="search" placeholder="Search conversations" autocomplete="off"></label>
+    </div>
+    <div class="chats" id="chats"><div class="empty">Loading…</div></div>
+  </section>
+  <section class="pane thread-pane" id="thread">
+    <div class="empty"><img src="/messages/icon.svg" alt=""><h2>Messages</h2><p>Your texts from Google Messages on your phone: SMS, RCS, group chats, reactions and pictures.</p></div>
+  </section>
+</div>
+<dialog id="newDialog">
+  <h3>Start chat</h3>
+  <div class="chips" id="chips"></div>
+  <input id="toInput" placeholder="Name or phone number" autocomplete="off">
+  <div class="suggest" id="suggest"></div>
+  <input id="groupName" placeholder="Group name (optional)" hidden>
+  <textarea id="firstText" rows="3" placeholder="Message"></textarea>
+  <div class="acts"><button class="pill-btn" id="newCancel">Cancel</button><button class="pill-btn primary" id="newGo">Start</button></div>
+</dialog>
+<input type="file" id="fileInput" multiple hidden>
+<div class="toast" id="toast"></div>
+<script>
+(function () {
+  "use strict";
+  var $ = function (s) { return document.querySelector(s); };
+  var API = "/messages/api/";
+  var REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+  var COLORS = ["#7c4dff", "#1a73e8", "#e8710a", "#188038", "#d93025", "#9334e6", "#00897b", "#c2185b", "#5f6368", "#f9ab00"];
+  var state = { status: null, chats: [], open: null, msgs: [], next: null, loadingOlder: false, replyTo: null, read: null, contacts: null, picked: [], filter: "" };
+  var es = null, toastTimer, typingTimer, lastTyping = 0;
+
+  // ---------- helpers ----------
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) {
+      var v = attrs[k];
+      if (v == null || v === false) continue;
+      if (k === "text") e.textContent = v; else if (k === "class") e.className = v;
+      else if (k.slice(0, 2) === "on") e.addEventListener(k.slice(2), v); else e.setAttribute(k, v === true ? "" : v);
+    }
+    (kids || []).forEach(function (c) { if (c != null) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function svg(path) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("fill", "currentColor"); p.setAttribute("d", path); s.appendChild(p); return s; }
+  var ICON = {
+    back: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+    send: "M2.01 21 23 12 2.01 3 2 10l15 2-15 2z",
+    attach: "M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z",
+    person: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
+    group: "M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z",
+    file: "M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm4 18H6V4h7v5h5v11z",
+    close: "M19 6.41 17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z",
+    reply: "M10 9V5l-7 7 7 7v-4.1c5 0 8.5 1.6 11 5.1-1-5-4-10-11-11z",
+  };
+  function toast(msg) { var t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove("on"); }, 2800); }
+  function api(path, body, opts) {
+    var init = { credentials: "same-origin" };
+    if (body !== undefined) { init.method = "POST"; init.headers = { "Content-Type": "application/json" }; init.body = JSON.stringify(body); }
+    if (opts && opts.raw) { init.method = "POST"; init.headers = { "Content-Type": opts.type || "application/octet-stream" }; init.body = opts.raw; }
+    return fetch(API + path, init).then(function (r) {
+      if (r.status === 401) { location.href = "/login"; throw new Error("Signed out"); }
+      return r.json().catch(function () { return {}; }).then(function (j) { if (!r.ok) { var e = new Error(j.error || "Something went wrong"); e.setup = j.setup; throw e; } return j; });
+    });
+  }
+  function media(path, thumb) { return path ? API + path + (thumb ? "?thumb=" + thumb : "") : null; }
+  function initials(name) {
+    var parts = String(name || "").replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/);
+    return ((parts[0] || "")[0] || "") + (parts.length > 1 ? parts[parts.length - 1][0] : "");
+  }
+  function colorFor(s) { var h = 0; s = String(s || ""); for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return COLORS[h % COLORS.length]; }
+  function avatar(chat, small) {
+    var a = el("span", { class: "avatar" + (small ? " small" : "") });
+    a.style.background = colorFor(chat.id || chat.name);
+    if (chat.avatar) { a.appendChild(el("img", { src: media(chat.avatar, 96), alt: "", loading: "lazy" })); return a; }
+    if (chat.group) { a.appendChild(svg(ICON.group)); return a; }
+    var ini = initials(chat.name);
+    if (ini && !/^[+\d]/.test(chat.name)) a.textContent = ini.toUpperCase(); else a.appendChild(svg(ICON.person));
+    return a;
+  }
+  function timeShort(ts) {
+    if (!ts) return "";
+    var d = new Date(ts), now = new Date();
+    if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    var diff = (now - d) / 86400000;
+    if (diff < 6) return d.toLocaleDateString([], { weekday: "short" });
+    if (d.getFullYear() === now.getFullYear()) return d.toLocaleDateString([], { month: "short", day: "numeric" });
+    return d.toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
+  }
+  function dayLabel(ts) {
+    var d = new Date(ts), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+    if (d.toDateString() === now.toDateString()) return "Today";
+    if (d.toDateString() === y.toDateString()) return "Yesterday";
+    return d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+  }
+  function linkify(text) {
+    var frag = document.createDocumentFragment();
+    var re = /\bhttps?:\/\/[^\s<>"']+/gi, last = 0, m;
+    while ((m = re.exec(text))) {
+      if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
+      var url = m[0].replace(/[).,!?]+$/, "");
+      frag.appendChild(el("a", { href: url, target: "_blank", rel: "noopener noreferrer", text: url }));
+      last = m.index + url.length;
+    }
+    if (last < text.length) frag.appendChild(document.createTextNode(text.slice(last)));
+    return frag;
+  }
+  function chatById(id) { for (var i = 0; i < state.chats.length; i++) if (state.chats[i].id === id) return state.chats[i]; return null; }
+
+  // ---------- status and pairing ----------
+  function loadStatus() {
+    return api("status").then(function (st) {
+      state.status = st;
+      if (!st.paired) { showPairing(); return; }
+      $("#newBtn").hidden = false;
+      showBanner(st.live || { state: st.state, message: st.message });
+      return loadChats();
+    }).catch(function (e) {
+      if (e.setup) { showSetup(e.message); return; }
+      $("#chats").replaceChildren(el("div", { class: "empty" }, [el("p", { text: e.message })]));
+    });
+  }
+  function showBanner(s) {
+    var ok = !s || !s.state || s.state === "CONNECTED" || s.state === "BACKFILLING" || s.state === "CONNECTING";
+    $("#banner").hidden = ok;
+    if (ok) return;
+    var bad = s.state === "BAD_CREDENTIALS" || s.state === "LOGGED_OUT";
+    $("#bannerText").textContent = bad ? "Google Messages ended the pairing. Pair your phone again to keep texting here."
+      : s.state === "TRANSIENT_DISCONNECT" ? "Your phone can't be reached right now. Texts will catch up when it's online again."
+      : "Your phone isn't connected (" + (s.message || s.state) + ").";
+    $("#bannerBtn").hidden = !bad;
+  }
+  function showSetup(msg) {
+    $("#shell").replaceChildren(el("div", { class: "pane", style: "grid-column: 1 / -1" }, [el("div", { class: "empty" }, [
+      el("img", { src: "/messages/icon.svg", alt: "" }), el("h2", { text: "Messages isn't set up yet" }),
+      el("p", { text: msg }), el("p", { text: "See messages/README.md in the Mailflare repository." }),
+    ])]));
+  }
+  var pairing = null;
+  function showPairing() {
+    $("#newBtn").hidden = true;
+    var qr = el("div", { class: "qr" }, [el("span", { text: "Getting a code…", style: "color:#5f6368" })]);
+    var note = el("p", { class: "sub", style: "color:var(--sub)" });
+    var box = el("div", { class: "pair" }, [
+      el("div", null, [
+        el("h2", { text: "Pair Google Messages" }),
+        el("p", { text: "Your texts stay on your phone and keep coming from your number. Mailflare shows them, like Google Messages for web." }),
+        el("ol", null, [
+          el("li", { text: "On your Android phone, open Google Messages." }),
+          el("li", { text: "Tap your profile picture, then Device pairing." }),
+          el("li", { text: "Tap QR code scanner and point your phone at this code." }),
+        ]),
+        note,
+      ]),
+      qr,
+    ]);
+    $("#shell").replaceChildren(el("div", { class: "pane", style: "grid-column: 1 / -1; overflow:auto" }, [box]));
+    var my = pairing = {};
+    var show = function (step) {
+      if (pairing !== my) return;
+      if (step.done) { toast("Paired with your phone"); pairing = null; location.reload(); return; }
+      if (step.qr) qr.replaceChildren(el("img", { src: step.qr, alt: "QR code to scan with Google Messages" }));
+      else if (step.display === "emoji" || step.display === "code") qr.replaceChildren(el("div", { text: step.data, style: "font-size:44px;color:#202124;text-align:center" }));
+      note.textContent = step.instructions || "";
+      return api("pair/wait", { loginId: step.loginId, stepId: step.stepId }).then(show);
+    };
+    api("pair/start", {}).then(show).catch(function (e) {
+      if (pairing !== my) return;
+      note.textContent = e.message + ". ";
+      note.appendChild(el("a", { href: "#", text: "Try again", onclick: function (ev) { ev.preventDefault(); showPairing(); } }));
+    });
+  }
+
+  // ---------- chat list ----------
+  function loadChats() {
+    return api("chats").then(function (r) { state.chats = r.chats || []; renderChats(); connect(); openFromUrl(); });
+  }
+  function renderChats() {
+    var list = $("#chats");
+    var q = state.filter.toLowerCase();
+    var chats = state.chats.filter(function (c) { return !q || c.name.toLowerCase().indexOf(q) >= 0 || (c.people || []).join(" ").toLowerCase().indexOf(q) >= 0 || (c.last && c.last.text.toLowerCase().indexOf(q) >= 0); });
+    if (!chats.length) {
+      list.replaceChildren(el("div", { class: "empty" }, [el("p", { text: q ? "No conversations match." : "No conversations yet. They appear here as Google Messages sends them over, newest first." })]));
+      return;
+    }
+    list.replaceChildren.apply(list, chats.map(function (c) {
+      var last = c.typing && c.typing.length ? "typing…" : c.last ? (c.last.fromMe ? "You: " : c.last.sender ? c.last.sender.split(" ")[0] + ": " : "") + c.last.text : "";
+      return el("button", { class: "chat" + (c.id === state.open ? " on" : "") + (c.unread ? " unread" : ""), onclick: function () { openChat(c.id); } }, [
+        avatar(c),
+        el("span", { class: "txt" }, [
+          el("span", { class: "row1" }, [el("span", { class: "name", text: c.name }), el("span", { class: "time", text: timeShort(c.ts) })]),
+          el("span", { class: "row1" }, [el("span", { class: "last", text: last, style: "flex:1" }), c.unread ? el("span", { class: "dot", text: c.unread > 99 ? "99+" : String(c.unread) }) : null]),
+        ]),
+      ]);
+    }));
+    var unread = state.chats.reduce(function (n, c) { return n + (c.unread ? 1 : 0); }, 0);
+    document.title = unread ? "(" + unread + ") Messages" : "Messages";
+    if (navigator.setAppBadge) { try { unread ? navigator.setAppBadge(unread) : navigator.clearAppBadge(); } catch (e) {} }
+  }
+  function openFromUrl() {
+    var id = new URLSearchParams(location.search).get("chat");
+    if (id && chatById(id) && state.open !== id) openChat(id, true);
+  }
+
+  // ---------- one conversation ----------
+  function openChat(id, quiet) {
+    state.open = id; state.msgs = []; state.next = null; state.replyTo = null; state.read = null;
+    document.body.classList.add("in-chat");
+    if (!quiet) history.replaceState(null, "", "/messages?chat=" + encodeURIComponent(id));
+    renderChats();
+    var chat = chatById(id) || { id: id, name: "Chat" };
+    var msgs = el("div", { class: "msgs", id: "msgs" }, [el("div", { class: "day", text: "Loading…" })]);
+    msgs.addEventListener("scroll", function () { if (msgs.scrollTop < 120) loadOlder(); });
+    var ta = el("textarea", { id: "text", rows: "1", placeholder: "Text message", "aria-label": "Message" });
+    var sendBtn = el("button", { class: "send", id: "sendBtn", title: "Send", disabled: true }, [svg(ICON.send)]);
+    ta.addEventListener("input", function () {
+      ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 160) + "px";
+      sendBtn.disabled = !ta.value.trim();
+      var now = Date.now();
+      if (ta.value && now - lastTyping > 6000) { lastTyping = now; api("chats/" + encodeURIComponent(id) + "/typing", { on: true }).catch(function () {}); }
+    });
+    ta.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(); } });
+    sendBtn.addEventListener("click", send);
+    var replyBar = el("div", { class: "replying", id: "replying", hidden: true }, [svg(ICON.reply), el("span", { id: "replyText" }), el("button", { class: "icon-btn", style: "width:28px;height:28px", title: "Cancel reply", onclick: function () { setReply(null); } }, [svg(ICON.close)])]);
+    var pane = $("#thread");
+    pane.replaceChildren(
+      el("div", { class: "thread-head" }, [
+        el("button", { class: "icon-btn back", title: "Back", onclick: closeChat }, [svg(ICON.back)]),
+        avatar(chat, true),
+        el("div", { class: "who" }, [el("b", { text: chat.name }), el("span", { id: "whoSub", text: chat.group ? (chat.people || []).join(", ") : "" })]),
+      ]),
+      msgs,
+      el("div", { class: "typing", id: "typing" }),
+      el("div", { class: "compose" }, [
+        el("button", { class: "icon-btn", title: "Attach a picture or file", onclick: function () { $("#fileInput").click(); } }, [svg(ICON.attach)]),
+        el("div", { class: "box" }, [replyBar, ta]),
+        sendBtn,
+      ])
+    );
+    pane.ondragover = function (e) { e.preventDefault(); pane.classList.add("drop"); };
+    pane.ondragleave = function () { pane.classList.remove("drop"); };
+    pane.ondrop = function (e) { e.preventDefault(); pane.classList.remove("drop"); upload(e.dataTransfer.files); };
+    ta.onpaste = function (e) { var files = e.clipboardData && e.clipboardData.files; if (files && files.length) { e.preventDefault(); upload(files); } };
+    if (!matchMedia("(max-width: 760px)").matches) ta.focus();
+    api("chats/" + encodeURIComponent(id) + "/messages").then(function (r) {
+      if (state.open !== id) return;
+      state.msgs = r.messages || []; state.next = r.next; state.read = r.read;
+      renderMsgs(true);
+      markRead();
+    }).catch(function (e) { msgs.replaceChildren(el("div", { class: "day", text: e.message })); });
+  }
+  function closeChat() {
+    state.open = null; document.body.classList.remove("in-chat");
+    history.replaceState(null, "", "/messages");
+    renderChats();
+  }
+  function loadOlder() {
+    if (!state.next || state.loadingOlder || !state.open) return;
+    state.loadingOlder = true;
+    var id = state.open, box = $("#msgs"), before = box.scrollHeight;
+    api("chats/" + encodeURIComponent(id) + "/messages?from=" + encodeURIComponent(state.next)).then(function (r) {
+      if (state.open !== id) return;
+      var seen = {}; state.msgs.forEach(function (m) { seen[m.id] = 1; });
+      state.msgs = (r.messages || []).filter(function (m) { return !seen[m.id]; }).concat(state.msgs);
+      state.next = r.next;
+      renderMsgs(false);
+      box.scrollTop = box.scrollHeight - before;
+    }).catch(function () {}).then(function () { state.loadingOlder = false; });
+  }
+  function msgById(id) { for (var i = 0; i < state.msgs.length; i++) if (state.msgs[i].id === id) return state.msgs[i]; return null; }
+  function renderMsgs(toBottom) {
+    var box = $("#msgs");
+    if (!box) return;
+    var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
+    var chat = chatById(state.open) || {};
+    var kids = [];
+    if (state.next) kids.push(el("div", { class: "day", text: "Scroll up for older messages" }));
+    var lastDay = "", lastSender = "", lastMine = null;
+    for (var i = state.msgs.length - 1; i >= 0; i--) if (state.msgs[i].fromMe) { lastMine = state.msgs[i].id; break; }
+    var readIdx = -1;
+    if (state.read) for (var j = 0; j < state.msgs.length; j++) if (state.msgs[j].id === state.read) readIdx = j;
+    state.msgs.forEach(function (m, idx) {
+      var day = new Date(m.ts).toDateString();
+      if (day !== lastDay) { kids.push(el("div", { class: "day", text: dayLabel(m.ts) })); lastDay = day; lastSender = ""; }
+      kids.push(renderMsg(m, chat, m.sender !== lastSender, m.id === lastMine, readIdx >= idx && m.fromMe));
+      lastSender = m.sender;
+    });
+    if (!state.msgs.length) kids.push(el("div", { class: "day", text: "No messages yet. Say hello." }));
+    box.replaceChildren.apply(box, kids);
+    if (toBottom || nearBottom) box.scrollTop = box.scrollHeight;
+  }
+  function renderMsg(m, chat, firstOfRun, lastMine, isRead) {
+    var col = el("div", { class: "col" });
+    if (chat.group && !m.fromMe && firstOfRun) col.appendChild(el("div", { class: "sender", text: m.senderName || "" }));
+    if (m.replyTo) {
+      var q = msgById(m.replyTo);
+      col.appendChild(el("div", { class: "quote", text: q ? (q.fromMe ? "You: " : (q.senderName ? q.senderName + ": " : "")) + (q.text || (q.media ? "Attachment" : "")) : "Reply", onclick: function () { var t = document.getElementById("m-" + m.replyTo); if (t) t.scrollIntoView({ block: "center", behavior: "smooth" }); } }));
+    }
+    if (m.kind === "deleted") col.appendChild(el("div", { class: "bubble", text: "Message deleted" }));
+    else if (m.media) {
+      var b = el("div", { class: "bubble media" });
+      var src = media(m.media.url), thumb = media(m.media.thumb, 640);
+      if (m.kind === "image") {
+        var img = el("img", { src: thumb || src, alt: m.media.name || "Picture", loading: "lazy" });
+        if (m.media.w && m.media.h) { var w = Math.min(320, m.media.w); img.style.aspectRatio = m.media.w + " / " + m.media.h; img.style.width = w + "px"; }
+        img.addEventListener("click", function () { lightbox(el("img", { src: src, alt: "" })); });
+        img.addEventListener("load", function () { var bx = $("#msgs"); if (bx && bx.scrollHeight - bx.scrollTop - bx.clientHeight < 400) bx.scrollTop = bx.scrollHeight; });
+        b.appendChild(img);
+      } else if (m.kind === "video") {
+        b.appendChild(el("video", { src: src, controls: true, preload: "metadata", poster: thumb || null }));
+      } else if (m.kind === "audio") {
+        b.appendChild(el("audio", { src: src, controls: true, preload: "none" }));
+      } else {
+        b.appendChild(el("a", { class: "file", href: src, download: m.media.name || "file" }, [svg(ICON.file), el("span", { text: (m.media.name || "File") + (m.media.size ? " · " + sizeText(m.media.size) : "") })]));
+      }
+      col.appendChild(b);
+      if (m.text) col.appendChild(el("div", { class: "bubble caption" }, [linkify(m.text)]));
+    } else {
+      col.appendChild(el("div", { class: "bubble" }, [linkify(m.text)]));
+    }
+    if (m.reactions && m.reactions.length) {
+      col.appendChild(el("div", { class: "reacts" }, m.reactions.map(function (r) {
+        return el("button", { class: "react" + (r.mine ? " mine" : ""), title: r.mine ? "Take back your reaction" : "React", onclick: function () { toggleReaction(m, r.key); } }, [r.key + (r.count > 1 ? " " + r.count : "")]);
+      })));
+    }
+    var meta = [];
+    if (m.edited) meta.push("Edited");
+    if (lastMine) meta.push(isRead ? "Read" : m.pending ? "Sending…" : m.failed ? "Not sent" : "Sent");
+    if (lastMine || meta.length) col.appendChild(el("div", { class: "meta", text: meta.join(" · ") + (meta.length ? " · " : "") + new Date(m.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }));
+    var row = el("div", { class: "m" + (m.fromMe ? " me" : "") + (m.kind === "deleted" ? " deleted" : m.kind === "notice" ? " notice" : ""), id: "m-" + m.id, title: new Date(m.ts).toLocaleString() }, [col]);
+    if (m.kind !== "deleted" && !m.pending) {
+      var tools = el("div", { class: "tools" }, REACTIONS.map(function (k) { return el("button", { title: "React " + k, onclick: function () { toggleReaction(m, k); } }, [k]); }).concat([
+        el("button", { title: "Reply", onclick: function () { setReply(m); } }, ["↩"]),
+      ]));
+      row.appendChild(tools);
+      row.addEventListener("click", function (e) { if (e.target.closest("a,button,img,video,audio")) return; if (matchMedia("(hover: none)").matches) row.classList.toggle("tools-on"); });
+    }
+    return row;
+  }
+  function sizeText(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(n / 1024)) + " KB"; }
+  function lightbox(node) { var lb = el("div", { class: "lightbox", onclick: function () { lb.remove(); } }, [node]); document.body.appendChild(lb); }
+  function setReply(m) {
+    state.replyTo = m ? m.id : null;
+    var bar = $("#replying"); if (!bar) return;
+    bar.hidden = !m;
+    if (m) { $("#replyText").textContent = "Replying to " + (m.fromMe ? "yourself" : (m.senderName || "message")) + ": " + (m.text || "Attachment"); $("#text").focus(); }
+  }
+  function toggleReaction(m, key) {
+    var mine = (m.reactions || []).filter(function (r) { return r.key === key && r.mine; })[0];
+    var id = state.open;
+    var p = mine && mine.myId ? api("chats/" + encodeURIComponent(id) + "/unreact", { reactionId: mine.myId }) : api("chats/" + encodeURIComponent(id) + "/react", { eventId: m.id, key: key });
+    p.then(function () { if (state.open === id) refreshOpen(); }).catch(function (e) { toast(e.message); });
+  }
+  function send() {
+    var ta = $("#text"); var text = ta.value.trim(); if (!text || !state.open) return;
+    var id = state.open, reply = state.replyTo;
+    var temp = { id: "pending-" + Date.now(), ts: Date.now(), fromMe: true, kind: "text", text: text, pending: true, replyTo: reply };
+    state.msgs.push(temp); renderMsgs(true);
+    ta.value = ""; ta.style.height = "auto"; $("#sendBtn").disabled = true; setReply(null);
+    api("chats/" + encodeURIComponent(id) + "/send", { text: text, replyTo: reply || undefined }).then(function (r) {
+      temp.id = r.id; temp.pending = false; if (state.open === id) renderMsgs(false);
+    }).catch(function (e) { temp.pending = false; temp.failed = true; if (state.open === id) renderMsgs(false); toast("Not sent: " + e.message); });
+  }
+  function upload(files) {
+    if (!files || !files.length || !state.open) return;
+    var id = state.open;
+    Array.prototype.forEach.call(files, function (f) {
+      if (f.size > 100 * 1024 * 1024) { toast(f.name + " is too big (100 MB at most)"); return; }
+      toast("Sending " + f.name + "…");
+      var q = "name=" + encodeURIComponent(f.name) + "&type=" + encodeURIComponent(f.type || "application/octet-stream");
+      api("chats/" + encodeURIComponent(id) + "/upload?" + q, undefined, { raw: f, type: f.type || "application/octet-stream" })
+        .then(function () { toast("Sent " + f.name); }).catch(function (e) { toast("Couldn't send " + f.name + ": " + e.message); });
+    });
+  }
+  $("#fileInput").addEventListener("change", function (e) { upload(e.target.files); e.target.value = ""; });
+  function refreshOpen() {
+    var id = state.open; if (!id) return;
+    api("chats/" + encodeURIComponent(id) + "/messages").then(function (r) {
+      if (state.open !== id) return;
+      var fresh = r.messages || [], ids = {};
+      fresh.forEach(function (m) { ids[m.id] = 1; });
+      // Keep older pages already loaded, and anything still being sent.
+      var older = state.msgs.filter(function (m) { return !ids[m.id] && !m.pending && !String(m.id).startsWith("pending-") && fresh.length && m.ts < fresh[0].ts; });
+      var pending = state.msgs.filter(function (m) { return m.pending || m.failed; });
+      state.msgs = older.concat(fresh).concat(pending.filter(function (m) { return !ids[m.id]; }));
+      state.read = r.read;
+      renderMsgs(false);
+    }).catch(function () {});
+  }
+  function markRead() {
+    var id = state.open; if (!id || document.hidden) return;
+    var chat = chatById(id);
+    var last = null;
+    for (var i = state.msgs.length - 1; i >= 0; i--) if (!state.msgs[i].pending && !String(state.msgs[i].id).startsWith("pending-")) { last = state.msgs[i]; break; }
+    if (!last || !chat || !chat.unread) return;
+    chat.unread = 0; renderChats();
+    api("chats/" + encodeURIComponent(id) + "/read", { eventId: last.id }).catch(function () {});
+  }
+
+  // ---------- live updates ----------
+  function connect() {
+    if (es) return;
+    es = new EventSource(API + "events");
+    es.onmessage = function (e) {
+      var ev; try { ev = JSON.parse(e.data); } catch (x) { return; }
+      if (ev.type === "chats") {
+        (ev.chats || []).forEach(function (c) {
+          var old = chatById(c.id);
+          if (old) Object.assign(old, c); else state.chats.push(c);
+        });
+        (ev.removed || []).forEach(function (id) { state.chats = state.chats.filter(function (c) { return c.id !== id; }); });
+        state.chats.sort(function (a, b) { return b.ts - a.ts; });
+        renderChats();
+        var open = chatById(state.open);
+        if (open) {
+          var t = open.typing && open.typing.length ? open.typing.join(", ") + (open.typing.length > 1 ? " are" : " is") + " typing…" : "";
+          var tl = $("#typing"); if (tl) tl.textContent = t;
+          if (open.read !== state.read) { state.read = open.read; renderMsgs(false); }
+        }
+      } else if (ev.type === "messages") {
+        var incoming = (ev.messages || []).filter(function (m) { return !m.fromMe; });
+        if (ev.chat === state.open) { refreshOpen(); if (!document.hidden) setTimeout(markRead, 400); }
+        if (incoming.length && (document.hidden || ev.chat !== state.open)) notify(ev.chat, incoming[incoming.length - 1]);
+      } else if (ev.type === "status") {
+        showBanner(ev.state);
+      }
+    };
+    es.onerror = function () { /* EventSource reconnects by itself */ };
+  }
+  function notify(chatId, m) {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    var chat = chatById(chatId) || {};
+    var body = m.kind === "image" ? "Photo" : m.kind === "video" ? "Video" : m.media ? "Attachment" : m.text;
+    try {
+      var n = new Notification(chat.group ? chat.name + (m.senderName ? " · " + m.senderName : "") : (chat.name || m.senderName || "New message"), { body: body, tag: "messages-" + chatId, icon: "/messages/icon-192.png", renotify: true });
+      n.onclick = function () { window.focus(); openChat(chatId); n.close(); };
+    } catch (e) {}
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) markRead(); });
+
+  // ---------- start chat ----------
+  function openNew() {
+    state.picked = [];
+    $("#toInput").value = ""; $("#firstText").value = ""; $("#groupName").value = "";
+    renderPicked(); $("#suggest").replaceChildren();
+    $("#newDialog").showModal();
+    $("#toInput").focus();
+    if (!state.contacts) api("contacts").then(function (r) { state.contacts = r.contacts || []; suggest(); }).catch(function () { state.contacts = []; });
+  }
+  function renderPicked() {
+    $("#chips").replaceChildren.apply($("#chips"), state.picked.map(function (p, i) {
+      return el("span", { class: "chipx" }, [p.name || p.number, el("button", { title: "Remove", onclick: function () { state.picked.splice(i, 1); renderPicked(); } }, ["×"])]);
+    }));
+    $("#groupName").hidden = state.picked.length < 2;
+  }
+  function pick(name, number) {
+    if (!state.picked.some(function (p) { return p.number === number; })) state.picked.push({ name: name, number: number });
+    $("#toInput").value = ""; renderPicked(); suggest(); $("#toInput").focus();
+  }
+  function suggest() {
+    var q = $("#toInput").value.trim().toLowerCase(), box = $("#suggest");
+    var out = [];
+    if (/^[+\d][\d\s().-]{2,}$/.test(q)) out.push(el("button", { onclick: function () { pick("", q.replace(/[^\d+]/g, "")); } }, [avatar({ name: q }, true), el("span", null, ["Send to " + q])]));
+    if (q && state.contacts) {
+      state.contacts.filter(function (c) { return c.name.toLowerCase().indexOf(q) >= 0 || c.numbers.some(function (n) { return n.replace(/\D/g, "").indexOf(q.replace(/\D/g, "") || "x") >= 0; }); }).slice(0, 12).forEach(function (c) {
+        c.numbers.forEach(function (n) { out.push(el("button", { onclick: function () { pick(c.name, n); } }, [avatar({ name: c.name }, true), el("span", null, [c.name || n, el("small", { text: n })])])); });
+      });
+    }
+    box.replaceChildren.apply(box, out.slice(0, 14));
+  }
+  $("#toInput").addEventListener("input", suggest);
+  $("#toInput").addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); var first = $("#suggest button"); if (first) first.click(); } });
+  $("#newBtn").addEventListener("click", openNew);
+  $("#newCancel").addEventListener("click", function () { $("#newDialog").close(); });
+  $("#newGo").addEventListener("click", function () {
+    var typed = $("#toInput").value.trim();
+    if (typed && /^[+\d][\d\s().-]{2,}$/.test(typed)) pick("", typed.replace(/[^\d+]/g, ""));
+    if (!state.picked.length) { toast("Add someone to text"); return; }
+    var btn = $("#newGo"); btn.disabled = true;
+    api("new", { numbers: state.picked.map(function (p) { return p.number; }), name: $("#groupName").value.trim() || undefined, text: $("#firstText").value.trim() || undefined })
+      .then(function (r) { $("#newDialog").close(); return loadChats().then(function () { openChat(r.id); }); })
+      .catch(function (e) { toast(e.message); }).then(function () { btn.disabled = false; });
+  });
+
+  // ---------- menu ----------
+  $("#menuBtn").addEventListener("click", function (e) { e.stopPropagation(); $("#menu").hidden = !$("#menu").hidden; $("#notifyBtn").hidden = !("Notification" in window) || Notification.permission === "granted"; });
+  document.addEventListener("click", function () { $("#menu").hidden = true; });
+  $("#notifyBtn").addEventListener("click", function () { Notification.requestPermission().then(function (p) { toast(p === "granted" ? "You'll be told about new texts while Messages is open" : "Notifications stay off"); }); });
+  $("#unpairBtn").addEventListener("click", function () {
+    if (!confirm("Unpair your phone? Texts stop showing here until you pair it again. Nothing is deleted from your phone.")) return;
+    api("unpair", {}).then(function () { location.reload(); }).catch(function (e) { toast(e.message); });
+  });
+  $("#bannerBtn").addEventListener("click", function () { api("unpair", {}).catch(function () {}).then(showPairing); });
+  $("#aboutBtn").addEventListener("click", function () { alert("Messages shows your Google Messages texts in Mailflare, through mautrix-gmessages on the Williams family server. Your phone keeps sending and receiving them; it has to be online for new texts to come through."); });
+  $("#search").addEventListener("input", function (e) { state.filter = e.target.value; renderChats(); });
+  window.addEventListener("keydown", function (e) { if (e.key === "Escape" && state.open && matchMedia("(max-width: 760px)").matches) closeChat(); });
+
+  loadStatus();
+})();
+</script>
+</body>
+</html>

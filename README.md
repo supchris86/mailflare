@@ -22,6 +22,7 @@ the Worker will not serve mail until they are done.
 | `worker/.dev.vars.example` | Local development variables template (throwaway values only) |
 | `site/index.html`, `site/fonts/` | Landing page for williamsfyi.com in Mailflare's design, no scripts, self-hosted font |
 | `vps/` | Caddy and ntfy config templates for the VPS |
+| `messages/` | **Messages**: Google Messages (SMS, RCS, groups, reactions, pictures) in Mailflare and Post, through mautrix-gmessages and messages-api on the VPS. See `messages/README.md` |
 | `pebble/tasks-notes/` | Tasks & Notes for Pebble: the watch app and its phone sync through Mailflare Drive |
 | `pebble/clock/` | Clock for Pebble: the watch app and its phone sync with the person's ClockStore |
 | `pebble/post/` | Post for Pebble: the inbox on the watch (read, archive, delete, star, read/unread, reply, reply all, emoji reactions) over JMAP |
@@ -73,6 +74,7 @@ is never sent; otherwise it goes out after the 15 seconds. Everyone else keeps i
 | `/__app-login` | mail.williamsfyi.com | GET | Mailflare login; hands a sealed, 60-second sign-in to notes / clock |
 | `/tasks-notes`, `/clock` | mail.williamsfyi.com | GET | Mailflare login; the Worker's Tasks & Notes and Clock (`/clock/api/*`) |
 | `/photos` | mail.williamsfyi.com | any | Retired (Immich on Home Assistant replaced Photos): 301 to `/launch` |
+| `/messages`, `/messages/api/*` | mail.williamsfyi.com | GET, POST | Mailflare login (cookie, or Bearer for Post); the API goes to messages-api on the VPS with `MESSAGES_SECRET` and the signed-in address |
 | `/calendar`, `/drive`, `/contacts` | mail.williamsfyi.com | any | Mailflare's own app plugins (Contacts with the Worker's additions; settings at `/mf-settings`) |
 | everything | notes. / clock. / photos. / calendar. / drive. / contacts.williamsfyi.com | any | Retired: 301 to the app's address in Mailflare |
 | `/clock-action` | actions.williamsfyi.com | POST | Per-ring signature (Snooze / Stop buttons) |
@@ -187,6 +189,7 @@ Every app lives in Mailflare at `mail.williamsfyi.com`, as Mailflare intends (ap
 
 - `/inbox`: Mail
 - `/calendar`, `/drive`, `/contacts`: Mailflare's own Calendar, Drive and Contacts app plugins
+- `/messages`: the Worker's Messages, your Google Messages texts (see `messages/README.md`)
 - `/tasks-notes`, `/clock`: the Worker's Tasks & Notes and Clock, beside them on the home screen (`/launch`) and in the
   apps menu (the Worker adds them to Mailflare's `/api/apps` list)
 

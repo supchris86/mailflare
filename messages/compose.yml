@@ -1,0 +1,58 @@
+# Messages for Mailflare: Google Messages (SMS, RCS, group chats, reactions, pictures) in Mailflare and Post.
+#
+#   Google Messages on your phone ──(Google's servers)──► mautrix-gmessages ──► Continuwuity (Matrix)
+#                                                                                   ▲
+#   Mailflare web app / Post for Windows & Mac ──► Worker (/messages) ──► Caddy ──► messages-api (translator)
+#
+# Nothing here is reachable from the internet except messages-api, and only through Caddy on the VPS, which the Worker
+# calls with the MESSAGES_SECRET. Set up with ./setup.sh (it writes .env and the bridge config), then
+# `docker compose up -d`. Data lives in ./data (back it up; it holds the Google Messages pairing).
+name: messages
+
+services:
+  continuwuity:
+    image: forgejo.ellis.link/continuwuation/continuwuity:latest
+    restart: unless-stopped
+    environment:
+      CONTINUWUITY_SERVER_NAME: ${SERVER_NAME}
+      CONTINUWUITY_DATABASE_PATH: /var/lib/continuwuity
+      CONTINUWUITY_ADDRESS: 0.0.0.0
+      CONTINUWUITY_PORT: "6167"
+      CONTINUWUITY_ALLOW_FEDERATION: "false"
+      CONTINUWUITY_ALLOW_REGISTRATION: "true"
+      # Only messages-api registers, once, to become the server admin that adds the bridge; the server has no public port.
+      CONTINUWUITY_REGISTRATION_TOKEN: ${REGISTRATION_TOKEN}
+      CONTINUWUITY_MAX_REQUEST_SIZE: "104857600"
+      CONTINUWUITY_NEW_USER_DISPLAYNAME_SUFFIX: ""
+    volumes:
+      - ./data/continuwuity:/var/lib/continuwuity
+    networks: [messages]
+
+  gmessages:
+    image: dock.mau.dev/mautrix/gmessages:latest
+    restart: unless-stopped
+    depends_on: [continuwuity]
+    volumes:
+      - ./data/bridge:/data
+    networks: [messages]
+
+  messages-api:
+    build: ./api
+    restart: unless-stopped
+    depends_on: [continuwuity, gmessages]
+    env_file: .env
+    environment:
+      HS_URL: http://continuwuity:6167
+      BRIDGE_URL: http://gmessages:29336
+      DATA_DIR: /data
+      BRIDGE_DIR: /bridge
+    volumes:
+      - ./data/api:/data
+      - ./data/bridge:/bridge:ro
+    # Caddy on the VPS proxies messages.<your domain> here. Only on localhost.
+    ports:
+      - "127.0.0.1:8090:8090"
+    networks: [messages]
+
+networks:
+  messages: {}

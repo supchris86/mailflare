@@ -1,0 +1,499 @@
+"use client";
+
+// Post for Windows and Mac: Messages, natively. Your Google Messages texts (SMS, RCS, group chats, reactions,
+// pictures) from the phone, through the Worker's /messages/api (mautrix-gmessages and messages-api on the VPS). The
+// same chats as mail.williamsfyi.com/messages. New texts also show as system notifications while Post runs
+// (rust-core/src/app/messages_api.rs); clicking one opens its chat here.
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ArrowLeft, Loader2, MessageSquarePlus, Paperclip, Reply, Search, SendHorizontal, Users, X, FileText, Smartphone } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { openExternal } from "@/lib/external";
+import { native } from "@/lib/mailflare";
+import { cn } from "@/lib/utils";
+
+interface Last { text: string; ts: number; fromMe: boolean; kind: string; sender: string }
+export interface Chat { id: string; name: string; avatar: string | null; group: boolean; people: string[]; last: Last | null; ts: number; unread: number; read: string | null; typing?: string[] }
+interface Media { url: string | null; thumb: string | null; mime: string; size: number; w: number; h: number; name: string }
+interface Reaction { key: string; count: number; mine: boolean; myId?: string }
+interface Msg { id: string; ts: number; fromMe: boolean; sender: string; senderName: string; kind: string; text: string; media?: Media; replyTo?: string; edited?: boolean; reactions?: Reaction[]; pending?: boolean; failed?: boolean }
+interface Status { paired: boolean; state?: string; message?: string; phone?: string; error?: string; live?: { state: string; message: string } }
+interface Step { loginId: string; stepId: string; display?: string; data?: string; qr?: string; instructions?: string; done?: boolean }
+interface Contact { name: string; numbers: string[] }
+
+const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
+const COLORS = ["#7c4dff", "#1a73e8", "#e8710a", "#188038", "#d93025", "#9334e6", "#00897b", "#c2185b", "#5f6368", "#f9ab00"];
+const errText = (e: unknown) => String(e instanceof Error ? e.message : e).replace(/^\d+\s*/, "");
+const room = (id: string) => encodeURIComponent(id);
+export const messagesCall = <T,>(verb: "GET" | "POST", path: string, body?: unknown) => native<T>("MessagesCall", verb, path, body === undefined ? "" : JSON.stringify(body));
+
+// A chat to open when Messages mounts (a notification clicked while it wasn't open yet).
+let pendingChat = "";
+export function requestOpenChat(id: string) {
+  pendingChat = id;
+  window.dispatchEvent(new CustomEvent("post:open-chat", { detail: id }));
+}
+
+const mediaCache = new Map<string, Promise<string>>();
+function useMedia(path: string | null | undefined, thumb?: number) {
+  const key = path ? path + "|" + (thumb ?? "") : "";
+  const [got, setGot] = useState<{ key: string; src: string } | null>(null);
+  useEffect(() => {
+    if (!path) return;
+    let p = mediaCache.get(key);
+    if (!p) { p = native<string>("MessagesMedia", path, thumb ? String(thumb) : ""); mediaCache.set(key, p); p.catch(() => mediaCache.delete(key)); }
+    let live = true;
+    p.then((src) => { if (live) setGot({ key, src }); }).catch(() => {});
+    return () => { live = false; };
+  }, [key, path, thumb]);
+  return got && got.key === key ? got.src : null;
+}
+
+function colorFor(s: string) { let h = 0; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return COLORS[h % COLORS.length]; }
+function initials(name: string) {
+  const parts = name.replace(/[^\p{L}\p{N} ]/gu, "").trim().split(/\s+/);
+  return ((parts[0] ?? "")[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "");
+}
+
+function ChatAvatar({ chat, size = 44 }: { chat: Pick<Chat, "id" | "name" | "avatar" | "group">; size?: number }) {
+  const img = useMedia(chat.avatar, 96);
+  const ini = initials(chat.name).toUpperCase();
+  return (
+    <span className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full font-semibold text-white" style={{ width: size, height: size, background: colorFor(chat.id || chat.name), fontSize: size * 0.38 }}>
+      {img ? <img src={img} alt="" className="size-full object-cover" /> : chat.group ? <Users className="size-1/2" /> : ini && !/^[+\d]/.test(chat.name) ? ini : <Smartphone className="size-1/2" />}
+    </span>
+  );
+}
+
+function timeShort(ts: number) {
+  if (!ts) return "";
+  const d = new Date(ts), now = new Date();
+  if (d.toDateString() === now.toDateString()) return d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  if ((+now - +d) / 86400000 < 6) return d.toLocaleDateString([], { weekday: "short" });
+  return d.toLocaleDateString([], { month: "short", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+function dayLabel(ts: number) {
+  const d = new Date(ts), now = new Date(), y = new Date(now); y.setDate(now.getDate() - 1);
+  if (d.toDateString() === now.toDateString()) return "Today";
+  if (d.toDateString() === y.toDateString()) return "Yesterday";
+  return d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+
+function Linkified({ text }: { text: string }) {
+  const parts: (string | { url: string })[] = [];
+  const re = /\bhttps?:\/\/[^\s<>"']+/gi;
+  let last = 0, m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    const url = m[0].replace(/[).,!?]+$/, "");
+    if (m.index > last) parts.push(text.slice(last, m.index));
+    parts.push({ url });
+    last = m.index + url.length;
+  }
+  if (last < text.length) parts.push(text.slice(last));
+  return <>{parts.map((p, i) => typeof p === "string" ? <span key={i}>{p}</span> : <a key={i} className="underline" href={p.url} onClick={(e) => { e.preventDefault(); void openExternal(p.url); }}>{p.url}</a>)}</>;
+}
+
+function MediaView({ m }: { m: Msg }) {
+  const isImage = m.kind === "image";
+  const thumb = useMedia(isImage ? (m.media?.thumb ?? m.media?.url) : null, 640);
+  const [full, setFull] = useState(false);
+  const fullSrc = useMedia(full || m.kind === "video" || m.kind === "audio" ? m.media?.url : null);
+  if (!m.media) return null;
+  if (isImage) {
+    const w = Math.min(320, m.media.w || 320);
+    return (
+      <>
+        <button className="block overflow-hidden rounded-2xl bg-muted" style={{ width: w, aspectRatio: m.media.w && m.media.h ? `${m.media.w} / ${m.media.h}` : undefined }} onClick={() => setFull(true)}>
+          {thumb ? <img src={thumb} alt={m.media.name} className="size-full object-cover" /> : <Loader2 className="m-6 size-5 animate-spin text-muted-foreground" />}
+        </button>
+        {full && (
+          <div className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-black/85" onClick={() => setFull(false)}>
+            {fullSrc ? <img src={fullSrc} alt="" className="max-h-[92vh] max-w-[94vw]" /> : <Loader2 className="size-8 animate-spin text-white" />}
+          </div>
+        )}
+      </>
+    );
+  }
+  if (m.kind === "video") return fullSrc ? <video src={fullSrc} controls className="max-h-[360px] max-w-[320px] rounded-2xl" /> : <div className="flex h-40 w-64 items-center justify-center rounded-2xl bg-muted"><Loader2 className="size-5 animate-spin" /></div>;
+  if (m.kind === "audio") return fullSrc ? <audio src={fullSrc} controls className="w-64" /> : <Loader2 className="size-5 animate-spin" />;
+  return (
+    <button className="inline-flex items-center gap-2 rounded-2xl bg-muted px-3 py-2 text-left text-sm" onClick={async () => {
+      try {
+        const data = await native<string>("MessagesMedia", m.media!.url!, "");
+        const a = document.createElement("a"); a.href = data; a.download = m.media!.name || "file"; a.click();
+      } catch (e) { toast.error(errText(e)); }
+    }}>
+      <FileText className="size-5" /> {m.media.name || "File"}{m.media.size ? ` · ${m.media.size > 1048576 ? (m.media.size / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(m.media.size / 1024)) + " KB"}` : ""}
+    </button>
+  );
+}
+
+function Pairing({ onDone }: { onDone: () => void }) {
+  const [step, setStep] = useState<Step | null>(null);
+  const [error, setError] = useState("");
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      try {
+        let s = await messagesCall<Step>("POST", "pair/start", {});
+        while (live) {
+          setStep(s);
+          if (s.done) { toast("Paired with your phone"); onDone(); return; }
+          s = await messagesCall<Step>("POST", "pair/wait", { loginId: s.loginId, stepId: s.stepId });
+        }
+      } catch (e) { if (live) setError(errText(e)); }
+    })();
+    return () => { live = false; };
+  }, [attempt, onDone]);
+  return (
+    <div className="mx-auto grid max-w-3xl items-center gap-8 p-8 md:grid-cols-[1fr_300px]">
+      <div>
+        <h2 className="mb-2 text-2xl font-semibold">Pair Google Messages</h2>
+        <p className="mb-3 text-muted-foreground">Your texts stay on your phone and keep coming from your number. Post shows them, like Google Messages for web.</p>
+        <ol className="list-decimal space-y-1 pl-5">
+          <li>On your Android phone, open Google Messages.</li>
+          <li>Tap your profile picture, then <b>Device pairing</b>.</li>
+          <li>Tap <b>QR code scanner</b> and point your phone at this code.</li>
+        </ol>
+        {error && <p className="mt-4 text-sm text-red-600">{error} <button className="underline" onClick={() => { setError(""); setAttempt((a) => a + 1); }}>Try again</button></p>}
+      </div>
+      <div className="flex size-[300px] items-center justify-center rounded-3xl bg-white p-3">
+        {step?.qr ? <img src={step.qr} alt="QR code to scan with Google Messages" className="size-full [image-rendering:pixelated]" /> : <Loader2 className="size-6 animate-spin text-neutral-500" />}
+      </div>
+    </div>
+  );
+}
+
+export function MessagesShell({ active }: { active: boolean }) {
+  const [status, setStatus] = useState<Status | null>(null);
+  const [error, setError] = useState("");
+  const [chats, setChats] = useState<Chat[]>([]);
+  const [open, setOpen] = useState<string | null>(null);
+  const [msgs, setMsgs] = useState<Msg[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [read, setRead] = useState<string | null>(null);
+  const [filter, setFilter] = useState("");
+  const [text, setText] = useState("");
+  const [replyTo, setReplyTo] = useState<Msg | null>(null);
+  const [starting, setStarting] = useState(false);
+  const scroller = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const openRef = useRef<string | null>(null);
+  useEffect(() => { openRef.current = open; }, [open]);
+  /** Opens a chat (or none), starting it fresh. */
+  const select = useCallback((id: string | null) => {
+    openRef.current = id;
+    setOpen(id); setMsgs([]); setNext(null); setReplyTo(null); setText("");
+  }, []);
+
+  const loadStatus = useCallback(async () => {
+    try { setStatus(await messagesCall<Status>("GET", "status")); setError(""); } catch (e) { setError(errText(e)); }
+  }, []);
+  const loadChats = useCallback(async () => {
+    try { const r = await messagesCall<{ chats: Chat[] }>("GET", "chats"); setChats(r.chats ?? []); } catch { /* keep the last list */ }
+  }, []);
+  const loadMsgs = useCallback(async (id: string, keepOlder: boolean) => {
+    try {
+      const r = await messagesCall<{ messages: Msg[]; next: string | null; read: string | null }>("GET", `chats/${room(id)}/messages`);
+      if (openRef.current !== id) return;
+      setMsgs((old) => {
+        const fresh = r.messages ?? [];
+        const ids = new Set(fresh.map((m) => m.id));
+        const older = keepOlder && fresh.length ? old.filter((m) => !ids.has(m.id) && !m.pending && !m.failed && m.ts < fresh[0].ts) : [];
+        const waiting = old.filter((m) => (m.pending || m.failed) && !ids.has(m.id));
+        return [...older, ...fresh, ...waiting];
+      });
+      if (!keepOlder) setNext(r.next);
+      setRead(r.read);
+    } catch (e) { if (!keepOlder) toast.error(errText(e)); }
+  }, []);
+
+  useEffect(() => { if (active) void loadStatus(); }, [active, loadStatus]);
+  useEffect(() => {
+    if (!active || !status?.paired) return;
+    void loadChats();
+    const t = setInterval(() => void loadChats(), 4000);
+    return () => clearInterval(t);
+  }, [active, status?.paired, loadChats]);
+  // Tell the core which chat is on screen (no notification for it).
+  useEffect(() => { void messagesCall("GET", `open/${active && open ? open : ""}`).catch(() => {}); }, [active, open]);
+  useEffect(() => {
+    const go = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (id) { select(id); pendingChat = ""; } };
+    window.addEventListener("post:open-chat", go);
+    const waiting = pendingChat;
+    pendingChat = "";
+    if (waiting) queueMicrotask(() => select(waiting));
+    return () => window.removeEventListener("post:open-chat", go);
+  }, [select]);
+
+  const current = chats.find((c) => c.id === open) ?? null;
+  // A new message or receipt in the open chat: reload it.
+  const marker = current ? `${current.ts}|${current.read}|${(current.last?.text ?? "").length}` : "";
+  useEffect(() => { if (open) void loadMsgs(open, true); }, [open, marker, loadMsgs]);
+  useEffect(() => { if (open) void loadMsgs(open, false); }, [open, loadMsgs]);
+  useEffect(() => { const el = scroller.current; if (el && el.scrollHeight - el.scrollTop - el.clientHeight < 200) el.scrollTop = el.scrollHeight; }, [msgs]);
+  // Mark read when looking.
+  useEffect(() => {
+    if (!active || !open || !current?.unread) return;
+    const last = [...msgs].reverse().find((m) => !m.pending && !m.id.startsWith("pending-"));
+    if (!last) return;
+    const id = open;
+    void messagesCall("POST", `chats/${room(id)}/read`, { eventId: last.id })
+      .then(() => setChats((cs) => cs.map((c) => c.id === id ? { ...c, unread: 0 } : c)))
+      .catch(() => {});
+  }, [active, open, current?.unread, msgs]);
+
+  async function loadOlder() {
+    if (!open || !next) return;
+    const id = open, el = scroller.current, before = el?.scrollHeight ?? 0;
+    try {
+      const r = await messagesCall<{ messages: Msg[]; next: string | null }>("GET", `chats/${room(id)}/messages?from=${encodeURIComponent(next)}`);
+      if (openRef.current !== id) return;
+      setMsgs((old) => { const ids = new Set(old.map((m) => m.id)); return [...(r.messages ?? []).filter((m) => !ids.has(m.id)), ...old]; });
+      setNext(r.next);
+      requestAnimationFrame(() => { if (el) el.scrollTop = el.scrollHeight - before; });
+    } catch { /* try again on the next scroll */ }
+  }
+
+  async function sendText() {
+    const t = text.trim(); if (!t || !open) return;
+    const id = open, reply = replyTo?.id;
+    const temp: Msg = { id: "pending-" + Date.now(), ts: Date.now(), fromMe: true, sender: "", senderName: "", kind: "text", text: t, pending: true, replyTo: reply };
+    setMsgs((m) => [...m, temp]); setText(""); setReplyTo(null);
+    requestAnimationFrame(() => { const el = scroller.current; if (el) el.scrollTop = el.scrollHeight; });
+    try {
+      const r = await messagesCall<{ id: string }>("POST", `chats/${room(id)}/send`, { text: t, replyTo: reply });
+      setMsgs((m) => m.map((x) => x.id === temp.id ? { ...x, id: r.id, pending: false } : x));
+    } catch (e) {
+      setMsgs((m) => m.map((x) => x.id === temp.id ? { ...x, pending: false, failed: true } : x));
+      toast.error("Not sent: " + errText(e));
+    }
+  }
+  async function upload(files: FileList | File[] | null) {
+    if (!files || !open) return;
+    for (const f of Array.from(files)) {
+      if (f.size > 100 * 1024 * 1024) { toast.error(`${f.name} is too big (100 MB at most)`); continue; }
+      const b64 = await new Promise<string>((resolve, reject) => { const r = new FileReader(); r.onload = () => resolve(String(r.result).split(",")[1] ?? ""); r.onerror = reject; r.readAsDataURL(f); });
+      const t = toast.loading(`Sending ${f.name}…`);
+      try { await native("MessagesUpload", open, f.name, f.type || "application/octet-stream", b64); toast.success(`Sent ${f.name}`, { id: t }); void loadChats(); }
+      catch (e) { toast.error(`Couldn't send ${f.name}: ${errText(e)}`, { id: t }); }
+    }
+  }
+  async function toggleReaction(m: Msg, key: string) {
+    if (!open) return;
+    const mine = m.reactions?.find((r) => r.key === key && r.mine);
+    try {
+      if (mine?.myId) await messagesCall("POST", `chats/${room(open)}/unreact`, { reactionId: mine.myId });
+      else await messagesCall("POST", `chats/${room(open)}/react`, { eventId: m.id, key });
+      void loadMsgs(open, true);
+    } catch (e) { toast.error(errText(e)); }
+  }
+
+  const shown = useMemo(() => {
+    const q = filter.trim().toLowerCase();
+    return q ? chats.filter((c) => c.name.toLowerCase().includes(q) || c.people.join(" ").toLowerCase().includes(q) || (c.last?.text ?? "").toLowerCase().includes(q)) : chats;
+  }, [chats, filter]);
+
+  if (error) return <div className="flex h-full items-center justify-center p-8 text-center text-muted-foreground"><div><p className="mb-3">{error}</p><Button variant="outline" onClick={() => void loadStatus()}>Try again</Button></div></div>;
+  if (!status) return <div className="flex h-full items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>;
+  if (!status.paired) return <div className="h-full overflow-auto"><Pairing onDone={() => void loadStatus()} /></div>;
+
+  const live = status.live ?? { state: status.state ?? "", message: status.message ?? "" };
+  const problem = live.state && !["CONNECTED", "BACKFILLING", "CONNECTING"].includes(live.state);
+  const lastMine = [...msgs].reverse().find((m) => m.fromMe)?.id;
+  const readIdx = read ? msgs.findIndex((m) => m.id === read) : -1;
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      {problem && (
+        <div className="m-3 mb-0 flex items-center gap-3 rounded-xl bg-red-500/10 px-4 py-2 text-sm">
+          <span className="flex-1">{live.state === "BAD_CREDENTIALS" || live.state === "LOGGED_OUT" ? "Google Messages ended the pairing. Pair your phone again to keep texting here." : live.state === "TRANSIENT_DISCONNECT" ? "Your phone can't be reached right now. Texts catch up when it's online again." : `Your phone isn't connected (${live.message || live.state}).`}</span>
+          {(live.state === "BAD_CREDENTIALS" || live.state === "LOGGED_OUT") && <Button size="sm" variant="outline" onClick={async () => { await messagesCall("POST", "unpair", {}).catch(() => {}); setStatus({ paired: false }); }}>Pair again</Button>}
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1">
+        <aside className={cn("flex w-[340px] shrink-0 flex-col border-r", open && "max-md:hidden")}>
+          <div className="flex items-center gap-2 p-3">
+            <label className="flex flex-1 items-center gap-2 rounded-full bg-muted px-3">
+              <Search className="size-4 text-muted-foreground" />
+              <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search conversations" className="h-9 flex-1 bg-transparent text-sm outline-none" />
+            </label>
+            <Button size="icon" title="Start chat" onClick={() => setStarting(true)}><MessageSquarePlus className="size-4" /></Button>
+          </div>
+          <div className="flex-1 overflow-y-auto px-2 pb-3">
+            {shown.length === 0 && <p className="p-6 text-center text-sm text-muted-foreground">{filter ? "No conversations match." : "No conversations yet. They appear here as Google Messages sends them over."}</p>}
+            {shown.map((c) => {
+              const last = c.typing?.length ? "typing…" : c.last ? (c.last.fromMe ? "You: " : c.last.sender ? c.last.sender.split(" ")[0] + ": " : "") + c.last.text : "";
+              return (
+                <button key={c.id} onClick={() => select(c.id)} className={cn("flex w-full items-center gap-3 rounded-2xl p-2.5 text-left hover:bg-muted", c.id === open && "bg-primary/10")}>
+                  <ChatAvatar chat={c} />
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline gap-2">
+                      <span className={cn("flex-1 truncate", c.unread ? "font-bold" : "font-medium")}>{c.name}</span>
+                      <span className={cn("shrink-0 text-xs", c.unread ? "font-bold" : "text-muted-foreground")}>{timeShort(c.ts)}</span>
+                    </span>
+                    <span className="flex items-center gap-2">
+                      <span className={cn("flex-1 truncate text-sm", c.unread ? "font-semibold" : "text-muted-foreground")}>{last}</span>
+                      {c.unread > 0 && <span className="rounded-full bg-primary px-1.5 text-[11px] font-bold text-primary-foreground">{c.unread > 99 ? "99+" : c.unread}</span>}
+                    </span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </aside>
+        <section className={cn("flex min-w-0 flex-1 flex-col", !open && "max-md:hidden")}
+          onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(e.dataTransfer.files); }}>
+          {!current ? (
+            <div className="flex flex-1 flex-col items-center justify-center gap-2 p-8 text-center text-muted-foreground">
+              <img src="/app-icons/messages.png" alt="" className="size-20" />
+              <h2 className="text-xl font-semibold text-foreground">Messages</h2>
+              <p className="max-w-sm">Your texts from Google Messages on your phone{status.phone ? ` (${status.phone})` : ""}: SMS, RCS, group chats, reactions and pictures.</p>
+            </div>
+          ) : (
+            <>
+              <header className="flex items-center gap-3 border-b px-4 py-2.5">
+                <Button size="icon" variant="ghost" className="md:hidden" onClick={() => select(null)}><ArrowLeft className="size-4" /></Button>
+                <ChatAvatar chat={current} size={34} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate font-semibold">{current.name}</div>
+                  {current.group && <div className="truncate text-xs text-muted-foreground">{current.people.join(", ")}</div>}
+                </div>
+              </header>
+              <div ref={scroller} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-4 py-3" onScroll={(e) => { if (e.currentTarget.scrollTop < 120) void loadOlder(); }}>
+                {next && <div className="self-center py-2 text-xs text-muted-foreground">Scroll up for older messages</div>}
+                {msgs.map((m, i) => {
+                  const prev = msgs[i - 1];
+                  const newDay = !prev || new Date(prev.ts).toDateString() !== new Date(m.ts).toDateString();
+                  const firstOfRun = newDay || !prev || prev.sender !== m.sender;
+                  const quoted = m.replyTo ? msgs.find((x) => x.id === m.replyTo) : null;
+                  return (
+                    <div key={m.id} className="contents">
+                      {newDay && <div className="my-3 self-center text-xs font-medium text-muted-foreground">{dayLabel(m.ts)}</div>}
+                      <div className={cn("group relative flex max-w-[78%] flex-col", m.fromMe ? "items-end self-end" : "items-start self-start")} title={new Date(m.ts).toLocaleString()}>
+                        {current.group && !m.fromMe && firstOfRun && <div className="mx-3 mt-2 mb-0.5 text-xs text-muted-foreground">{m.senderName}</div>}
+                        {m.replyTo && <div className="mb-1 max-w-[280px] truncate rounded-lg border-l-[3px] border-primary bg-muted px-2.5 py-1 text-xs text-muted-foreground">{quoted ? `${quoted.fromMe ? "You" : quoted.senderName}: ${quoted.text || "Attachment"}` : "Reply"}</div>}
+                        {m.kind === "deleted" ? (
+                          <div className="rounded-[20px] border border-dashed px-3 py-2 text-sm italic text-muted-foreground">Message deleted</div>
+                        ) : m.media ? (
+                          <>
+                            <MediaView m={m} />
+                            {m.text && <div className={cn("mt-1 rounded-[20px] px-3.5 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]", m.fromMe ? "bg-primary text-primary-foreground" : "bg-muted")}><Linkified text={m.text} /></div>}
+                          </>
+                        ) : (
+                          <div className={cn("rounded-[20px] px-3.5 py-2 whitespace-pre-wrap [overflow-wrap:anywhere]", m.kind === "notice" ? "text-sm text-muted-foreground" : m.fromMe ? "bg-primary text-primary-foreground" : "bg-muted", m.failed && "opacity-60")}><Linkified text={m.text} /></div>
+                        )}
+                        {!!m.reactions?.length && (
+                          <div className="-mt-1.5 mx-2 flex flex-wrap gap-1">
+                            {m.reactions.map((r) => <button key={r.key} onClick={() => void toggleReaction(m, r.key)} className={cn("rounded-full border bg-background px-1.5 text-xs", r.mine && "border-primary bg-primary/10")}>{r.key}{r.count > 1 ? ` ${r.count}` : ""}</button>)}
+                          </div>
+                        )}
+                        {(m.id === lastMine || m.edited) && (
+                          <div className="mx-3 mt-0.5 mb-1.5 text-[11px] text-muted-foreground">
+                            {[m.edited ? "Edited" : "", m.id === lastMine ? (m.pending ? "Sending…" : m.failed ? "Not sent" : readIdx >= i ? "Read" : "Sent") : "", new Date(m.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })].filter(Boolean).join(" · ")}
+                          </div>
+                        )}
+                        {m.kind !== "deleted" && !m.pending && (
+                          <div className={cn("absolute -top-3 z-10 hidden gap-0.5 rounded-full border bg-background px-1 py-0.5 shadow group-hover:flex", m.fromMe ? "right-full mr-1" : "left-full ml-1")}>
+                            {REACTIONS.map((k) => <button key={k} className="rounded-full px-1 text-base hover:bg-muted" title={`React ${k}`} onClick={() => void toggleReaction(m, k)}>{k}</button>)}
+                            <button className="rounded-full px-1 hover:bg-muted" title="Reply" onClick={() => setReplyTo(m)}><Reply className="size-4" /></button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="min-h-5 px-5 text-xs text-muted-foreground">{current.typing?.length ? `${current.typing.join(", ")} ${current.typing.length > 1 ? "are" : "is"} typing…` : ""}</div>
+              <div className="flex items-end gap-2 px-3 pb-3">
+                <Button size="icon" variant="ghost" title="Attach a picture or file" onClick={() => fileInput.current?.click()}><Paperclip className="size-5" /></Button>
+                <div className="flex flex-1 flex-col rounded-3xl bg-muted px-4 py-1">
+                  {replyTo && (
+                    <div className="flex items-center gap-2 pt-1 text-xs text-muted-foreground">
+                      <Reply className="size-3.5" /><span className="flex-1 truncate">Replying to {replyTo.fromMe ? "yourself" : replyTo.senderName || "message"}: {replyTo.text || "Attachment"}</span>
+                      <button onClick={() => setReplyTo(null)} title="Cancel reply"><X className="size-3.5" /></button>
+                    </div>
+                  )}
+                  <textarea
+                    value={text}
+                    rows={1}
+                    placeholder="Text message"
+                    className="max-h-40 resize-none bg-transparent py-2 outline-none [field-sizing:content]"
+                    onChange={(e) => setText(e.target.value)}
+                    onPaste={(e) => { if (e.clipboardData.files.length) { e.preventDefault(); void upload(e.clipboardData.files); } }}
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void sendText(); } }}
+                  />
+                </div>
+                <Button size="icon" className="size-11 rounded-full" disabled={!text.trim()} onClick={() => void sendText()} title="Send"><SendHorizontal className="size-5" /></Button>
+              </div>
+              <input ref={fileInput} type="file" multiple hidden onChange={(e) => { void upload(e.target.files); e.target.value = ""; }} />
+            </>
+          )}
+        </section>
+      </div>
+      <NewChat key={starting ? "new" : "closed"} open={starting} onClose={() => setStarting(false)} onOpened={(id) => { setStarting(false); void loadChats().then(() => select(id)); }} />
+    </div>
+  );
+}
+
+function NewChat({ open, onClose, onOpened }: { open: boolean; onClose: () => void; onOpened: (id: string) => void }) {
+  const [contacts, setContacts] = useState<Contact[] | null>(null);
+  const [picked, setPicked] = useState<{ name: string; number: string }[]>([]);
+  const [query, setQuery] = useState("");
+  const [name, setName] = useState("");
+  const [first, setFirst] = useState("");
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (open && !contacts) messagesCall<{ contacts: Contact[] }>("GET", "contacts").then((r) => setContacts(r.contacts ?? [])).catch(() => setContacts([]));
+  }, [open, contacts]);
+  const q = query.trim().toLowerCase();
+  const isNumber = /^[+\d][\d\s().-]{2,}$/.test(q);
+  const matches = q && contacts ? contacts.filter((c) => c.name.toLowerCase().includes(q) || c.numbers.some((n) => n.replace(/\D/g, "").includes(q.replace(/\D/g, "") || "x"))).slice(0, 10) : [];
+  const pick = (n: string, number: string) => { setPicked((p) => p.some((x) => x.number === number) ? p : [...p, { name: n, number }]); setQuery(""); };
+  async function start() {
+    const list = [...picked];
+    if (isNumber) list.push({ name: "", number: q.replace(/[^\d+]/g, "") });
+    if (!list.length) { toast.error("Add someone to text"); return; }
+    setBusy(true);
+    try {
+      const r = await messagesCall<{ id: string }>("POST", "new", { numbers: list.map((p) => p.number), name: name.trim() || undefined, text: first.trim() || undefined });
+      onOpened(r.id);
+    } catch (e) { toast.error(errText(e)); } finally { setBusy(false); }
+  }
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); }}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader><DialogTitle>Start chat</DialogTitle></DialogHeader>
+        {picked.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {picked.map((p, i) => <span key={p.number} className="inline-flex items-center gap-1 rounded-full bg-primary/10 py-1 pr-1 pl-3 text-sm">{p.name || p.number}<button onClick={() => setPicked((x) => x.filter((_, j) => j !== i))}><X className="size-3.5" /></button></span>)}
+          </div>
+        )}
+        <Input autoFocus placeholder="Name or phone number" value={query} onChange={(e) => setQuery(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); if (isNumber) pick("", q.replace(/[^\d+]/g, "")); else if (matches[0]) pick(matches[0].name, matches[0].numbers[0]); } }} />
+        {(isNumber || matches.length > 0) && (
+          <div className="max-h-56 overflow-y-auto">
+            {isNumber && <button className="w-full rounded-lg px-2 py-1.5 text-left text-sm hover:bg-muted" onClick={() => pick("", q.replace(/[^\d+]/g, ""))}>Send to {query}</button>}
+            {matches.flatMap((c) => c.numbers.map((n) => (
+              <button key={c.name + n} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-muted" onClick={() => pick(c.name, n)}>
+                <ChatAvatar chat={{ id: c.name, name: c.name, avatar: null, group: false }} size={30} />
+                <span><span className="block text-sm">{c.name || n}</span><span className="block text-xs text-muted-foreground">{n}</span></span>
+              </button>
+            )))}
+          </div>
+        )}
+        {picked.length > 1 && <Input placeholder="Group name (optional)" value={name} onChange={(e) => setName(e.target.value)} />}
+        <Textarea rows={3} placeholder="Message" value={first} onChange={(e) => setFirst(e.target.value)} />
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>Cancel</Button>
+          <Button onClick={() => void start()} disabled={busy}>{busy && <Loader2 className="size-4 animate-spin" />}Start</Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
