@@ -101,12 +101,22 @@ header.top .brand img { width: 34px; height: 34px; border-radius: 9px; }
 .empty img { width: 88px; height: 88px; border-radius: 22px; opacity: .95; }
 .empty h2 { color: var(--fg); margin: 6px 0 0; font-size: 22px; font-weight: 600; }
 .empty p { margin: 0; max-width: 420px; }
-/* Pairing */
-.pair { max-width: 760px; margin: 0 auto; display: grid; grid-template-columns: 1fr 300px; gap: 28px; align-items: center; padding: 30px; }
-.pair ol { padding-left: 20px; line-height: 1.7; }
-.pair h2 { font-size: 26px; margin: 0 0 8px; font-weight: 600; }
-.qr { width: 300px; height: 300px; border-radius: 20px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 12px; }
+/* Pairing: one card in the middle of the page, steps on the left, the code on the right */
+.pair-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 32px; overflow: auto; }
+.pair { width: 100%; max-width: 900px; display: grid; grid-template-columns: 1fr auto; background: var(--card); border: 1px solid var(--line); border-radius: 28px; overflow: hidden; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 12px 32px rgba(0,0,0,.08); }
+.pair-text { padding: 44px 44px 36px; display: flex; flex-direction: column; gap: 18px; }
+.pair-text > img { width: 56px; height: 56px; }
+.pair h2 { font-size: 28px; line-height: 1.2; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+.pair-lead { margin: 0; color: var(--sub); font-size: 16px; line-height: 1.55; max-width: 440px; }
+.steps { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.steps li { display: flex; align-items: flex-start; gap: 14px; font-size: 15px; line-height: 1.45; }
+.steps .n { flex: none; width: 28px; height: 28px; border-radius: 999px; background: color-mix(in srgb, var(--primary) 16%, transparent); color: var(--primary); font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; justify-content: center; margin-top: -3px; }
+.pair-foot { margin-top: auto; padding-top: 18px; border-top: 1px solid var(--line); display: flex; gap: 10px; color: var(--sub); font-size: 13px; line-height: 1.5; }
+.pair-foot svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.pair-code { background: var(--muted); padding: 44px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+.qr { width: 280px; height: 280px; border-radius: 20px; background: #fff; display: flex; align-items: center; justify-content: center; padding: 14px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
 .qr img { width: 100%; height: 100%; image-rendering: pixelated; }
+.pair-note { margin: 0; color: var(--sub); font-size: 13px; text-align: center; max-width: 280px; }
 .lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.86); display: flex; align-items: center; justify-content: center; z-index: 20; cursor: zoom-out; }
 .lightbox img, .lightbox video { max-width: 94vw; max-height: 92vh; }
 dialog { border: 1px solid var(--line); border-radius: 22px; background: var(--card); color: var(--fg); padding: 20px; width: min(460px, 94vw); }
@@ -137,8 +147,11 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
   header.top { padding: 8px 12px; }
   body.in-chat header.top { display: none; }
   .m { max-width: 88%; }
-  .pair { grid-template-columns: 1fr; padding: 20px; }
-  .qr { margin: 0 auto; width: min(300px, 80vw); height: min(300px, 80vw); }
+  .pair-wrap { padding: 16px; align-items: flex-start; }
+  .pair { grid-template-columns: 1fr; border-radius: 22px; }
+  .pair-text { padding: 28px 24px 20px; }
+  .pair-code { padding: 28px 24px; order: -1; }
+  .qr { width: min(260px, 72vw); height: min(260px, 72vw); }
 }
 </style>
 </head>
@@ -300,28 +313,33 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
   function showPairing() {
     $("#newBtn").hidden = true;
     var qr = el("div", { class: "qr" }, [el("span", { text: "Getting a code…", style: "color:#5f6368" })]);
-    var note = el("p", { class: "sub", style: "color:var(--sub)" });
+    var note = el("p", { class: "pair-note", text: "The code refreshes by itself until you scan it." });
+    var stepLi = function (n, kids) { return el("li", null, [el("span", { class: "n", text: String(n) }), el("span", null, kids)]); };
     var box = el("div", { class: "pair" }, [
-      el("div", null, [
-        el("h2", { text: "Pair Google Messages" }),
-        el("p", { text: "Your texts stay on your phone and keep coming from your number. Mailflare shows them, like Google Messages for web." }),
-        el("ol", null, [
-          el("li", { text: "On your Android phone, open Google Messages." }),
-          el("li", { text: "Tap your profile picture, then Device pairing." }),
-          el("li", { text: "Tap QR code scanner and point your phone at this code." }),
+      el("div", { class: "pair-text" }, [
+        el("img", { src: "/messages/icon-192.png", alt: "" }),
+        el("h2", { text: "Use Messages on this computer" }),
+        el("p", { class: "pair-lead", text: "Pair your phone once. Your texts keep coming from your number, and you can read and reply here, like Google Messages for web." }),
+        el("ol", { class: "steps" }, [
+          stepLi(1, ["Open ", el("b", { text: "Google Messages" }), " on your Android phone."]),
+          stepLi(2, ["Tap your profile picture, then ", el("b", { text: "Device pairing" }), "."]),
+          stepLi(3, ["Tap ", el("b", { text: "QR code scanner" }), " and point your phone at the code."]),
         ]),
-        note,
+        el("div", { class: "pair-foot" }, [
+          svg("M17 1H7c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 18H7V5h10v14z"),
+          el("span", { text: "Keep your phone on and connected to the internet: texts reach this page through it." }),
+        ]),
       ]),
-      qr,
+      el("div", { class: "pair-code" }, [qr, note]),
     ]);
-    $("#shell").replaceChildren(el("div", { class: "pane", style: "grid-column: 1 / -1; overflow:auto" }, [box]));
+    $("#shell").replaceChildren(el("div", { class: "pane", style: "grid-column: 1 / -1; background: transparent" }, [el("div", { class: "pair-wrap" }, [box])]));
     var my = pairing = {};
     var show = function (step) {
       if (pairing !== my) return;
       if (step.done) { toast("Paired with your phone"); pairing = null; location.reload(); return; }
       if (step.qr) qr.replaceChildren(el("img", { src: step.qr, alt: "QR code to scan with Google Messages" }));
       else if (step.display === "emoji" || step.display === "code") qr.replaceChildren(el("div", { text: step.data, style: "font-size:44px;color:#202124;text-align:center" }));
-      note.textContent = step.instructions || "";
+      if (step.instructions) note.textContent = step.instructions;
       return api("pair/wait", { loginId: step.loginId, stepId: step.stepId }).then(show);
     };
     api("pair/start", {}).then(show).catch(function (e) {

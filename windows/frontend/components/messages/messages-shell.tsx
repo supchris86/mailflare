@@ -151,20 +151,38 @@ function Pairing({ onDone }: { onDone: () => void }) {
     })();
     return () => { live = false; };
   }, [attempt, onDone]);
+  const steps: React.ReactNode[] = [
+    <>Open <b>Google Messages</b> on your Android phone.</>,
+    <>Tap your profile picture, then <b>Device pairing</b>.</>,
+    <>Tap <b>QR code scanner</b> and point your phone at the code.</>,
+  ];
   return (
-    <div className="mx-auto grid max-w-3xl items-center gap-8 p-8 md:grid-cols-[1fr_300px]">
-      <div>
-        <h2 className="mb-2 text-2xl font-semibold">Pair Google Messages</h2>
-        <p className="mb-3 text-muted-foreground">Your texts stay on your phone and keep coming from your number. Post shows them, like Google Messages for web.</p>
-        <ol className="list-decimal space-y-1 pl-5">
-          <li>On your Android phone, open Google Messages.</li>
-          <li>Tap your profile picture, then <b>Device pairing</b>.</li>
-          <li>Tap <b>QR code scanner</b> and point your phone at this code.</li>
-        </ol>
-        {error && <p className="mt-4 text-sm text-red-600">{error} <button className="underline" onClick={() => { setError(""); setAttempt((a) => a + 1); }}>Try again</button></p>}
-      </div>
-      <div className="flex size-[300px] items-center justify-center rounded-3xl bg-white p-3">
-        {step?.qr ? <img src={step.qr} alt="QR code to scan with Google Messages" className="size-full [image-rendering:pixelated]" /> : <Loader2 className="size-6 animate-spin text-neutral-500" />}
+    <div className="flex min-h-full items-center justify-center p-8">
+      <div className="grid w-full max-w-[900px] overflow-hidden rounded-[28px] border bg-card shadow-[0_1px_2px_rgba(0,0,0,.06),0_12px_32px_rgba(0,0,0,.12)] md:grid-cols-[1fr_auto]">
+        <div className="flex flex-col gap-5 p-11 pb-9">
+          <img src="/app-icons/messages.png" alt="" className="size-14" />
+          <h2 className="text-[28px] leading-tight font-semibold tracking-tight">Use Messages on this computer</h2>
+          <p className="max-w-[440px] text-base leading-relaxed text-muted-foreground">Pair your phone once. Your texts keep coming from your number, and you can read and reply here, like Google Messages for web.</p>
+          <ol className="flex flex-col gap-3.5">
+            {steps.map((text, i) => (
+              <li key={i} className="flex items-start gap-3.5 text-[15px] leading-snug">
+                <span className="-mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-primary/15 text-sm font-semibold text-primary">{i + 1}</span>
+                <span>{text}</span>
+              </li>
+            ))}
+          </ol>
+          {error && <p className="text-sm text-red-500">{error} <button className="underline" onClick={() => { setError(""); setAttempt((a) => a + 1); }}>Try again</button></p>}
+          <div className="mt-auto flex gap-2.5 border-t pt-4 text-[13px] leading-normal text-muted-foreground">
+            <Smartphone className="mt-px size-[18px] shrink-0" />
+            <span>Keep your phone on and connected to the internet: texts reach Post through it.</span>
+          </div>
+        </div>
+        <div className="flex flex-col items-center justify-center gap-4 bg-muted/60 p-11">
+          <div className="flex size-[280px] items-center justify-center rounded-[20px] bg-white p-3.5 shadow-sm">
+            {step?.qr ? <img src={step.qr} alt="QR code to scan with Google Messages" className="size-full [image-rendering:pixelated]" /> : <Loader2 className="size-6 animate-spin text-neutral-500" />}
+          </div>
+          <p className="max-w-[280px] text-center text-[13px] text-muted-foreground">The code refreshes by itself until you scan it.</p>
+        </div>
       </div>
     </div>
   );
