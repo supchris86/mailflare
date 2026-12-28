@@ -25,6 +25,8 @@ the Worker will not serve mail until they are done.
 | `pebble/tasks-notes/` | Tasks & Notes for Pebble: the watch app and its phone sync through Mailflare Drive |
 | `pebble/clock/` | Clock for Pebble: the watch app and its phone sync with the person's ClockStore |
 | `pebble/post/` | Post for Pebble: the inbox on the watch (read, archive, delete, star, read/unread, reply, reply all, emoji reactions) over JMAP |
+| `windows/` | **Post for Windows**: the desktop mail client (Tauri: Rust core, system WebView). See `windows/README.md` |
+| `mac/` | **Post for Mac**: the same app built for Apple Silicon (.dmg). See `mac/README.md` |
 | `android/` | **Post**, the Android email app: native JMAP client (Material 3 Expressive) for Mailflare and any JMAP server, with instant notifications like Sterna's; built on Ltt.rs; Play Store assets in `android/store/`. See `android/README.md` |
 | `tools/` | Secret generator, Pebble token maker, pre-commit secret scanner |
 | `SECURITY.md` | Security model, setup checklist, rotation |

@@ -11,7 +11,7 @@ on:
         required: false
   push:
     branches: [main]
-    paths: ['windows/**', 'mac/**', '.github/workflows/post-mac.yml']
+    paths: ['windows/**', 'mac/**', '!mac/README.md', '.github/workflows/post-mac.yml']
 
 permissions:
   contents: write
