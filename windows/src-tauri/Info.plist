@@ -8,7 +8,7 @@
 <plist version="1.0">
     <dict>
         <key>CFBundleDisplayName</key>
-        <string>CZL Mail</string>
+        <string>Post</string>
 
         <!-- 默认邮件应用: 系统「邮件 → 设置 → 默认电子邮件阅读程序」只列出声明了 mailto 的应用。
              czlmail:// 是「复制邮件链接」, webcal 是日历订阅。 -->
@@ -37,7 +37,7 @@
             </dict>
             <dict>
                 <key>CFBundleURLName</key>
-                <string>CZL Mail Link</string>
+                <string>Post Mail Link</string>
                 <key>CFBundleURLSchemes</key>
                 <array>
                     <string>czlmail</string>

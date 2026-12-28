@@ -24,7 +24,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   title: "Post",
-  description: "Post for Windows: the Mailflare mail client",
+  description: "Post: the Mailflare mail client",
 };
 
 // iPad 的 navigator.platform 也是 MacIntel, 要排除原生壳 (native 类由 nativeBootScript 先挂上)。

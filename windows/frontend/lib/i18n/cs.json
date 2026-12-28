@@ -1819,5 +1819,7 @@
   "按 Win+H 开始听写": "Diktování zahájíte klávesami Win+H",
   "没有网络：邮件放进了发件箱，联网后会自动发送": "Jste offline: zpráva čeká v Pošta k odeslání a odejde po připojení",
   "发件箱里的一封邮件发送失败：{0}": "Zprávu z Pošty k odeslání se nepodařilo odeslat: {0}",
-  "已发送发件箱里的 {0} 封邮件": "Odesláno zpráv z Pošty k odeslání: {0}"
+  "已发送发件箱里的 {0} 封邮件": "Odesláno zpráv z Pošty k odeslání: {0}",
+  "听写 (按两下 Fn)": "Diktovat (stiskněte dvakrát Fn)",
+  "按两下 Fn (或 🎤 键) 开始听写": "Diktování spustíte dvojím stisknutím Fn (nebo klávesou 🎤)"
 }

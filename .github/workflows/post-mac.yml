@@ -1,0 +1,72 @@
+# Post for Mac: the same app as Post for Windows (windows/), built on an Apple Silicon runner. Puts the .dmg
+# and the updater's zip on a DRAFT release tagged post-mac-v<version>; publishing it is what makes Post's
+# built-in updater (on Macs) offer it.
+name: Post for Mac
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version (x.y.z). Empty = mac/VERSION"
+        required: false
+  push:
+    branches: [main]
+    paths: ['windows/**', 'mac/**', '.github/workflows/post-mac.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: post-mac
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: windows/frontend/package.json
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: windows/frontend/pnpm-lock.yaml
+
+      - name: Rust target
+        run: rustup target add aarch64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: windows
+          key: mac
+
+      - name: Version
+        id: v
+        run: |
+          v='${{ github.event.inputs.version }}'
+          [ -n "$v" ] || v="$(tr -d '[:space:]' < ../mac/VERSION)"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: ./build-mac.sh "${{ steps.v.outputs.version }}"
+
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v="${{ steps.v.outputs.version }}"; tag="post-mac-v$v"
+          state="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)"
+          if [ "$state" = false ]; then echo "$tag is already published; bump mac/VERSION" >&2; exit 1; fi
+          if [ -z "$state" ]; then
+            gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Post for Mac $v" \
+              --notes "Post for Mac $v (Apple Silicon). Built from $GITHUB_SHA."
+          fi
+          gh release upload "$tag" build/bin-mac/* --clobber

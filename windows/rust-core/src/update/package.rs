@@ -40,8 +40,9 @@ pub fn asset_name() -> &'static str {
             ""
         }
     } else if cfg!(target_os = "macos") {
-        // macOS 用 .app 的 zip 包原地替换; DMG 只给首次安装的用户下载。
-        "czlmail-darwin-universal.zip"
+        // Post for Mac: the .app zipped (replaced in place); the DMG is only for first installs.
+        // Apple Silicon only, like the Post for Mac build.
+        "post-mac-arm64.zip"
     } else if cfg!(target_os = "android") {
         ANDROID_ASSET
     } else if cfg!(all(target_os = "linux", target_arch = "x86_64")) {
@@ -102,7 +103,7 @@ mod tests {
         #[cfg(all(windows, target_arch = "x86_64"))]
         assert_eq!(asset_name(), "post-windows-amd64-installer.exe");
         #[cfg(target_os = "macos")]
-        assert_eq!(asset_name(), "czlmail-darwin-universal.zip");
+        assert_eq!(asset_name(), "post-mac-arm64.zip");
         #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
         assert_eq!(asset_name(), "czlmail-linux-amd64.AppImage");
     }

@@ -13,13 +13,20 @@ use crate::gojson::null_default;
 
 /// 发布版本的 GitHub 仓库。
 pub const REPO: &str = "supchris86/mailflare";
-/// Post for Windows shares the Mailflare repo with other apps: only releases tagged like this are ours.
+/// Post for Windows and Post for Mac share the Mailflare repo with other apps: only releases tagged like
+/// this are ours (each app has its own tags and version numbers).
+#[cfg(not(target_os = "macos"))]
 pub const TAG_PREFIX: &str = "post-windows-";
+#[cfg(target_os = "macos")]
+pub const TAG_PREFIX: &str = "post-mac-";
 
 /// CI 生成的哈希清单文件名, 格式同 sha256sum 输出。
 pub const CHECKSUM_ASSET: &str = "SHA256SUMS";
 
+#[cfg(not(target_os = "macos"))]
 pub(super) const UPDATER_AGENT: &str = "post-windows-updater";
+#[cfg(target_os = "macos")]
+pub(super) const UPDATER_AGENT: &str = "post-mac-updater";
 
 /// 查询与哈希清单的超时 (Go 版 `http.Client{Timeout: 30s}`)。
 pub(super) const TIMEOUT: Duration = Duration::from_secs(30);

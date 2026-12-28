@@ -92,6 +92,9 @@ import { allowDraftLeave, hasDraftContent } from "@/lib/draft-transition";
 import { onFileDrop } from "@/lib/file-drop";
 import { main, store } from "@/wailsjs/go/models";
 
+
+// Post for Mac: the same window, with Mac wording where the keys differ.
+const isMacUi = typeof navigator !== "undefined" && /Mac/.test(navigator.platform);
 export interface ComposeDraft {
   to: string;
   cc: string;
@@ -1186,10 +1189,12 @@ export function ComposePane({ accountId, draft, onClose, onSent, leaveRef, sourc
           <Users />
         </IconBtn>
         <IconBtn
-          label={t("听写 (Win+H)")}
+          label={isMacUi ? t("听写 (按两下 Fn)") : t("听写 (Win+H)")}
           onClick={() => {
             editor?.commands.focus();
-            native("StartDictation").catch(() => toast(t("按 Win+H 开始听写")));
+            // Post for Mac: macOS starts dictation from its own key (Fn twice, or the 🎤 key); an app can't press it.
+            if (isMacUi) toast(t("按两下 Fn (或 🎤 键) 开始听写"));
+            else native("StartDictation").catch(() => toast(t("按 Win+H 开始听写")));
           }}
         >
           <Mic />
