@@ -36,7 +36,10 @@ const hs = await listen(async (req, res) => {
   if (/\/rooms\/!admins[^/]*\/send\//.test(decodeURIComponent(p))) { const b = await body(req); sent.push(b.body); return json(res, 200, { event_id: "$a" + sent.length }); }
   if (/\/rooms\/!admins[^/]*\/messages/.test(decodeURIComponent(p))) return json(res, 200, { chunk: [{ type: "m.room.message", sender: "@conduit:" + SERVER, origin_server_ts: Date.now(), content: { body: "Appservices (2): mailflare-doublepuppet, gmessages" } }] });
   if (p === "/_matrix/client/v3/account/whoami") return json(res, 200, { user_id: "@mailflare-messages:" + SERVER });
+  if (p === "/_matrix/client/v3/login") return json(res, 200, { user_id: "@x:messages.internal", device_id: "MAILFLARE_MESSAGES", access_token: "t" });
   if (p === "/_matrix/client/v3/sync") {
+    // Continuwuity: an appservice may /sync only through one of the user's devices.
+    if (u.searchParams.get("device_id") !== "MAILFLARE_MESSAGES") return json(res, 403, { errcode: "M_FORBIDDEN", error: "Appservices must masquerade to use this endpoint." });
     syncCount++;
     const since = u.searchParams.get("since");
     if (!since) {

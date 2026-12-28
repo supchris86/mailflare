@@ -13,6 +13,8 @@ export class MatrixError extends Error {
 export async function mx(as, method, path, { body, query, token, raw, headers, signal } = {}) {
   const url = new URL(config.hsUrl + path);
   if (as) url.searchParams.set("user_id", as);
+  // Device masquerading (MSC3202/MSC4190): /sync and a few other endpoints need a device, even for an appservice.
+  if (as && devices.has(as)) url.searchParams.set("device_id", DEVICE_ID);
   for (const [k, v] of Object.entries(query || {})) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
   const h = { Authorization: "Bearer " + (token || config.asToken), ...(headers || {}) };
   let payload;
@@ -33,14 +35,32 @@ export const enc = encodeURIComponent;
 let txn = 0;
 export const txnId = () => "mf" + Date.now().toString(36) + "." + (txn++).toString(36);
 
-/** Makes sure the user exists (appservice registration needs no password). */
+export const DEVICE_ID = "MAILFLARE_MESSAGES";
+const devices = new Set();
+
+/**
+ * Makes sure the user exists (appservice registration needs no password) and has the device Messages acts through:
+ * Continuwuity only lets an appservice /sync as a user through one of that user's devices. Logging in with the
+ * appservice token creates the device (or reuses it); the access token it hands out isn't needed.
+ */
 export async function ensureUser(localpart) {
   try {
     await mx(null, "POST", "/_matrix/client/v3/register", { body: { type: "m.login.application_service", username: localpart, inhibit_login: true } });
   } catch (e) {
     if (e.errcode !== "M_USER_IN_USE") throw e;
   }
-  return userId(localpart);
+  const id = userId(localpart);
+  if (!devices.has(id)) {
+    try {
+      await mx(null, "POST", "/_matrix/client/v3/login", {
+        body: { type: "m.login.application_service", identifier: { type: "m.id.user", user: localpart }, device_id: DEVICE_ID, initial_device_display_name: "Mailflare Messages" },
+      });
+      devices.add(id);
+    } catch (e) {
+      console.log(new Date().toISOString() + " Couldn't set up the Messages device for " + id + ": " + (e && e.message));
+    }
+  }
+  return id;
 }
 
 /** mxc://server/id -> [server, id], or null. */
