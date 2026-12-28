@@ -68,5 +68,5 @@ fi
 
 echo
 echo "Ready. Start it with:   docker compose up -d --build"
-echo "messages-api registers the bridge with the Matrix server by itself on first start."
+echo "After the first start, run ./first-run.sh once: it hands messages-api Continuwuity's one-time first-run token."
 echo "Give the Worker the same MESSAGES_SECRET: it is in $(pwd)/.env (grep MESSAGES_SECRET .env)."

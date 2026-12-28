@@ -29,6 +29,7 @@ On the VPS, in a copy of this folder (for example `/opt/messages`):
 ```sh
 ./setup.sh                       # secrets in .env, the bridge's config and registration
 docker compose up -d --build     # Continuwuity, the bridge and messages-api
+./first-run.sh                   # once: hands messages-api Continuwuity's one-time first-run token
 docker compose logs -f messages-api   # wait for "Ready"
 ```
 

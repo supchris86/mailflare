@@ -41,22 +41,32 @@ export function doublePuppetRegistration() {
   ].join("\n");
 }
 
-/** Registers the admin with the registration token (user-interactive auth: ask, then answer with the token). */
+/**
+ * Registers the admin with a registration token (user-interactive auth: ask, then answer with the token). On a new
+ * Continuwuity (0.5.5+) only the one-time first-run token from its log works until the first account exists, so that
+ * one (FIRST_RUN_TOKEN, written by ./first-run.sh) is tried first, then the configured REGISTRATION_TOKEN.
+ */
 async function registerAdmin() {
   const username = "mailflare-admin";
   const password = randomId(24);
   const url = config.hsUrl + "/_matrix/client/v3/register";
-  let r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
-  let body = await r.json().catch(() => ({}));
-  if (r.status === 401 && body.session) {
-    r = await fetch(url, {
-      method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ username, password, auth: { type: "m.login.registration_token", token: config.registrationToken, session: body.session } }),
-    });
-    body = await r.json().catch(() => ({}));
+  const tokens = [config.firstRunToken, config.registrationToken].filter(Boolean);
+  let error = "";
+  for (const token of tokens) {
+    let r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username, password }) });
+    let body = await r.json().catch(() => ({}));
+    if (r.status === 401 && body.session) {
+      r = await fetch(url, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username, password, auth: { type: "m.login.registration_token", token, session: body.session } }),
+      });
+      body = await r.json().catch(() => ({}));
+    }
+    if (r.ok && body.access_token) return { userId: body.user_id, token: body.access_token };
+    error = body.error || String(r.status);
   }
-  if (!r.ok || !body.access_token) throw new Error("Couldn't register the Matrix admin: " + (body.error || r.status));
-  return { userId: body.user_id, token: body.access_token };
+  const hint = /registration token/i.test(error) && !config.firstRunToken ? " (new Matrix server: run ./first-run.sh once)" : "";
+  throw new Error("Couldn't register the Matrix admin: " + error + hint);
 }
 
 async function adminCommand(admin, roomId, command, log) {

@@ -17,4 +17,7 @@ export const config = {
   get provisionSecret() { return need("PROVISION_SECRET"); },
   get messagesSecret() { return need("MESSAGES_SECRET"); },
   get registrationToken() { return need("REGISTRATION_TOKEN"); },
+  // Continuwuity 0.5.5+ takes only its own one-time token (printed to its log) until the first account exists.
+  // ./first-run.sh copies it here.
+  get firstRunToken() { return process.env.FIRST_RUN_TOKEN || ""; },
 };
