@@ -812,8 +812,26 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
 
   // ---------- header: Mailflare's apps menu and account menu ----------
   (function () {
-    var LABELS = { "apps.email": "Email", "apps.calendar": "Calendar", "apps.drive": "Drive", "apps.contacts": "Contacts", "apps.calls": "Calls", "apps.bookings": "Bookings" };
-    var label = function (k) { k = String(k || ""); return LABELS[k] || (k.indexOf("apps.") === 0 ? k.charAt(5).toUpperCase() + k.slice(6) : k); };
+    // Post's own picture icons and names, as Mailflare's apps menu shows them (vps/patches/web/post-app-icons.tsx: the
+    // pictures are served by Mailflare at /post-icons/). /api/apps carries translation keys and the plugins' own art.
+    var POST_APPS = [
+      [/book/, "booking", "Bookings"], [/task|note/, "notes", null], [/package|parcel/, "packages", null], [/clock|alarm/, "clock", null],
+      [/calendar/, "calendar", "Calendar"], [/contact|people/, "contacts", "Contacts"], [/drive|files/, "drive", "Drive"],
+      [/call|meet|video/, "calls", "Calls"], [/setting/, "settings", "Settings"], [/mail|inbox/, "mail", "Email"],
+    ];
+    var postApp = function (a) {
+      var s = (String(a.href || "") + " " + String(a.labelKey || a.name || "")).toLowerCase();
+      if (a.href === "/messages") return null;
+      for (var i = 0; i < POST_APPS.length; i++) if (POST_APPS[i][0].test(s)) return POST_APPS[i];
+      return a.href === "/" ? POST_APPS[POST_APPS.length - 1] : null;
+    };
+    var label = function (a) {
+      var p = postApp(a);
+      if (p && p[2]) return p[2];
+      var k = String(a.labelKey || a.name || "");
+      return /^[a-z]+\.[A-Za-z.]+$/.test(k) ? k.split(".").pop().replace(/^./, function (c) { return c.toUpperCase(); }) : k;
+    };
+    var icon = function (a) { var p = postApp(a); return p ? "/post-icons/" + p[1] + ".png" : a.icon; };
     var COLORS = ["#FFCDD2", "#F8BBD0", "#E1BEE7", "#C5CAE9", "#BBDEFB", "#B2DFDB", "#C8E6C9", "#FFE0B2", "#D7CCC8", "#CFD8DC"];
     var color = function (id) { var h = 0; id = String(id || "").trim().toLowerCase(); for (var i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0; return COLORS[(h >>> 0) % COLORS.length]; };
     var me = { name: "", email: "", role: "" }, photo = "";
@@ -859,7 +877,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
       pop.hidden = false; this.setAttribute("aria-expanded", "true");
       var draw = function (list) {
         pop.replaceChildren(el("div", { class: "apps-grid" }, list.filter(function (a) { return a.menu; }).map(function (a) {
-          return el("a", { href: a.href, class: a.href === "/messages" ? "on" : null }, [el("img", { src: a.icon, alt: "" }), label(a.labelKey || a.name)]);
+          return el("a", { href: a.href, class: a.href === "/messages" ? "on" : null }, [el("img", { src: icon(a), alt: "" }), label(a)]);
         })));
       };
       if (apps) return draw(apps);
