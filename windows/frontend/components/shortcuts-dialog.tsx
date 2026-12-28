@@ -36,19 +36,20 @@ export function ShortcutsDialog({ open, onClose }: { open: boolean; onClose: () 
   ];
   return (
     <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="flex max-h-[85vh] flex-col sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle>{t("键盘快捷键")}</DialogTitle>
         </DialogHeader>
-        <ul className="flex flex-col">
+        {/* Post: wide, in two columns, and scrolls inside the window instead of running off the top. */}
+        <ul className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 md:columns-2 md:gap-x-10">
           {rows.map((s) => (
             <li
               key={s.id}
-              className="border-border flex items-center justify-between border-b py-2 text-sm last:border-b-0"
+              className="border-border flex break-inside-avoid items-center justify-between gap-4 border-b py-2 text-sm"
             >
-              <span>{s.action}</span>
+              <span className="min-w-0">{s.action}</span>
               {s.keys ? (
-                <kbd className="bg-secondary rounded-sm px-2 py-0.5 font-mono text-xs">{s.keys}</kbd>
+                <kbd className="bg-secondary shrink-0 whitespace-nowrap rounded-sm px-2 py-0.5 font-mono text-xs">{s.keys}</kbd>
               ) : (
                 <span className="text-muted-foreground text-xs">{t("未设置")}</span>
               )}
