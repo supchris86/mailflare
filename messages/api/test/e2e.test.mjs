@@ -65,6 +65,12 @@ const bridge = await listen(async (req, res) => {
   assert.equal(req.headers.authorization, "Bearer provsecret");
   if (u.pathname === "/_matrix/provision/v3/whoami") return json(res, 200, { logins: [{ id: "login1", state: { state_event: "CONNECTED" }, profile: { phone: "+15550100" } }] });
   if (u.pathname === "/_matrix/provision/v3/login/start/qr") return json(res, 200, { login_id: "L1", type: "display_and_wait", step_id: "fi.mau.gmessages.qr", display_and_wait: { type: "qr", data: "https://support.google.com/messages/?p=web_computer#?c=xyz" } });
+  if (u.pathname === "/_matrix/provision/v3/login/start/google") return json(res, 200, { login_id: "G1", type: "cookies", step_id: "fi.mau.gmessages.google_account", instructions: "Enter a JSON object with your cookies", cookies: { url: "https://accounts.google.com/AccountChooser", fields: [{ id: "SID", required: true }, { id: "OSID", required: true }] } });
+  if (u.pathname === "/_matrix/provision/v3/login/step/G1/fi.mau.gmessages.google_account/cookies") {
+    let raw = ""; for await (const c of req) raw += c;
+    assert.deepEqual(JSON.parse(raw), { SID: "s1", OSID: "o1" });
+    return json(res, 200, { login_id: "G1", type: "display_and_wait", step_id: "fi.mau.gmessages.emoji", display_and_wait: { type: "emoji", data: "🦊", image_url: "https://example.com/fox.svg" } });
+  }
   if (u.pathname === "/_matrix/provision/v3/login/step/L1/fi.mau.gmessages.qr/display_and_wait") return json(res, 200, { login_id: "L1", type: "complete", step_id: "done", complete: { user_login_id: "login1" } });
   json(res, 404, {});
 });
@@ -112,7 +118,16 @@ test("end to end", async () => {
   assert.equal(st.body.state, "CONNECTED");
   assert.equal(st.body.phone, "+15550100");
 
-  const start = await api("/pair/start", { method: "POST", body: "{}" });
+  const g = await api("/pair/start", { method: "POST", body: "{}" });
+  assert.equal(g.body.type, "cookies");
+  assert.deepEqual(g.body.cookies.fields.map((f) => f.id), ["SID", "OSID"]);
+  const emoji = await api("/pair/cookies", { method: "POST", body: JSON.stringify({ loginId: g.body.loginId, stepId: g.body.stepId, fields: ["SID", "OSID"], pasted: "curl 'https://messages.google.com/' -b 'SID=s1; OSID=o1; NID=n'" }) });
+  assert.equal(emoji.body.display, "emoji");
+  assert.equal(emoji.body.data, "🦊");
+  const none = await api("/pair/cookies", { method: "POST", body: JSON.stringify({ loginId: "G1", stepId: "x", pasted: "nothing here" }) });
+  assert.equal(none.status, 400);
+
+  const start = await api("/pair/start", { method: "POST", body: JSON.stringify({ flow: "qr" }) });
   assert.equal(start.body.display, "qr");
   assert.match(start.body.qr, /^data:image\/svg\+xml;base64,/);
   const done = await api("/pair/wait", { method: "POST", body: JSON.stringify({ loginId: start.body.loginId, stepId: start.body.stepId }) });

@@ -23,7 +23,8 @@ interface Media { url: string | null; thumb: string | null; mime: string; size: 
 interface Reaction { key: string; count: number; mine: boolean; myId?: string }
 interface Msg { id: string; ts: number; fromMe: boolean; sender: string; senderName: string; kind: string; text: string; media?: Media; replyTo?: string; edited?: boolean; reactions?: Reaction[]; pending?: boolean; failed?: boolean }
 interface Status { paired: boolean; state?: string; message?: string; phone?: string; error?: string; live?: { state: string; message: string } }
-interface Step { loginId: string; stepId: string; display?: string; data?: string; qr?: string; instructions?: string; done?: boolean }
+interface Step { loginId: string; stepId: string; type?: string; display?: string; data?: string; qr?: string; instructions?: string; done?: boolean; cookies?: { url: string; fields: { id: string; required: boolean }[]; browserOnly: boolean } }
+const GOOGLE_SIGNIN = "https://accounts.google.com/AccountChooser?continue=https://messages.google.com/web/config";
 interface Contact { name: string; numbers: string[] }
 
 const REACTIONS = ["👍", "❤️", "😂", "😮", "😢", "🙏"];
@@ -133,36 +134,73 @@ function MediaView({ m }: { m: Msg }) {
   );
 }
 
+/**
+ * Pairing. Google Messages now pairs with the Google account (QR codes are gone in the US): sign in to Google in a
+ * private browser window, paste that session here, then tap the matching emoji on the phone. A QR code is still offered.
+ */
 function Pairing({ onDone }: { onDone: () => void }) {
+  const [flow, setFlow] = useState<"google" | "qr">("google");
   const [step, setStep] = useState<Step | null>(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
+  const [pasted, setPasted] = useState("");
+  const [busy, setBusy] = useState(false);
+  const live = useRef(0);
+  // Waits on the phone (a QR code being scanned, or the emoji being tapped) until paired.
+  const waitFrom = useCallback(async (s: Step, token: number) => {
+    while (live.current === token) {
+      setStep(s);
+      if (s.done) { toast("Paired with your phone"); onDone(); return; }
+      if (s.type === "cookies") return;
+      s = await messagesCall<Step>("POST", "pair/wait", { loginId: s.loginId, stepId: s.stepId });
+    }
+  }, [onDone]);
   useEffect(() => {
-    let live = true;
-    (async () => {
-      try {
-        let s = await messagesCall<Step>("POST", "pair/start", {});
-        while (live) {
-          setStep(s);
-          if (s.done) { toast("Paired with your phone"); onDone(); return; }
-          s = await messagesCall<Step>("POST", "pair/wait", { loginId: s.loginId, stepId: s.stepId });
-        }
-      } catch (e) { if (live) setError(errText(e)); }
-    })();
-    return () => { live = false; };
-  }, [attempt, onDone]);
-  const steps: React.ReactNode[] = [
+    const token = ++live.current;
+    setStep(null); setError(""); setPasted("");
+    messagesCall<Step>("POST", "pair/start", { flow }).then((s) => waitFrom(s, token)).catch((e) => { if (live.current === token) setError(errText(e)); });
+    return () => { live.current++; };
+  }, [flow, attempt, waitFrom]);
+  const submit = async () => {
+    if (!step || !pasted.trim()) { setError("Paste the copied request first."); return; }
+    if (step.cookies?.browserOnly) { setError("Google asked for an extra security check Post can't run here. Try again in a few minutes."); return; }
+    const token = live.current;
+    setBusy(true); setError("");
+    try {
+      const next = await messagesCall<Step>("POST", "pair/cookies", { loginId: step.loginId, stepId: step.stepId, fields: step.cookies?.fields.map((f) => f.id), pasted });
+      setPasted("");
+      if (next.type === "cookies") throw new Error("Google asked for an extra security check Post can't run here. Try again in a few minutes.");
+      void waitFrom(next, token).catch((e) => { if (live.current === token) setError(errText(e)); });
+    } catch (e) {
+      const msg = errText(e);
+      setError(msg);
+      if (!/No Google sign-in cookies/.test(msg)) setAttempt((a) => a + 1);
+    } finally { setBusy(false); }
+  };
+  const copyLink = () => { void navigator.clipboard.writeText(GOOGLE_SIGNIN).then(() => toast("Link copied")); };
+  const emoji = step && (step.display === "emoji" || step.display === "code");
+  const lead = emoji ? "Last step: confirm it's you on your phone."
+    : flow === "qr" ? "Pair your phone once. Your texts keep coming from your number, and you can read and reply here."
+    : "Google Messages pairs with your Google account now. Sign in once in a private window, bring that sign-in here, and confirm on your phone.";
+  const steps: React.ReactNode[] = emoji ? [
+    <>Google Messages on your phone shows a few emoji (open it if it doesn’t).</>,
+    <>Tap the one that matches the emoji here.</>,
+  ] : flow === "qr" ? [
     <>Open <b>Google Messages</b> on your Android phone.</>,
     <>Tap your profile picture, then <b>Device pairing</b>.</>,
-    <>Tap <b>QR code scanner</b> and point your phone at the code.</>,
+    <>Tap <b>QR code scanner</b> and point your phone at the code. (No scanner? Your phone uses account pairing: sign in with Google instead.)</>,
+  ] : [
+    <>Open a private window in your browser (<b>Ctrl+Shift+N</b>, or <b>⌘+Shift+N</b> on a Mac), paste the sign-in link and sign in with the Google account your phone’s Google Messages uses. <Button size="sm" variant="outline" className="ml-1 h-7 rounded-full px-3 align-middle" onClick={copyLink}>Copy link</Button></>,
+    <>When Messages for web opens, press <b>F12</b>, open <b>Network</b>, reload the page, then right-click the first request and choose <b>Copy › Copy as cURL</b>.</>,
+    <>Paste it here and press <b>Continue</b>. Then close the private window (don’t sign out).</>,
   ];
   return (
     <div className="flex min-h-full items-center justify-center p-8">
-      <div className="grid w-full max-w-[900px] overflow-hidden rounded-[28px] border bg-card shadow-[0_1px_2px_rgba(0,0,0,.06),0_12px_32px_rgba(0,0,0,.12)] md:grid-cols-[1fr_auto]">
+      <div className="grid w-full max-w-[920px] overflow-hidden rounded-[28px] border bg-card shadow-[0_1px_2px_rgba(0,0,0,.06),0_12px_32px_rgba(0,0,0,.12)] md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-5 p-11 pb-9">
           <img src="/app-icons/messages.png" alt="" className="size-14" />
           <h2 className="text-[28px] leading-tight font-semibold tracking-tight">Use Messages on this computer</h2>
-          <p className="max-w-[440px] text-base leading-relaxed text-muted-foreground">Pair your phone once. Your texts keep coming from your number, and you can read and reply here, like Google Messages for web.</p>
+          <p className="max-w-[440px] text-base leading-relaxed text-muted-foreground">{lead}</p>
           <ol className="flex flex-col gap-3.5">
             {steps.map((text, i) => (
               <li key={i} className="flex items-start gap-3.5 text-[15px] leading-snug">
@@ -171,17 +209,36 @@ function Pairing({ onDone }: { onDone: () => void }) {
               </li>
             ))}
           </ol>
-          {error && <p className="text-sm text-red-500">{error} <button className="underline" onClick={() => { setError(""); setAttempt((a) => a + 1); }}>Try again</button></p>}
           <div className="mt-auto flex gap-2.5 border-t pt-4 text-[13px] leading-normal text-muted-foreground">
             <Smartphone className="mt-px size-[18px] shrink-0" />
-            <span>Keep your phone on and connected to the internet: texts reach Post through it.</span>
+            <span>Keep your phone on and connected to the internet: texts reach Post through it.{" "}
+              {!emoji && <button className="text-primary underline" onClick={() => setFlow(flow === "qr" ? "google" : "qr")}>{flow === "qr" ? "Sign in with your Google account instead" : "Pair with a QR code instead"}</button>}
+            </span>
           </div>
         </div>
         <div className="flex flex-col items-center justify-center gap-4 bg-muted/60 p-11">
-          <div className="flex size-[280px] items-center justify-center rounded-[20px] bg-white p-3.5 shadow-sm">
-            {step?.qr ? <img src={step.qr} alt="QR code to scan with Google Messages" className="size-full [image-rendering:pixelated]" /> : <Loader2 className="size-6 animate-spin text-neutral-500" />}
-          </div>
-          <p className="max-w-[280px] text-center text-[13px] text-muted-foreground">The code refreshes by itself until you scan it.</p>
+          {emoji ? (
+            <>
+              <div className="flex size-[200px] items-center justify-center rounded-[28px] bg-card text-[112px] leading-none shadow-sm">{step?.data}</div>
+              <p className="max-w-[280px] text-center text-[13px] text-muted-foreground">Waiting for you to tap it on your phone…</p>
+            </>
+          ) : flow === "qr" ? (
+            <>
+              <div className="flex size-[280px] items-center justify-center rounded-[20px] bg-white p-3.5 shadow-sm">
+                {step?.qr ? <img src={step.qr} alt="QR code to scan with Google Messages" className="size-full [image-rendering:pixelated]" /> : <Loader2 className="size-6 animate-spin text-neutral-500" />}
+              </div>
+              <p className="max-w-[280px] text-center text-[13px] text-muted-foreground">The code refreshes by itself until you scan it.</p>
+            </>
+          ) : (
+            <div className="flex w-[320px] max-w-full flex-col gap-2.5">
+              <label htmlFor="mf-google-paste" className="text-sm font-semibold">Your Google sign-in</label>
+              <Textarea id="mf-google-paste" value={pasted} onChange={(e) => setPasted(e.target.value)} rows={7} spellCheck={false} autoComplete="off"
+                placeholder="Paste the copied cURL command here" className="min-h-[150px] resize-y rounded-2xl font-mono text-xs" />
+              <Button className="self-start rounded-full px-6" onClick={() => void submit()} disabled={busy || !step}>{busy && <Loader2 className="size-4 animate-spin" />}Continue</Button>
+              <p className="text-[13px] text-muted-foreground">Only the Google sign-in cookies are kept, on your own server, to link Google Messages.</p>
+            </div>
+          )}
+          {error && <p className="max-w-[300px] text-center text-sm text-red-500">{error} <button className="underline" onClick={() => { setError(""); setAttempt((a) => a + 1); }}>Try again</button></p>}
         </div>
       </div>
     </div>

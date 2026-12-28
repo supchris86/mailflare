@@ -13,7 +13,7 @@ Mailflare web app / Post for Windows & Mac ──► Worker /messages ──► 
 
 | Piece | What it does |
 | --- | --- |
-| [`mautrix-gmessages`](https://github.com/mautrix/gmessages) | Keeps the Google Messages for Web session with your phone (paired by QR code). Brings in chats, history, group chats, read receipts, reactions and full-size media, and sends what you write. |
+| [`mautrix-gmessages`](https://github.com/mautrix/gmessages) | Keeps the Google Messages for Web session with your phone (paired with your Google account, or a QR code where Google still offers one). Brings in chats, history, group chats, read receipts, reactions and full-size media, and sends what you write. |
 | [Continuwuity](https://continuwuity.org) | A small Matrix server the bridge needs. Private: no federation, no public port. |
 | `api/` (messages-api) | The translator. Signs each family member in to Matrix as themselves (an appservice token, so no passwords), keeps their chat list up to date (`/sync`), and offers the Messages app a small API: chats, messages, send, pictures, reactions, read, new chats, pairing. |
 | `worker/messages.js` | Serves the app and passes its API to messages-api after checking the Mailflare sign-in, like every other app. Media from strangers that isn't a plain picture, video or audio file is downloaded, never shown in the page. |
@@ -41,14 +41,17 @@ Then:
 2. **Caddy:** add the `messages.williamsfyi.com` block from `vps/Caddyfile.example` and reload Caddy.
 3. **Worker:** add the secret `MESSAGES_SECRET` (Cloudflare → Workers → mailflare-email-relay → Settings → Variables
    and Secrets) with the value from `.env`. `MESSAGES_URL` is already in `wrangler.deploy.toml`. Deploy the Worker.
-4. **Pair your phone:** open `mail.williamsfyi.com/messages` (or Messages in Post), then on the phone: Google Messages →
-   your profile picture → Device pairing → QR code scanner. Each family member pairs their own phone.
+4. **Pair your phone:** open `mail.williamsfyi.com/messages` (or Messages in Post). Google Messages pairs with the Google
+   account now (Google removed QR pairing in the US): sign in to Google in a private browser window, copy a request from
+   Messages for web as cURL (developer tools → Network), paste it into the page, then tap the matching emoji in Google
+   Messages on the phone. "Pair with a QR code instead" is still there where Google offers it. Each family member pairs
+   their own phone.
 
 ## Good to know
 
 - **Your phone has to be online** (Wi-Fi or mobile data), like Google Messages for Web. If it's off, new texts arrive
   when it's back.
-- **Pairing can expire** (every few months, or after some Google updates). The app then says so and shows the QR code
+- **Pairing can expire** (every few months, or after some Google updates). The app then says so and walks you through pairing
   again.
 - **History:** the bridge brings in the last 50 chats when you pair, and each chat's recent messages; older messages
   load as you scroll up.
