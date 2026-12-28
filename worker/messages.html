@@ -411,7 +411,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
     } });
     steps.replaceChildren(
       stepLi(1, ["Open a private window (", el("b", { text: "Ctrl+Shift+N" }), ", or ", el("b", { text: "⌘+Shift+N" }), " on a Mac), paste the sign-in link and sign in with the Google account your phone's Google Messages uses. ", copyBtn]),
-      stepLi(2, ["When Messages for web opens, press ", el("b", { text: "F12" }), ", open ", el("b", { text: "Network" }), ", reload the page, then right-click the first request and choose ", el("b", { text: "Copy › Copy as cURL" }), "."]),
+      stepLi(2, ["When Messages for web opens, press ", el("b", { text: "F12" }), ", open ", el("b", { text: "Network" }), ", type ", el("b", { text: "config" }), " in the filter box and reload. Right-click the ", el("b", { text: "config" }), " row and choose ", el("b", { text: "Copy › Copy as cURL" }), " (not Copy response). Chrome leaves the sign-in out unless DevTools Settings › Preferences › Network › “Allow to generate HAR with sensitive data” is on."]),
       stepLi(3, ["Paste it here and press ", el("b", { text: "Continue" }), ". Then close the private window (don't sign out)."]));
     var area = el("textarea", { class: "paste", rows: "7", placeholder: "Paste the copied cURL command here", spellcheck: "false", autocomplete: "off" });
     var err = el("p", { class: "pair-err-text" });
@@ -434,7 +434,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
         if (pairing !== my) return;
         go.disabled = false;
         err.textContent = (e && e.message) || "That didn't work";
-        if (!/No Google sign-in cookies/.test(err.textContent)) { started = api("pair/start", { flow: "google" }); started.catch(function () {}); }
+        if (!/sign-in cookies were found|reply, not the request/.test(err.textContent)) { started = api("pair/start", { flow: "google" }); started.catch(function () {}); }
       });
     });
   }

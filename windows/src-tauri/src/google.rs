@@ -1,0 +1,80 @@
+//! Messages: Google account sign-in for pairing Google Messages (Google removed QR pairing in the US).
+//!
+//! Opens Google's own sign-in page in a private window of its own (no Post code runs in it, and it has no access to
+//! Post's commands). Once Google lands on Messages for web, the sign-in cookies the bridge needs are read from that
+//! window's cookie store and the window closes; Post hands them to messages-api, which hands them to the bridge.
+//! Nothing is kept here: the private window's cookies go with it.
+
+use std::{collections::HashMap, time::Duration};
+
+use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder, Wry};
+
+const LABEL: &str = "google-signin";
+const START: &str = "https://accounts.google.com/AccountChooser?continue=https://messages.google.com/web/config";
+const COOKIE_URL: &str = "https://messages.google.com/web/config";
+/// The cookies mautrix-gmessages asks for (pkg/connector/login.go).
+const WANTED: [&str; 7] = ["SID", "HSID", "SSID", "OSID", "APISID", "SAPISID", "__Secure-1PSIDTS"];
+/// Long enough to type a password and pass 2-step verification.
+const LIMIT_SECS: u32 = 15 * 60;
+
+fn close(app: &AppHandle<Wry>) {
+    if let Some(window) = app.get_webview_window(LABEL) {
+        let _ = window.close();
+    }
+}
+
+async fn pause() {
+    let _ = tauri::async_runtime::spawn_blocking(|| std::thread::sleep(Duration::from_millis(800))).await;
+}
+
+/// Signs in to Google in a private window and answers with the sign-in cookies (name → value).
+#[tauri::command]
+pub(crate) async fn czl_google_signin(app: AppHandle<Wry>) -> Result<HashMap<String, String>, String> {
+    close(&app);
+    let start: Url = START.parse().map_err(|_| "2990 bad sign-in address".to_owned())?;
+    let cookie_url: Url = COOKIE_URL.parse().map_err(|_| "2990 bad sign-in address".to_owned())?;
+    let builder = WebviewWindowBuilder::new(&app, LABEL, WebviewUrl::External(start))
+        .title("Sign in with Google")
+        .inner_size(500.0, 720.0)
+        .min_inner_size(400.0, 560.0)
+        .center()
+        .incognito(true);
+    // WKWebView's own user agent names no browser, and Google's sign-in turns such pages away.
+    #[cfg(target_os = "macos")]
+    let builder = builder.user_agent(
+        "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15",
+    );
+    builder.build().map_err(|err| {
+        tracing::warn!(%err, "google sign-in window");
+        "2990 couldn't open the Google sign-in window".to_owned()
+    })?;
+    tracing::info!("opened google sign-in window");
+
+    let mut waited = 0.0_f32;
+    while waited < LIMIT_SECS as f32 {
+        pause().await;
+        waited += 0.8;
+        let Some(window) = app.get_webview_window(LABEL) else {
+            return Err("2989 The Google sign-in window was closed before signing in".to_owned());
+        };
+        let on_messages = window.url().ok().and_then(|u| u.host_str().map(str::to_owned)).as_deref() == Some("messages.google.com");
+        if !on_messages {
+            continue;
+        }
+        let Ok(list) = window.cookies_for_url(cookie_url.clone()) else {
+            continue;
+        };
+        let found: HashMap<String, String> = list
+            .iter()
+            .filter(|c| WANTED.contains(&c.name()))
+            .map(|c| (c.name().to_owned(), c.value().to_owned()))
+            .collect();
+        if found.contains_key("SID") && found.contains_key("OSID") {
+            close(&app);
+            tracing::info!(count = found.len(), "google sign-in done");
+            return Ok(found);
+        }
+    }
+    close(&app);
+    Err("2988 Google sign-in took too long. Try again.".to_owned())
+}

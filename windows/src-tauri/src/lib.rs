@@ -12,6 +12,7 @@
 
 mod bridge;
 mod drop;
+mod google;
 mod host;
 mod instance;
 mod logging;
@@ -113,7 +114,8 @@ fn run_app() -> tauri::Result<()> {
             bridge::czl_call,
             bridge::czl_window,
             bridge::czl_open_url,
-            drop::czl_drop_file
+            drop::czl_drop_file,
+            google::czl_google_signin
         ])
         .on_window_event(on_window_event)
         .setup(move |app| {

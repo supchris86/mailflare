@@ -161,26 +161,36 @@ function Pairing({ onDone }: { onDone: () => void }) {
     messagesCall<Step>("POST", "pair/start", { flow }).then((s) => waitFrom(s, token)).catch((e) => { if (live.current === token) setError(errText(e)); });
     return () => { live.current++; };
   }, [flow, attempt, waitFrom]);
-  const submit = async () => {
-    if (!step || !pasted.trim()) { setError("Paste the copied request first."); return; }
+  const submit = async (values?: Record<string, string>) => {
+    if (!step || (!values && !pasted.trim())) { setError("Paste the copied request first."); return; }
     if (step.cookies?.browserOnly) { setError("Google asked for an extra security check Post can't run here. Try again in a few minutes."); return; }
     const token = live.current;
     setBusy(true); setError("");
     try {
-      const next = await messagesCall<Step>("POST", "pair/cookies", { loginId: step.loginId, stepId: step.stepId, fields: step.cookies?.fields.map((f) => f.id), pasted });
+      const next = await messagesCall<Step>("POST", "pair/cookies", values ? { loginId: step.loginId, stepId: step.stepId, values } : { loginId: step.loginId, stepId: step.stepId, fields: step.cookies?.fields.map((f) => f.id), pasted });
       setPasted("");
       if (next.type === "cookies") throw new Error("Google asked for an extra security check Post can't run here. Try again in a few minutes.");
       void waitFrom(next, token).catch((e) => { if (live.current === token) setError(errText(e)); });
     } catch (e) {
       const msg = errText(e);
       setError(msg);
-      if (!/No Google sign-in cookies/.test(msg)) setAttempt((a) => a + 1);
+      if (!/sign-in cookies were found|reply, not the request/.test(msg)) setAttempt((a) => a + 1);
     } finally { setBusy(false); }
+  };
+  // Post's own Google sign-in window (Windows and Mac): reads the sign-in itself, nothing to copy or paste.
+  const signIn = (window as unknown as { runtime?: { GoogleSignIn?: () => Promise<Record<string, string>> } }).runtime?.GoogleSignIn;
+  const [manual, setManual] = useState(false);
+  const googleSignIn = async () => {
+    if (!signIn) return;
+    setBusy(true); setError("");
+    try { const values = await signIn(); setBusy(false); await submit(values); }
+    catch (e) { setBusy(false); setError(errText(e)); }
   };
   const copyLink = () => { void navigator.clipboard.writeText(GOOGLE_SIGNIN).then(() => toast("Link copied")); };
   const emoji = step && (step.display === "emoji" || step.display === "code");
   const lead = emoji ? "Last step: confirm it's you on your phone."
     : flow === "qr" ? "Pair your phone once. Your texts keep coming from your number, and you can read and reply here."
+    : signIn && !manual ? "Google Messages pairs with your Google account now. Sign in once, then confirm on your phone."
     : "Google Messages pairs with your Google account now. Sign in once in a private window, bring that sign-in here, and confirm on your phone.";
   const steps: React.ReactNode[] = emoji ? [
     <>Google Messages on your phone shows a few emoji (open it if it doesn’t).</>,
@@ -189,9 +199,13 @@ function Pairing({ onDone }: { onDone: () => void }) {
     <>Open <b>Google Messages</b> on your Android phone.</>,
     <>Tap your profile picture, then <b>Device pairing</b>.</>,
     <>Tap <b>QR code scanner</b> and point your phone at the code. (No scanner? Your phone uses account pairing: sign in with Google instead.)</>,
+  ] : signIn && !manual ? [
+    <>Press <b>Sign in with Google</b> and sign in with the Google account your phone’s Google Messages uses.</>,
+    <>Post reads the sign-in from that window and closes it. Nothing to copy or paste.</>,
+    <>Tap the matching emoji in Google Messages on your phone.</>,
   ] : [
     <>Open a private window in your browser (<b>Ctrl+Shift+N</b>, or <b>⌘+Shift+N</b> on a Mac), paste the sign-in link and sign in with the Google account your phone’s Google Messages uses. <Button size="sm" variant="outline" className="ml-1 h-7 rounded-full px-3 align-middle" onClick={copyLink}>Copy link</Button></>,
-    <>When Messages for web opens, press <b>F12</b>, open <b>Network</b>, reload the page, then right-click the first request and choose <b>Copy › Copy as cURL</b>.</>,
+    <>When Messages for web opens, press <b>F12</b>, open <b>Network</b>, type <b>config</b> in the filter box and reload. Right-click the <b>config</b> row and choose <b>Copy › Copy as cURL</b> (not Copy response).</>,
     <>Paste it here and press <b>Continue</b>. Then close the private window (don’t sign out).</>,
   ];
   return (
@@ -229,6 +243,15 @@ function Pairing({ onDone }: { onDone: () => void }) {
               </div>
               <p className="max-w-[280px] text-center text-[13px] text-muted-foreground">The code refreshes by itself until you scan it.</p>
             </>
+          ) : signIn && !manual ? (
+            <div className="flex w-[300px] max-w-full flex-col items-center gap-4 text-center">
+              <Button size="lg" className="h-12 w-full rounded-full text-base" onClick={() => void googleSignIn()} disabled={busy || !step}>
+                {busy ? <Loader2 className="size-5 animate-spin" /> : <svg viewBox="0 0 24 24" className="size-5" aria-hidden="true"><path fill="currentColor" d="M21.35 11.1H12v2.98h5.35c-.23 1.4-1.66 4.1-5.35 4.1-3.22 0-5.85-2.67-5.85-5.96S8.78 6.26 12 6.26c1.84 0 3.07.78 3.77 1.45l2.57-2.47C16.69 3.7 14.55 2.75 12 2.75 6.89 2.75 2.75 6.89 2.75 12S6.89 21.25 12 21.25c5.34 0 8.88-3.75 8.88-9.04 0-.61-.07-1.07-.15-1.53z"/></svg>}
+                Sign in with Google
+              </Button>
+              <p className="text-[13px] text-muted-foreground">Google’s own sign-in opens in a private window. Only the sign-in cookies are kept, on your own server, to link Google Messages.</p>
+              <button className="text-[13px] text-primary underline" onClick={() => setManual(true)}>Paste a sign-in instead</button>
+            </div>
           ) : (
             <div className="flex w-[320px] max-w-full flex-col gap-2.5">
               <label htmlFor="mf-google-paste" className="text-sm font-semibold">Your Google sign-in</label>

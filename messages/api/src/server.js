@@ -4,7 +4,7 @@
 // X-Messages-User (the signed-in family member's address, set by the Worker from Mailflare's own sign-in).
 //
 //   GET  /status                       pairing state with the phone
-//   POST /pair/start  {flow}           flow "google" (default): { cookies } step; "qr": { display: "qr", qr } to scan
+//   POST /pair/start  {flow}           flow "google": { cookies } step; "qr" (default, for older apps): { display: "qr", qr }
 //   POST /pair/cookies {loginId,stepId,pasted|values}  Google sign-in cookies; answers with the emoji step
 //   POST /pair/wait   {loginId,stepId} the next step: a fresh QR code, or { done: true } once paired
 //   POST /pair/cancel {loginId}
@@ -87,13 +87,19 @@ async function route(req, res) {
     if (acct.bridgeState && st.paired) st.live = acct.bridgeState;
     return sendJson(res, 200, st);
   }
-  if (path === "/pair/start" && post) { const b = await readJson(req); return sendJson(res, 200, await bridge.pairStart(me, b.flow === "qr" ? "qr" : "google")); }
+  if (path === "/pair/start" && post) { const b = await readJson(req); return sendJson(res, 200, await bridge.pairStart(me, b.flow === "google" ? "google" : "qr")); }
   if (path === "/pair/cookies" && post) {
     // { loginId, stepId, pasted } (what the person copied from their browser) or { values } (an app that read them itself).
     const b = await readJson(req);
     const fields = Array.isArray(b.fields) && b.fields.length ? b.fields.map(String) : undefined;
     const values = b.values && typeof b.values === "object" ? Object.fromEntries(Object.entries(b.values).map(([k, v]) => [String(k), String(v)])) : bridge.parseCookies(b.pasted, fields);
-    if (!Object.keys(values).length) return sendJson(res, 400, { error: "No Google sign-in cookies were found in what you pasted" });
+    if (!Object.keys(values).length) {
+      const t = String(b.pasted || "").trim();
+      const why = /^(\)\]\}'|\[)/.test(t) ? "That's Google's reply, not the request: right-click the config row and choose Copy, then Copy as cURL"
+        : /^curl\s/i.test(t) ? "No Google sign-in cookies were found in what you pasted: in Chrome, turn on DevTools Settings, Preferences, Network, \"Allow to generate HAR with sensitive data\", then copy as cURL again"
+        : "No Google sign-in cookies were found in what you pasted";
+      return sendJson(res, 400, { error: why });
+    }
     return sendJson(res, 200, await bridge.pairCookies(me, String(b.loginId || ""), String(b.stepId || ""), values));
   }
   if (path === "/pair/wait" && post) {

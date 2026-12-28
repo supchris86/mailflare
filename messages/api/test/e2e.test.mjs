@@ -118,7 +118,7 @@ test("end to end", async () => {
   assert.equal(st.body.state, "CONNECTED");
   assert.equal(st.body.phone, "+15550100");
 
-  const g = await api("/pair/start", { method: "POST", body: "{}" });
+  const g = await api("/pair/start", { method: "POST", body: JSON.stringify({ flow: "google" }) });
   assert.equal(g.body.type, "cookies");
   assert.deepEqual(g.body.cookies.fields.map((f) => f.id), ["SID", "OSID"]);
   const emoji = await api("/pair/cookies", { method: "POST", body: JSON.stringify({ loginId: g.body.loginId, stepId: g.body.stepId, fields: ["SID", "OSID"], pasted: "curl 'https://messages.google.com/' -b 'SID=s1; OSID=o1; NID=n'" }) });
@@ -127,7 +127,7 @@ test("end to end", async () => {
   const none = await api("/pair/cookies", { method: "POST", body: JSON.stringify({ loginId: "G1", stepId: "x", pasted: "nothing here" }) });
   assert.equal(none.status, 400);
 
-  const start = await api("/pair/start", { method: "POST", body: JSON.stringify({ flow: "qr" }) });
+  const start = await api("/pair/start", { method: "POST", body: "{}" });
   assert.equal(start.body.display, "qr");
   assert.match(start.body.qr, /^data:image\/svg\+xml;base64,/);
   const done = await api("/pair/wait", { method: "POST", body: JSON.stringify({ loginId: start.body.loginId, stepId: start.body.stepId }) });
