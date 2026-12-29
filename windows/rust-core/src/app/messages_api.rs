@@ -1,7 +1,7 @@
 //! Post: Messages (the Worker's app at mail.williamsfyi.com/messages), natively. Your Google Messages texts (SMS, RCS,
 //! group chats, reactions, pictures) come from messages-api on the VPS through the Worker, with Post's Mailflare
-//! session (`/messages/api/…`, Bearer). A small loop here shows a Windows/macOS notification for each new text while
-//! Post runs (clicking it opens that chat).
+//! session (`/messages/api/…`, Bearer). While Post runs it keeps messages-api's live event stream open and shows a
+//! Windows/macOS notification the moment a new text arrives (clicking it opens that chat).
 
 use std::{
     collections::HashMap,
@@ -20,7 +20,11 @@ use super::{App, Args};
 use crate::{AppError, AppResult, notify::Notification};
 
 pub(super) const ASYNC_METHODS: &[&str] = &["MessagesCall", "MessagesMedia", "MessagesUpload"];
-const WATCH_EVERY: Duration = Duration::from_secs(15);
+/// Waits between tries to reach the live stream after it drops (doubling while Messages can't be reached).
+const RETRY_MIN: Duration = Duration::from_secs(2);
+const RETRY_MAX: Duration = Duration::from_secs(60);
+/// messages-api pings every 20 seconds; this long without anything means the connection is dead.
+const STREAM_IDLE: Duration = Duration::from_secs(65);
 const MAX_MEDIA: usize = 60 * 1024 * 1024;
 static WATCHING: AtomicBool = AtomicBool::new(false);
 /// Each chat's newest message time already seen (so a text is announced once).
@@ -161,13 +165,63 @@ impl App {
             return;
         };
         rt.spawn(async move {
+            let mut wait = RETRY_MIN;
             loop {
+                // A full look first: the first one only remembers what's there; after a dropped connection it
+                // announces anything that came in meanwhile.
                 if let Ok(v) = app.messages_call("GET", "chats", None, None).await {
                     app.messages_announce(&v, true);
                 }
-                tokio::time::sleep(WATCH_EVERY).await;
+                // Then the live stream: messages-api sends each change the moment the bridge has it.
+                match app.messages_listen().await {
+                    Ok(true) => wait = RETRY_MIN,
+                    _ => wait = (wait * 2).min(RETRY_MAX),
+                }
+                tokio::time::sleep(wait).await;
             }
         });
+    }
+
+    /// Follows messages-api's live events (`/messages/api/events`) until the connection ends. Each change to a chat
+    /// is announced right away. `Ok(true)` when the stream was up (so the next try can come quickly).
+    async fn messages_listen(&self) -> AppResult<bool> {
+        let (origin, token, _) = self.messages_client().await?;
+        // No overall time limit (the stream stays open); a stalled one is noticed by the missing pings instead.
+        let client = reqwest::Client::builder()
+            .connect_timeout(Duration::from_secs(20))
+            .build()
+            .map_err(|e| AppError::new(2322, format!("couldn't start a connection: {e}")))?;
+        let mut resp = client
+            .get(format!("{origin}/messages/api/events"))
+            .header(AUTHORIZATION, format!("Bearer {token}"))
+            .header(ACCEPT, "text/event-stream")
+            .header("X-Post-Client", "windows")
+            .send()
+            .await
+            .map_err(|_| AppError::new(2322, "Couldn't reach Messages."))?;
+        if !resp.status().is_success() {
+            return Err(AppError::new(2323, format!("Messages answered {}.", resp.status().as_u16())));
+        }
+        // Bytes, not text: a chunk can end in the middle of an emoji.
+        let mut buf: Vec<u8> = Vec::new();
+        loop {
+            let chunk = match tokio::time::timeout(STREAM_IDLE, resp.chunk()).await {
+                Ok(Ok(Some(c))) => c,
+                _ => return Ok(true), // ended, failed or went quiet: reconnect
+            };
+            buf.extend(chunk.iter().filter(|&&b| b != b'\r'));
+            while let Some(end) = buf.windows(2).position(|w| w == b"\n\n") {
+                let block: Vec<u8> = buf.drain(..end + 2).collect();
+                if let Some(ev) = sse_data(&String::from_utf8_lossy(&block)) {
+                    if ev.get("type").and_then(Value::as_str) == Some("chats") {
+                        self.messages_announce(&ev, true);
+                    }
+                }
+            }
+            if buf.len() > 4 * 1024 * 1024 {
+                buf.clear();
+            }
+        }
     }
 
     /// With `tell`, a notification for each chat with a new incoming text since the last look. The first look only
@@ -196,6 +250,15 @@ impl App {
     }
 }
 
+/// The JSON in one server-sent event block (its `data:` lines), if any.
+fn sse_data(block: &str) -> Option<Value> {
+    let data: Vec<&str> = block.lines().filter_map(|l| l.strip_prefix("data:")).map(|l| l.strip_prefix(' ').unwrap_or(l)).collect();
+    if data.is_empty() {
+        return None;
+    }
+    serde_json::from_str(&data.join("\n")).ok()
+}
+
 /// The notification for a chat's newest text: (title, body).
 fn notice(chat: &Value, last: &Value) -> Option<(String, String)> {
     let name = chat.get("name").and_then(Value::as_str).unwrap_or("Messages");
@@ -211,7 +274,7 @@ fn notice(chat: &Value, last: &Value) -> Option<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::{notice, safe_path, urlencoding_room};
+    use super::{notice, safe_path, sse_data, urlencoding_room};
     use serde_json::json;
 
     #[test]
@@ -220,6 +283,14 @@ mod tests {
         assert_eq!(notice(&chat, &json!({ "sender": "Dom", "text": "Pizza tonight" })).unwrap(), ("Family · Dom".to_owned(), "Pizza tonight".to_owned()));
         assert_eq!(notice(&json!({ "name": "Sarah" }), &json!({ "text": "Milk?" })).unwrap().0, "Sarah");
         assert!(notice(&chat, &json!({ "text": "" })).is_none());
+    }
+
+    #[test]
+    fn events() {
+        let v = sse_data("data: {\"type\":\"chats\",\"chats\":[]}\n\n").unwrap();
+        assert_eq!(v["type"], "chats");
+        assert!(sse_data(": ping\n\n").is_none());
+        assert!(sse_data("retry: 3000\n\n").is_none());
     }
 
     #[test]

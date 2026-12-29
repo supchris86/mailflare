@@ -51,6 +51,8 @@ impl App {
         self.booking_watch();
         // Post: packages going out for delivery, delivered or delayed show as Windows notifications too.
         self.packages_watch();
+        // Post: new texts (Messages) show as notifications the moment they arrive, whether or not Messages is open.
+        self.messages_watch();
         let mut attached = false;
         // Imported contacts reach CardDAV through Mailflare's copying; restart it once per run (patched server).
         if let Some(session) = self.drive_token_for_dav().await {

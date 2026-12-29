@@ -375,8 +375,19 @@ export function MessagesShell({ active }: { active: boolean }) {
     const t = setInterval(() => void loadChats(), open ? 1500 : 4000);
     return () => clearInterval(t);
   }, [active, status?.paired, loadChats, open]);
-  // Tell the core which chat is on screen (no notification for it).
-  useEffect(() => { void messagesCall("GET", `open/${active && open ? open : ""}`).catch(() => {}); }, [active, open]);
+  // Tell the core which chat is on screen (no notification for it) — only while Post is in front: a chat left
+  // open in a minimised or background window still gets its notifications.
+  useEffect(() => {
+    const tell = () => {
+      const seen = active && open && document.visibilityState === "visible" && document.hasFocus();
+      void messagesCall("GET", `open/${seen ? open : ""}`).catch(() => {});
+    };
+    tell();
+    window.addEventListener("focus", tell);
+    window.addEventListener("blur", tell);
+    document.addEventListener("visibilitychange", tell);
+    return () => { window.removeEventListener("focus", tell); window.removeEventListener("blur", tell); document.removeEventListener("visibilitychange", tell); };
+  }, [active, open]);
   useEffect(() => {
     const go = (e: Event) => { const id = (e as CustomEvent<string>).detail; if (id) { select(id); pendingChat = ""; } };
     window.addEventListener("post:open-chat", go);
