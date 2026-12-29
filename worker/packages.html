@@ -15,9 +15,12 @@
 html, body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: var(--primary); }
-header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 12px 20px; background: var(--bg); }
+header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; padding: 8px 16px; background: var(--bg); }
+header .mfc-search { margin: 0 auto 0 24px; }
+@media (max-width: 640px) { header { gap: 8px; flex-wrap: wrap; } header .brand { margin-right: auto; } header .pill-btn { padding: 8px 12px; } }
+header .pill-btn { white-space: nowrap; }
 header .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-size: 20px; font-weight: 600; }
-header .brand img { width: 36px; height: 36px; border-radius: 9px; }
+header .brand img { width: 34px; height: 34px; }
 header .grow { flex: 1; }
 .pill-btn { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; font-size: 14px; }
 .pill-btn.primary { background: var(--primary); border-color: var(--primary); color: #fff; }
@@ -82,10 +85,11 @@ details summary { cursor: pointer; color: var(--sub); margin: 22px 4px 8px; font
 </head>
 <body>
 <header>
-  <a class="brand" href="/launch" title="All apps"><img src="/packages/icon.svg" alt="">Packages</a>
-  <span class="grow"></span>
+  <a class="brand" href="/launch" title="All apps"><img src="/packages/icon-192.png" alt=""><span class="mfc-hide-sm">Packages</span></a>
+  <div id="hdrSearch"></div>
   <button class="pill-btn" id="scan" title="Look through your recent mail for shipping emails">Refresh</button>
   <button class="pill-btn primary" id="add">+ Add</button>
+  <span id="mfcApps"></span><span id="mfcMe"></span>
 </header>
 <main id="app"><div class="empty">Loading…</div></main>
 <dialog id="addDialog">
@@ -97,6 +101,7 @@ details summary { cursor: pointer; color: var(--sub); margin: 22px 4px 8px; font
   </form>
 </dialog>
 <div class="toast" id="toast"></div>
+<!--MF_CHROME-->
 <script>
 (function () {
   "use strict";
@@ -206,11 +211,15 @@ details summary { cursor: pointer; color: var(--sub); margin: 22px 4px 8px; font
   function render(s) {
     if (s) state = s;
     var app = $("#app"); app.innerHTML = "";
-    var live = state.packages.filter(function (p) { return !p.archived; });
+    var q = (search || "").trim().toLowerCase();
+    var match = function (p) { return !q || [p.title, p.merchant, p.carrier, p.number, p.status].some(function (v) { return String(v || "").toLowerCase().indexOf(q) >= 0; }); };
+    var all = state.packages.filter(match);
+    var live = all.filter(function (p) { return !p.archived; });
     var today = live.filter(arrivingToday);
     var onWay = live.filter(function (p) { return !arrivingToday(p) && p.status !== "delivered"; });
     var delivered = live.filter(function (p) { return p.status === "delivered"; });
-    var archived = state.packages.filter(function (p) { return p.archived; });
+    var archived = all.filter(function (p) { return p.archived; });
+    if (state.packages.length && !all.length) { app.appendChild(el("div", { class: "empty", text: "No packages match “" + search.trim() + "”." })); return; }
     if (!state.packages.length) {
       app.appendChild(el("div", { class: "empty" }, [
         el("p", { text: "No packages yet." }),
@@ -235,6 +244,12 @@ details summary { cursor: pointer; color: var(--sub); margin: 22px 4px 8px; font
     }
   }
   function fail(e) { if (e && e.message !== "signed out") toast(e.message || "Something went wrong"); }
+
+  // Header: Mailflare's search, apps menu and account menu (mf-chrome.js).
+  var search = "";
+  $("#hdrSearch").replaceWith(MFChrome.search({ placeholder: "Search packages", onInput: function (v) { search = v; render(); } }));
+  $("#mfcApps").replaceWith(MFChrome.apps("/packages"));
+  $("#mfcMe").replaceWith(MFChrome.account());
 
   $("#scan").addEventListener("click", function () {
     var b = $("#scan"); b.disabled = true; b.textContent = "Looking…";

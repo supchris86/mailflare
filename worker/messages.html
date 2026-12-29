@@ -19,7 +19,9 @@ html, body { margin: 0; height: 100%; background: var(--bg); color: var(--fg); f
 body { display: flex; flex-direction: column; overflow: hidden; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: var(--primary); }
-header.top { flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 16px; }
+header.top { flex: none; display: flex; align-items: center; gap: 12px; padding: 8px 16px; }
+header.top .mfc-search { margin: 0 auto 0 24px; }
+@media (max-width: 640px) { header.top { flex-wrap: wrap; } header.top .brand { margin-right: auto; } }
 header.top .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-size: 20px; font-weight: 600; }
 header.top .brand img { width: 34px; height: 34px; border-radius: 9px; }
 .grow { flex: 1; }
@@ -227,17 +229,14 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/launch" title="All apps"><img src="/messages/icon.svg" alt="">Messages</a>
-  <span class="grow"></span>
+  <a class="brand" href="/launch" title="All apps"><img src="/messages/icon-192.png" alt=""><span class="mfc-hide-sm">Messages</span></a>
+  <div class="hdr-search" id="hdrSearch"></div>
   <button class="pill-btn primary" id="newBtn" hidden>
     <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
     Start chat
   </button>
-  <div class="hdr-rel"><button class="icon-btn" id="appsBtn" title="Apps" aria-label="Open apps menu" aria-expanded="false"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M6 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zM6 20a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm6 0a2 2 0 1 0 0-4 2 2 0 0 0 0 4z"/></svg></button>
-    <div class="apps-pop" id="appsPop" hidden></div></div>
-  <div class="hdr-rel"><button class="avatar-btn" id="meBtn" aria-label="Open account menu" aria-expanded="false"><span class="avatar" id="meAvatar"></span></button>
-    <div class="acct-pop" id="acctPop" hidden></div></div>
   <button class="icon-btn" id="menuBtn" title="More" aria-label="More"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg></button>
+  <span id="mfcApps"></span><span id="mfcMe"></span>
 </header>
 <div class="menu" id="menu" hidden>
   <button id="notifyBtn">Turn on notifications</button>
@@ -247,9 +246,6 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
 <div class="banner" id="banner" hidden><span id="bannerText" class="grow"></span><button class="pill-btn" id="bannerBtn" hidden>Pair again</button></div>
 <div class="shell" id="shell">
   <section class="pane list-pane">
-    <div class="list-head">
-      <label class="search"><svg viewBox="0 0 24 24"><path fill="currentColor" d="M15.5 14h-.79l-.28-.27a6.5 6.5 0 1 0-.7.7l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="search" placeholder="Search conversations" autocomplete="off"></label>
-    </div>
     <div class="chats" id="chats"><div class="empty">Loading…</div></div>
   </section>
   <section class="pane thread-pane" id="thread">
@@ -267,6 +263,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
 </dialog>
 <input type="file" id="fileInput" multiple hidden>
 <div class="toast" id="toast"></div>
+<!--MF_CHROME-->
 <script>
 (function () {
   "use strict";
@@ -964,106 +961,11 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
     }).catch(function (e) { if (!ctl.signal.aborted) turn.error = (e && e.message) || "Assistant failed"; })
       .then(function () { turn.pending = false; if (AI.running === ctl) AI.running = null; aiRender(); });
   }
-  // ---------- header: Mailflare's apps menu and account menu ----------
-  (function () {
-    // Post's own picture icons and names, as Mailflare's apps menu shows them (vps/patches/web/post-app-icons.tsx: the
-    // pictures are served by Mailflare at /post-icons/). /api/apps carries translation keys and the plugins' own art.
-    var POST_APPS = [
-      [/book/, "booking", "Bookings"], [/task|note/, "notes", null], [/package|parcel/, "packages", null], [/clock|alarm/, "clock", null],
-      [/calendar/, "calendar", "Calendar"], [/contact|people/, "contacts", "Contacts"], [/drive|files/, "drive", "Drive"],
-      [/call|meet|video/, "calls", "Calls"], [/setting/, "settings", "Settings"], [/mail|inbox/, "mail", "Email"],
-    ];
-    var postApp = function (a) {
-      var s = (String(a.href || "") + " " + String(a.labelKey || a.name || "")).toLowerCase();
-      if (a.href === "/messages") return null;
-      for (var i = 0; i < POST_APPS.length; i++) if (POST_APPS[i][0].test(s)) return POST_APPS[i];
-      return a.href === "/" ? POST_APPS[POST_APPS.length - 1] : null;
-    };
-    var label = function (a) {
-      var p = postApp(a);
-      if (p && p[2]) return p[2];
-      var k = String(a.labelKey || a.name || "");
-      return /^[a-z]+\.[A-Za-z.]+$/.test(k) ? k.split(".").pop().replace(/^./, function (c) { return c.toUpperCase(); }) : k;
-    };
-    var icon = function (a) { var p = postApp(a); return p ? "/post-icons/" + p[1] + ".png" : a.icon; };
-    var COLORS = ["#FFCDD2", "#F8BBD0", "#E1BEE7", "#C5CAE9", "#BBDEFB", "#B2DFDB", "#C8E6C9", "#FFE0B2", "#D7CCC8", "#CFD8DC"];
-    var color = function (id) { var h = 0; id = String(id || "").trim().toLowerCase(); for (var i = 0; i < id.length; i++) h = (Math.imul(h, 31) + id.charCodeAt(i)) | 0; return COLORS[(h >>> 0) % COLORS.length]; };
-    var me = { name: "", email: "", role: "" }, photo = "";
-    try { photo = localStorage.getItem("mf-me-photo") || ""; } catch (e) {}
-    function face(large) {
-      var a = el("span", { class: "avatar" + (large ? " lg" : ""), style: "background:" + color(me.email || me.name) });
-      if (photo) a.appendChild(el("img", { src: photo, alt: "" }));
-      else a.textContent = ((me.name || me.email || "").trim().charAt(0) || "M").toUpperCase();
-      return a;
-    }
-    function paint() { var b = $("#meAvatar"); if (b) b.replaceWith(Object.assign(face(false), { id: "meAvatar" })); }
-    paint();
-    var close = function () { $("#appsPop").hidden = true; $("#acctPop").hidden = true; $("#appsBtn").setAttribute("aria-expanded", "false"); $("#meBtn").setAttribute("aria-expanded", "false"); };
-    fetch("/api/auth/me", { credentials: "same-origin", headers: { Accept: "application/json" } })
-      .then(function (r) { return r.ok ? r.json() : null; })
-      .then(function (b) { if (b && b.user) { me = { name: b.user.name || "", email: b.user.email || "", role: b.user.role || "" }; paint(); loadPhoto(); } })
-      .catch(function () {});
-    function loadPhoto() {
-      fetch("/api/mailboxes?view=selection", { credentials: "same-origin", headers: { Accept: "application/json" } })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (b) {
-          var list = (b && b.mailboxes) || [];
-          var ids = list.filter(function (m) { return m.isPrimary; }).concat(list).map(function (m) { return m.id; }).filter(function (id, i, a) { return id && a.indexOf(id) === i; });
-          (function next(i) {
-            if (i >= ids.length) return;
-            fetch("/api/contacts/avatar?" + new URLSearchParams({ mailboxId: ids[i], address: me.email }).toString(), { credentials: "same-origin", cache: "no-cache" })
-              .then(function (r) { return r.ok ? r.blob() : null; })
-              .then(function (blob) {
-                if (!blob || !/^image\//.test(blob.type) || !blob.size) return next(i + 1);
-                var fr = new FileReader();
-                fr.onload = function () { photo = String(fr.result || ""); try { localStorage.setItem("mf-me-photo", photo); } catch (e) {} paint(); };
-                fr.readAsDataURL(blob);
-              }).catch(function () {});
-          })(0);
-        }).catch(function () {});
-    }
-    var apps = null;
-    $("#appsBtn").addEventListener("click", function (e) {
-      e.stopPropagation();
-      var pop = $("#appsPop"), open = pop.hidden;
-      close(); $("#menu").hidden = true;
-      if (!open) return;
-      pop.hidden = false; this.setAttribute("aria-expanded", "true");
-      var draw = function (list) {
-        pop.replaceChildren(el("div", { class: "apps-grid" }, list.filter(function (a) { return a.menu; }).map(function (a) {
-          return el("a", { href: a.href, class: a.href === "/messages" ? "on" : null }, [el("img", { src: icon(a), alt: "" }), label(a)]);
-        })));
-      };
-      if (apps) return draw(apps);
-      pop.replaceChildren(el("p", { text: "Loading…", style: "margin:12px;color:var(--sub)" }));
-      fetch("/api/apps", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (b) { apps = (b && b.apps) || []; if (!pop.hidden) draw(apps); })
-        .catch(function () { pop.replaceChildren(el("a", { href: "/launch", text: "All apps", style: "display:block;padding:12px" })); });
-    });
-    $("#meBtn").addEventListener("click", function (e) {
-      e.stopPropagation();
-      var pop = $("#acctPop"), open = pop.hidden;
-      close(); $("#menu").hidden = true;
-      if (!open) return;
-      pop.hidden = false; this.setAttribute("aria-expanded", "true");
-      pop.replaceChildren(
-        el("a", { class: "acct-card", href: "/inbox" }, [face(true), el("div", null, [el("p", { class: "nm", text: me.name || "My account" }), el("p", { class: "em", text: me.email })])]),
-        el("div", { class: "acct-list" }, [
-          el("a", { href: "/login?add=1", text: "Add another account" }),
-          el("a", { href: "/settings/account", text: "Settings" }),
-          me.role === "admin" ? el("a", { href: "/admin", text: "Admin" }) : null,
-          el("button", { type: "button", text: "Sign out", onclick: function () {
-            fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).then(function (r) { return r.json().catch(function () { return null; }); })
-              .then(function (b) { location.href = b && b.token ? "/inbox" : "/login"; }).catch(function () { location.href = "/login"; });
-          } }),
-        ]));
-    });
-    $("#appsPop").addEventListener("click", function (e) { e.stopPropagation(); });
-    $("#acctPop").addEventListener("click", function (e) { e.stopPropagation(); });
-    document.addEventListener("click", close);
-    $("#menuBtn").addEventListener("click", close);
-    document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
-  })();
+  // ---------- header: Mailflare's search, apps menu and account menu (mf-chrome.js) ----------
+  $("#hdrSearch").replaceWith(Object.assign(MFChrome.search({ placeholder: "Search conversations", onInput: function (v) { state.filter = v; renderChats(); } }), { id: "hdrSearch" }));
+  $("#mfcApps").replaceWith(MFChrome.apps("/messages"));
+  $("#mfcMe").replaceWith(MFChrome.account());
+  $("#menuBtn").addEventListener("click", function () { MFChrome.close(); });
   $("#menuBtn").addEventListener("click", function (e) { e.stopPropagation(); $("#menu").hidden = !$("#menu").hidden; $("#notifyBtn").hidden = !("Notification" in window) || Notification.permission === "granted"; });
   document.addEventListener("click", function () { $("#menu").hidden = true; });
   $("#notifyBtn").addEventListener("click", function () { Notification.requestPermission().then(function (p) { toast(p === "granted" ? "You'll be told about new texts while Messages is open" : "Notifications stay off"); }); });
@@ -1073,7 +975,6 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
   });
   $("#bannerBtn").addEventListener("click", function () { api("unpair", {}).catch(function () {}).then(showPairing); });
   $("#aboutBtn").addEventListener("click", function () { alert("Messages shows your Google Messages texts in Mailflare, through mautrix-gmessages on the Williams family server. Your phone keeps sending and receiving them; it has to be online for new texts to come through."); });
-  $("#search").addEventListener("input", function (e) { state.filter = e.target.value; renderChats(); });
   window.addEventListener("keydown", function (e) { if (e.key === "Escape" && state.open && matchMedia("(max-width: 760px)").matches) closeChat(); });
 
   loadStatus();

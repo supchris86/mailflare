@@ -12,7 +12,10 @@
 // Settings: MESSAGES_URL (plain variable, e.g. https://messages.example.com: Caddy on the VPS) and MESSAGES_SECRET
 // (secret, the same as in messages/.env on the VPS).
 
-import PAGE from "./messages.html";
+import PAGE_SOURCE from "./messages.html";
+// The shared header (search, apps menu, account menu): see mf-chrome.js.
+import { MF_CHROME_SCRIPT } from "./mf-chrome.js";
+const PAGE = PAGE_SOURCE.replace("<!--MF_CHROME-->", () => MF_CHROME_SCRIPT);
 import ICON_SVG from "./messages-icons/icon.svg";
 import ICON_192 from "./messages-icons/icon-192.png";
 import ICON_512 from "./messages-icons/icon-512.png";
