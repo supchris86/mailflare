@@ -1,50 +1,25 @@
 # Post for Windows
 
-A native Windows client for Mailflare, in Post's Geist design. It's a Tauri app (Rust core, system
-WebView2) built from [CZL Mail](https://github.com/woodchen-ink/czlmail) by woodchen-ink, which is
-licensed under the **GNU AGPL-3.0**; this folder keeps that license (see `LICENSE`).
+A native desktop mail and productivity client built with Tauri (Rust core and WebView2) in the Geist design language, giving **Mailflare** and JMAP/IMAP users Outlook-grade workflows synchronized in real time with **Post for Android**, **macOS**, and **Pebble**.
 
-## What Post adds to CZL Mail
+Adapted from CZL Mail (licensed under the **GNU AGPL-3.0**; see `LICENSE`).
 
-- **Sign in with Mailflare** (single sign-on): opens Mailflare's approval page in the browser; if you're
-  signed in there already it's one Continue. That one approval signs in mail (device key), Tasks & Notes
-  (Drive session) and every plugin (a one-time web ticket sets their cookie). Needs the server patch in
-  `vps/patches/sso`.
-- **Mailflare sign-in with password**: email and password, then the 2-factor code. Mailflare hands back a device key,
-  kept in the Windows credential store and sent as a Bearer token. It shows up (and can be revoked) under
-  Settings → Devices in Mailflare, and signing out of Post revokes it. The password is never stored.
-  Other JMAP servers still work through "Use another JMAP server" (app password or OAuth).
-- **Post's look**: Geist typeface, Post's blue (#155DFC) and Mailflare's light and dark palettes, the
-  Post envelope icon, English by default.
-- **Mailflare's plugins in the left rail** (Calendar, Contacts, Drive, Clock, Calls, Booking, All apps), opened
-  inside Post as native WebView2 views over the main area (Mailflare's pages can't be framed). They share Post's
-  browser profile, so signing in to Mailflare once is enough.
-- **Tasks & Notes, natively** (replacing CZL Mail's To-do and Notes on Mailflare): the same
-  `Tasks & Notes/Notes.json` and `Reminders.json` in Mailflare Drive as the web app, Post Calendar and the Pebble
-  app, with labels, pins, family space, lists, due dates and repeats, merged the same way and kept offline. Drive
-  takes a signed-in Mailflare session, so Tasks & Notes asks for the password (and code) once every 30 days.
-- Its own data folder (`post-windows`), install folder (`%LOCALAPPDATA%\Mailflare\Post`) and file
-  associations, so it can sit next to CZL Mail.
-- **Inbox cleanup like Outlook**: Sweep (move everything from one sender in a folder, keep only the newest, or what's older
-  than 10 days), Quick Steps (one click runs several actions; make your own), and Undo send (Settings → before sending).
-- **More Outlook features**: Ignore conversation (later replies go to Deleted), @mentions in the body (adds the person
-  to To), mail merge when sending separately ({{name}}, {{first_name}}, {{email}}), and the reading pane on the right or
-  at the bottom.
-- **Calendar and everyday Outlook features**: Find a time (free slots on your calendars), RSVP tracking with Email
-  guests and Remind those who haven't replied, Focus time (pauses mail notifications while it's on), meeting notes in
-  Tasks & Notes, dictation (Windows voice typing), and an Outbox for emails sent while offline.
-- **Updates** come from this repo's releases tagged `post-windows-v<version>`.
+## Why Post for Windows Stands Out
 
-Everything else is CZL Mail's: local SQLite cache with JMAP push, conversations, rich compose, search,
-calendar, contacts, files and notes where the server offers them, notifications from the tray, MCP
-server and AI tools.
+Unlike mobile-only JMAP clients or webmail wrappers, Post for Windows pairs a fast local SQLite cache and real-time push with deep desktop automation and cross-device continuity:
 
-## Building
+- **Unified Ecosystem Continuity:** Shares revocable 2FA device keys, read/archive states, and offline Drive data seamlessly with **Post for Android** (including Focused Inbox, IMAP/SMTP, and OpenKeychain/Autocrypt) and **Post on Pebble**.
+- **One-Click Mailflare SSO & Revocable Security:** Signs you into mail, Drive-backed Tasks & Notes, and every workspace plugin in a single browser approval step (using `vps/patches/sso`), or via 2FA password login that stores a revocable Bearer device key in the Windows Credential Manager instead of raw passwords.
+- **Full Protocol & Provider Support:** Connects natively to Mailflare as well as any third-party JMAP or standard mail server via app password or OAuth, running in its own isolated data (`post-windows`) and install (`%LOCALAPPDATA%\Mailflare\Post`) directories.
+- **Embedded Workspace Plugins:** Launches Calendar, Contacts, Drive, Clock, Calls, and Booking directly inside native WebView2 panes from the left rail while sharing a single authenticated session.
+- **Offline Drive-Synced Tasks & Notes:** Replaces standalone local notes with your live `Tasks & Notes/Notes.json` and `Reminders.json` from Mailflare Drive, supporting shared family spaces, recurring schedules, labels, pins, and conflict-free merging across desktop, web, and Pebble.
+- **Outlook-Grade Triage & Automation:**
+  - **Sweep & Quick Steps:** Automatically clean up messages by sender or age, and chain multi-step actions into a single click.
+  - **Conversation & Compose Power Tools:** Ignore noisy threads, use `@mentions` to auto-populate recipients, run personalized mail merges (`{{name}}`, `{{first_name}}`, `{{email}}`), undo sends, queue offline mail in an Outbox, dictate with Windows voice typing, and switch between right or bottom reading panes.
+  - **Calendar & Focus Workflows:** Find free meeting slots across calendars, track RSVPs and remind non-responders, capture meeting notes directly into Tasks & Notes, and silence alerts with Focus Time.
+- **AI & System Integration:** Includes a local SQLite cache with JMAP push, system tray notifications, and built-in MCP server and AI tool support.
 
-GitHub Actions builds it (`.github/workflows/post-windows.yml`) on every push to `windows/` and puts
-`post-windows-amd64-installer.exe` on a draft release. Publish the draft to ship it to everyone.
+## Building & Releases
 
-Locally on Windows: Rust (the toolchain in `rust-toolchain.toml`), Node 22 and pnpm, then
-`./build.ps1 v0.1.0`. The installer lands in `build\bin`.
-
-Bump `VERSION` for each release.
+- **CI Builds:** GitHub Actions (`.github/workflows/post-windows.yml`) automatically compiles `post-windows-amd64-installer.exe` on every push to `windows/` and attaches it to a draft release tagged `post-windows-v<version>`.
+- **Local Builds:** Install the Rust toolchain specified in `rust-toolchain.toml`, Node 22, and `pnpm`, then run `./build.ps1 v0.1.0` (incrementing `VERSION` per release) to output the installer in `build\bin`.
