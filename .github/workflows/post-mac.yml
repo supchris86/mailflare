@@ -34,7 +34,7 @@ jobs:
         with:
           package_json_file: windows/frontend/package.json
 
-      - uses: setup-node@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: pnpm
