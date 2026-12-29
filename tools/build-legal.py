@@ -78,14 +78,14 @@ def page(kind, title, desc, eyebrow, headline, lede, highlights, sections):
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0e0f12" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f7f8fb" media="(prefers-color-scheme: light)">
-<link rel="icon" href="/legal/icon.png">
+<link rel="icon" href="/legal/icon.png?v=2">
 <link rel="preload" href="/legal/geist.woff2" as="font" type="font/woff2" crossorigin>
 <style>/*STYLE*/</style>
 </head>
 <body>
 <div class="glow" aria-hidden="true"></div>
 <header class="top"><div class="wrap bar">
-  <a class="brand" href="/privacy"><img src="/legal/icon.png" alt="" width="36" height="36"><span>Post</span></a>
+  <a class="brand" href="/privacy"><img src="/legal/icon.png?v=2" alt="" width="36" height="36"><span>Post</span></a>
   <nav class="tabs" aria-label="Pages">
     <a href="/privacy"{on("privacy")}>{svg("shield")}<span>Privacy</span></a>
     <a href="/terms"{on("terms")}>{svg("gavel")}<span>Terms</span></a>
@@ -107,7 +107,7 @@ def page(kind, title, desc, eyebrow, headline, lede, highlights, sections):
 </div>
 
 <footer class="foot"><div class="wrap">
-  <a class="brand small" href="/privacy"><img src="/legal/icon.png" alt="" width="26" height="26"><span>Post</span></a>
+  <a class="brand small" href="/privacy"><img src="/legal/icon.png?v=2" alt="" width="26" height="26"><span>Post</span></a>
   <span class="muted">Email for Windows, Mac and Android · williamsfyi.com</span>
   <span class="links"><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="https://github.com/supchris86/mailflare" rel="noopener">Source</a></span>
 </div></footer>
