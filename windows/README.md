@@ -1,25 +1,117 @@
-# Post for Windows
+Post Desktop (Windows & macOS)
 
-A native desktop mail and productivity client built with Tauri (Rust core and WebView2) in the Geist design language, giving **Mailflare** and JMAP/IMAP users Outlook-grade workflows synchronized in real time with **Post for Android**, **macOS**, and **Pebble**.
+A fast, lightweight, native desktop email client for Windows and macOS built with Wails / Go and modern web technologies. Designed as the desktop companion to Post for Android and Mailflare, Post Desktop combines native OS integration, local offline storage, and a privacy-first architecture with zero telemetry or tracking.
+Note: Both the Windows and macOS desktop builds share this directory (windows/) and its build configuration (windows/build/windows, windows/build/darwin, and windows/build/tray).
 
-Adapted from CZL Mail (licensed under the **GNU AGPL-3.0**; see `LICENSE`).
+Core Features
 
-## Why Post for Windows Stands Out
 
-Unlike mobile-only JMAP clients or webmail wrappers, Post for Windows pairs a fast local SQLite cache and real-time push with deep desktop automation and cross-device continuity:
+Multi-Protocol & Account Support
 
-- **Unified Ecosystem Continuity:** Shares revocable 2FA device keys, read/archive states, and offline Drive data seamlessly with **Post for Android** (including Focused Inbox, IMAP/SMTP, and OpenKeychain/Autocrypt) and **Post on Pebble**.
-- **One-Click Mailflare SSO & Revocable Security:** Signs you into mail, Drive-backed Tasks & Notes, and every workspace plugin in a single browser approval step (using `vps/patches/sso`), or via 2FA password login that stores a revocable Bearer device key in the Windows Credential Manager instead of raw passwords.
-- **Full Protocol & Provider Support:** Connects natively to Mailflare as well as any third-party JMAP or standard mail server via app password or OAuth, running in its own isolated data (`post-windows`) and install (`%LOCALAPPDATA%\Mailflare\Post`) directories.
-- **Embedded Workspace Plugins:** Launches Calendar, Contacts, Drive, Clock, Calls, and Booking directly inside native WebView2 panes from the left rail while sharing a single authenticated session.
-- **Offline Drive-Synced Tasks & Notes:** Replaces standalone local notes with your live `Tasks & Notes/Notes.json` and `Reminders.json` from Mailflare Drive, supporting shared family spaces, recurring schedules, labels, pins, and conflict-free merging across desktop, web, and Pebble.
-- **Outlook-Grade Triage & Automation:**
-  - **Sweep & Quick Steps:** Automatically clean up messages by sender or age, and chain multi-step actions into a single click.
-  - **Conversation & Compose Power Tools:** Ignore noisy threads, use `@mentions` to auto-populate recipients, run personalized mail merges (`{{name}}`, `{{first_name}}`, `{{email}}`), undo sends, queue offline mail in an Outbox, dictate with Windows voice typing, and switch between right or bottom reading panes.
-  - **Calendar & Focus Workflows:** Find free meeting slots across calendars, track RSVPs and remind non-responders, capture meeting notes directly into Tasks & Notes, and silence alerts with Focus Time.
-- **AI & System Integration:** Includes a local SQLite cache with JMAP push, system tray notifications, and built-in MCP server and AI tool support.
+• Native JMAP & IMAP/SMTP: Full support for modern JMAP servers (with automatic /.well-known/jmap discovery) alongside standard IMAP/SMTP providers.
+• Unified Inbox & Multi-Account: Manage multiple personal and work accounts side by side with a unified view or isolated workspaces.
+• Offline-First SQLite Cache: Messages, folders, and search indexes are stored locally in an SQLite database for instant search and full offline reading and drafting.
 
-## Building & Releases
+Smart Inbox & Triage Tools
 
-- **CI Builds:** GitHub Actions (`.github/workflows/post-windows.yml`) automatically compiles `post-windows-amd64-installer.exe` on every push to `windows/` and attaches it to a draft release tagged `post-windows-v<version>`.
-- **Local Builds:** Install the Rust toolchain specified in `rust-toolchain.toml`, Node 22, and `pnpm`, then run `./build.ps1 v0.1.0` (incrementing `VERSION` per release) to output the installer in `build\bin`.
+• Focused Inbox: Automatically separates high-priority personal correspondence from newsletters, receipts, and bulk notifications.
+• Sweep: One-click cleanup rules to quickly archive, delete, or move all existing and future messages from a specific sender.
+• Quick Steps: Build custom multi-action macros (such as Mark Read + Apply Label + Archive) triggered by a single button or keyboard shortcut.
+• Ignore Conversation: Mute noisy threads so all current and future replies bypass your inbox and move straight to Archive.
+• Snooze & Scheduled Send: Temporarily clear emails from your inbox until a chosen date/time, or queue outgoing emails to send later.
+
+Productivity, Compose & Collaboration
+
+• Mail Merge: Send personalized bulk emails using CSV data imports and dynamic template variables directly from your desktop.
+• RSVP & Calendar Tracking: Native .ics calendar invite parsing with one-click Accept, Tentative, and Decline responses plus automatic event status tracking.
+• Focus Time & Quiet Hours: Suppress desktop banners, sounds, and badge counts during scheduled deep-work sessions.
+• Rich Compose & Templates: Support for multiple sender identities, HTML/plain-text signatures, undo send, and reusable canned responses.
+
+AI & Automation Integration
+
+• MCP (Model Context Protocol) Integration: Built-in local MCP server bridge allowing compatible desktop AI assistants to search mail, summarize threads, triage folders, and draft replies locally without exposing credentials to third-party cloud services.
+
+Privacy & Native OS Integration
+
+• Zero Tracking: Blocks remote tracking pixels and external images by default, with zero analytics or external telemetry.
+• OS Keychain Security: Passwords, OAuth tokens, and app secrets are stored securely using Windows Credential Manager on Windows and Apple Keychain on macOS.
+• Native Desktop Experience: System tray / menu bar integration (build/tray), background sync, native OS notifications, and full keyboard-first navigation.
+
+Directory & Build Structure
+
+Show Code
+Download diagram SVG
+
+Getting Started
+
+
+Prerequisites
+
+• Windows: Windows 10 (version 1803+) or Windows 11 (64-bit) with Microsoft Edge WebView2 Runtime (pre-installed on Windows 11).
+• macOS: macOS 12 Monterey or newer (Apple Silicon arm64 and Intel amd64).
+
+Installation
+
+1. Download the latest installer for your platform from the GitHub Releases page (supchris86/mailflare):
+	• Windows: .exe installer or portable .zip
+	• macOS: .dmg disk image (drag Post to your Applications folder)
+2. Launch Post and sign in using your email address for automatic JMAP/IMAP discovery, or enter your server details manually.
+
+Building from Source
+
+
+Build Requirements
+
+• Go (v1.22+)
+• Node.js (v20+) and npm
+• Wails CLI (go install github.com)
+• Platform Compilers:
+	• Windows: TDM-GCC / MinGW-w64 or MSVC build tools
+	• macOS: Xcode Command Line Tools (xcode-select --install)
+
+Development & Production Commands
+
+bash
+# Navigate to the shared desktop directory
+cd windows
+
+# Run in live development mode
+wails dev
+
+# Build production binary for Windows
+wails build -platform windows/amd64
+
+# Build universal production app & DMG for macOS
+wails build -platform darwin/universal
+Use code with caution.
+Compiled binaries and bundles are generated in windows/build/bin/.
+
+Keyboard Shortcuts
+
+
+Action	Windows	macOS
+Compose New Email
+	Ctrl + N	Cmd + N
+Reply / Reply All
+	Ctrl + R / Ctrl + Shift + R	Cmd + R / Cmd + Shift + R
+Forward
+	Ctrl + F	Cmd + F
+Send Email
+	Ctrl + Enter	Cmd + Enter
+Archive Thread
+	E	E
+Delete Thread
+	Delete or #	Backspace or #
+Sweep Sender
+	Ctrl + Shift + S	Cmd + Shift + S
+Ignore Conversation
+	Ctrl + Shift + I	Cmd + Shift + I
+Toggle Focus Time
+	Ctrl + Shift + F	Cmd + Shift + F
+Global Search
+	Ctrl + K or /	Cmd + K or /
+
+
+License
+
+Licensed under the GNU General Public License v3.0 (GPLv3). See the root LICENSE file for full details.
