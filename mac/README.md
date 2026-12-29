@@ -1,66 +1,25 @@
 # Post for Mac
 
-Post, the Mailflare mail client, for Macs with Apple Silicon (M1 and newer, macOS 11 Big Sur or later).
+A native Apple Silicon desktop mail and productivity client built with Tauri (Rust core and WKWebView) in the Geist design language, giving **Mailflare** and JMAP/IMAP users Outlook-grade workflows synchronized in real time with **Post for Android**, **Windows**, and **Pebble**.
 
-It's the **same app as Post for Windows**: the code lives in [`windows/`](../windows), and every Post feature
-(mail, calendar, contacts, Tasks & Notes, Mailflare's plugins, Sweep, Quick Steps, Undo send, Focus time and
-the rest; see [`windows/README.md`](../windows/README.md)) works on both. Post's core (Rust) is compiled for Apple
-Silicon and its screens draw in the Mac's own WebKit, so it's a real Mac app, not an emulator.
+Adapted from CZL Mail (licensed under the **GNU AGPL-3.0**; see `LICENSE`).
 
-## What's different on the Mac
+## Why Post for Mac Stands Out
 
-- **Mac window**: the red, yellow and green buttons sit on top of the rail; the title bar is part of the page.
-- **Mac sidebar material**: the rail and folder pane are frosted, like Mail and Finder (Windows uses Mica).
-- **San Francisco**, Apple's system typeface, instead of Segoe UI.
-- **Menu bar**: Post, File, Edit, View, Window and Help. File has New Email (⌘N), New Event (⇧⌘E) and
-  New Contact (⇧⌘K). ⌘C / ⌘V / ⌘Z and the other Mac shortcuts work everywhere.
-- **Menu bar icon** with the unread count (Windows has a tray icon), and the **unread count on the Dock icon**.
-  Closing the window keeps Post running; click the Dock icon to bring it back.
-- **Passwords in the Keychain** and **Mac notifications** (click one to go to the email).
-- **Default mail app**: "Set as default" in Post's settings lets it handle `mailto:` links and `.ics` files; it also appears
-  in Mail → Settings → Default email reader. `.eml` files open in Post from Finder's Open With.
-- **Dictation**: press Fn twice (or the 🎤 key). Windows' Win+H isn't available on a Mac.
+Unlike mobile-only JMAP clients or webmail wrappers, Post for Mac pairs a fast local SQLite cache and real-time push with deep desktop automation and cross-device continuity:
 
-## Installing
+- **Unified Ecosystem Continuity:** Shares revocable 2FA device keys, read/archive states, and offline Drive data seamlessly with **Post for Android** (including Focused Inbox, IMAP/SMTP, and OpenKeychain/Autocrypt), **Post for Windows**, and **Post on Pebble**.
+- **One-Click Mailflare SSO & Revocable Security:** Signs you into mail, Drive-backed Tasks & Notes, and every workspace plugin in a single browser approval step (using `vps/patches/sso`), or via 2FA password login that stores a revocable Bearer device key in the macOS Keychain instead of raw passwords.
+- **Full Protocol & Provider Support:** Connects natively to Mailflare as well as any third-party JMAP or standard mail server via app password or OAuth, keeping its own isolated application support and local cache directories.
+- **Embedded Workspace Plugins:** Launches Calendar, Contacts, Drive, Clock, Calls, and Booking directly inside native web panes from the left rail while sharing a single authenticated session.
+- **Offline Drive-Synced Tasks & Notes:** Replaces standalone local notes with your live `Tasks & Notes/Notes.json` and `Reminders.json` from Mailflare Drive, supporting shared family spaces, recurring schedules, labels, pins, and conflict-free merging across desktop, web, and Pebble.
+- **Outlook-Grade Triage & Automation:**
+  - **Sweep & Quick Steps:** Automatically clean up messages by sender or age, and chain multi-step actions into a single click.
+  - **Conversation & Compose Power Tools:** Ignore noisy threads, use `@mentions` to auto-populate recipients, run personalized mail merges (`{{name}}`, `{{first_name}}`, `{{email}}`), undo sends, queue offline mail in an Outbox, dictate with macOS Dictation, and switch between right or bottom reading panes.
+  - **Calendar & Focus Workflows:** Find free meeting slots across calendars, track RSVPs and remind non-responders, capture meeting notes directly into Tasks & Notes, and silence alerts with Focus Time.
+- **AI & System Integration:** Includes a local SQLite cache with JMAP push, native macOS notifications, and built-in MCP server and AI tool support.
 
-1. Download `Post-for-Mac-<version>.dmg` from the
-   [Post for Mac release](https://github.com/supchris86/mailflare/releases?q=post-mac) and open it.
-2. Drag **Post** to **Applications**.
-3. The first time, macOS may say Post "can't be opened" because it isn't notarized by Apple yet. Open
-   **System Settings → Privacy & Security**, scroll down and click **Open Anyway** (or right-click Post in
-   Applications → Open). After that it opens normally.
+## Building & Releases
 
-Post updates itself: when a newer Post for Mac is published it offers it in Settings → About and updates, then replaces
-the app in place and reopens it.
-
-## Building
-
-Releases are built by `.github/workflows/post-mac.yml` on GitHub's Apple Silicon runners whenever `windows/`
-or `mac/` changes. It puts a **draft** release `post-mac-v<version>` on GitHub with:
-
-| File | What it is |
-| --- | --- |
-| `Post-for-Mac-<version>.dmg` | First install |
-| `post-mac-arm64.zip` | The app zipped with `ditto`; what Post's updater downloads |
-| `SHA256SUMS` | Checksums the updater checks |
-
-Publishing the draft is what makes Macs' updater offer it. The version is in `mac/VERSION` (Post for Mac has its
-own version numbers, separate from Post for Windows).
-
-To build on a Mac yourself: `pnpm` and Rust installed, then `windows/build-mac.sh` (output in
-`windows/build/bin-mac`).
-
-The Mac settings are in `windows/src-tauri/tauri.macos.conf.json` (bundle id `com.post.mac`, .app and .dmg)
-and `windows/src-tauri/Info.plist` (mail and calendar links, file types).
-
-## Signing
-
-For now the app has an **ad-hoc signature** (enough to run on Apple Silicon), which is why the first launch
-needs Open Anyway. With an Apple Developer account it can be signed with a Developer ID and notarized, and the
-warning goes away: add the certificate and an app-specific password as GitHub secrets and the workflow can sign
-and notarize. Nothing else changes.
-
-## License
-
-Like Post for Windows, built from [CZL Mail](https://github.com/woodchen-ink/czlmail) by woodchen-ink under the
-**GNU AGPL-3.0** (see `windows/LICENSE`).
+- **CI Builds:** GitHub Actions automatically compiles the Apple Silicon `.dmg` installer on pushes to `mac/` and attaches it to a draft release tagged `post-mac-v<version>`.
+- **Local Builds:** On an Apple Silicon Mac, install the Rust toolchain specified in `rust-toolchain.toml`, Node 22, and `pnpm`, then run `./build-mac.sh v0.1.0` (incrementing `VERSION` per release) to generate the `.dmg` installer.
