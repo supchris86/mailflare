@@ -1,7 +1,7 @@
 Post Desktop (Windows & macOS)
 
 A fast, lightweight, native desktop email client for Windows and macOS built with Tauri, Rust, and TypeScript/React. Designed as the desktop companion to Post for Android and Mailflare, Post Desktop combines native OS integration, local offline SQLite storage, and a privacy-first architecture with zero telemetry or tracking.
-Shared Codebase Note: Both Post for Windows and Post for Mac are built from this directory (windows/) and share the build assets in windows/build/ (windows, darwin, tray, and appicon.png), while macOS-specific release versioning and packaging live in mac/ and windows/build-mac.sh.
+Shared Codebase Note: Both Post for Windows and Post for Mac are built from this directory (windows/) and share the build assets in windows/build/ (windows, darwin, tray, and appicon.png), while macOS-specific release versioning and packaging live in mac/VERSION, windows/src-tauri/tauri.macos.conf.json, and windows/build-mac.sh.
 
 Core Features
 
@@ -47,9 +47,12 @@ Automated CI/CD & Releases (GitHub Actions)
 Desktop releases are built automatically via GitHub Actions whenever code changes are pushed to windows/** or mac/** (excluding *.md files), or when triggered manually via workflow_dispatch:
 • Post for Mac (.github/workflows/post-mac.yml):
 	• Runs on macos-15 (Apple Silicon aarch64-apple-darwin) using Node 22 (pnpm) and Rust.
-	• Reads the version from workflow input or mac/VERSION and runs ./build-mac.sh.
-	• Uploads the .dmg installer and updater .zip from windows/build/bin-mac/ to a draft GitHub release tagged post-mac-v<version>.
-	• Publishing the draft release makes the update available to Post's built-in macOS updater.
+	• Reads the version from workflow input or mac/VERSION and executes ./build-mac.sh.
+	• Outputs three release artifacts in windows/build/bin-mac/:
+		• Post-for-Mac-<version>.dmg — Drag-and-drop disk image for initial installation.
+		• post-mac-arm64.zip — ditto-archived .app bundle downloaded by Post's built-in macOS updater.
+		• SHA256SUMS — SHA-256 checksums for both release artifacts.
+	• Uploads the artifacts to a draft GitHub release tagged post-mac-v<version>. Publishing the draft release makes the update live for Post's built-in updater on macOS.
 
 Getting Started
 
@@ -63,7 +66,7 @@ Installation
 
 1. Download the latest installer for your platform from the Releases page on github.com:
 	• Windows: .msi or .exe installer
-	• macOS: .dmg disk image (drag Post to your Applications folder)
+	• macOS: Post-for-Mac-<version>.dmg (open the disk image and drag Post to your Applications folder)
 2. Launch Post and sign in using your email address for automatic JMAP/IMAP discovery, or enter your server details manually.
 
 Building Locally from Source
@@ -75,7 +78,7 @@ Build Requirements
 • Node.js (v22+) and pnpm
 • Platform Tools:
 	• Windows: Visual Studio C++ Build Tools (Desktop development with C++ workload)
-	• macOS: Xcode Command Line Tools (xcode-select --install) and aarch64-apple-darwin target (rustup target add aarch64-apple-darwin)
+	• macOS: Apple Silicon Mac (arm64), Xcode Command Line Tools (xcode-select --install), and aarch64-apple-darwin target (rustup target add aarch64-apple-darwin)
 
 Development & Build Commands
 
@@ -89,9 +92,13 @@ pnpm --dir frontend install
 # Run in development mode
 pnpm --dir frontend tauri dev
 
-# Build Post for Mac (.dmg + updater .zip)
-./build-mac.sh "$(tr -d '[:space:]' < ../mac/VERSION)"
+# Build Post for Mac (reads version from ../mac/VERSION by default)
+./build-mac.sh
+
+# Or build Post for Mac with an explicit version
+./build-mac.sh 0.2.0
 Use code with caution.
+Compiled macOS artifacts (Post-for-Mac-<ver>.dmg, post-mac-arm64.zip, and SHA256SUMS) are written to windows/build/bin-mac/.
 
 Keyboard Shortcuts
 
