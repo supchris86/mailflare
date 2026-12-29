@@ -1,7 +1,7 @@
 Post Desktop (Windows & macOS)
 
-A fast, lightweight, native desktop email client for Windows and macOS built with Wails / Go and modern web technologies. Designed as the desktop companion to Post for Android and Mailflare, Post Desktop combines native OS integration, local offline storage, and a privacy-first architecture with zero telemetry or tracking.
-Shared Directory Note: Both the Windows and macOS desktop builds live in this directory (windows/) and share the build configuration under windows/build/ (windows, darwin, tray, and appicon.png).
+A fast, lightweight, native desktop email client for Windows and macOS built with Tauri, Rust, and TypeScript/React. Designed as the desktop companion to Post for Android and Mailflare, Post Desktop combines native OS integration, local offline SQLite storage, and a privacy-first architecture with zero telemetry or tracking.
+Shared Codebase Note: Both Post for Windows and Post for Mac are built from this directory (windows/) and share the build assets in windows/build/ (windows, darwin, tray, and appicon.png), while macOS-specific release versioning and packaging live in mac/ and windows/build-mac.sh.
 
 Core Features
 
@@ -35,18 +35,21 @@ Privacy & Native OS Integration
 
 • Zero Tracking: Blocks remote tracking pixels and external images by default, with zero analytics or external telemetry.
 • OS Keychain Security: Passwords, OAuth tokens, and app secrets are stored securely using Windows Credential Manager on Windows and Apple Keychain on macOS.
-• Native Desktop Experience: System tray / menu bar integration (windows/build/tray), background sync, native OS notifications, and full keyboard-first navigation.
+• Native Desktop Experience: System tray / menu bar integration (windows/build/tray), background sync, native OS notifications, built-in auto-updater, and full keyboard-first navigation.
 
 Directory & Build Structure
 
 Show Code
 Download diagram SVG
 
-Automated Builds (GitHub Actions)
+Automated CI/CD & Releases (GitHub Actions)
 
-Desktop installers are built automatically via GitHub Actions workflows whenever changes are pushed to windows/** or triggered manually from the Actions tab:
-• macOS Build: .github/workflows/post-mac.yml — Compiles the universal macOS app bundle (darwin/universal) and packages the .dmg installer using windows/build/darwin.
-• Windows Build: Compiles the 64-bit Windows executable and installer (windows/amd64) using windows/build/windows.
+Desktop releases are built automatically via GitHub Actions whenever code changes are pushed to windows/** or mac/** (excluding *.md files), or when triggered manually via workflow_dispatch:
+• Post for Mac (.github/workflows/post-mac.yml):
+	• Runs on macos-15 (Apple Silicon aarch64-apple-darwin) using Node 22 (pnpm) and Rust.
+	• Reads the version from workflow input or mac/VERSION and runs ./build-mac.sh.
+	• Uploads the .dmg installer and updater .zip from windows/build/bin-mac/ to a draft GitHub release tagged post-mac-v<version>.
+	• Publishing the draft release makes the update available to Post's built-in macOS updater.
 
 Getting Started
 
@@ -54,12 +57,12 @@ Getting Started
 Prerequisites
 
 • Windows: Windows 10 (version 1803+) or Windows 11 (64-bit) with Microsoft Edge WebView2 Runtime (pre-installed on Windows 11).
-• macOS: macOS 12 Monterey or newer (Apple Silicon arm64 and Intel amd64).
+• macOS: macOS 12 Monterey or newer (Apple Silicon arm64).
 
 Installation
 
 1. Download the latest installer for your platform from the Releases page on github.com:
-	• Windows: .exe installer or portable .zip
+	• Windows: .msi or .exe installer
 	• macOS: .dmg disk image (drag Post to your Applications folder)
 2. Launch Post and sign in using your email address for automatic JMAP/IMAP discovery, or enter your server details manually.
 
@@ -68,29 +71,27 @@ Building Locally from Source
 
 Build Requirements
 
-• Go (v1.22+)
-• Node.js (v20+) and npm
-• Wails CLI (go install github.com)
-• Platform Compilers:
-	• Windows: TDM-GCC / MinGW-w64 or MSVC build tools
-	• macOS: Xcode Command Line Tools (xcode-select --install)
+• Rust toolchain (rustup)
+• Node.js (v22+) and pnpm
+• Platform Tools:
+	• Windows: Visual Studio C++ Build Tools (Desktop development with C++ workload)
+	• macOS: Xcode Command Line Tools (xcode-select --install) and aarch64-apple-darwin target (rustup target add aarch64-apple-darwin)
 
-Development & Production Commands
+Development & Build Commands
 
 bash
 # Navigate to the shared desktop directory
 cd windows
 
-# Run in live development mode
-wails dev
+# Install frontend dependencies
+pnpm --dir frontend install
 
-# Build production binary for Windows
-wails build -platform windows/amd64
+# Run in development mode
+pnpm --dir frontend tauri dev
 
-# Build universal production app & DMG for macOS
-wails build -platform darwin/universal
+# Build Post for Mac (.dmg + updater .zip)
+./build-mac.sh "$(tr -d '[:space:]' < ../mac/VERSION)"
 Use code with caution.
-Compiled binaries and bundles are output to windows/build/bin/.
 
 Keyboard Shortcuts
 
