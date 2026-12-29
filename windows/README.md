@@ -1,7 +1,7 @@
 Post Desktop (Windows & macOS)
 
 A fast, lightweight, native desktop email client for Windows and macOS built with Wails / Go and modern web technologies. Designed as the desktop companion to Post for Android and Mailflare, Post Desktop combines native OS integration, local offline storage, and a privacy-first architecture with zero telemetry or tracking.
-Note: Both the Windows and macOS desktop builds share this directory (windows/) and its build configuration (windows/build/windows, windows/build/darwin, and windows/build/tray).
+Shared Directory Note: Both the Windows and macOS desktop builds live in this directory (windows/) and share the build configuration under windows/build/ (windows, darwin, tray, and appicon.png).
 
 Core Features
 
@@ -35,12 +35,18 @@ Privacy & Native OS Integration
 
 • Zero Tracking: Blocks remote tracking pixels and external images by default, with zero analytics or external telemetry.
 • OS Keychain Security: Passwords, OAuth tokens, and app secrets are stored securely using Windows Credential Manager on Windows and Apple Keychain on macOS.
-• Native Desktop Experience: System tray / menu bar integration (build/tray), background sync, native OS notifications, and full keyboard-first navigation.
+• Native Desktop Experience: System tray / menu bar integration (windows/build/tray), background sync, native OS notifications, and full keyboard-first navigation.
 
 Directory & Build Structure
 
 Show Code
 Download diagram SVG
+
+Automated Builds (GitHub Actions)
+
+Desktop installers are built automatically via GitHub Actions workflows whenever changes are pushed to windows/** or triggered manually from the Actions tab:
+• macOS Build: .github/workflows/post-mac.yml — Compiles the universal macOS app bundle (darwin/universal) and packages the .dmg installer using windows/build/darwin.
+• Windows Build: Compiles the 64-bit Windows executable and installer (windows/amd64) using windows/build/windows.
 
 Getting Started
 
@@ -52,12 +58,12 @@ Prerequisites
 
 Installation
 
-1. Download the latest installer for your platform from the GitHub Releases page (supchris86/mailflare):
+1. Download the latest installer for your platform from the Releases page on github.com:
 	• Windows: .exe installer or portable .zip
 	• macOS: .dmg disk image (drag Post to your Applications folder)
 2. Launch Post and sign in using your email address for automatic JMAP/IMAP discovery, or enter your server details manually.
 
-Building from Source
+Building Locally from Source
 
 
 Build Requirements
@@ -84,7 +90,7 @@ wails build -platform windows/amd64
 # Build universal production app & DMG for macOS
 wails build -platform darwin/universal
 Use code with caution.
-Compiled binaries and bundles are generated in windows/build/bin/.
+Compiled binaries and bundles are output to windows/build/bin/.
 
 Keyboard Shortcuts
 
