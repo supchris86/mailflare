@@ -5,6 +5,7 @@ import PRIVACY_SOURCE from "./legal/privacy.html";
 import TERMS_SOURCE from "./legal/terms.html";
 import STYLE from "./legal/style.txt";
 import ICON from "./legal/icon.png";
+import FONT from "./legal/geist.woff2";   // Geist (SIL Open Font License), the same file Mailflare serves
 
 const PAGES = {
   "/privacy": PRIVACY_SOURCE.replace("/*STYLE*/", () => STYLE),
@@ -18,7 +19,7 @@ const HEADERS = {
   "Referrer-Policy": "no-referrer",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()",
   "Cross-Origin-Opener-Policy": "same-origin",
-  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
+  "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; font-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
   "Cache-Control": "public, max-age=3600",
 };
 
@@ -29,5 +30,6 @@ export function handleLegal(request, url) {
   const body = request.method === "HEAD" ? null : undefined;
   if (PAGES[path]) return new Response(body === null ? null : PAGES[path], { headers: { ...HEADERS, "Content-Type": "text/html; charset=utf-8" } });
   if (path === "/legal/icon.png") return new Response(body === null ? null : ICON, { headers: { ...HEADERS, "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } });
+  if (path === "/legal/geist.woff2") return new Response(body === null ? null : FONT, { headers: { ...HEADERS, "Content-Type": "font/woff2", "Cache-Control": "public, max-age=31536000, immutable" } });
   return null;
 }

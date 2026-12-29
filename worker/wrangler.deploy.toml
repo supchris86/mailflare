@@ -83,6 +83,11 @@ globs = ["**/*.png"]
 fallthrough = true
 
 [[rules]]
+type = "Data"
+globs = ["**/*.woff2"]
+fallthrough = true
+
+[[rules]]
 type = "Text"
 globs = ["**/*.svg"]
 fallthrough = true
