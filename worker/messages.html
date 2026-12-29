@@ -225,6 +225,64 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
   .pair-code { padding: 28px 24px; order: -1; }
   .qr { width: min(260px, 72vw); height: min(260px, 72vw); }
 }
+
+/* ---------- Look: Material 3 / Google Messages for web, in Post's colors ---------- */
+:root { --bg: #f8fafd; --card: #ffffff; --muted: #f0f4f9; --line: #e3e8ef; --theirs: #e9eef6; --mine: #0b57d0; --on-mine: #ffffff; --sel: #d3e3fd; --sel-fg: #041e49; --tonal: #c2e7ff; --on-tonal: #001d35; }
+@media (prefers-color-scheme: dark) { :root { --bg: #131314; --card: #1e1f20; --muted: #282a2c; --line: #333537; --theirs: #2d2f31; --mine: #a8c7fa; --on-mine: #062e6f; --sel: #004a77; --sel-fg: #c2e7ff; --tonal: #004a77; --on-tonal: #c2e7ff; } }
+html, body { font: 14px/1.45 "Google Sans Text", "Google Sans", Roboto, system-ui, -apple-system, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; font-size: 22px; font-weight: 500; letter-spacing: -.01em; }
+.shell { gap: 0 16px; padding: 0 16px 16px; grid-template-columns: minmax(300px, 380px) 1fr; }
+.pane { border-radius: 28px; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.chats { padding: 8px 8px 12px; }
+.chat { padding: 12px 14px; border-radius: 999px; gap: 14px; transition: background .15s; }
+.chat:hover { background: var(--muted); }
+.chat.on { background: var(--sel); }
+.chat.on .name, .chat.on .last, .chat.on .time { color: var(--sel-fg); }
+.chat .avatar { width: 44px; height: 44px; }
+.chat .name { font-size: 15px; font-weight: 500; }
+.chat .last { font-size: 13.5px; margin-top: 1px; }
+.chat .dot { background: var(--mine); color: var(--on-mine); }
+.thread-head { padding: 12px 18px; gap: 14px; border-bottom: 1px solid var(--line); min-height: 68px; }
+.thread-head .who b { font-family: "Google Sans", Roboto, system-ui, sans-serif; font-size: 17px; font-weight: 500; }
+.msgs { padding: 16px 24px 8px; gap: 2px; scroll-behavior: auto; }
+.day { align-self: stretch; display: flex; align-items: center; gap: 12px; margin: 18px 0 10px; font-size: 12px; font-weight: 500; color: var(--sub); }
+.day::before, .day::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.day.older::before, .day.older::after { display: none; }
+.day span { padding: 0 2px; }
+.m { max-width: min(78%, 620px); gap: 8px; }
+.m .avatar.small { width: 28px; height: 28px; font-size: 12px; align-self: flex-end; margin-bottom: 2px; }
+.m .avatar.ghost { visibility: hidden; }
+.bubble { padding: 9px 14px; border-radius: 20px; font-size: 14.5px; line-height: 1.42; box-shadow: none; }
+.m.me .bubble { background: var(--mine); color: var(--on-mine); }
+/* Runs: the joined side of a bubble is less round, like Google Messages. */
+.m:not(.me).run-start .bubble { border-bottom-left-radius: 6px; }
+.m:not(.me).run-mid .bubble { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+.m:not(.me).run-end .bubble { border-top-left-radius: 6px; }
+.m.me.run-start .bubble { border-bottom-right-radius: 6px; }
+.m.me.run-mid .bubble { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
+.m.me.run-end .bubble { border-top-right-radius: 6px; }
+.m.run-start, .m.run-one { margin-top: 8px; }
+.bubble.media, .bubble.media img, .bubble.media video { border-radius: 20px; }
+.m .sender { margin: 6px 14px 3px; font-weight: 500; }
+.meta { margin: 4px 14px 2px; }
+.react { background: var(--card); border-color: var(--line); box-shadow: 0 1px 2px rgba(0,0,0,.08); padding: 1px 8px; }
+.react.mine { background: var(--sel); border-color: transparent; color: var(--sel-fg); }
+.quote { border-left-color: var(--mine); border-radius: 12px; }
+.typing { padding: 0 26px 6px; font-style: italic; }
+.compose { padding: 10px 16px 16px; gap: 10px; align-items: flex-end; }
+.compose .box { background: var(--muted); border-radius: 26px; padding: 3px 8px 3px 18px; min-height: 48px; justify-content: center; transition: box-shadow .15s, background .15s; }
+.compose .box:focus-within { background: var(--card); box-shadow: 0 0 0 2px color-mix(in srgb, var(--mine) 55%, transparent); }
+.compose textarea { padding: 12px 0; font-size: 14.5px; }
+.compose > .icon-btn { width: 48px; height: 48px; }
+.send { width: 48px; height: 48px; background: var(--tonal); color: var(--on-tonal); transition: transform .12s, background .15s; }
+.send:not(:disabled) { background: var(--mine); color: var(--on-mine); }
+.send:not(:disabled):hover { transform: scale(1.05); }
+.send:disabled { opacity: 1; }
+.empty img { width: 96px; height: 96px; }
+.empty h2 { font-family: "Google Sans", Roboto, system-ui, sans-serif; font-weight: 500; font-size: 24px; }
+.msgs .m.fresh { animation: m-in .22s ease-out both; }
+@keyframes m-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) { .shell { padding: 0; gap: 0; } .pane { border-radius: 0; box-shadow: none; } .msgs { padding: 12px 12px 6px; } .chat { border-radius: 20px; } }
 </style>
 </head>
 <body>
@@ -634,18 +692,25 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
     var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 140;
     var chat = chatById(state.open) || {};
     var kids = [];
-    if (state.next) kids.push(el("div", { class: "day", text: "Scroll up for older messages" }));
+    if (state.next) kids.push(el("div", { class: "day older" }, [el("span", { text: "Scroll up for older messages" })]));
     var lastDay = "", lastSender = "", lastMine = null;
     for (var i = state.msgs.length - 1; i >= 0; i--) if (state.msgs[i].fromMe) { lastMine = state.msgs[i].id; break; }
     var readIdx = -1;
     if (state.read) for (var j = 0; j < state.msgs.length; j++) if (state.msgs[j].id === state.read) readIdx = j;
+    // Runs of messages from one person (on one day, a few minutes apart) are drawn as one group of bubbles.
+    var joined = function (a, b) { return a && b && a.sender === b.sender && a.kind !== "notice" && b.kind !== "notice" && new Date(a.ts).toDateString() === new Date(b.ts).toDateString() && Math.abs(b.ts - a.ts) < 5 * 60000; };
     state.msgs.forEach(function (m, idx) {
       var day = new Date(m.ts).toDateString();
-      if (day !== lastDay) { kids.push(el("div", { class: "day", text: dayLabel(m.ts) })); lastDay = day; lastSender = ""; }
-      kids.push(renderMsg(m, chat, m.sender !== lastSender, m.id === lastMine, readIdx >= idx && m.fromMe));
+      if (day !== lastDay) { kids.push(el("div", { class: "day" }, [el("span", { text: dayLabel(m.ts) })])); lastDay = day; lastSender = ""; }
+      var up = joined(state.msgs[idx - 1], m), down = joined(m, state.msgs[idx + 1]);
+      var row = renderMsg(m, chat, m.sender !== lastSender || !up, m.id === lastMine, readIdx >= idx && m.fromMe);
+      row.classList.add(up && down ? "run-mid" : up ? "run-end" : down ? "run-start" : "run-one");
+      // Group chats: the sender's picture beside the last bubble of their run.
+      if (chat.group && !m.fromMe && m.kind !== "notice") row.insertBefore(down ? el("span", { class: "avatar small ghost" }) : avatar({ id: m.sender, name: m.senderName || "?" }, true), row.firstChild);
+      kids.push(row);
       lastSender = m.sender;
     });
-    if (!state.msgs.length) kids.push(el("div", { class: "day", text: "No messages yet. Say hello." }));
+    if (!state.msgs.length) kids.push(el("div", { class: "day" }, [el("span", { text: "No messages yet. Say hello." })]));
     box.replaceChildren.apply(box, kids);
     if (toBottom || nearBottom) box.scrollTop = box.scrollHeight;
   }
@@ -1006,10 +1071,12 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
       .then(function () { turn.pending = false; if (AI.running === ctl) AI.running = null; aiRender(); });
   }
   // ---------- header: Mailflare's search, apps menu and account menu (mf-chrome.js) ----------
-  $("#hdrSearch").replaceWith(Object.assign(MFChrome.search({ placeholder: "Search conversations", onInput: function (v) { state.filter = v; renderChats(); } }), { id: "hdrSearch" }));
-  $("#mfcApps").replaceWith(MFChrome.apps("/messages"));
-  $("#mfcMe").replaceWith(MFChrome.account());
-  $("#menuBtn").addEventListener("click", function () { MFChrome.close(); });
+  if (window.MFChrome) {
+    $("#hdrSearch").replaceWith(Object.assign(MFChrome.search({ placeholder: "Search conversations", onInput: function (v) { state.filter = v; renderChats(); } }), { id: "hdrSearch" }));
+    $("#mfcApps").replaceWith(MFChrome.apps("/messages"));
+    $("#mfcMe").replaceWith(MFChrome.account());
+    $("#menuBtn").addEventListener("click", function () { MFChrome.close(); });
+  }
   $("#menuBtn").addEventListener("click", function (e) { e.stopPropagation(); $("#menu").hidden = !$("#menu").hidden; $("#notifyBtn").textContent = PUSH.on ? "Turn off notifications" : "Turn on notifications"; $("#notifyBtn").hidden = !PUSH.supported && !("Notification" in window); });
   document.addEventListener("click", function () { $("#menu").hidden = true; });
   $("#notifyBtn").addEventListener("click", function () {

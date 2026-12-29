@@ -247,9 +247,11 @@ details summary { cursor: pointer; color: var(--sub); margin: 22px 4px 8px; font
 
   // Header: Mailflare's search, apps menu and account menu (mf-chrome.js).
   var search = "";
-  $("#hdrSearch").replaceWith(MFChrome.search({ placeholder: "Search packages", onInput: function (v) { search = v; render(); } }));
-  $("#mfcApps").replaceWith(MFChrome.apps("/packages"));
-  $("#mfcMe").replaceWith(MFChrome.account());
+  if (window.MFChrome) {
+    $("#hdrSearch").replaceWith(MFChrome.search({ placeholder: "Search packages", onInput: function (v) { search = v; render(); } }));
+    $("#mfcApps").replaceWith(MFChrome.apps("/packages"));
+    $("#mfcMe").replaceWith(MFChrome.account());
+  }
 
   $("#scan").addEventListener("click", function () {
     var b = $("#scan"); b.disabled = true; b.textContent = "Looking…";

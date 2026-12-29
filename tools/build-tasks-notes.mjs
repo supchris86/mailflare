@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 // The shared header pieces (worker/mf-chrome.js), inlined where a page has <!--MF_CHROME--> (with the page's nonce).
-const { MF_CHROME_SCRIPT } = await import(join(root, "worker", "mf-chrome.js"));
+const MF_CHROME_SCRIPT = "<script>" + readFileSync(join(root, "worker", "mf-chrome.txt"), "utf8") + "</script>";
 const withChrome = (html) => html.replace("<!--MF_CHROME-->", () => MF_CHROME_SCRIPT.replace("<script>", '<script nonce="__NONCE__">'));
 const workerPath = join(root, "worker", "WORKER.js");
 function embed(worker, page, iconFolder, tag, htmlConst, iconsConst) {
