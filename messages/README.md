@@ -80,3 +80,11 @@ cd api && npm ci && npm test     # chat model, QR codes, and end to end against 
 
 mautrix-gmessages is AGPL-3.0 and Continuwuity is Apache-2.0; both run as their own published images, unchanged.
 messages-api is MIT, like the rest of this repository. `qrcode-generator` (MIT) draws the pairing QR code.
+
+## Notifications
+
+New texts reach the Messages PWA as push notifications even while it's closed: menu (⋮) → **Turn on notifications**
+on each device. messages-api sends standard Web Push (VAPID keys made on first start, kept with the subscriptions in
+`data/api/push.json`); Chrome and Android deliver it through Firebase Cloud Messaging, Safari and Firefox through their
+own push services, so no Firebase project or key is needed. The notification has **Mark as read**; tapping it opens the
+chat. Nothing is shown for the chat you're already looking at. Post for Windows and Mac notify by themselves.

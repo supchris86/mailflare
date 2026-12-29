@@ -21,6 +21,8 @@ import ICON_192 from "./messages-icons/icon-192.png";
 import ICON_512 from "./messages-icons/icon-512.png";
 import ICON_MASKABLE from "./messages-icons/icon-maskable-512.png";
 import APPLE_ICON from "./messages-icons/apple-touch-icon.png";
+import BADGE from "./messages-icons/badge-96.png";
+import SW from "./messages-sw.txt";
 
 const MAX_UPLOAD = 100 * 1024 * 1024;
 // Media that a browser may show in the page. Anything else (HTML, SVG, PDFs, …) from a stranger's MMS is downloaded,
@@ -55,6 +57,9 @@ export async function handleMessages(request, env, url, deps) {
   if (path === "/messages/icon-512.png") return asset(ICON_512, "image/png");
   if (path === "/messages/icon-maskable-512.png") return asset(ICON_MASKABLE, "image/png");
   if (path === "/messages/apple-touch-icon.png") return asset(APPLE_ICON, "image/png");
+  if (path === "/messages/badge-96.png") return asset(BADGE, "image/png");
+  // The service worker for push notifications; allowed to control /messages itself (the page has no trailing slash).
+  if (path === "/messages/sw.js") return new Response(SW, { headers: { ...SECURITY_HEADERS, "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache", "Service-Worker-Allowed": "/messages" } });
   if (path === "/messages/manifest.webmanifest") return asset(JSON.stringify(MANIFEST), "application/manifest+json");
 
   if (path === "/messages") {

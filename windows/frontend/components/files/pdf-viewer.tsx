@@ -306,7 +306,7 @@ export function PdfViewer({ name, load, onClose, onOpenExternally, onSaveAs }: P
 
   return (
     <div className="bg-background fixed inset-0 z-50 flex flex-col" role="dialog" aria-label={name}>
-      <div className="border-border bg-background/95 flex h-14 shrink-0 items-center gap-1 border-b px-2 backdrop-blur [&_button]:shrink-0">
+      <div className="titlebar border-border bg-background/95 flex h-14 shrink-0 items-center gap-1 border-b px-2 backdrop-blur [&_button]:shrink-0">
         <Button variant="ghost" size="icon" aria-label="Close" title="Close (Esc)" onClick={onClose}>
           <X className="size-4" />
         </Button>

@@ -1,0 +1,46 @@
+// Messages' service worker (/messages/sw.js, scope /messages): shows new texts pushed by messages-api (Web Push, which
+// Chrome delivers through Firebase Cloud Messaging), even while Messages is closed. "Mark as read" works from the
+// notification; tapping it opens the chat.
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+
+self.addEventListener("push", (e) => {
+  let d = {};
+  try { d = e.data ? e.data.json() : {}; } catch (_) { d = { body: e.data ? e.data.text() : "" }; }
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    // Already reading that chat: the page shows it, no notification needed.
+    const watching = wins.some((w) => {
+      try { const u = new URL(w.url); return w.focused && w.visibilityState === "visible" && u.pathname === "/messages" && u.searchParams.get("chat") === d.chat; } catch (_) { return false; }
+    });
+    if (watching && d.chat) return;
+    await self.registration.showNotification(d.title || "New text", {
+      body: d.body || "",
+      tag: "messages-" + (d.chat || "new"),
+      renotify: true,
+      icon: "/messages/icon-192.png",
+      badge: "/messages/badge-96.png",
+      timestamp: d.ts || Date.now(),
+      data: { chat: d.chat || "", id: d.id || "" },
+      actions: d.chat && d.id ? [{ action: "read", title: "Mark as read" }] : [],
+    });
+  })());
+});
+
+self.addEventListener("notificationclick", (e) => {
+  const n = e.notification, data = n.data || {};
+  n.close();
+  if (e.action === "read") {
+    e.waitUntil(fetch("/messages/api/chats/" + encodeURIComponent(data.chat) + "/read", {
+      method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ eventId: data.id }),
+    }).catch(() => {}));
+    return;
+  }
+  const url = "/messages" + (data.chat ? "?chat=" + encodeURIComponent(data.chat) : "");
+  e.waitUntil((async () => {
+    const wins = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const open = wins.find((w) => { try { return new URL(w.url).pathname === "/messages"; } catch (_) { return false; } });
+    if (open) { open.postMessage({ type: "open-chat", chat: data.chat }); return open.focus(); }
+    return self.clients.openWindow(url);
+  })());
+});

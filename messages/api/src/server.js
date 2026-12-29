@@ -19,6 +19,7 @@
 //   GET  /contacts                     the phone's contacts
 //   GET  /media/:server/:id?thumb=320  a picture, video or file (thumbnail when asked)
 //   GET  /events                       Server-Sent Events: chats, messages, status
+import * as push from "./push.js";
 import http from "node:http";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -112,6 +113,10 @@ async function route(req, res) {
     if (st.loginId) await bridge.logout(me, st.loginId);
     return sendJson(res, 200, {});
   }
+  // Push notifications (the Messages PWA): the VAPID key, then the browser's subscription.
+  if (path === "/push/key" && req.method === "GET") return sendJson(res, 200, { key: await push.publicKey(), devices: await push.count(address) });
+  if (path === "/push/subscribe" && post) { const b = await readJson(req, 8 * 1024); return sendJson(res, 200, { devices: await push.subscribe(address, b.subscription) }); }
+  if (path === "/push/unsubscribe" && post) { const b = await readJson(req, 8 * 1024); await push.unsubscribe(address, String(b.endpoint || "")); return sendJson(res, 200, { ok: true }); }
   if (path === "/chats" && req.method === "GET") return sendJson(res, 200, { chats: acct.chats() });
   if (path === "/contacts" && req.method === "GET") return sendJson(res, 200, { contacts: await bridge.contacts(me) });
   if (path === "/new" && post) {

@@ -1,5 +1,6 @@
 // One Account per family member: their Matrix user, a /sync loop that keeps their chats up to date, and the open
 // Messages apps (Server-Sent Events) to tell about changes.
+import { notify } from "./push.js";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { config } from "./config.js";
@@ -103,6 +104,21 @@ export class Account {
     if (!this.since) return; // first sync: nothing to tell yet
     if (changed.length) this.emit({ type: "chats", chats: changed.map((id) => this.rooms.get(id)).filter(Boolean).filter((r) => r.bridged).map((r) => this.summary(r)), removed: changed.filter((id) => !this.rooms.has(id)) });
     for (const n of newMessages) this.emit({ type: "messages", chat: n.chat, messages: n.messages });
+    // Push notifications (the PWA, even closed) for new texts from other people.
+    for (const n of newMessages) {
+      const incoming = n.messages.filter((m) => !m.fromMe && m.kind !== "notice" && m.kind !== "deleted" && !m.edited);
+      if (!incoming.length) continue;
+      const room = this.rooms.get(n.chat);
+      const s = room ? this.summary(room) : null;
+      const last = incoming[incoming.length - 1];
+      const text = last.text || (last.kind === "image" ? "Photo" : last.kind === "video" ? "Video" : last.kind === "audio" ? "Voice message" : "Attachment");
+      notify(this.address, {
+        type: "message", chat: n.chat, tag: n.chat, id: last.id,
+        title: s && s.group ? s.name : (last.senderName || (s && s.name) || "New text"),
+        body: (s && s.group ? (last.senderName || "").split(" ")[0] + ": " : "") + text.slice(0, 240),
+        count: incoming.length, ts: last.ts,
+      }, () => {}).catch(() => {});
+    }
   }
 
   summary(room) {

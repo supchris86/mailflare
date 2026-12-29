@@ -787,7 +787,51 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
     };
     es.onerror = function () { /* EventSource reconnects by itself */ };
   }
+  // ---------- push notifications (messages-api sends Web Push; Chrome delivers it through Firebase Cloud Messaging) ----------
+  var PUSH = { supported: "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, on: false, reg: null };
+  function b64ToBytes(b64) { var s = atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4)); var a = new Uint8Array(s.length); for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+  function pushReady() {
+    if (!PUSH.supported) return Promise.resolve(null);
+    if (!PUSH.ready) PUSH.ready = navigator.serviceWorker.register("/messages/sw.js", { scope: "/messages", updateViaCache: "none" })
+      .then(function () { return navigator.serviceWorker.ready; }).then(function (reg) { PUSH.reg = reg; return reg; }).catch(function () { return null; });
+    return PUSH.ready;
+  }
+  /** Subscribes this browser (asking for permission when `ask`), and tells messages-api. Answers whether it's on. */
+  function pushOn(ask) {
+    return pushReady().then(function (reg) {
+      if (!reg) return false;
+      var perm = Notification.permission === "default" && ask ? Notification.requestPermission() : Promise.resolve(Notification.permission);
+      return perm.then(function (p) {
+        if (p !== "granted") { if (ask) toast("Notifications are blocked for this site in the browser's settings"); return false; }
+        return api("push/key").then(function (k) {
+          return reg.pushManager.getSubscription().then(function (sub) {
+            if (sub && sub.options && sub.options.applicationServerKey) {
+              var have = new Uint8Array(sub.options.applicationServerKey), want = b64ToBytes(k.key);
+              if (have.length !== want.length || have.some(function (v, i) { return v !== want[i]; })) return sub.unsubscribe().then(function () { return null; });
+            }
+            return sub;
+          }).then(function (sub) { return sub || reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(k.key) }); })
+            .then(function (sub) { return api("push/subscribe", { subscription: sub.toJSON() }); })
+            .then(function () { PUSH.on = true; return true; });
+        });
+      });
+    }).catch(function (e) { if (ask) toast("Couldn't turn on notifications: " + ((e && e.message) || e)); return false; });
+  }
+  function pushOff() {
+    return pushReady().then(function (reg) { return reg && reg.pushManager.getSubscription(); }).then(function (sub) {
+      PUSH.on = false;
+      if (!sub) return;
+      var endpoint = sub.endpoint;
+      return sub.unsubscribe().then(function () { return api("push/unsubscribe", { endpoint: endpoint }); });
+    }).catch(function () {});
+  }
+  // Already allowed on this device: keep the subscription fresh (it can change), quietly.
+  if (PUSH.supported && Notification.permission === "granted") pushOn(false);
+  if (PUSH.supported) navigator.serviceWorker.addEventListener("message", function (e) { if (e.data && e.data.type === "open-chat" && e.data.chat) openChat(e.data.chat); });
+
   function notify(chatId, m) {
+    // With push on, the service worker shows new texts (also while this page is open in another tab or hidden).
+    if (PUSH.on) return;
     if (!("Notification" in window) || Notification.permission !== "granted") return;
     var chat = chatById(chatId) || {};
     var body = m.kind === "image" ? "Photo" : m.kind === "video" ? "Video" : m.media ? "Attachment" : m.text;
@@ -966,9 +1010,13 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
   $("#mfcApps").replaceWith(MFChrome.apps("/messages"));
   $("#mfcMe").replaceWith(MFChrome.account());
   $("#menuBtn").addEventListener("click", function () { MFChrome.close(); });
-  $("#menuBtn").addEventListener("click", function (e) { e.stopPropagation(); $("#menu").hidden = !$("#menu").hidden; $("#notifyBtn").hidden = !("Notification" in window) || Notification.permission === "granted"; });
+  $("#menuBtn").addEventListener("click", function (e) { e.stopPropagation(); $("#menu").hidden = !$("#menu").hidden; $("#notifyBtn").textContent = PUSH.on ? "Turn off notifications" : "Turn on notifications"; $("#notifyBtn").hidden = !PUSH.supported && !("Notification" in window); });
   document.addEventListener("click", function () { $("#menu").hidden = true; });
-  $("#notifyBtn").addEventListener("click", function () { Notification.requestPermission().then(function (p) { toast(p === "granted" ? "You'll be told about new texts while Messages is open" : "Notifications stay off"); }); });
+  $("#notifyBtn").addEventListener("click", function () {
+    if (PUSH.on) { pushOff().then(function () { toast("Notifications are off on this device"); }); return; }
+    if (!PUSH.supported) { Notification.requestPermission().then(function (p) { toast(p === "granted" ? "You'll be told about new texts while Messages is open" : "Notifications stay off"); }); return; }
+    pushOn(true).then(function (ok) { if (ok) toast("New texts will show here, even when Messages is closed"); });
+  });
   $("#unpairBtn").addEventListener("click", function () {
     if (!confirm("Unpair your phone? Texts stop showing here until you pair it again. Nothing is deleted from your phone.")) return;
     api("unpair", {}).then(function () { location.reload(); }).catch(function (e) { toast(e.message); });
