@@ -65,6 +65,11 @@ function mfChrome() {
     "@media (max-width: 640px) { .mfc-search { height: 44px; order: 50; flex: 1 0 100% !important; max-width: none; margin: 4px 0 0 !important; } .mfc-hide-sm { display: none !important; } }",
   ].join("\n");
   var style = el("style", { id: "mfc-style" }); style.textContent = css;
+  // Pages whose CSP allows only styles with the page's nonce (Clock, Tasks & Notes): this one needs it too. The
+  // browser hides the nonce attribute, but the element's .nonce property still has it.
+  var nonced = document.currentScript || document.querySelector("script[nonce], style[nonce]");
+  var nonce = nonced && (nonced.nonce || nonced.getAttribute("nonce"));
+  if (nonce) style.nonce = nonce;
   (document.head || document.documentElement).appendChild(style);
 
   // ---------- who's signed in ----------
