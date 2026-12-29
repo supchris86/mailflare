@@ -110,6 +110,30 @@ header.top .brand img { width: 34px; height: 34px; border-radius: 9px; }
 .empty img { width: 88px; height: 88px; border-radius: 22px; opacity: .95; }
 .empty h2 { color: var(--fg); margin: 6px 0 0; font-size: 22px; font-weight: 600; }
 .empty p { margin: 0; max-width: 420px; }
+/* Assistant panel */
+#shell { position: relative; }
+.ai-panel { position: absolute; top: 0; right: 0; bottom: 0; width: 380px; max-width: 100%; background: var(--card); border-left: 1px solid var(--line); border-radius: 22px; display: flex; flex-direction: column; z-index: 20; box-shadow: -12px 0 32px rgba(0,0,0,.18); animation: ai-in .2s ease-out both; }
+@keyframes ai-in { from { opacity: 0; transform: translateX(16px); } to { opacity: 1; transform: none; } }
+body.ai-open #thread { margin-right: 392px; }
+@media (max-width: 1100px) { body.ai-open #thread { margin-right: 0; } }
+.ai-head { display: flex; align-items: center; gap: 10px; padding: 12px 12px 12px 16px; border-bottom: 1px solid var(--line); }
+.ai-head > svg { width: 20px; height: 20px; color: var(--primary); fill: currentColor; }
+.ai-title { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ai-title span { font-size: 12px; color: var(--sub); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ai-body { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.ai-intro { margin: 0; color: var(--sub); font-size: 14px; }
+.ai-prompt { text-align: left; border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; font: inherit; cursor: pointer; transition: transform .15s, border-color .15s; }
+.ai-prompt:hover { transform: translateY(-1px); border-color: var(--primary); }
+.ai-prompt span { font-size: 12px; color: var(--sub); }
+.ai-user { align-self: flex-end; max-width: 85%; background: var(--mine); color: var(--on-mine); padding: 8px 12px; border-radius: 16px 16px 4px 16px; font-size: 14px; white-space: pre-wrap; }
+.ai-answer { display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; }
+.ai-text { white-space: pre-wrap; }
+.ai-reply { border: 1px solid var(--line); background: var(--bg); border-radius: 16px; padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; white-space: pre-wrap; }
+.ai-reply .pill-btn { align-self: flex-start; }
+.ai-wait { color: var(--sub); font-size: 13px; }
+.ai-foot { display: flex; gap: 8px; align-items: flex-end; padding: 12px; border-top: 1px solid var(--line); }
+.ai-input { flex: 1; resize: none; border: 1px solid var(--line); border-radius: 18px; background: var(--bg); color: var(--fg); padding: 10px 14px; font: inherit; font-size: 14px; max-height: 120px; }
+#aiBtn.on { background: var(--sel); color: var(--primary); }
 /* Header: Mailflare's apps menu (grid) and account menu, as in Mail */
 .hdr-rel { position: relative; }
 .avatar-btn { border: 0; background: transparent; border-radius: 999px; padding: 4px; display: inline-flex; }
@@ -268,6 +292,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
   function svg(path) { var s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); var p = document.createElementNS("http://www.w3.org/2000/svg", "path"); p.setAttribute("fill", "currentColor"); p.setAttribute("d", path); s.appendChild(p); return s; }
   var ICON = {
     back: "M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z",
+    spark: "M19 9l1.25-2.75L23 5l-2.75-1.25L19 1l-1.25 2.75L15 5l2.75 1.25L19 9zm-7.5.5L9 4 6.5 9.5 1 12l5.5 2.5L9 20l2.5-5.5L17 12l-5.5-2.5zM19 15l-1.25 2.75L15 19l2.75 1.25L19 23l1.25-2.75L23 19l-2.75-1.25L19 15z",
     send: "M2.01 21 23 12 2.01 3 2 10l15 2-15 2z",
     attach: "M16.5 6v11.5a4 4 0 0 1-8 0V5a2.5 2.5 0 0 1 5 0v10.5a1 1 0 0 1-2 0V6H10v9.5a2.5 2.5 0 0 0 5 0V5a4 4 0 0 0-8 0v12.5a5.5 5.5 0 0 0 11 0V6h-1.5z",
     person: "M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z",
@@ -563,6 +588,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
         el("button", { class: "icon-btn back", title: "Back", onclick: closeChat }, [svg(ICON.back)]),
         avatar(chat, true),
         el("div", { class: "who" }, [el("b", { text: chat.name }), el("span", { id: "whoSub", text: chat.group ? (chat.people || []).join(", ") : "" })]),
+        el("button", { class: "icon-btn", id: "aiBtn", title: "Assistant", hidden: !AI.available, onclick: function () { aiToggle(); } }, [svg(ICON.spark)]),
       ]),
       msgs,
       el("div", { class: "typing", id: "typing" }),
@@ -577,6 +603,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
     pane.ondrop = function (e) { e.preventDefault(); pane.classList.remove("drop"); upload(e.dataTransfer.files); };
     ta.onpaste = function (e) { var files = e.clipboardData && e.clipboardData.files; if (files && files.length) { e.preventDefault(); upload(files); } };
     if (!matchMedia("(max-width: 760px)").matches) ta.focus();
+    aiRender();
     api("chats/" + encodeURIComponent(id) + "/messages").then(function (r) {
       if (state.open !== id) return;
       state.msgs = r.messages || []; state.next = r.next; state.read = r.read;
@@ -588,6 +615,7 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
     state.open = null; document.body.classList.remove("in-chat");
     history.replaceState(null, "", "/messages");
     renderChats();
+    aiRender();
   }
   function loadOlder() {
     if (!state.next || state.loadingOlder || !state.open) return;
@@ -819,6 +847,123 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
 
   // ---------- menu ----------
 
+
+  // ---------- assistant: Mailflare's own (/api/agent/chat), reading the open conversation ----------
+  // Like Mail's assistant, with the conversation handed over as a file each time. Texts it writes for you come back in a
+  // ```reply block with "Use as reply", which puts them in the text box; nothing is sent until you send it.
+  var AI = { available: false, open: false, mailboxId: null, conv: {}, running: null, turns: [] };
+  fetch("/api/agent/availability", { credentials: "same-origin" }).then(function (r) { return r.ok ? r.json() : null; })
+    .then(function (b) { AI.available = !!(b && b.enabled); var x = $("#aiBtn"); if (x) x.hidden = !AI.available; }).catch(function () {});
+  function aiMailbox() {
+    if (AI.mailboxId) return Promise.resolve(AI.mailboxId);
+    return fetch("/api/mailboxes?view=selection", { credentials: "same-origin" }).then(function (r) { if (!r.ok) throw new Error("Unable to load mailboxes"); return r.json(); }).then(function (b) {
+      var list = (b && b.mailboxes) || [], stored = null;
+      try { stored = localStorage.getItem("selected-mailbox-id"); } catch (e) {}
+      var pick = list.filter(function (m) { return m.id === stored; })[0] || list.filter(function (m) { return m.isPrimary; })[0] || list[0];
+      if (!pick) throw new Error("No mailbox");
+      return (AI.mailboxId = pick.id);
+    });
+  }
+  function aiTranscript(chat) {
+    var lines = state.msgs.filter(function (m) { return !m.pending && m.kind !== "deleted" && m.kind !== "notice"; }).map(function (m) {
+      var who = m.fromMe ? "Me" : (m.senderName || chat.name);
+      var what = m.text || (m.media ? "[" + (m.kind === "image" ? "photo" : m.kind === "video" ? "video" : m.kind === "audio" ? "voice message" : "attachment") + "]" : "");
+      return new Date(m.ts).toLocaleString() + " — " + who + ": " + what;
+    });
+    var out = ""; for (var i = lines.length - 1; i >= 0; i--) { if (out.length + lines[i].length > 12000) break; out = lines[i] + "\n" + out; }
+    return out.trim() || "(no messages yet)";
+  }
+  var AI_ASK = "\n\n(Messages: when you write a text message for me to send, put just that message inside a ```reply block. Keep texts short and natural, like a text message.)";
+  function aiPrompts(chat) {
+    var draft = ($("#text") || {}).value || "";
+    return [
+      ["Suggest a reply", "Three short options", "Read my attached text conversation and suggest three short replies I could send next, each in its own reply block."],
+      ["Catch me up", "Summarize this chat", "Read my attached text conversation and summarize it in a few lines" + (chat.group ? ", with who said what" : "") + ". Tell me if anything needs an answer from me."],
+      draft.trim() ? ["Improve my draft", "Friendlier and clearer", "Read my attached text conversation, then rewrite my draft so it reads clearly and warmly, keeping it short: \"" + draft.trim() + "\""]
+        : ["Help me write", "Tell it what to say", "Read my attached text conversation and help me write my next text. Ask me what I want to say."],
+      ["Translate the last message", "Into English", "Read my attached text conversation, translate the last message I received into English, and if it isn't English, suggest a reply in its language too."],
+    ];
+  }
+  function aiToggle() { AI.open = !AI.open; aiRender(); }
+  function aiParts(text) {
+    var out = [], re = /```(?:reply|text)?\s*\n?([\s\S]*?)(?:```|$)/g, at = 0, m;
+    while ((m = re.exec(text))) { if (m.index > at) out.push(["text", text.slice(at, m.index)]); if (m[1].trim()) out.push(["reply", m[1].trim()]); at = re.lastIndex; if (m[0] === "") break; }
+    if (at < text.length) out.push(["text", text.slice(at)]);
+    return out.filter(function (p) { return p[1].trim(); });
+  }
+  function aiRender() {
+    var old = $("#aiPanel"); if (old) old.remove();
+    document.body.classList.toggle("ai-open", AI.open && !!state.open);
+    var b = $("#aiBtn"); if (b) b.classList.toggle("on", AI.open);
+    if (!AI.open || !state.open) return;
+    var chat = chatById(state.open) || { id: state.open, name: "Chat" };
+    var turns = AI.turns.filter(function (t) { return t.chat === state.open; });
+    var body = el("div", { class: "ai-body", id: "aiBody" });
+    if (!turns.length) {
+      body.appendChild(el("p", { class: "ai-intro", text: "Ask about this conversation, or let the assistant draft your next text. Nothing is sent until you send it." }));
+      aiPrompts(chat).forEach(function (p) { body.appendChild(el("button", { class: "ai-prompt", onclick: function () { aiAsk(p[2], p[0]); } }, [el("b", { text: p[0] }), el("span", { text: p[1] })])); });
+    } else turns.forEach(function (t) {
+      body.appendChild(el("div", { class: "ai-user", text: t.ask }));
+      var a = el("div", { class: "ai-answer" });
+      aiParts(t.answer).forEach(function (p) {
+        if (p[0] === "reply") a.appendChild(el("div", { class: "ai-reply" }, [el("div", { text: p[1] }), el("button", { class: "pill-btn", text: "Use as reply", onclick: function () { var ta = $("#text"); if (ta) { ta.value = p[1]; ta.dispatchEvent(new Event("input")); ta.focus(); } toast("Put in your text box"); } })]));
+        else a.appendChild(el("div", { class: "ai-text", text: p[1].trim() }));
+      });
+      if (t.pending && !t.answer) a.appendChild(el("div", { class: "ai-wait", text: "Thinking…" }));
+      if (t.error) a.appendChild(el("div", { class: "pair-err-text", text: t.error }));
+      body.appendChild(a);
+    });
+    var input = el("textarea", { rows: "1", placeholder: "Ask about this chat", class: "ai-input" });
+    input.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); aiAsk(input.value); } });
+    var panel = el("aside", { class: "ai-panel", id: "aiPanel", "aria-label": "Assistant" }, [
+      el("div", { class: "ai-head" }, [svg(ICON.spark), el("div", { class: "ai-title" }, [el("b", { text: "Assistant" }), el("span", { text: "Reading your chat with " + chat.name })]),
+        turns.length ? el("button", { class: "icon-btn", title: "New conversation", onclick: function () { AI.turns = AI.turns.filter(function (t) { return t.chat !== state.open; }); delete AI.conv[state.open]; aiRender(); } }, [svg(ICON.back)]) : null,
+        el("button", { class: "icon-btn", title: "Close", onclick: aiToggle }, [svg(ICON.close)])]),
+      body,
+      el("div", { class: "ai-foot" }, [input, AI.running
+        ? el("button", { class: "send", title: "Stop", onclick: function () { if (AI.running) AI.running.abort(); } }, [svg("M6 6h12v12H6z")])
+        : el("button", { class: "send", title: "Ask", onclick: function () { aiAsk(input.value); } }, [svg(ICON.send)])]),
+    ]);
+    $("#shell").appendChild(panel);
+    body.scrollTop = body.scrollHeight;
+  }
+  function aiAsk(text, shown) {
+    text = String(text || "").trim();
+    if (!text || AI.running || !state.open) return;
+    var chatId = state.open, chat = chatById(chatId) || { id: chatId, name: "Chat" };
+    var turn = { chat: chatId, ask: shown || text, answer: "", pending: true };
+    AI.turns.push(turn);
+    var ctl = new AbortController(); AI.running = ctl; aiRender();
+    var redraw = null; var soon = function () { if (!redraw) redraw = setTimeout(function () { redraw = null; aiRender(); }, 60); };
+    aiMailbox().then(function (mailboxId) {
+      var body = { mailboxId: mailboxId, text: text + AI_ASK, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        files: [{ name: "Text conversation with " + String(chat.name).replace(/[\\/:*?"<>|\n\r]+/g, " ").slice(0, 60) + ".txt", kind: "text", content: "Text messages (SMS/RCS through Google Messages) with " + (chat.group ? "the group \"" + chat.name + "\" (" + (chat.people || []).join(", ") + ")" : chat.name) + ", oldest first:\n" + aiTranscript(chat) }] };
+      if (AI.conv[chatId]) body.conversationId = AI.conv[chatId];
+      return fetch("/api/agent/chat", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+    }).then(function (r) {
+      if (!r.ok) return r.json().catch(function () { return {}; }).then(function (d) { throw new Error(d.error || "Assistant unavailable"); });
+      var cid = r.headers.get("X-Conversation-Id"); if (cid) AI.conv[chatId] = cid;
+      if (!r.body) throw new Error("Assistant stream is unavailable");
+      var reader = r.body.getReader(), dec = new TextDecoder(), buf = "";
+      var onEvent = function (ev) {
+        if (ev.type === "conversation") AI.conv[chatId] = ev.conversationId;
+        if (ev.type === "text") turn.answer += ev.text;
+        if (ev.type === "reclassify" && turn.answer.slice(-ev.text.length) === ev.text) turn.answer = turn.answer.slice(0, -ev.text.length);
+        if (ev.type === "error") turn.error = ev.message;
+        soon();
+      };
+      return (function pump() {
+        return reader.read().then(function (res) {
+          if (res.done) { if (buf.trim()) onEvent(JSON.parse(buf)); return; }
+          buf += dec.decode(res.value, { stream: true });
+          var lines = buf.split("\n"); buf = lines.pop() || "";
+          lines.forEach(function (line) { if (line.trim()) onEvent(JSON.parse(line)); });
+          return pump();
+        });
+      })();
+    }).catch(function (e) { if (!ctl.signal.aborted) turn.error = (e && e.message) || "Assistant failed"; })
+      .then(function () { turn.pending = false; if (AI.running === ctl) AI.running = null; aiRender(); });
+  }
   // ---------- header: Mailflare's apps menu and account menu ----------
   (function () {
     // Post's own picture icons and names, as Mailflare's apps menu shows them (vps/patches/web/post-app-icons.tsx: the

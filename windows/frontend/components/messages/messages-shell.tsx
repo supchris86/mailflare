@@ -6,7 +6,7 @@
 // (rust-core/src/app/messages_api.rs); clicking one opens its chat here.
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, Loader2, MessageSquarePlus, Paperclip, Reply, Search, SendHorizontal, Users, X, FileText, Smartphone } from "lucide-react";
+import { ArrowLeft, Loader2, Sparkles, MessageSquarePlus, Paperclip, Reply, Search, SendHorizontal, Users, X, FileText, Smartphone } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -16,12 +16,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { openExternal } from "@/lib/external";
 import { native } from "@/lib/mailflare";
 import { cn } from "@/lib/utils";
+import { MessagesAssistant } from "@/components/messages/messages-assistant";
 
 interface Last { text: string; ts: number; fromMe: boolean; kind: string; sender: string }
 export interface Chat { id: string; name: string; avatar: string | null; group: boolean; people: string[]; last: Last | null; ts: number; unread: number; read: string | null; typing?: string[] }
 interface Media { url: string | null; thumb: string | null; mime: string; size: number; w: number; h: number; name: string }
 interface Reaction { key: string; count: number; mine: boolean; myId?: string }
-interface Msg { id: string; ts: number; fromMe: boolean; sender: string; senderName: string; kind: string; text: string; media?: Media; replyTo?: string; edited?: boolean; reactions?: Reaction[]; pending?: boolean; failed?: boolean }
+export interface Msg { id: string; ts: number; fromMe: boolean; sender: string; senderName: string; kind: string; text: string; media?: Media; replyTo?: string; edited?: boolean; reactions?: Reaction[]; pending?: boolean; failed?: boolean }
 interface Status { paired: boolean; state?: string; message?: string; phone?: string; error?: string; live?: { state: string; message: string } }
 interface Step { loginId: string; stepId: string; type?: string; display?: string; data?: string; qr?: string; instructions?: string; done?: boolean; cookies?: { url: string; fields: { id: string; required: boolean }[]; browserOnly: boolean; extractJs?: string } }
 const GOOGLE_SIGNIN = "https://accounts.google.com/AccountChooser?continue=https://messages.google.com/web/config";
@@ -331,6 +332,7 @@ export function MessagesShell({ active }: { active: boolean }) {
   const [read, setRead] = useState<string | null>(null);
   const [filter, setFilter] = useState("");
   const [text, setText] = useState("");
+  const [assistant, setAssistant] = useState(false);
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [starting, setStarting] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
@@ -535,6 +537,7 @@ export function MessagesShell({ active }: { active: boolean }) {
                   <div className="truncate font-semibold">{current.name}</div>
                   {current.group && <div className="truncate text-xs text-muted-foreground">{current.people.join(", ")}</div>}
                 </div>
+                <Button size="icon" variant={assistant ? "secondary" : "ghost"} className="rounded-full" title="Assistant" aria-pressed={assistant} onClick={() => setAssistant((a) => !a)}><Sparkles className={cn("size-5", assistant && "text-primary")} /></Button>
               </header>
               <div ref={scroller} className="flex flex-1 flex-col gap-0.5 overflow-y-auto px-4 py-3" onScroll={(e) => { if (e.currentTarget.scrollTop < 120) void loadOlder(); }}>
                 {next && <div className="self-center py-2 text-xs text-muted-foreground">Scroll up for older messages</div>}
@@ -615,6 +618,10 @@ export function MessagesShell({ active }: { active: boolean }) {
             </>
           )}
         </section>
+        {current && assistant && (
+          <MessagesAssistant key={current.id} chat={current} msgs={msgs} draft={text} onClose={() => setAssistant(false)}
+            onUse={(t) => { setText(t); requestAnimationFrame(() => (document.querySelector('textarea[placeholder="Text message"]') as HTMLTextAreaElement | null)?.focus()); }} />
+        )}
       </div>
       <NewChat key={starting ? "new" : "closed"} open={starting} onClose={() => setStarting(false)} onOpened={(id) => { setStarting(false); void loadChats().then(() => select(id)); }} />
     </div>
