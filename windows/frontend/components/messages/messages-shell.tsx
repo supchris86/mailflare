@@ -561,7 +561,7 @@ export function MessagesShell({ active }: { active: boolean }) {
                         )}
                         {!!m.reactions?.length && (
                           <div className="-mt-1.5 mx-2 flex flex-wrap gap-1">
-                            {m.reactions.map((r) => <button key={r.key} onClick={() => void toggleReaction(m, r.key)} className={cn("rounded-full border bg-background px-1.5 text-xs", r.mine && "border-primary bg-primary/10")}>{r.key}{r.count > 1 ? ` ${r.count}` : ""}</button>)}
+                            {m.reactions.map((r) => <button key={r.key} onClick={() => void toggleReaction(m, r.key)} className={cn("rounded-full border bg-background px-1.5 text-xs transition-transform hover:scale-110 animate-in zoom-in-50 fade-in duration-300 ease-out", r.mine && "border-primary bg-primary/10")}>{r.key}{r.count > 1 ? ` ${r.count}` : ""}</button>)}
                           </div>
                         )}
                         {(m.id === lastMine || m.edited) && (
@@ -570,9 +570,18 @@ export function MessagesShell({ active }: { active: boolean }) {
                           </div>
                         )}
                         {m.kind !== "deleted" && !m.pending && (
-                          <div className={cn("absolute -top-3 z-10 hidden gap-0.5 rounded-full border bg-background px-1 py-0.5 shadow group-hover:flex", m.fromMe ? "right-full mr-1" : "left-full ml-1")}>
-                            {REACTIONS.map((k) => <button key={k} className="rounded-full px-1 text-base hover:bg-muted" title={`React ${k}`} onClick={() => void toggleReaction(m, k)}>{k}</button>)}
-                            <button className="rounded-full px-1 hover:bg-muted" title="Reply" onClick={() => setReplyTo(m)}><Reply className="size-4" /></button>
+                          // The bar sits beside the bubble; the padding (not a margin) between them keeps the pointer "inside" while it
+                          // moves across, and a short delay before hiding forgives a wobble on the way.
+                          <div className={cn("absolute top-1/2 z-10 -translate-y-1/2", m.fromMe ? "right-full pr-2" : "left-full pl-2",
+                            "pointer-events-none invisible opacity-0 transition-[opacity,visibility] delay-200 duration-150 group-focus-within:pointer-events-auto group-focus-within:visible group-focus-within:opacity-100 group-focus-within:delay-0 group-hover:pointer-events-auto group-hover:visible group-hover:opacity-100 group-hover:delay-0")}>
+                            <div className={cn("flex items-center gap-0.5 rounded-full border bg-background px-1.5 py-1 shadow-md transition-transform duration-200 ease-out scale-90 group-hover:scale-100 group-focus-within:scale-100", m.fromMe ? "origin-right" : "origin-left")}>
+                              {REACTIONS.map((k, i) => (
+                                <button key={k} aria-label={`React ${k}`} onClick={() => void toggleReaction(m, k)}
+                                  style={{ animationDelay: `${i * 25}ms` }}
+                                  className="rounded-full px-1 text-lg leading-7 transition-transform duration-150 ease-out hover:-translate-y-1 hover:scale-125 active:scale-95 group-hover:animate-in group-hover:fade-in group-hover:zoom-in-50 group-hover:slide-in-from-bottom-1 fill-mode-both">{k}</button>
+                              ))}
+                              <button aria-label="Reply" className="rounded-full p-1 text-muted-foreground transition-transform duration-150 hover:scale-110 hover:bg-muted hover:text-foreground" onClick={() => setReplyTo(m)}><Reply className="size-4" /></button>
+                            </div>
                           </div>
                         )}
                       </div>

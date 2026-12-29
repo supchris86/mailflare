@@ -127,6 +127,8 @@ export function others(room, me, bot) {
   const list = [];
   for (const [id, m] of room.members) {
     if (id === me || id === bot || m.membership !== "join" && m.membership !== "invite") continue;
+    // The bridge's own bot (its ID isn't always the registration's sender_localpart): "Google Messages bridge bot".
+    if (/bridge bot$/i.test(m.name || "") || /^@gmessagesbot:/.test(id)) continue;
     list.push({ id, name: m.name || id.replace(/^@|:.*$/g, ""), avatar: mediaPath(m.avatar) });
   }
   return list;

@@ -82,11 +82,20 @@ header.top .brand img { width: 34px; height: 34px; border-radius: 9px; }
 .react { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 1px 7px; font-size: 13px; }
 .react.mine { border-color: var(--primary); background: var(--sel); }
 .meta { font-size: 11px; color: var(--sub); margin: 2px 12px 6px; }
-.tools { position: absolute; top: -6px; display: none; gap: 2px; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 2px 4px; box-shadow: 0 2px 8px rgba(0,0,0,.12); z-index: 3; }
-.m.me .tools { right: 100%; margin-right: 4px; } .m:not(.me) .tools { left: 100%; margin-left: 4px; }
-.m:hover .tools, .m.tools-on .tools { display: flex; }
-.tools button { border: 0; background: transparent; border-radius: 999px; padding: 3px 5px; font-size: 16px; line-height: 1; }
-.tools button:hover { background: var(--muted); }
+/* Reactions bar: beside the bubble, with padding (not a margin) so the pointer stays "on" the message while it moves
+   across, a short delay before it hides, and a little pop when it shows. */
+.tools { position: absolute; top: 50%; z-index: 3; display: flex; visibility: hidden; opacity: 0; pointer-events: none; transform: translateY(-50%); transition: opacity .15s ease .2s, visibility 0s linear .35s; }
+.m.me .tools { right: 100%; padding-right: 8px; } .m:not(.me) .tools { left: 100%; padding-left: 8px; }
+.tools-in { display: flex; gap: 2px; align-items: center; background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 3px 6px; box-shadow: 0 4px 14px rgba(0,0,0,.18); transform: scale(.9); transition: transform .2s ease-out; }
+.m.me .tools-in { transform-origin: right center; } .m:not(.me) .tools-in { transform-origin: left center; }
+.m:hover .tools, .m.tools-on .tools, .m:focus-within .tools { visibility: visible; opacity: 1; pointer-events: auto; transition-delay: 0s; }
+.m:hover .tools-in, .m.tools-on .tools-in, .m:focus-within .tools-in { transform: scale(1); }
+.tools button { border: 0; background: transparent; border-radius: 999px; padding: 3px 5px; font-size: 18px; line-height: 1; transition: transform .15s ease-out, background .15s; }
+.tools button:hover { background: var(--muted); transform: translateY(-3px) scale(1.25); }
+.tools button:active { transform: scale(.95); }
+.m:hover .tools button, .m.tools-on .tools button { animation: mf-pop .25s ease-out both; }
+@keyframes mf-pop { from { opacity: 0; transform: translateY(4px) scale(.5); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .tools, .tools-in, .tools button { transition: none; animation: none !important; } }
 .typing { font-size: 12px; color: var(--sub); padding: 0 18px 4px; min-height: 18px; }
 .compose { flex: none; display: flex; align-items: flex-end; gap: 6px; padding: 8px 10px 10px; }
 .compose .box { flex: 1; background: var(--muted); border-radius: 24px; padding: 4px 6px 4px 14px; display: flex; flex-direction: column; }
@@ -655,9 +664,9 @@ dialog .acts { display: flex; justify-content: flex-end; gap: 8px; }
     if (lastMine || meta.length) col.appendChild(el("div", { class: "meta", text: meta.join(" · ") + (meta.length ? " · " : "") + new Date(m.ts).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) }));
     var row = el("div", { class: "m" + (m.fromMe ? " me" : "") + (m.kind === "deleted" ? " deleted" : m.kind === "notice" ? " notice" : ""), id: "m-" + m.id, title: new Date(m.ts).toLocaleString() }, [col]);
     if (m.kind !== "deleted" && !m.pending) {
-      var tools = el("div", { class: "tools" }, REACTIONS.map(function (k) { return el("button", { title: "React " + k, onclick: function () { toggleReaction(m, k); } }, [k]); }).concat([
-        el("button", { title: "Reply", onclick: function () { setReply(m); } }, ["↩"]),
-      ]));
+      var tools = el("div", { class: "tools" }, [el("div", { class: "tools-in" }, REACTIONS.map(function (k, i) { return el("button", { "aria-label": "React " + k, style: "animation-delay:" + (i * 25) + "ms", onclick: function () { toggleReaction(m, k); } }, [k]); }).concat([
+        el("button", { "aria-label": "Reply", style: "animation-delay:" + (REACTIONS.length * 25) + "ms", onclick: function () { setReply(m); } }, ["↩"]),
+      ]))]);
       row.appendChild(tools);
       row.addEventListener("click", function (e) { if (e.target.closest("a,button,img,video,audio")) return; if (matchMedia("(hover: none)").matches) row.classList.toggle("tools-on"); });
     }
