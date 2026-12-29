@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-Post for Mac: builds the same app as Post for Windows (this folder) for Apple Silicon.
+#Post for Mac: builds the same app as Post for Windows (this folder) for Apple Silicon.
 
 
 ./build-mac.sh            version from ../mac/VERSION
