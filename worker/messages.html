@@ -301,7 +301,7 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
   <button id="unpairBtn">Unpair your phone</button>
   <button id="aboutBtn">About Messages</button>
 </div>
-<div class="banner" id="banner" hidden><span id="bannerText" class="grow"></span><button class="pill-btn" id="bannerBtn" hidden>Pair again</button></div>
+<div class="banner" id="banner" hidden><span id="bannerText" class="grow"></span><button class="pill-btn" id="bannerBtn" hidden>Sign in again</button></div>
 <div class="shell" id="shell">
   <section class="pane list-pane">
     <div class="chats" id="chats"><div class="empty">Loading…</div></div>
@@ -417,6 +417,8 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
       if (!st.paired) { showPairing(); return; }
       $("#newBtn").hidden = false;
       showBanner(st.live || { state: st.state, message: st.message });
+      // The bridge on the server was restarting or slow: keep the chats and look again shortly.
+      if (st.unreachable) setTimeout(function () { api("status").then(function (s2) { state.status = s2; if (!s2.unreachable) showBanner(s2.live || { state: s2.state, message: s2.message }); }, function () {}); }, 10000);
       return loadChats();
     }).catch(function (e) {
       if (e.setup) { showSetup(e.message); return; }
@@ -428,8 +430,9 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
     $("#banner").hidden = ok;
     if (ok) return;
     var bad = s.state === "BAD_CREDENTIALS" || s.state === "LOGGED_OUT";
-    $("#bannerText").textContent = bad ? "Google Messages ended the pairing. Pair your phone again to keep texting here."
+    $("#bannerText").textContent = bad ? "Google ended Messages' sign-in. Sign in again to keep texting here: your chats stay."
       : s.state === "TRANSIENT_DISCONNECT" ? "Your phone can't be reached right now. Texts will catch up when it's online again."
+      : s.state === "BRIDGE_UNREACHABLE" ? "Reconnecting to Messages on your server…"
       : "Your phone isn't connected (" + (s.message || s.state) + ").";
     $("#bannerBtn").hidden = !bad;
   }
@@ -443,19 +446,25 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
   var SIGNIN = "https://accounts.google.com/AccountChooser?continue=https://messages.google.com/web/config";
   // Pairing. Google Messages now pairs with the Google account (QR codes are gone in the US): sign in to Google in a
   // private window, paste that session here, then tap the matching emoji on the phone. A QR code is still offered.
-  function showPairing(flow) {
+  // repair: the pairing is there, but Google ended its sign-in. Signing in again fixes it in place: same chats, and
+  // usually nothing to tap on the phone.
+  function showPairing(flow, repair) {
     flow = flow === "qr" || flow === "google" ? flow : "app";
+    if (repair && flow === "qr") flow = "app";
     $("#newBtn").hidden = true;
     var stepLi = function (n, kids) { return el("li", null, [el("span", { class: "n", text: String(n) }), el("span", null, kids)]); };
     var side = el("div", { class: "pair-code" });
     var steps = el("ol", { class: "steps" });
     var lead = el("p", { class: "pair-lead" });
-    var swap = el("a", { href: "#", class: "pair-swap", onclick: function (ev) { ev.preventDefault(); showPairing(flow === "app" ? "google" : flow === "google" ? "qr" : "app"); } },
-      [flow === "app" ? "Other ways to sign in" : flow === "google" ? "Pair with a QR code instead" : "Sign in with Google instead"]);
+    var swap = repair
+      ? el("a", { href: "#", class: "pair-swap", onclick: function (ev) { ev.preventDefault(); showPairing(flow === "app" ? "google" : "app", true); } },
+        [flow === "app" ? "Other ways to sign in" : "Sign in with Post instead"])
+      : el("a", { href: "#", class: "pair-swap", onclick: function (ev) { ev.preventDefault(); showPairing(flow === "app" ? "google" : flow === "google" ? "qr" : "app"); } },
+        [flow === "app" ? "Other ways to sign in" : flow === "google" ? "Pair with a QR code instead" : "Sign in with Google instead"]);
     var box = el("div", { class: "pair" }, [
       el("div", { class: "pair-text" }, [
         el("img", { src: "/messages/icon-192.png", alt: "" }),
-        el("h2", { text: "Use Messages on this computer" }),
+        el("h2", { text: repair ? "Sign in to Google again" : "Use Messages on this computer" }),
         lead, steps,
         el("div", { class: "pair-foot" }, [
           svg("M17 1H7c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-2-2-2zm0 18H7V5h10v14z"),
@@ -474,7 +483,7 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
     // The emoji Google shows on the phone, then waiting until it's tapped.
     var waitFor = function (step) {
       if (pairing !== my) return;
-      if (step.done) { toast("Paired with your phone"); pairing = null; location.reload(); return; }
+      if (step.done) { toast(repair ? "Messages is connected again" : "Paired with your phone"); pairing = null; location.reload(); return; }
       if (step.display === "emoji" || step.display === "code") {
         lead.textContent = "Last step: confirm it's you on your phone.";
         steps.replaceChildren(
@@ -492,11 +501,12 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
       // A web page can't read a Google sign-in (browsers keep google.com's cookies to google.com), so the button opens
       // Post for Windows or Mac, which can. The pairing it makes is for this Mailflare account, so this page picks it
       // up by itself.
-      lead.textContent = "Google Messages pairs with your Google account now. Sign in once and confirm on your phone.";
+      lead.textContent = repair ? "Google ended Messages' sign-in. Sign in to Google again: your chats stay, and there's usually nothing to tap on your phone."
+        : "Google Messages pairs with your Google account now. Sign in once and confirm on your phone.";
       steps.replaceChildren(
         stepLi(1, ["Press ", el("b", { text: "Sign in with Google" }), ". Post for Windows or Mac opens Google's own sign-in."]),
         stepLi(2, ["Sign in with the Google account your phone's Google Messages uses."]),
-        stepLi(3, ["Tap the matching emoji in Google Messages on your phone. This page fills in by itself."]));
+        stepLi(3, [repair ? "This page fills in by itself once you're signed in." : "Tap the matching emoji in Google Messages on your phone. This page fills in by itself."]));
       var note = el("p", { class: "pair-note", text: "Opens Post for Windows or Mac. No Post on this computer? Use “Other ways to sign in”." });
       var watching = false;
       var watch = function () {
@@ -504,7 +514,12 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
         watching = true;
         (function poll() {
           if (pairing !== my) return;
-          api("status").then(function (st) { if (pairing !== my) return; if (st.paired) { pairing = null; location.reload(); } else setTimeout(poll, 3000); },
+          api("status").then(function (st) {
+            if (pairing !== my) return;
+            var s = st.live || { state: st.state };
+            var fixed = st.paired && (!repair || (s.state !== "BAD_CREDENTIALS" && s.state !== "LOGGED_OUT"));
+            if (fixed) { pairing = null; location.reload(); } else setTimeout(poll, 3000);
+          },
             function () { if (pairing === my) setTimeout(poll, 5000); });
         })();
       };
@@ -526,7 +541,8 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
       api("pair/start", { flow: "qr" }).then(waitFor).catch(fail);
       return;
     }
-    lead.textContent = "Google Messages pairs with your Google account now. Sign in once in a private window, bring that sign-in here, and confirm on your phone.";
+    lead.textContent = repair ? "Google ended Messages' sign-in. Sign in again in a private window and bring that sign-in here: your chats stay."
+      : "Google Messages pairs with your Google account now. Sign in once in a private window, bring that sign-in here, and confirm on your phone.";
     var copyBtn = el("button", { class: "pill-btn", text: "Copy link", onclick: function () {
       (navigator.clipboard ? navigator.clipboard.writeText(SIGNIN) : Promise.reject()).then(function () { toast("Link copied"); }, function () { prompt("Copy this link:", SIGNIN); });
     } });
@@ -565,8 +581,8 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
         }).catch(function (e) { if (pairing !== my) return; go2.disabled = false; err2.textContent = (e && e.message) || "That didn't work"; });
       });
     };
-    var started = api("pair/start", { flow: "google" });
-    started.catch(fail);
+    var started = api("pair/start", { flow: "google", repair: !!repair });
+    started.then(function (s) { if (s.done) waitFor(s); }, fail);
     go.addEventListener("click", function () {
       if (!area.value.trim()) { err.textContent = "Paste the copied request first."; return; }
       go.disabled = true; err.textContent = "";
@@ -581,7 +597,7 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
         if (pairing !== my) return;
         go.disabled = false;
         err.textContent = (e && e.message) || "That didn't work";
-        if (!/sign-in cookies were found|reply, not the request/.test(err.textContent)) { started = api("pair/start", { flow: "google" }); started.catch(function () {}); }
+        if (!/sign-in cookies were found|reply, not the request/.test(err.textContent)) { started = api("pair/start", { flow: "google", repair: !!repair }); started.catch(function () {}); }
       });
     });
   }
@@ -1088,7 +1104,7 @@ header.top .brand { font-family: "Google Sans", Roboto, system-ui, sans-serif; f
     if (!confirm("Unpair your phone? Texts stop showing here until you pair it again. Nothing is deleted from your phone.")) return;
     api("unpair", {}).then(function () { location.reload(); }).catch(function (e) { toast(e.message); });
   });
-  $("#bannerBtn").addEventListener("click", function () { api("unpair", {}).catch(function () {}).then(showPairing); });
+  $("#bannerBtn").addEventListener("click", function () { showPairing("app", true); });
   $("#aboutBtn").addEventListener("click", function () { alert("Messages shows your Google Messages texts in Mailflare, through mautrix-gmessages on the Williams family server. Your phone keeps sending and receiving them; it has to be online for new texts to come through."); });
   window.addEventListener("keydown", function (e) { if (e.key === "Escape" && state.open && matchMedia("(max-width: 760px)").matches) closeChat(); });
 

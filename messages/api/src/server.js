@@ -84,7 +84,14 @@ async function route(req, res) {
   }
   if (path === "/status" && req.method === "GET") {
     let st = { paired: false };
-    try { st = await bridge.status(me); } catch (e) { st = { paired: false, error: "The bridge isn't answering (" + e.message + ")" }; }
+    try { st = await bridge.status(me); acct.lastPaired = st.paired; } catch (e) {
+      // A bridge that's restarting or slow isn't an unpaired phone: keep showing the chats (with a banner) when this
+      // account was paired a moment ago, instead of sending the person back to pairing.
+      const was = acct.lastPaired !== undefined ? acct.lastPaired : (acct.chats().length > 0);
+      st = was ? { paired: true, unreachable: true, live: { state: "BRIDGE_UNREACHABLE", message: e.message } }
+        : { paired: false, error: "The bridge isn't answering (" + e.message + ")" };
+      return sendJson(res, 200, st);
+    }
     // The bridge's own answer about the current login is the truth; a pushed state can be stale (an earlier, failed
     // pairing attempt, or a disconnect that has since recovered), so it's only used when whoami has no state.
     if (st.paired) {
@@ -96,7 +103,13 @@ async function route(req, res) {
     }
     return sendJson(res, 200, st);
   }
-  if (path === "/pair/start" && post) { const b = await readJson(req); return sendJson(res, 200, await bridge.pairStart(me, b.flow === "google" ? "google" : "qr")); }
+  if (path === "/pair/start" && post) {
+    const b = await readJson(req);
+    // { repair: true }: sign in to Google again for the pairing that's there (after Google ended its session).
+    let repair = "";
+    if (b.repair) { try { const st = await bridge.status(me); if (st.paired) repair = st.loginId; } catch {} }
+    return sendJson(res, 200, { ...(await bridge.pairStart(me, b.flow === "google" ? "google" : "qr", repair)), repair: !!repair });
+  }
   if (path === "/pair/cookies" && post) {
     // { loginId, stepId, pasted } (what the person copied from their browser) or { values } (an app that read them itself).
     const b = await readJson(req);

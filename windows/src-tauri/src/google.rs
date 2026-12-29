@@ -39,6 +39,26 @@ pub(crate) async fn czl_google_signin(app: AppHandle<Wry>) -> Result<HashMap<Str
         .min_inner_size(400.0, 560.0)
         .center()
         .incognito(true);
+    // Windows: WebView2 is Chromium, and Chromium can bind Google's sign-in to this PC (Device Bound Session
+    // Credentials: a TPM key the sign-in cookies need to be renewed). Cookies bound that way stop working within hours
+    // on the server, where that key isn't, and Google then ends Messages' sign-in. With the feature off, Google gives
+    // the plain cookies the bridge can keep renewing, as a sign-in in Firefox would. Browser flags only apply to a
+    // WebView2 environment of their own, hence a data folder just for this window (it's private anyway).
+    #[cfg(windows)]
+    let builder = {
+        let mut b = builder.additional_browser_args(concat!(
+            // Tauri's own defaults, which these flags replace.
+            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection,",
+            "DeviceBoundSessions,DeviceBoundSessionCredentials,EnableBoundSessionCredentials,",
+            "DeviceBoundSessionsRefreshQuota,EnableBoundSessionCredentialsSoftwareKeysForManualTesting"
+        ));
+        if let Ok(dir) = app.path().app_local_data_dir() {
+            let dir = dir.join("google-signin");
+            let _ = std::fs::remove_dir_all(&dir);
+            b = b.data_directory(dir);
+        }
+        b
+    };
     // WKWebView's own user agent names no browser, and Google's sign-in turns such pages away.
     #[cfg(target_os = "macos")]
     let builder = builder.user_agent(

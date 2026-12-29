@@ -51,8 +51,17 @@ Then:
 
 - **Your phone has to be online** (Wi-Fi or mobile data), like Google Messages for Web. If it's off, new texts arrive
   when it's back.
-- **Pairing can expire** (every few months, or after some Google updates). The app then says so and walks you through pairing
-  again.
+- **Staying signed in:** Google Messages pairs through your Google account, and the bridge keeps that Google sign-in
+  alive. What helps it last:
+  - Keep the bridge up to date (see Updating). Since late December 2026 it saves the cookies each time Google renews
+    them; before that, a restart could go back to older ones that Google had already replaced.
+  - Sign in with Post's **Sign in with Google**, or in a **Firefox** private window. Chrome and Edge can tie a Google
+    sign-in to the computer (device-bound sessions), and a sign-in tied to your PC soon stops working on the server.
+    Post's sign-in window turns that off.
+  - After signing in in a private window, close it without signing out.
+- **If Google ends the sign-in anyway**, the app says so and offers **Sign in again**. That repairs the pairing in place:
+  the same chats stay, and there's usually nothing to tap on the phone. A short "Reconnecting" banner only means the
+  bridge was restarting.
 - **History:** the bridge brings in the last 50 chats when you pair, and each chat's recent messages; older messages
   load as you scroll up.
 - **Notifications:** Post for Windows and Mac notify you about new texts while running. The web app notifies you while

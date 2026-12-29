@@ -23,7 +23,7 @@ export interface Chat { id: string; name: string; avatar: string | null; group: 
 interface Media { url: string | null; thumb: string | null; mime: string; size: number; w: number; h: number; name: string }
 interface Reaction { key: string; count: number; mine: boolean; myId?: string }
 export interface Msg { id: string; ts: number; fromMe: boolean; sender: string; senderName: string; kind: string; text: string; media?: Media; replyTo?: string; edited?: boolean; reactions?: Reaction[]; pending?: boolean; failed?: boolean }
-interface Status { paired: boolean; state?: string; message?: string; phone?: string; error?: string; live?: { state: string; message: string } }
+interface Status { paired: boolean; unreachable?: boolean; state?: string; message?: string; phone?: string; error?: string; live?: { state: string; message: string } }
 interface Step { loginId: string; stepId: string; type?: string; display?: string; data?: string; qr?: string; instructions?: string; done?: boolean; cookies?: { url: string; fields: { id: string; required: boolean }[]; browserOnly: boolean; extractJs?: string } }
 const GOOGLE_SIGNIN = "https://accounts.google.com/AccountChooser?continue=https://messages.google.com/web/config";
 interface Contact { name: string; numbers: string[] }
@@ -146,7 +146,11 @@ function MediaView({ m }: { m: Msg }) {
  * Pairing. Google Messages now pairs with the Google account (QR codes are gone in the US): sign in to Google in a
  * private browser window, paste that session here, then tap the matching emoji on the phone. A QR code is still offered.
  */
-function Pairing({ onDone }: { onDone: () => void }) {
+/**
+ * Pairing with Google Messages. With [repair], the pairing that's there gets a fresh Google sign-in instead (after
+ * Google ended its session): same phone, same chats, nothing to tap on the phone.
+ */
+function Pairing({ onDone, repair = false, onCancel }: { onDone: () => void; repair?: boolean; onCancel?: () => void }) {
   const [flow, setFlow] = useState<"google" | "qr">("google");
   const [step, setStep] = useState<Step | null>(null);
   const [error, setError] = useState("");
@@ -158,7 +162,7 @@ function Pairing({ onDone }: { onDone: () => void }) {
   const waitFrom = useCallback(async (s: Step, token: number) => {
     while (live.current === token) {
       setStep(s);
-      if (s.done) { toast("Paired with your phone"); onDone(); return; }
+      if (s.done) { toast(repair ? "Messages is connected again" : "Paired with your phone"); onDone(); return; }
       if (s.type === "cookies") return;
       s = await messagesCall<Step>("POST", "pair/wait", { loginId: s.loginId, stepId: s.stepId });
     }
@@ -166,9 +170,9 @@ function Pairing({ onDone }: { onDone: () => void }) {
   useEffect(() => {
     const token = ++live.current;
     setStep(null); setError(""); setPasted("");
-    messagesCall<Step>("POST", "pair/start", { flow }).then((s) => waitFrom(s, token)).catch((e) => { if (live.current === token) setError(errText(e)); });
+    messagesCall<Step>("POST", "pair/start", { flow, repair }).then((s) => waitFrom(s, token)).catch((e) => { if (live.current === token) setError(errText(e)); });
     return () => { live.current++; };
-  }, [flow, attempt, waitFrom]);
+  }, [flow, attempt, waitFrom, repair]);
   const rt = (window as unknown as { runtime?: { GoogleSignIn?: () => Promise<Record<string, string>>; GoogleBotGuard?: (script: string) => Promise<string>; GoogleClose?: () => Promise<void> } }).runtime;
   // Google's security check: the step after the cookies, when Google asks for it.
   const check = step?.type === "cookies" && !!step.cookies?.extractJs;
@@ -229,7 +233,8 @@ function Pairing({ onDone }: { onDone: () => void }) {
   }, [asked, signIn, manual, busy, step]); // eslint-disable-line react-hooks/exhaustive-deps
   const copyLink = () => { void navigator.clipboard.writeText(GOOGLE_SIGNIN).then(() => toast("Link copied")); };
   const emoji = step && (step.display === "emoji" || step.display === "code");
-  const lead = emoji ? "Last step: confirm it's you on your phone."
+  const lead = repair && !emoji && !check && flow !== "qr" ? "Google ended Messages’ sign-in. Sign in to Google again: your chats stay, and there’s usually nothing to tap on your phone."
+    : emoji ? "Last step: confirm it's you on your phone."
     : check ? "Google wants a quick security check from the window you signed in with."
     : flow === "qr" ? "Pair your phone once. Your texts keep coming from your number, and you can read and reply here."
     : signIn && !manual ? "Google Messages pairs with your Google account now. Sign in once, then confirm on your phone."
@@ -248,7 +253,7 @@ function Pairing({ onDone }: { onDone: () => void }) {
   ] : signIn && !manual ? [
     <>Press <b>Sign in with Google</b> and sign in with the Google account your phone’s Google Messages uses.</>,
     <>Post reads the sign-in from that window and closes it. Nothing to copy or paste.</>,
-    <>Tap the matching emoji in Google Messages on your phone.</>,
+    repair ? <>Texts that came in meanwhile catch up by themselves.</> : <>Tap the matching emoji in Google Messages on your phone.</>,
   ] : [
     <>Open a private window in your browser (<b>Ctrl+Shift+N</b>, or <b>⌘+Shift+N</b> on a Mac), paste the sign-in link and sign in with the Google account your phone’s Google Messages uses. <Button size="sm" variant="outline" className="ml-1 h-7 rounded-full px-3 align-middle" onClick={copyLink}>Copy link</Button></>,
     <>When Messages for web opens, press <b>F12</b>, open <b>Network</b>, type <b>config</b> in the filter box and reload. Right-click the <b>config</b> row and choose <b>Copy › Copy as cURL</b> (not Copy response).</>,
@@ -259,7 +264,7 @@ function Pairing({ onDone }: { onDone: () => void }) {
       <div className="grid w-full max-w-[920px] overflow-hidden rounded-[28px] border bg-card shadow-[0_1px_2px_rgba(0,0,0,.06),0_12px_32px_rgba(0,0,0,.12)] md:grid-cols-[1fr_auto]">
         <div className="flex flex-col gap-5 p-11 pb-9">
           <img src="/app-icons/messages.png" alt="" className="size-14" />
-          <h2 className="text-[28px] leading-tight font-semibold tracking-tight">Use Messages on this computer</h2>
+          <h2 className="text-[28px] leading-tight font-semibold tracking-tight">{repair ? "Sign in to Google again" : "Use Messages on this computer"}</h2>
           <p className="max-w-[440px] text-base leading-relaxed text-muted-foreground">{lead}</p>
           <ol className="flex flex-col gap-3.5">
             {steps.map((text, i) => (
@@ -272,7 +277,8 @@ function Pairing({ onDone }: { onDone: () => void }) {
           <div className="mt-auto flex gap-2.5 border-t pt-4 text-[13px] leading-normal text-muted-foreground">
             <Smartphone className="mt-px size-[18px] shrink-0" />
             <span>Keep your phone on and connected to the internet: texts reach Post through it.{" "}
-              {!emoji && <button className="text-primary underline" onClick={() => setFlow(flow === "qr" ? "google" : "qr")}>{flow === "qr" ? "Sign in with your Google account instead" : "Pair with a QR code instead"}</button>}
+              {!emoji && !repair && <button className="text-primary underline" onClick={() => setFlow(flow === "qr" ? "google" : "qr")}>{flow === "qr" ? "Sign in with your Google account instead" : "Pair with a QR code instead"}</button>}
+              {onCancel && <button className="ml-2 text-primary underline" onClick={onCancel}>Not now</button>}
             </span>
           </div>
         </div>
@@ -335,6 +341,7 @@ export function MessagesShell({ active }: { active: boolean }) {
   const [assistant, setAssistant] = useState(false);
   const [replyTo, setReplyTo] = useState<Msg | null>(null);
   const [starting, setStarting] = useState(false);
+  const [repairing, setRepairing] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const openRef = useRef<string | null>(null);
@@ -368,6 +375,12 @@ export function MessagesShell({ active }: { active: boolean }) {
   }, []);
 
   useEffect(() => { if (active) void loadStatus(); }, [active, loadStatus]);
+  // The bridge on the server was restarting or slow: look again shortly (the chats stay on screen meanwhile).
+  useEffect(() => {
+    if (!active || !status?.unreachable) return;
+    const t = setTimeout(() => void loadStatus(), 10000);
+    return () => clearTimeout(t);
+  }, [active, status, loadStatus]);
   useEffect(() => {
     if (!active || !status?.paired) return;
     void loadChats();
@@ -399,12 +412,18 @@ export function MessagesShell({ active }: { active: boolean }) {
 
   // The web app's "Sign in with Google" while this account is already paired: nothing to do but say so.
   const paired = !!status?.paired;
+  // If Google ended the pairing's sign-in, the button means "sign in again": that repairs it in place.
+  const needsSignIn = !!status?.paired && ["BAD_CREDENTIALS", "LOGGED_OUT"].includes((status.live ?? { state: status.state ?? "" }).state);
   useEffect(() => {
-    const on = () => { if (paired) { pairRequested = false; toast.success("Messages is already linked to your phone"); } };
+    const on = () => {
+      if (!paired) return;
+      if (needsSignIn) { setRepairing(true); return; }  // pairRequested stays set: the sign-in opens by itself
+      pairRequested = false; toast.success("Messages is already linked to your phone");
+    };
     window.addEventListener("post:messages-pair", on);
     if (paired && pairRequested) on();
     return () => window.removeEventListener("post:messages-pair", on);
-  }, [paired]);
+  }, [paired, needsSignIn]);
 
   // Tell the other side you're typing (Google Messages shows it), at most every 6 seconds while typing.
   const lastTyping = useRef(0);
@@ -486,6 +505,7 @@ export function MessagesShell({ active }: { active: boolean }) {
   if (error) return <div className="flex h-full items-center justify-center p-8 text-center text-muted-foreground"><div><p className="mb-3">{error}</p><Button variant="outline" onClick={() => void loadStatus()}>Try again</Button></div></div>;
   if (!status) return <div className="flex h-full items-center justify-center"><Loader2 className="size-6 animate-spin text-muted-foreground" /></div>;
   if (!status.paired) return <div className="h-full overflow-auto"><Pairing onDone={() => void loadStatus()} /></div>;
+  if (repairing) return <div className="h-full overflow-auto"><Pairing repair onDone={() => { setRepairing(false); void loadStatus(); }} onCancel={() => { pairRequested = false; setRepairing(false); }} /></div>;
 
   const live = status.live ?? { state: status.state ?? "", message: status.message ?? "" };
   const problem = live.state && !["CONNECTED", "BACKFILLING", "CONNECTING"].includes(live.state);
@@ -498,8 +518,8 @@ export function MessagesShell({ active }: { active: boolean }) {
         // A top row (titlebar): on Windows it makes room for the window's minimize / maximize / close buttons.
         <div className="titlebar px-3 pt-3">
         <div className="flex items-center gap-3 rounded-xl bg-red-500/10 px-4 py-2 text-sm">
-          <span className="flex-1">{live.state === "BAD_CREDENTIALS" || live.state === "LOGGED_OUT" ? "Google Messages ended the pairing. Pair your phone again to keep texting here." : live.state === "TRANSIENT_DISCONNECT" ? "Your phone can't be reached right now. Texts catch up when it's online again." : `Your phone isn't connected (${live.message || live.state}).`}</span>
-          {(live.state === "BAD_CREDENTIALS" || live.state === "LOGGED_OUT") && <Button size="sm" variant="outline" onClick={async () => { await messagesCall("POST", "unpair", {}).catch(() => {}); setStatus({ paired: false }); }}>Pair again</Button>}
+          <span className="flex-1">{live.state === "BAD_CREDENTIALS" || live.state === "LOGGED_OUT" ? "Google ended Messages’ sign-in. Sign in again to keep texting here: your chats stay." : live.state === "TRANSIENT_DISCONNECT" ? "Your phone can't be reached right now. Texts catch up when it's online again." : live.state === "BRIDGE_UNREACHABLE" ? "Reconnecting to Messages on your server…" : `Your phone isn't connected (${live.message || live.state}).`}</span>
+          {(live.state === "BAD_CREDENTIALS" || live.state === "LOGGED_OUT") && <Button size="sm" variant="outline" onClick={() => { pairRequested = true; setRepairing(true); }}>Sign in again</Button>}
         </div>
         </div>
       )}

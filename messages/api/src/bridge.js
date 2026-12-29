@@ -83,9 +83,12 @@ export function step(resp) {
  * Starts pairing. "google" (the default): sign in with the Google account Google Messages uses, then tap the matching
  * emoji on the phone. "qr": scan a code in Google Messages (Google has removed this in the US).
  */
-export async function pairStart(user, flow = "google") {
+export async function pairStart(user, flow = "google", repairLoginId = "") {
   const id = flow === "qr" ? "qr" : "google";
-  return step(await prov(user, "POST", `/v3/login/start/${id}`, { body: {} }));
+  // With login_id the bridge repairs that login in place (new Google cookies for the same pairing): no emoji on the
+  // phone, and the chats and their history stay as they are. It may even finish at once with the cookies it has.
+  const query = repairLoginId ? { login_id: repairLoginId } : undefined;
+  return step(await prov(user, "POST", `/v3/login/start/${id}`, { body: {}, query, timeoutMs: 60000 }));
 }
 
 /** Hands the bridge the Google cookies (or another cookies step's values); answers with the next step (the emoji). */
