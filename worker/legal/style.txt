@@ -26,8 +26,8 @@ header.top{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--b
 .bar{height:68px;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .brand{display:flex;align-items:center;gap:10px;color:var(--strong);font-weight:650;font-size:19px;letter-spacing:-.02em}
 .brand:hover{text-decoration:none}
-.brand img{width:34px;height:34px;border-radius:10px;box-shadow:0 4px 14px -4px rgba(255,110,40,.55)}
-.brand.small{font-size:15px}.brand.small img{width:24px;height:24px;border-radius:7px;box-shadow:none}
+.brand img{width:36px;height:36px;filter:drop-shadow(0 4px 10px rgba(40,120,255,.35))}
+.brand.small{font-size:15px}.brand.small img{width:26px;height:26px;filter:none}
 .tabs{display:flex;gap:4px;padding:4px;background:color-mix(in srgb,var(--card) 80%,transparent);border:1px solid var(--line);border-radius:999px}
 .tabs a{display:flex;align-items:center;gap:7px;color:var(--body);padding:7px 14px;border-radius:999px;font-size:14px;font-weight:550;transition:background .15s,color .15s}
 .tabs a svg{width:17px;height:17px}
