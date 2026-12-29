@@ -11,7 +11,7 @@ on:
         required: false
   push:
     branches: [main]
-    paths: ['windows/**', 'mac/**', '!mac/README.md', '.github/workflows/post-mac.yml']
+    paths: ['windows/**', 'mac/**', '!**/*.md', '.github/workflows/post-mac.yml']
 
 permissions:
   contents: write
@@ -34,7 +34,7 @@ jobs:
         with:
           package_json_file: windows/frontend/package.json
 
-      - uses: actions/setup-node@v4
+      - uses: setup-node@v4
         with:
           node-version: 22
           cache: pnpm
@@ -54,6 +54,9 @@ jobs:
           v='${{ github.event.inputs.version }}'
           [ -n "$v" ] || v="$(tr -d '[:space:]' < ../mac/VERSION)"
           echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Disable Spotlight indexing
+        run: sudo mdutil -a -i off || true
 
       - name: Build
         run: ./build-mac.sh "${{ steps.v.outputs.version }}"
