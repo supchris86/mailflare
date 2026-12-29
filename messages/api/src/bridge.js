@@ -46,6 +46,7 @@ export async function status(user) {
   return {
     paired: true,
     loginId: login.id,
+    remoteId: login.id,
     state: st.state_event || login.state_event || "UNKNOWN",
     message: st.message || st.error || login.state_reason || "",
     phone: (login.profile && (login.profile.phone || login.profile.name)) || login.name || "",

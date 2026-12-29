@@ -62,7 +62,7 @@ async function route(req, res) {
     const auth = (req.headers.authorization || "").replace(/^Bearer /, "");
     if (!bridgeAsToken || !safeEqual(auth, bridgeAsToken)) return sendJson(res, 401, { error: "Unauthorized" });
     const body = await readJson(req);
-    if (body.user_id) bridgeState(body.user_id, { state: body.state_event, message: body.message || body.error || "", at: Date.now() });
+    if (body.user_id) bridgeState(body.user_id, { state: body.state_event, message: body.message || body.error || "", remoteId: body.remote_id || "", at: Date.now() });
     return sendJson(res, 200, {});
   }
 
@@ -85,7 +85,15 @@ async function route(req, res) {
   if (path === "/status" && req.method === "GET") {
     let st = { paired: false };
     try { st = await bridge.status(me); } catch (e) { st = { paired: false, error: "The bridge isn't answering (" + e.message + ")" }; }
-    if (acct.bridgeState && st.paired) st.live = acct.bridgeState;
+    // The bridge's own answer about the current login is the truth; a pushed state can be stale (an earlier, failed
+    // pairing attempt, or a disconnect that has since recovered), so it's only used when whoami has no state.
+    if (st.paired) {
+      const known = st.state && st.state !== "UNKNOWN";
+      const pushed = acct.bridgeState;
+      const pushedFresh = pushed && (!pushed.remoteId || !st.remoteId || pushed.remoteId === st.remoteId);
+      if (known) st.live = { state: st.state, message: st.message || "" };
+      else if (pushedFresh) st.live = pushed;
+    }
     return sendJson(res, 200, st);
   }
   if (path === "/pair/start" && post) { const b = await readJson(req); return sendJson(res, 200, await bridge.pairStart(me, b.flow === "google" ? "google" : "qr")); }

@@ -128,7 +128,7 @@ export function MessagesAssistant({ chat, msgs, draft, onUse, onClose }: { chat:
 
   return (
     <aside className="flex w-[360px] shrink-0 flex-col border-l bg-card/40 animate-in slide-in-from-right-4 fade-in duration-200" aria-label="Assistant">
-      <div className="flex h-14 items-center gap-2 border-b px-4">
+      <div className="titlebar flex h-14 items-center gap-2 border-b px-4">
         <Sparkles className="size-5 text-primary" />
         <div className="min-w-0 flex-1">
           <div className="text-sm font-semibold">Assistant</div>

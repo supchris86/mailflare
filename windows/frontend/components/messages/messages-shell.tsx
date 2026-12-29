@@ -484,14 +484,17 @@ export function MessagesShell({ active }: { active: boolean }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {problem && (
-        <div className="m-3 mb-0 flex items-center gap-3 rounded-xl bg-red-500/10 px-4 py-2 text-sm">
+        // A top row (titlebar): on Windows it makes room for the window's minimize / maximize / close buttons.
+        <div className="titlebar px-3 pt-3">
+        <div className="flex items-center gap-3 rounded-xl bg-red-500/10 px-4 py-2 text-sm">
           <span className="flex-1">{live.state === "BAD_CREDENTIALS" || live.state === "LOGGED_OUT" ? "Google Messages ended the pairing. Pair your phone again to keep texting here." : live.state === "TRANSIENT_DISCONNECT" ? "Your phone can't be reached right now. Texts catch up when it's online again." : `Your phone isn't connected (${live.message || live.state}).`}</span>
           {(live.state === "BAD_CREDENTIALS" || live.state === "LOGGED_OUT") && <Button size="sm" variant="outline" onClick={async () => { await messagesCall("POST", "unpair", {}).catch(() => {}); setStatus({ paired: false }); }}>Pair again</Button>}
+        </div>
         </div>
       )}
       <div className="flex min-h-0 flex-1">
         <aside className={cn("flex w-[340px] shrink-0 flex-col border-r", open && "max-md:hidden")}>
-          <div className="flex items-center gap-2 p-3">
+          <div className="titlebar flex items-center gap-2 p-3">
             <label className="flex flex-1 items-center gap-2 rounded-full bg-muted px-3">
               <Search className="size-4 text-muted-foreground" />
               <input value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Search conversations" className="h-9 flex-1 bg-transparent text-sm outline-none" />
@@ -530,7 +533,7 @@ export function MessagesShell({ active }: { active: boolean }) {
             </div>
           ) : (
             <>
-              <header className="flex items-center gap-3 border-b px-4 py-2.5">
+              <header className="titlebar flex items-center gap-3 border-b px-4 py-2.5">
                 <Button size="icon" variant="ghost" className="md:hidden" onClick={() => select(null)}><ArrowLeft className="size-4" /></Button>
                 <ChatAvatar chat={current} size={34} />
                 <div className="min-w-0 flex-1">
