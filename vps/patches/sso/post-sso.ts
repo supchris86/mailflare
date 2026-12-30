@@ -36,6 +36,8 @@ export const SSO_CLIENTS: Record<string, SsoClient> = {
 	"post-calendar": { name: "Post Calendar", redirect: scheme("com.post.calendar"), grants: "dav" },
 	"post-contacts": { name: "Post Contacts", redirect: scheme("com.post.contacts"), grants: "dav" },
 	"post-drive": { name: "Post Drive", redirect: scheme("com.post.drive"), grants: "session" },
+	// Warden (Vaultwarden for Android): writes its encrypted vault backups to a "Warden backups" folder in Drive.
+	warden: { name: "Warden backups", redirect: scheme("com.williamsfyi.warden"), grants: "session" },
 };
 
 export function ssoClient(clientId: string, redirectUri: string): SsoClient | null {
