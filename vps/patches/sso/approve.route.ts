@@ -3,6 +3,7 @@
 // Mailflare's own page in another tab and come back. Continue sends a one-time code to the app's address.
 import { getEnv } from "@/lib/cloudflare";
 import { SSO_CLIENTS, ssoClient } from "@/lib/post-sso";
+import { getOidcConfig } from "@/lib/auth/oidc/config";
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const js = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
@@ -35,7 +36,9 @@ button:disabled{opacity:.55;cursor:default}.err{color:var(--err);font-size:14px;
 }
 
 export async function GET(request: Request) {
-	getEnv();
+	const env = getEnv();
+	// Single sign-on (Pocket ID or another OpenID Connect provider), when the server has it turned on.
+	const oidc = getOidcConfig(env);
 	const q = new URL(request.url).searchParams;
 	const clientId = q.get("client_id") ?? "";
 	const redirectUri = q.get("redirect_uri") ?? "";
@@ -56,6 +59,9 @@ export async function GET(request: Request) {
   <button id="go">Continue</button><button class="ghost" id="cancel">Cancel</button>
 </section>
 <form id="signin" hidden>
+  ${oidc ? `<button type="button" id="oidc">Continue with ${esc(oidc.label)}</button>
+  <p class="small">A new tab opens. Sign in there, then come back to this one.</p>
+  <p class="small" style="margin:16px 0 0">or with your password</p>` : ""}
   <label for="email">Email</label><input id="email" type="email" autocomplete="username" required>
   <label for="password">Password</label><input id="password" type="password" autocomplete="current-password" required>
   <button>Sign in</button>
@@ -75,6 +81,11 @@ async function check(){show("loading");try{const r=await fetch("/api/auth/me",{c
 $("go").onclick=async()=>{$("go").disabled=true;try{const r=await fetch("/api/auth/sso/grant",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(R)});const j=await r.json().catch(()=>({}));if(!r.ok)return fail(j.error||"Couldn't sign in. Try again.");$("approve").innerHTML="<p>Signed in. You can go back to the app.</p>";back({code:j.code});}catch(e){fail("Couldn't reach Mailflare.");}};
 $("cancel").onclick=()=>back({error:"access_denied"});
 $("recheck").onclick=(e)=>{e.preventDefault();check();};
+// Signed in in another tab (single sign-on or a passkey on Mailflare's page): notice on coming back.
+let away=false;
+const oidcBtn=$("oidc");if(oidcBtn)oidcBtn.onclick=()=>{away=true;window.open("/api/auth/oidc/start","_blank","noopener");};
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&!$("signin").hidden)check();});
+window.addEventListener("focus",()=>{if(away&&!$("signin").hidden)check();});
 async function post(path,body){const r=await fetch(path,{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});return{r,j:await r.json().catch(()=>({}))};}
 $("signin").onsubmit=async(e)=>{e.preventDefault();const b=e.submitter||$("signin").querySelector("button");b.disabled=true;
  try{const{r,j}=await post("/api/auth/login",{email:$("email").value.trim(),password:$("password").value});

@@ -1,0 +1,18 @@
+# Pocket ID: passkey sign-in (OpenID Connect) for Mailflare and Post. https://github.com/pocket-id/pocket-id
+# Lives in /opt/pocket-id on the VPS; Caddy serves it at your id.<domain> (see Caddyfile.example).
+services:
+  pocket-id:
+    image: ghcr.io/pocket-id/pocket-id:v2
+    restart: unless-stopped
+    env_file: .env
+    # Only Caddy (on this machine) reaches it.
+    ports:
+      - "127.0.0.1:1411:1411"
+    volumes:
+      - ./data:/app/data
+    healthcheck:
+      test: ["CMD", "/app/pocket-id", "healthcheck"]
+      interval: 90s
+      timeout: 5s
+      retries: 2
+      start_period: 10s

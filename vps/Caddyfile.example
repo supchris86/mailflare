@@ -52,3 +52,8 @@ messages.example.com {
 		}
 	}
 }
+
+# Pocket ID (pocket-id/): passkey sign-in for Mailflare and Post. Its own pages set their own security headers.
+id.example.com {
+	reverse_proxy 127.0.0.1:1411
+}
