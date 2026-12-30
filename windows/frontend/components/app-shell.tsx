@@ -353,13 +353,29 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         className="titlebar border-border bg-sidebar hidden w-14 shrink-0 flex-col items-center gap-1 border-r py-3 md:flex [.mac_&]:w-17 [.mac_&]:pt-11"
         aria-label={t("模块")}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/post-icon.png" alt="Post" className="mb-3 size-8 dark:hidden" />
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/post-icon.png" alt="Post" className="mb-3 hidden size-8 dark:block" />
+        {/* Post: the logo is the Home button (the narrow-window bottom bar keeps its own Home item). */}
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <button
+              type="button"
+              onClick={() => go("home")}
+              aria-label={t("Home")}
+              aria-current={module === "home" ? "page" : undefined}
+              className={cn(
+                "mb-3 flex size-10 items-center justify-center rounded-md transition-[background-color,transform] active:scale-95",
+                "hover:bg-muted focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none",
+                module === "home" && SELECTED_NAV,
+              )}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/post-icon.png" alt="" className="size-8" />
+            </button>
+          </TooltipTrigger>
+          <TooltipContent side="right">{t("Home")}</TooltipContent>
+        </Tooltip>
         {/* Post: Auto display size keeps the whole rail on screen; scrolling is only a fallback below 70%. */}
         <div ref={railList} className="flex min-h-0 w-full flex-1 flex-col items-center gap-1 overflow-y-auto [scrollbar-width:none]">
-          {nav.map((item) => (
+          {nav.filter((item) => item.id !== "home").map((item) => (
             <RailButton
               key={item.id}
               item={item}
