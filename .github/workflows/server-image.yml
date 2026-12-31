@@ -83,7 +83,7 @@ jobs:
         run: |
           p=../ours/vps/patches/sso
           cp $p/post-sso.ts src/lib/post-sso.ts
-          for r in approve grant token web; do mkdir -p src/app/api/auth/sso/$r; cp $p/$r.route.ts src/app/api/auth/sso/$r/route.ts; done
+          for r in approve grant token web renew; do mkdir -p src/app/api/auth/sso/$r; cp $p/$r.route.ts src/app/api/auth/sso/$r/route.ts; done
           find src/app/api/auth/sso -name route.ts
           # Post: imported contacts reach CardDAV too (Post for Windows, Post Contacts), and the route that restarts copying.
           mkdir -p src/app/api/post/contacts-reseed

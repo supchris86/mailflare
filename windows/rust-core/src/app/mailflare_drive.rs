@@ -93,7 +93,71 @@ impl App {
 
     async fn drive_token(&self) -> Option<String> {
         let kc = self.credentials.keychain().clone();
-        tokio::task::spawn_blocking(move || kc.get(TOKEN_KEY).ok()).await.ok().flatten().filter(|t| !t.is_empty())
+        let kept = tokio::task::spawn_blocking(move || kc.get(TOKEN_KEY).ok()).await.ok().flatten().filter(|t| !t.is_empty());
+        if kept.is_some() {
+            return kept;
+        }
+        // Post: signed in to Mailflare mail, signed in to everything. With no session (never had one, or it ran
+        // out), Post asks Mailflare for a fresh one with the mail sign-in's device key, so Tasks & Notes, Contacts,
+        // Drive, Clock and Packages never ask for the password again.
+        self.renew_drive_session().await
+    }
+
+    /// A new Mailflare session from the primary sign-in's device key (`/api/auth/sso/renew`, our server image).
+    /// Not asked again for 10 minutes after a refusal, so a Mailflare without it isn't asked on every call.
+    async fn renew_drive_session(&self) -> Option<String> {
+        static REFUSED_AT: std::sync::Mutex<Option<std::time::Instant>> = std::sync::Mutex::new(None);
+        static RENEWING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+        if REFUSED_AT.lock().ok()?.is_some_and(|t| t.elapsed() < Duration::from_secs(600)) {
+            return None;
+        }
+        let _one = RENEWING.lock().await;
+        // Another call may have just renewed it.
+        let kc = self.credentials.keychain().clone();
+        if let Some(t) = tokio::task::spawn_blocking(move || kc.get(TOKEN_KEY).ok()).await.ok().flatten().filter(|t| !t.is_empty()) {
+            return Some(t);
+        }
+        let (origin, _) = self.drive_target()?;
+        let (endpoint, username) = {
+            let st = self.read_state();
+            let si = st.sign_in(accountid::PRIMARY)?;
+            (si.cfg.session_endpoint.clone(), si.cfg.username.clone())
+        };
+        let creds = self.credentials.clone();
+        let key = tokio::task::spawn_blocking(move || creds.load_password(&endpoint, &username).ok().flatten())
+            .await
+            .ok()
+            .flatten()
+            .filter(|k| !k.is_empty())?;
+        let refused = || {
+            if let Ok(mut r) = REFUSED_AT.lock() {
+                *r = Some(std::time::Instant::now());
+            }
+            None
+        };
+        let Ok(resp) = client()
+            .ok()?
+            .post(format!("{origin}/api/auth/sso/renew"))
+            .header(AUTHORIZATION, format!("Bearer {key}"))
+            .header(ACCEPT, "application/json")
+            .header(CONTENT_TYPE, "application/json")
+            .body("{}")
+            .send()
+            .await
+        else {
+            return None; // offline: try again on the next call
+        };
+        if !resp.status().is_success() {
+            return refused();
+        }
+        let j: Value = serde_json::from_str(&resp.text().await.unwrap_or_default()).unwrap_or(Value::Null);
+        let Some(session) = j.get("session").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_owned) else {
+            return refused();
+        };
+        if let Err(err) = self.save_drive_token(&session).await {
+            tracing::warn!(error = %err, "keep renewed Mailflare session");
+        }
+        Some(session)
     }
 
     async fn save_drive_token(&self, token: &str) -> AppResult<()> {
@@ -227,32 +291,42 @@ impl App {
         if !path.starts_with("/api/drive/") || path.contains("..") || path.contains("://") {
             return Err(AppError::new(2086, "only Mailflare Drive can be reached this way"));
         }
-        let Some(token) = self.drive_token().await else {
+        let Some(mut token) = self.drive_token().await else {
             return Ok(json!({ "status": 401, "body": "" }));
         };
         let m = reqwest::Method::from_bytes(method.to_ascii_uppercase().as_bytes())
             .map_err(|_| AppError::new(2086, "unknown method"))?;
-        let mut req = client()?
-            .request(m, format!("{origin}{path}"))
-            .header(AUTHORIZATION, format!("Bearer {token}"))
-            .header(ACCEPT, "application/json");
-        if let Ok(tz) = iana_time_zone() {
-            req = req.header("X-Time-Zone", tz);
+        // A session that ran out is replaced from the mail sign-in once (see `drive_token`), and the call made again.
+        for attempt in 0..2 {
+            let mut req = client()?
+                .request(m.clone(), format!("{origin}{path}"))
+                .header(AUTHORIZATION, format!("Bearer {token}"))
+                .header(ACCEPT, "application/json");
+            if let Ok(tz) = iana_time_zone() {
+                req = req.header("X-Time-Zone", tz);
+            }
+            if !body.is_empty() || matches!(method, "POST" | "PUT" | "PATCH") {
+                let ct = if content_type.is_empty() { "application/json" } else { content_type };
+                req = req.header(CONTENT_TYPE, ct).body(body.to_owned());
+            }
+            let resp = req
+                .send()
+                .await
+                .map_err(|_| AppError::new(2082, "Couldn't reach Mailflare Drive. Changes are kept on this PC."))?;
+            let status = resp.status().as_u16();
+            let text = resp.text().await.unwrap_or_default();
+            if status == 401 {
+                self.forget_drive_token().await;
+                if attempt == 0 {
+                    if let Some(t) = self.renew_drive_session().await {
+                        token = t;
+                        continue;
+                    }
+                }
+            }
+            return Ok(json!({ "status": status, "body": text }));
         }
-        if !body.is_empty() || matches!(method, "POST" | "PUT" | "PATCH") {
-            let ct = if content_type.is_empty() { "application/json" } else { content_type };
-            req = req.header(CONTENT_TYPE, ct).body(body.to_owned());
-        }
-        let resp = req
-            .send()
-            .await
-            .map_err(|_| AppError::new(2082, "Couldn't reach Mailflare Drive. Changes are kept on this PC."))?;
-        let status = resp.status().as_u16();
-        let text = resp.text().await.unwrap_or_default();
-        if status == 401 {
-            self.forget_drive_token().await;
-        }
-        Ok(json!({ "status": status, "body": text }))
+        Ok(json!({ "status": 401, "body": "" }))
     }
 }
 
