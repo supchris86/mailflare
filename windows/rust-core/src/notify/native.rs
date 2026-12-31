@@ -53,6 +53,8 @@ impl Platform {
     }
 
     pub(super) fn withdraw(&self, _tag: &str) {}
+
+    pub(super) fn withdraw_mail(&self, _tag: &str) {}
 }
 
 #[cfg(target_os = "macos")]

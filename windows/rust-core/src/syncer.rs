@@ -84,6 +84,9 @@ pub trait SyncEvents: Send + Sync {
     /// 同步到新邮件, 供上层弹系统通知。只在真正新建的邮件上触发, 标记已读之类的更新不会触发。
     fn new_mail(&self, _account_id: &str, _emails: &[Email]) {}
 
+    /// Post: emails changed (read, moved) or deleted in a sync, so their new-mail notifications can be taken away.
+    fn mail_changed(&self, _account_id: &str, _updated: &[Email], _destroyed: &[String]) {}
+
     /// 某账号的一轮同步成功落库后回调, 不论是否有新邮件。
     ///
     /// 与 `new_mail` 分开且必须有: 首次引导、邮箱树变化、标记已读都不产生"新邮件",

@@ -27,6 +27,8 @@ pub(super) const EVENT_ACCOUNTS_CHANGED: &str = "session:accounts-changed";
 /// 单次同步弹出的通知条数上限: 首次同步或长时间离线后重连会一次涌入成百上千封,
 /// 逐条弹会淹没操作中心, 超出的合并成一条汇总。
 const NOTIFY_MAX: usize = 5;
+/// Post: mail that arrived longer ago than this (a PC catching up after sleep or the lock screen) is not announced.
+const NOTIFY_FRESH_SECS: i64 = 10 * 60;
 
 /// 一个会话的同步器回调。只持有 App 的弱引用: 同步器活得比 App 久时 (退出途中) 回调什么都不做。
 pub(super) struct SessionEvents {
@@ -66,6 +68,13 @@ impl SyncEvents for SessionEvents {
             }
             Err(_) => tracing::debug!("new mail outside a runtime, not notified"),
         }
+    }
+
+    fn mail_changed(&self, account_id: &str, updated: &[Email], destroyed: &[String]) {
+        let Some(app) = self.app.upgrade() else {
+            return;
+        };
+        app.withdraw_handled_mail(account_id, updated, destroyed);
     }
 
     fn changed(&self, account_id: &str) {
@@ -207,12 +216,16 @@ impl App {
             return;
         };
         let own = self.own_addresses().await;
+        // Post: like Gmail, mail already read somewhere else, or that came in a while ago (this PC is catching up
+        // after being asleep or locked), isn't announced again here.
+        let fresh_after = jiff::Timestamp::now() - jiff::SignedDuration::from_secs(NOTIFY_FRESH_SECS);
         let notices: Vec<NewMailNotice> = emails
             .iter()
             .filter(|e| {
                 // 自己发出去的信 (任一发件身份, 含别名) 不通知, 包括发给自己的。
                 e.mailbox_ids.contains(&inbox)
-                    && !e.keywords.iter().any(|k| k == "$draft")
+                    && !e.keywords.iter().any(|k| k == "$draft" || k == "$seen")
+                    && e.received_at >= fresh_after
                     && !e.from.iter().any(|a| own.contains(&a.email.to_lowercase()))
             })
             .map(|e| NewMailNotice {
@@ -229,8 +242,30 @@ impl App {
         self.emit(EVENT_NEW_MAIL, vec![json!(notices)]);
         // 推送生效后由推送通知 (程序在后台时同步根本不跑), 这里再弹会在前台重复一条。
         let covered = self.push_covers(account_id);
-        if self.setting_on("notifyMail", true) && !self.mail_muted(account_id) && !covered {
+        // Post: only a computer someone is using announces new mail; a locked or idle one leaves it to the phone or
+        // the computer in use (they're told by the Worker, see presence.rs).
+        let in_use = super::presence::device_in_use();
+        if self.setting_on("notifyMail", true) && !self.mail_muted(account_id) && !covered && in_use {
             self.notify_new_mail(&notices);
+        }
+    }
+
+    /// Post: new-mail notifications whose email is now read, out of the inbox or deleted (on any device) are taken
+    /// away, so they aren't waiting in the notification list when this computer is next used.
+    fn withdraw_handled_mail(&self, account_id: &str, updated: &[Email], destroyed: &[String]) {
+        let inbox = self
+            .store()
+            .ok()
+            .and_then(|s| s.mailboxes(account_id).ok())
+            .and_then(|boxes| boxes.into_iter().find(|b| b.kind == KIND_INBOX))
+            .map(|b| b.id);
+        let handled = updated
+            .iter()
+            .filter(|e| e.keywords.iter().any(|k| k == "$seen") || inbox.as_ref().is_some_and(|i| !e.mailbox_ids.contains(i)))
+            .map(|e| e.id.as_str())
+            .chain(destroyed.iter().map(String::as_str));
+        for id in handled {
+            self.withdraw_mail_notification(&format!("{account_id}/{id}"));
         }
     }
 

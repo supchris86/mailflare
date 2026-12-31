@@ -18,6 +18,8 @@ impl Platform {
     pub(super) fn on_activated(&self, _f: Callback) {}
 
     pub(super) fn withdraw(&self, _tag: &str) {}
+
+    pub(super) fn withdraw_mail(&self, _tag: &str) {}
 }
 
 /// 只在 Windows 上有事可做 (通知登记在注册表里)。

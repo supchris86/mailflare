@@ -23,6 +23,8 @@ pub(crate) trait NotifySink: Send + Sync {
     fn notify(&self, n: &Notification);
     /// Post: takes a shown notification away by its tag (Clock rings).
     fn withdraw(&self, _tag: &str) {}
+    /// Post: takes a new-mail notification away by its ActionID (its email was dealt with elsewhere).
+    fn withdraw_mail(&self, _action_id: &str) {}
 }
 
 impl NotifySink for notify::Notifier {
@@ -34,6 +36,10 @@ impl NotifySink for notify::Notifier {
 
     fn withdraw(&self, tag: &str) {
         notify::Notifier::withdraw(self, tag);
+    }
+
+    fn withdraw_mail(&self, action_id: &str) {
+        notify::Notifier::withdraw_mail(self, action_id);
     }
 }
 
@@ -172,6 +178,13 @@ impl App {
     pub(super) fn send_notification(&self, n: &Notification) {
         if let Some(notifier) = self.sessions.notifier() {
             notifier.notify(n);
+        }
+    }
+
+    /// Post: takes a new-mail notification away (its email was read, archived or deleted somewhere).
+    pub(super) fn withdraw_mail_notification(&self, action_id: &str) {
+        if let Some(notifier) = self.sessions.notifier() {
+            notifier.withdraw_mail(action_id);
         }
     }
 

@@ -37,6 +37,11 @@ pub mod input;
 #[allow(unsafe_code)]
 pub mod jumplist;
 
+// Post: how long since someone last used this computer, and whether it's locked (Gmail-style notifications).
+#[cfg(any(windows, target_os = "macos"))]
+#[allow(unsafe_code)]
+pub mod idle;
+
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub mod launch_services;

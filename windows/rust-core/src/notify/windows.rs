@@ -68,6 +68,10 @@ impl Platform {
             if let Ok(mut rings) = self.rings.lock() {
                 rings.insert(tag, toast.clone());
             }
+        } else if let Some(tag) = super::mail_tag(&n.action_id) {
+            // Post: a new-mail toast carries a tag too, so it's taken away when the email is dealt with elsewhere.
+            let _ = toast.SetTag(&HSTRING::from(&tag));
+            let _ = toast.SetGroup(&HSTRING::from("mail"));
         }
         ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(&self.app_id))
             .and_then(|notifier| notifier.Show(&toast))
@@ -91,6 +95,13 @@ impl Platform {
         }
         if let Ok(history) = ToastNotificationManager::History() {
             let _ = history.RemoveGroupedTagWithId(&HSTRING::from(tag), &HSTRING::from("clock"), &HSTRING::from(&self.app_id));
+        }
+    }
+
+    /// Post: takes a new-mail toast out of the notification list (by its tag, see `mail_tag`).
+    pub(super) fn withdraw_mail(&self, tag: &str) {
+        if let Ok(history) = ToastNotificationManager::History() {
+            let _ = history.RemoveGroupedTagWithId(&HSTRING::from(tag), &HSTRING::from("mail"), &HSTRING::from(&self.app_id));
         }
     }
 }

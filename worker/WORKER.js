@@ -1039,6 +1039,7 @@ async function wakePostDavAfterDav(request, env, url) {
 async function handleAppHost(request, env, url) {
   if (url.pathname === "/__mail-queue") return handleMailQueueAdmin(request, env, url);
   if (url.pathname === POST_PUSH_PATH || url.pathname === POST_PUSH_PATH + "/key") return handlePostPush(request, env, url);
+  if (url.pathname === "/__presence") return handlePresence(request, env, url);
   if (Object.prototype.hasOwnProperty.call(DAV_PUSH_PATHS, url.pathname)) return handleDavAppPush(request, env, DAV_PUSH_PATHS[url.pathname]);
   if (url.pathname === "/pwa-seen") {
     const user = await verifyAppUser(request, env);
@@ -2270,6 +2271,19 @@ const SW_PATCH = [
   "  }",
   "  var reg = self.registration;",
   "  var show = reg.showNotification.bind(reg);",
+  "  // This browser's id for Post's \"in use\" check (given by Mailflare's pages, kept in Cache Storage).",
+  "  var PRESENCE_ID_URL = '/__mf-presence-id', presenceId = null;",
+  "  var presenceReady = caches.open('mf-notify').then(function (c) { return c.match(PRESENCE_ID_URL); })",
+  "    .then(function (r) { return r ? r.text() : null; }).then(function (t) { if (t && /^[A-Za-z0-9_-]{8,64}$/.test(t)) presenceId = t; }).catch(function () {});",
+  "  // True when Post is in use on another device and not in this browser: then new mail is told there, not here.",
+  "  function quietHere() {",
+  "    return presenceReady.then(function () {",
+  "      var q = '/__presence' + (presenceId ? '?client=' + encodeURIComponent(presenceId) : '');",
+  "      var ask = fetch(q, { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; })",
+  "        .then(function (j) { return !!(j && j.others && !j.self); }).catch(function () { return false; });",
+  "      return Promise.race([ask, new Promise(function (ok) { setTimeout(function () { ok(false); }, 2500); })]);",
+  "    });",
+  "  }",
   "  function isInboxLink(data) {",
   "    try { return new URL((data && data.url) || '/inbox', self.location.origin).pathname.replace(/\\/$/, '') === '/inbox'; } catch (e) { return false; }",
   "  }",
@@ -2316,6 +2330,18 @@ const SW_PATCH = [
   "    var known = emailIdFrom(options.data);",
   "    var mail = known || isInboxLink(options.data);",
   "    if (!mail) return show(title, options);",
+  "    return quietHere().then(function (quiet) {",
+  "      if (!quiet) return showMail(title, options, known);",
+  "      // Post is in use on another device, which tells them there (like Gmail). Chrome wants a notification for",
+  "      // every push, so this one goes up silently and is closed straight away.",
+  "      var t = 'mf-quiet-' + Date.now();",
+  "      return show(title, Object.assign({}, options, { tag: t, silent: true, renotify: false, actions: [] }))",
+  "        .then(function () { return reg.getNotifications({ tag: t }); })",
+  "        .then(function (l) { l.forEach(function (n) { n.close(); }); })",
+  "        .catch(function () {});",
+  "    });",
+  "  };",
+  "  function showMail(title, options, known) {",
   "    var hint = hintOf(title, options.body);",
   "    var base = options;",
   "    var tag = base.tag || ('mf-mail-' + Date.now());",
@@ -2413,6 +2439,13 @@ const SW_PATCH = [
   "    }).catch(function () {}).then(function () { syncing = null; });",
   "    return syncing;",
   "  }",
+  "  add('message', function (event) {",
+  "    var d = event.data;",
+  "    if (!d || d.type !== 'mf-presence-id' || !event.source || String(event.source.url || '').indexOf(self.location.origin + '/') !== 0) return;",
+  "    if (typeof d.id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(d.id) || d.id === presenceId) return;",
+  "    presenceId = d.id;",
+  "    event.waitUntil(caches.open('mf-notify').then(function (c) { return c.put(PRESENCE_ID_URL, new Response(d.id)); }).catch(function () {}));",
+  "  });",
   "  add('message', function (event) {",
   "    if (event.data && event.data.type === 'mf-sync-notifications' && event.source && String(event.source.url || '').indexOf(self.location.origin + '/') === 0) event.waitUntil(syncOpen());",
   "  });",
@@ -2681,6 +2714,45 @@ const NOTIFY_SYNC_SCRIPT = `<script>(function () {
   };
 })();</script>`;
 
+/**
+ * On Mailflare's pages: tells the Worker this browser is in use (on screen, focused, touched in the last 2 minutes)
+ * every 30 s, and that it isn't any more when it's left. While it is, new mail is announced here and the phone and
+ * the other devices stay quiet, like Gmail. The browser's id is also given to the service worker, which uses it to
+ * keep quiet itself when Post is in use somewhere else.
+ */
+const PRESENCE_PAGE_SCRIPT = `<script>(function () {
+  var KEY = "mf-presence-id", id;
+  try { id = localStorage.getItem(KEY); } catch (e) {}
+  if (!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) {
+    id = (self.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now()).replace(/[^A-Za-z0-9_-]/g, "");
+    try { localStorage.setItem(KEY, id); } catch (e) {}
+  }
+  if ("serviceWorker" in navigator) navigator.serviceWorker.ready.then(function (r) {
+    var sw = navigator.serviceWorker.controller || r.active;
+    if (sw) sw.postMessage({ type: "mf-presence-id", id: id });
+  }).catch(function () {});
+  var lastInput = Date.now(), lastSent = 0, sentActive = false;
+  function inUse() { return document.visibilityState === "visible" && document.hasFocus() && Date.now() - lastInput < 120000; }
+  function send(active, force) {
+    if (!force && active === sentActive && (!active || Date.now() - lastSent < 30000)) return;
+    lastSent = Date.now(); sentActive = active;
+    try {
+      fetch("/__presence", { method: "POST", credentials: "same-origin", keepalive: true, headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ client: id, kind: "web", active: active }) }).catch(function () {});
+    } catch (e) {}
+  }
+  function check() { send(inUse(), false); }
+  ["pointerdown", "keydown", "wheel", "touchstart", "mousemove"].forEach(function (t) {
+    window.addEventListener(t, function () { var was = Date.now() - lastInput >= 120000; lastInput = Date.now(); if (was || !sentActive) check(); }, { passive: true, capture: true });
+  });
+  window.addEventListener("focus", check);
+  window.addEventListener("blur", function () { send(false, false); });
+  document.addEventListener("visibilitychange", check);
+  window.addEventListener("pagehide", function () { send(false, true); });
+  setInterval(check, 15000);
+  check();
+})();</script>`;
+
 async function proxyApp(request, extraHtml = "") {
   let response;
   try {
@@ -2696,7 +2768,7 @@ async function proxyApp(request, extraHtml = "") {
   const transformed = new HTMLRewriter()
     // Send the Access cookie with the manifest request, so the browser can read the dark manifest.
     .on('link[rel="manifest"]', { element(el) { el.setAttribute("crossorigin", "use-credentials"); } })
-    .on("body", { element(el) { el.append(PWA_SCRIPT + SETTINGS_LINK_SCRIPT + NOTIFY_SYNC_SCRIPT + CACHE_PAGE_SCRIPT + extraHtml, { html: true }); } })
+    .on("body", { element(el) { el.append(PWA_SCRIPT + SETTINGS_LINK_SCRIPT + NOTIFY_SYNC_SCRIPT + CACHE_PAGE_SCRIPT + PRESENCE_PAGE_SCRIPT + extraHtml, { html: true }); } })
     .transform(response);
   return hardenProxied(transformed);
 }
@@ -4746,6 +4818,13 @@ async function sendNtfyNotification(message, env, base) {
       } catch (err) { console.error("Couldn't note the new email for the PWA notification:", err && err.message); }
     }
 
+    // Like Gmail: someone using Post on a computer right now hears about it there, so the phone (and the Pebble on
+    // it) isn't buzzed with a second copy.
+    if (await inUseElsewhere(env, route.address)) {
+      console.log("Post is in use on another device; no ntfy copy for this email");
+      return;
+    }
+
     let actions = [];
     const workerOrigin = workerOriginFor(env);
     if (!emailId) console.warn("ntfy buttons off for this email: Mailflare had not stored it yet");
@@ -4854,6 +4933,62 @@ const MAIL_NOTIFY_SEEN_MS = 10 * 60 * 1000;  // a "shown" report is remembered t
 // however long ago it came (as long as the ntfy buttons work), and the most kept per person.
 const MAIL_RECENT_MS = BUTTON_TTL_SECONDS * 1000;
 const MAIL_RECENT_MAX = 1000;
+// A Post device counts as in use for 90 s after it last said so (it says so every 30 s while someone is using it).
+const PRESENCE_ACTIVE_MS = 90 * 1000;
+const PRESENCE_CLIENT_RE = /^[A-Za-z0-9_-]{8,64}$/;
+const PRESENCE_KINDS = ["windows", "mac", "web", "android"];
+
+/** Whether this person is using Post on some device right now (then the phone and ntfy stay quiet). */
+async function inUseElsewhere(env, address) {
+  if (!env.MAIL_NOTIFY) return false;
+  try {
+    const res = await env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(address)).fetch("https://mail-notify/presence-get", { method: "POST", body: "{}" });
+    return !!(await res.json()).others;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * mail.williamsfyi.com/__presence: Post's devices say whether someone is using them. POST { client, kind, active }
+ * (every 30 s while in use, and once when they stop); GET ?client= answers { self, others, active }. Post for Windows,
+ * Mac and Android sign in with their Mailflare session or device key (Bearer); the web app with its session cookie.
+ */
+async function handlePresence(request, env, url) {
+  if (!env.MAIL_NOTIFY) return json({ error: "Presence needs the MAIL_NOTIFY binding" }, 503);
+  let address = null;
+  const auth = request.headers.get("Authorization") || "";
+  if (/^Bearer [A-Za-z0-9._~+\/=-]{16,512}$/.test(auth)) {
+    try {
+      const res = await fetch(APP_ORIGIN + "/api/auth/me", { headers: { Authorization: auth, Accept: "application/json" }, redirect: "manual", signal: AbortSignal.timeout(SESSION_CHECK_TIMEOUT_MS) });
+      if (res.status === 200) {
+        const me = await res.json();
+        const route = getFamilyRoute(env, me && me.user && me.user.email);
+        address = route && route.address;
+      }
+    } catch { /* fall through to the device key */ }
+    if (!address) {
+      const who = await postPushAccount(request, env);
+      address = who && who.route.address;
+    }
+  } else {
+    address = await verifyAppUser(request, env);
+    if (address && request.method === "POST") {
+      if (request.headers.get("Origin") !== APP_ORIGIN) return forbidden();
+      if ((request.headers.get("Sec-Fetch-Site") || "same-origin") !== "same-origin") return forbidden();
+    }
+  }
+  if (!address) return deny();
+  const stub = env.MAIL_NOTIFY.get(env.MAIL_NOTIFY.idFromName(address));
+  if (request.method === "GET") {
+    return stub.fetch("https://mail-notify/presence-get", { method: "POST", body: JSON.stringify({ client: url.searchParams.get("client") || "" }) });
+  }
+  if (request.method !== "POST") return methodNotAllowed("GET, POST");
+  if (Number(request.headers.get("Content-Length") || "0") > 1024) return json({ error: "Payload too large" }, 413);
+  const body = await request.json().catch(() => null);
+  if (!body || typeof body !== "object") return badRequest();
+  return stub.fetch("https://mail-notify/presence-put", { method: "POST", body: JSON.stringify({ client: body.client, kind: body.kind, active: !!body.active }) });
+}
 
 /**
  * One per person. Holds a mail notification's ntfy copy for 15 seconds and sends it only if no Chrome device reported
@@ -4884,6 +5019,21 @@ export class MailNotify {
       }
       await this.state.storage.put("prefs", prefs);
       return json({ prefs });
+    }
+    // Which of this person's Post devices are in use right now (Post for Windows and Mac, the web app), like Gmail:
+    // while one is, new mail is announced there only, and the phone, ntfy and the idle devices stay quiet.
+    if (op === "presence-put") {
+      const client = String(body.client || ""), kind = String(body.kind || "");
+      if (!PRESENCE_CLIENT_RE.test(client) || !PRESENCE_KINDS.includes(kind)) return badRequest();
+      const map = await this.presence();
+      if (body.active) map[client] = { kind, at: now };
+      else delete map[client];
+      await this.state.storage.put("presence", map);
+      return json({ ok: true, ...this.presenceOf(map, client, now) });
+    }
+    if (op === "presence-get") {
+      const client = String(body.client || "");
+      return json(this.presenceOf(await this.presence(), PRESENCE_CLIENT_RE.test(client) ? client : "", now));
     }
     // Recently arrived mail (id, sender, subject, preview), noted by the relay as each email comes in, so the PWA's
     // notification can be matched to its email and given a preview without asking Mailflare.
@@ -4962,6 +5112,11 @@ export class MailNotify {
       const subs = (await this.state.storage.get("post-subs")) || [];
       if (!subs.length) return json({ ok: true, sent: 0 });
       const vapid = await this.postVapid(), urgency = body.urgency === "normal" ? "normal" : "high";
+      // New mail while the person is using Post on a computer: that computer tells them, so the phones aren't woken
+      // to announce it again. (They still catch up the next time they sync or a change wakes them.)
+      if (urgency === "high" && this.presenceOf(await this.presence(), "", now).others) {
+        return json({ ok: true, sent: 0, skipped: "in use on another device" });
+      }
       const results = await Promise.all(subs.map((s) => {
         const change = JSON.stringify({ "@type": "StateChange", changed: { [s.accountId]: { Email: String(now) } } });
         return s.fcm ? sendFcm(this.env, s, change, urgency, POST_PUSH_TTL_S)
@@ -4997,6 +5152,23 @@ export class MailNotify {
 
   async prefs() {
     return { autoAddContacts: true, offAt: null, dismissRead: true, buttons: ["archive", "delete"], ...((await this.state.storage.get("prefs")) || {}) };
+  }
+
+  /** The devices that reported in, without the ones long gone (a day). */
+  async presence() {
+    const map = (await this.state.storage.get("presence")) || {}, now = Date.now();
+    for (const k of Object.keys(map)) if (!map[k] || now - map[k].at > 24 * 3600 * 1000) delete map[k];
+    return map;
+  }
+
+  /** self: this device is in use; others: another one is; active: the kinds in use, newest first. */
+  presenceOf(map, client, now) {
+    const live = Object.entries(map).filter(([, v]) => now - v.at < PRESENCE_ACTIVE_MS).sort((a, b) => b[1].at - a[1].at);
+    return {
+      self: !!client && live.some(([k]) => k === client),
+      others: live.some(([k]) => k !== client),
+      active: live.map(([k, v]) => ({ kind: v.kind, ago: Math.round((now - v.at) / 1000), self: k === client }))
+    };
   }
 
   async reschedule() {

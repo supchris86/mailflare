@@ -115,10 +115,30 @@ impl Notifier {
         self.inner.withdraw(tag);
     }
 
+    /// Post: takes away a new-mail notification (by its ActionID) once the email was read, archived or deleted
+    /// somewhere else, so it isn't waiting in the notification list when this computer is next used (Windows only).
+    pub fn withdraw_mail(&self, action_id: &str) {
+        if let Some(tag) = mail_tag(action_id) {
+            self.inner.withdraw_mail(&tag);
+        }
+    }
+
     /// 注册点击回调, 替换之前的。
     pub fn on_activated(&self, f: impl Fn(String) + Send + Sync + 'static) {
         self.inner.on_activated(Arc::new(f));
     }
+}
+
+/// Post: the toast tag of a new-mail notification (ActionID `<account>/<email>`; events, tasks and Clock rings have a
+/// `kind:` prefix and get none). A short hash, since Windows limits tags to 64 characters.
+pub(crate) fn mail_tag(action_id: &str) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let (account, email) = action_id.split_once('/')?;
+    if account.is_empty() || email.is_empty() || account.contains(':') {
+        return None;
+    }
+    let hash = Sha256::digest(action_id.as_bytes());
+    Some(format!("m{}", hash.iter().take(12).map(|b| format!("{b:02x}")).collect::<String>()))
 }
 
 /// 删掉 [`Notifier::new`] 写进系统的通知登记 (显示名、图标与点击唤起路径), 给「删除所有数据」用。
@@ -132,6 +152,18 @@ mod tests {
     use std::sync::Mutex;
 
     use super::*;
+
+    #[test]
+    fn mail_tags_only_for_mail_and_stay_short() {
+        let a = mail_tag("acc1/M1").unwrap();
+        assert!(a.len() <= 64 && a.starts_with('m'));
+        assert_eq!(mail_tag("acc1/M1"), Some(a.clone()), "same email, same tag");
+        assert_ne!(mail_tag("acc1/M2"), Some(a));
+        assert!(mail_tag("s2~acc/M1").is_some());
+        for other in ["event:acc/E1", "task:acc/T1", "clock:s:Radar:k", "update:", "", "acc/"] {
+            assert_eq!(mail_tag(other), None, "{other}");
+        }
+    }
 
     #[test]
     fn slot_fires_latest_callback_and_skips_empty() {

@@ -171,15 +171,19 @@ impl Syncer {
             let account = account_id.to_owned();
             let destroyed = changes.destroyed.clone();
             let new_state = changes.new_state.clone();
-            let created = self
+            let (created, updated, destroyed) = self
                 .write(move |tx| {
                     store::upsert_emails(tx, &account, &created)?;
                     store::upsert_emails(tx, &account, &updated)?;
                     store::delete_emails(tx, &account, &destroyed)?;
                     store::set_state(tx, &account, store::DataType::Email, &new_state)?;
-                    Ok(created)
+                    Ok((created, updated, destroyed))
                 })
                 .await?;
+
+            if !updated.is_empty() || !destroyed.is_empty() {
+                self.events.mail_changed(account_id, &updated, &destroyed);
+            }
 
             // 通知只针对新建的邮件, 且必须在数据落库之后 —— 用户点开通知时
             // 那封邮件必须已经能从本地读出来。

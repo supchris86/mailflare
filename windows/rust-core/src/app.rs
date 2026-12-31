@@ -125,6 +125,7 @@ mod calls_api;
 mod booking_api;
 mod agent_api;
 mod packages_api;
+mod presence;
 mod messages_api;
 #[cfg_attr(not(windows), allow(unused_imports))]
 pub(crate) use clock_api::clock_tag;

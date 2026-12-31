@@ -51,6 +51,8 @@ impl App {
         self.booking_watch();
         // Post: packages going out for delivery, delivered or delayed show as Windows notifications too.
         self.packages_watch();
+        // Post: tells the Worker whether this computer is in use, for Gmail-style notifications (see presence.rs).
+        self.presence_watch();
         // Post: new texts (Messages) show as notifications the moment they arrive, whether or not Messages is open.
         self.messages_watch();
         let mut attached = false;
