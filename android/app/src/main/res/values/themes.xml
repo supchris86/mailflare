@@ -1,6 +1,9 @@
 
 <resources>
     <style name="BaseTheme" parent="Theme.Material3.Light.NoActionBar">
+        <!-- Google Sans Flex, Pixel's typeface, for every text in the app -->
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/google_sans_flex</item>
         <item name="colorPrimary">@color/md_theme_light_primary</item>
         <item name="colorOnPrimary">@color/md_theme_light_onPrimary</item>
         <item name="colorPrimaryContainer">@color/md_theme_light_primaryContainer</item>
@@ -42,6 +45,9 @@
     </style>
 
     <style name="SplashTheme" parent="Theme.AppCompat.NoActionBar">
+        <!-- Google Sans Flex, Pixel's typeface, for every text in the app -->
+        <item name="android:fontFamily">@font/google_sans_flex</item>
+        <item name="fontFamily">@font/google_sans_flex</item>
         <item name="colorPrimaryDark">@color/material_teal_600</item>
         <item name="android:windowBackground">@drawable/splash_background</item>
     </style>

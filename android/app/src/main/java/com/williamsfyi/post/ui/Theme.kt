@@ -73,6 +73,7 @@ fun PostTheme(
     MaterialExpressiveTheme(
         colorScheme = scheme,
         motionScheme = MotionScheme.expressive(),
+        typography = PostTypography,
         content = content,
     )
 }
