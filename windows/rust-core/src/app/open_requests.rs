@@ -167,11 +167,6 @@ impl App {
             self.emit(EVENT_OPEN_UPDATE, vec![Value::from("")]);
             return;
         }
-        // Post: a Clock ring clicked: open Clock.
-        if action_id == "packages:" {
-            self.queue_open_requests(vec![OpenRequest::target("packages", "", "")]);
-            return;
-        }
         // Post: a new text clicked: open that chat in Messages.
         if let Some(chat) = action_id.strip_prefix("messages:") {
             self.queue_open_requests(vec![OpenRequest::target("messages", "", chat)]);

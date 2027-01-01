@@ -124,7 +124,6 @@ mod clock_api;
 mod calls_api;
 mod booking_api;
 mod agent_api;
-mod packages_api;
 mod presence;
 mod messages_api;
 #[cfg_attr(not(windows), allow(unused_imports))]
@@ -320,9 +319,6 @@ impl App {
         }
         #[cfg(feature = "local-gateway")]
         if let Some(result) = local_gateway::dispatch(self, method, args).await {
-            return Some(result);
-        }
-        if let Some(result) = packages_api::dispatch(self, method, args).await {
             return Some(result);
         }
         if let Some(result) = messages_api::dispatch(self, method, args).await {

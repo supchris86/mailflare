@@ -17,7 +17,6 @@ import { AttachmentList } from "@/components/attachment-list";
 import { EmailBanners, UnsubscribeButton, useListHeaders } from "@/components/email-banners";
 import { EmailBody } from "@/components/email-body";
 import { MeetingCard } from "@/components/meeting-suggestion";
-import { PackageEmailCard } from "@/components/packages/package-email-card";
 import { EmailDetails } from "@/components/email-details";
 import { EmailToolbar, LabelMenu, TaskFlagMenu, type ToolbarActions } from "@/components/email-toolbar";
 import { OtpChip } from "@/components/email-chips";
@@ -704,7 +703,6 @@ export function EmailView({
 
           {!reference && <MeetingCard key={email.id} accountId={accountId} email={email} ownAddresses={own} />}
           {/* Post: a shipping email's package, live, on top (like Gmail). */}
-          {!reference && email.bodyFetched && <PackageEmailCard key={`pkg-${email.id}`} email={email} />}
 
           {trustPending ? null : loading && !email.bodyFetched ? (
             <div className="text-muted-foreground flex items-center gap-2 text-sm">

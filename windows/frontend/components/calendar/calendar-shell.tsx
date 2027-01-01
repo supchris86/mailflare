@@ -322,11 +322,6 @@ export function CalendarShell({ active }: { active: boolean }) {
   }
 
   function openOccurrence(o: EventOccurrence) {
-    // Post: a package day opens Packages.
-    if (o.eventId.startsWith("package:")) {
-      send("navigate", { module: "packages" });
-      return;
-    }
     // Post: a contact's birthday or anniversary opens the contact.
     if (o.eventId.startsWith("contact-date:")) {
       const [, accountId, ...rest] = o.eventId.split(":");

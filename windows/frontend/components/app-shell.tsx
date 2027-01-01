@@ -1,13 +1,13 @@
 "use client";
 
-import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MessagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, MessagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
 import { startFocusWatch } from "@/lib/focus-time";
 import { startOutbox } from "@/lib/outbox";
 import { t, tContext } from "@/lib/i18n";
 import { useI18n } from "@/components/locale-provider";
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { Bot, House, CircleArrowUp, Ellipsis, LoaderCircle, ListTodo, Mail, PanelRight } from "lucide-react";
+import { Bot, House, CircleArrowUp, Ellipsis, LoaderCircle, ListTodo, Mail, PanelRight, Settings } from "lucide-react";
 import { NotesShell } from "@/components/notes/notes-shell";
 import { PluginPane } from "@/components/plugin-pane";
 import { MailflarePimGate } from "@/components/mailflare-pim-gate";
@@ -16,7 +16,6 @@ import { ClockShell } from "@/components/clock/clock-shell";
 import { CallsShell } from "@/components/calls/calls-shell";
 import { BookingShell } from "@/components/booking/booking-shell";
 import { HomeShell } from "@/components/home/home-shell";
-import { PackagesShell } from "@/components/packages/packages-shell";
 import { MessagesShell } from "@/components/messages/messages-shell";
 import { MAILFLARE_PLUGINS, useMailflareOrigin } from "@/lib/mailflare";
 import { flushNotes, noteApi, noteEvents, type NoteConfig } from "@/lib/notes/api";
@@ -332,7 +331,6 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
     nav.push({ id: "clock", label: "Clock", icon: ClockAppIcon, shortcut: "" });
     nav.push({ id: "calls", label: "Calls", icon: CallsAppIcon, shortcut: "" });
     nav.push({ id: "booking", label: "Booking", icon: BookingAppIcon, shortcut: "" });
-    nav.push({ id: "packages", label: "Packages", icon: PackagesAppIcon, shortcut: "" });
     // The native Calendar replaces Mailflare's Calendar page once the account has it (CalDAV).
     const nativeCalendar = !hidden.has("calendar");
     const nativeContacts = !hidden.has("contacts");
@@ -393,7 +391,7 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         )}
         <RailButton item={{ label: t("AI 助手"), icon: Bot, shortcut: `${MOD}5` }} active={module === "assistant"} onClick={() => void go("assistant")} />
         <RailButton
-          item={{ label: t("设置"), icon: SettingsAppIcon, shortcut: `${MOD},` }}
+          item={{ label: t("设置"), icon: Settings, shortcut: `${MOD},` }}
           active={module === "settings"}
           onClick={() => go("settings")}
         />
@@ -435,9 +433,6 @@ export function AppShell({ onSignedOut }: { onSignedOut: () => void }) {
         )}
         {mfOrigin && visited.has("messages") && (
           <Pane show={module === "messages"}><MessagesShell active={module === "messages"} /></Pane>
-        )}
-        {mfOrigin && visited.has("packages") && (
-          <Pane show={module === "packages"}><PackagesShell active={module === "packages"} /></Pane>
         )}
         {mfOrigin && visited.has("booking") && (
           <Pane show={module === "booking"}><BookingShell active={module === "booking"} origin={mfOrigin} /></Pane>

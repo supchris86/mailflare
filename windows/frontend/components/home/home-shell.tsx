@@ -4,15 +4,14 @@
 // of Post (mail, contacts, events, Drive, notes) with "Ask" for Mailflare's assistant, quick-create buttons, a few
 // questions for the assistant, and today at a glance. The web app's home page (worker/home.html) matches it.
 
-import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, PackagesAppIcon, MessagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
+import { CalendarAppIcon, CallsAppIcon, ClockAppIcon, ContactsAppIcon, DriveAppIcon, NotesAppIcon, MessagesAppIcon, MailAppIcon, BookingAppIcon, SettingsAppIcon, isAppPicture } from "@/lib/app-icons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlarmClock, ArrowRight, Package, CalendarDays, FileText, HardDrive, LayoutGrid, Loader2, Mail, MailOpen, NotebookPen, Plus, Search, Sparkles, Square, UserRound, Video, X } from "lucide-react";
+import { AlarmClock, ArrowRight, CalendarDays, FileText, HardDrive, LayoutGrid, Loader2, Mail, MailOpen, NotebookPen, Plus, Search, Sparkles, Square, UserRound, Video, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { joinCall } from "@/components/calls/calls-shell";
-import { arrivingToday, dayText, packagesCall, type Pkg } from "@/components/packages/packages-shell";
 import { PostLogo, holidayName, holidayOf } from "@/components/home/post-logo";
 import { api, Events, onEvent, type EmailSummary, type FileNode } from "@/lib/api";
 import { requestCalendarOpen, requestOpenEmail, send, type Module } from "@/lib/app-bus";
@@ -35,7 +34,6 @@ const APPS: { id: Module; label: string; icon: typeof Mail; color: string }[] = 
   { id: "calls", label: "Calls", icon: CallsAppIcon, color: "#0B8043" },
   { id: "booking", label: "Booking", icon: BookingAppIcon, color: "#1A73E8" },
   { id: "messages", label: "Messages", icon: MessagesAppIcon, color: "#1A73E8" },
-  { id: "packages", label: "Packages", icon: PackagesAppIcon, color: "#8D6E63" },
   { id: "settings", label: "Settings", icon: SettingsAppIcon, color: "#5F6368" },
 ];
 const PROMPTS = ["Summarize my unread mail", "What's on my calendar this week?", "Which emails are waiting on my reply?"];
@@ -69,7 +67,6 @@ export function HomeShell({ active, origin, email }: { active: boolean; origin: 
   const [unread, setUnread] = useState(0);
   const [nextEvent, setNextEvent] = useState<Ev | null>(null);
   const [nextAlarm, setNextAlarm] = useState<number | null>(null);
-  const [packages, setPackages] = useState<Pkg[] | null>(null);
   const [chat, setChat] = useState<AgentMsg[]>([]);
   const [asking, setAsking] = useState<string | null>(null);
   const conversation = useRef("");
@@ -88,7 +85,6 @@ export function HomeShell({ active, origin, email }: { active: boolean; origin: 
       })
       .catch(() => {});
     if (origin) {
-      packagesCall<{ packages: Pkg[] }>("list").then((s) => setPackages(s.packages ?? [])).catch(() => setPackages(null));
       native<{ state?: { alarms?: { h: number; m: number; repeat: number[]; enabled: boolean; snoozeUntil?: number | null }[] } }>("ClockState")
         .then((a) => {
           const t = Date.now();
@@ -242,7 +238,7 @@ export function HomeShell({ active, origin, email }: { active: boolean; origin: 
           </PopoverTrigger>
           <PopoverContent align="end" className="w-80 rounded-3xl p-3">
             <div className="grid grid-cols-3 gap-1">
-              {APPS.filter((a) => origin || !["tasks", "clock", "calls", "booking", "packages", "messages"].includes(a.id)).map((a) => (
+              {APPS.filter((a) => origin || !["tasks", "clock", "calls", "booking", "messages"].includes(a.id)).map((a) => (
                 <button key={a.id} type="button" onClick={() => { setAppsOpen(false); go(a.id); }} className="hover:bg-accent flex flex-col items-center gap-1.5 rounded-2xl px-2 py-3 text-xs">
                   {isAppPicture(a.icon) ? <span className="flex size-11 items-center justify-center"><a.icon className="size-10" /></span>
                     : <span className="flex size-11 items-center justify-center rounded-full" style={{ background: `${a.color}1f`, color: a.color }}><a.icon className="size-5" /></span>}
@@ -375,21 +371,10 @@ export function HomeShell({ active, origin, email }: { active: boolean; origin: 
                   {PROMPTS.map((p) => <Chip key={p} icon={Sparkles} iconClass="text-[#9334E6]" onClick={() => void ask(p)}>{p}</Chip>)}
                 </div>
               )}
-              <div className={cn("mt-10 grid w-full grid-cols-1 gap-3 pb-10", origin && packages ? "sm:grid-cols-2" : "sm:grid-cols-3")}>
+              <div className={cn("mt-10 grid w-full grid-cols-1 gap-3 pb-10", "sm:grid-cols-3")}>
                 <Glance icon={Mail} color="#4285F4" label="Unread" value={unread ? `${unread > 999 ? "999+" : unread} unread` : "All caught up"} onClick={() => go("mail")} />
                 <Glance icon={CalendarDays} color="#34A853" label="Next event" value={nextEvent ? nextEvent.title || "(no title)" : "Nothing this week"} sub={nextEvent ? whenText(new Date(nextEvent.start), nextEvent.allDay) : undefined}
                   onClick={() => (nextEvent ? requestCalendarOpen({ day: dayKey(new Date(nextEvent.start)), target: { kind: "edit", accountId: nextEvent.accountId, eventId: nextEvent.eventId, recurrenceId: nextEvent.recurrenceId, occurrenceStart: nextEvent.start } }) : go("calendar"))} />
-                {origin && packages && (() => {
-                  const live = packages.filter((p) => !p.archived && p.status !== "delivered");
-                  const today = live.filter(arrivingToday);
-                  const next = [...live].sort((a, b) => (a.eta ?? 9e15) - (b.eta ?? 9e15))[0];
-                  return (
-                    <Glance icon={Package} color="#8D6E63" label="Packages"
-                      value={today.length ? `${today.length} arriving today` : live.length ? `${live.length} on the way` : "Nothing on the way"}
-                      sub={today[0]?.title ?? (next ? `${next.title}${next.eta ? ` · ${dayText(next.eta)}` : ""}` : undefined)}
-                      onClick={() => go("packages")} />
-                  );
-                })()}
                 {origin && <Glance icon={AlarmClock} color="#F57C00" label="Next alarm" value={nextAlarm ? new Date(nextAlarm).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "No alarms set"} sub={nextAlarm ? whenText(new Date(nextAlarm), true) : undefined} onClick={() => go("clock")} />}
               </div>
             </>

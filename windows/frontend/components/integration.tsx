@@ -83,9 +83,6 @@ export function Integration() {
           // Post: a new-text notification clicked: open that chat.
           requestOpenChat(r.id ?? "");
           send("navigate", { module: "messages" });
-        } else if (r.kind === "packages") {
-          // Post: a package notification clicked.
-          send("navigate", { module: "packages" });
         } else if (r.kind === "clock") {
           // Post: a Clock alarm notification clicked.
           send("navigate", { module: "clock" });
