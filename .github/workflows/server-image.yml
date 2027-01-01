@@ -38,7 +38,8 @@ jobs:
       - name: Patch the Dockerfile
         working-directory: upstream
         run: |
-          grep -q 'plugin-version-prompt-utils.mjs' Dockerfile || \
+          # (only when that script exists: 0.7 dropped it)
+          [ ! -f scripts/plugin-version-prompt-utils.mjs ] || grep -q 'plugin-version-prompt-utils.mjs' Dockerfile || \
             sed -i 's#^COPY scripts/fetch-plugins.mjs #COPY scripts/fetch-plugins.mjs scripts/plugin-version-prompt-utils.mjs #' Dockerfile
           grep -n '^COPY scripts/' Dockerfile
       # v0.6.5: a hook module the welcome page reaches is missing "use client", which breaks the Node build.
@@ -96,7 +97,9 @@ jobs:
           import re
           p = "Dockerfile"
           s = open(p).read()
-          f = "packages/plugin-app-contacts/src/dav/contact-seed.ts"
+          # A plugin's folder: packages/plugin-<id> (0.6) or extensions/plugin-<id>@<version> (0.7).
+          def pd(i): return "$(ls -d extensions/plugin-" + i + "@* packages/plugin-" + i + " 2>/dev/null | head -1)"
+          f = pd("app-contacts") + "/src/dav/contact-seed.ts"
           patch = (
               "RUN f=" + f + " && "
               "sed -i 's/eq(contacts.source, \"manual\")/inArray(contacts.source, [\"manual\", \"import\"])/g; "
@@ -107,16 +110,16 @@ jobs:
           # Post: Contacts in the Calendar page (vps/patches/web): guests and places from contacts, contact cards, birthdays.
           patch += (
               "COPY post-web/ ./post-web/\n"
-              "RUN node post-web/patch-calendar-page.mjs packages/plugin-app-calendar\n"
-              "RUN node post-web/patch-calendar-dav.mjs packages/plugin-app-calendar\n"
-              "RUN node post-web/patch-email-push.mjs packages/plugin-app-email\n"
-              "RUN node post-web/patch-launcher.mjs packages/plugin-app-launcher post-web/post-home-page.tsx\n"
+              "RUN node post-web/patch-calendar-page.mjs " + pd("app-calendar") + "\n"
+              "RUN node post-web/patch-calendar-dav.mjs " + pd("app-calendar") + "\n"
+              "RUN node post-web/patch-email-push.mjs " + pd("app-email") + "\n"
+              "RUN node post-web/patch-launcher.mjs " + pd("app-launcher") + " post-web/post-home-page.tsx\n"
               # Post: Attach from Drive in compose, and the package card on shipping emails (like Post for Windows).
-              "RUN node post-web/patch-post-catchup.mjs email packages/plugin-app-email post-web\n"
+              "RUN node post-web/patch-post-catchup.mjs email " + pd("app-email") + " post-web\n"
               # Post: a PDF viewer in Drive's preview (pdf.js, unpacked without reinstalling the app's packages).
               "RUN cd /tmp && npm pack pdfjs-dist@6.4.299 --silent && mkdir -p /app/node_modules/pdfjs-dist && "
               "tar -xzf /tmp/pdfjs-dist-6.4.299.tgz -C /app/node_modules/pdfjs-dist --strip-components=1 && rm /tmp/pdfjs-dist-6.4.299.tgz\n"
-              "RUN node post-web/patch-drive-pdf.mjs . packages/plugin-app-drive post-web\n"
+              "RUN node post-web/patch-drive-pdf.mjs . " + pd("app-drive") + " post-web\n"
           )
           anchor = "RUN node scripts/fetch-plugins.mjs\n"
           assert anchor in s, "fetch-plugins step not found"
