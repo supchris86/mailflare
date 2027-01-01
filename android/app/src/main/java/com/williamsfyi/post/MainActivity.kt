@@ -256,7 +256,7 @@ private fun MailNav(
                 onSwitchAccount = onAccount,
                 onAddAccount = { nav.navigate("signin") },
                 onSettings = { nav.navigate("settings") },
-                onPackages = { com.williamsfyi.post.packages.Packages.openPorch(app) },
+                onPackages = { com.williamsfyi.post.packages.Packages.openPorch(nav.context) },
                 onLater = { scheduled -> nav.navigate(if (scheduled) "scheduled" else "snoozed") },
                 onAllInboxes = { vip -> nav.navigate("all-inboxes?vip=$vip") },
                 onFollowUps = { nav.navigate("followups") },
@@ -283,7 +283,7 @@ private fun MailNav(
                             onBack = { paneThread = null },
                             onCompose = { action, emailId -> nav.navigate("compose?action=${action.name}&email=${Uri.encode(emailId)}") },
                             onQuickReply = { emailId, text -> nav.navigate("compose?action=REPLY&email=${Uri.encode(emailId)}&body=${Uri.encode(text)}") },
-                            onOpenPackages = { id -> com.williamsfyi.post.packages.Packages.openPorch(app, id) },
+                            onOpenPackages = { id -> com.williamsfyi.post.packages.Packages.openPorch(nav.context, id) },
                         )
                     }
                 }
@@ -314,7 +314,7 @@ private fun MailNav(
                 onBack = { nav.popBackStack() },
                 onCompose = { action, emailId -> nav.navigate("compose?action=${action.name}&email=${Uri.encode(emailId)}") },
                 onQuickReply = { emailId, text -> nav.navigate("compose?action=REPLY&email=${Uri.encode(emailId)}&body=${Uri.encode(text)}") },
-                onOpenPackages = { id -> com.williamsfyi.post.packages.Packages.openPorch(app, id) },
+                onOpenPackages = { id -> com.williamsfyi.post.packages.Packages.openPorch(nav.context, id) },
             )
         }
         composable("compose?action={action}&email={email}&mailto={mailto}&restore={restore}&body={body}") { entry ->
