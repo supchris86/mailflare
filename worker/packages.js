@@ -366,7 +366,16 @@ export function track17Update(item) {
   const day = edd && (edd.to || edd.from);
   const eta = day ? Date.parse(String(day).slice(0, 10) + "T00:00:00Z") || null : null;
   const text = [ev.description, ev.location].filter(Boolean).join(" · ").slice(0, 160);
-  return { number: String(item.number), status, eta, at, subject: text || null };
+  // Every scan 17TRACK has (newest first there), for the timeline and Porch's map: when, what, where.
+  const history = [];
+  for (const prov of (info.tracking && info.tracking.providers) || []) {
+    for (const e of prov.events || []) {
+      const t = Date.parse(e.time_utc || e.time_iso || "");
+      if (!t || !e.description) continue;
+      history.push({ at: t, text: String(e.description).slice(0, 160), place: String(e.location || "").slice(0, 80) });
+    }
+  }
+  return { number: String(item.number), status, eta, at, subject: text || null, place: String(ev.location || "").slice(0, 80), history };
 }
 
 /** Which family mailbox each registered number belongs to (17TRACK's pushes name only the number). */
@@ -461,9 +470,17 @@ function applyShipments(state, shipments) {
     }
     if (p.status === "delivered" && !p.deliveredAt) p.deliveredAt = at;
     if (s.subject && !p.events.some((e) => e.at === at && e.text === s.subject)) {
-      p.events.push({ at, status: s.status, text: String(s.subject).slice(0, 160), emailId: s.emailId || null });
+      p.events.push({ at, status: s.status, text: String(s.subject).slice(0, 160), emailId: s.emailId || null, place: s.place || "" });
+    }
+    // 17TRACK's full history: each scan once (by time and words), with its place kept apart for maps.
+    for (const h of Array.isArray(s.history) ? s.history : []) {
+      const words = h.place ? h.text + " · " + h.place : h.text;
+      if (p.events.some((e) => Math.abs(e.at - h.at) < 60000 && (e.text === words || e.text === h.text))) continue;
+      p.events.push({ at: h.at, status: null, text: words.slice(0, 160), place: h.place || "" });
+    }
+    if (s.subject || (Array.isArray(s.history) && s.history.length)) {
       p.events.sort((a, b) => a.at - b.at);
-      if (p.events.length > 20) p.events = p.events.slice(-20);
+      if (p.events.length > 40) p.events = p.events.slice(-40);
     }
   }
   return { added, changes };

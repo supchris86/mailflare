@@ -33,10 +33,11 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Like Gmail's: at the top of a shipping email, the package's live status, when it arrives and a Track button.
- * Tapping the card opens Packages. Shows nothing for other mail, or when Packages isn't available.
+ * Tapping the card opens the package in Porch, the packages app (or the carrier's page without Porch). Shows nothing
+ * for other mail, or when Package Tracking isn't available.
  */
 @Composable
-fun PackageEmailCard(accountId: Long, emailId: String, subject: String, from: String, text: String, onOpenPackages: () -> Unit) {
+fun PackageEmailCard(accountId: Long, emailId: String, subject: String, from: String, text: String, onOpenPackages: (String) -> Unit) {
     val ctx = LocalContext.current.applicationContext
     val packages by produceState<List<Pkg>>(emptyList(), accountId, emailId) {
         value = runCatching {
@@ -49,7 +50,7 @@ fun PackageEmailCard(accountId: Long, emailId: String, subject: String, from: St
             Surface(
                 shape = RoundedCornerShape(20.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable(onClick = onOpenPackages),
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { if (Packages.porchInstalled(ctx)) onOpenPackages(p.id) else if (p.url.isNotEmpty()) runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(p.url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } },
             ) {
                 Column(Modifier.padding(14.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {

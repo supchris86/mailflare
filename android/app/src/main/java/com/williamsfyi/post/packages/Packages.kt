@@ -178,81 +178,37 @@ object Packages {
 
     fun arrivingTodayCount(ctx: Context, accountId: Long): Int = prefs(ctx).getInt("today_$accountId", 0)
 
-    // ----- notifications -----
+    // ----- Porch -----
 
-    /** The notification a change to [status] calls for (title, text), or null. */
-    fun alert(status: String, title: String, carrier: String): Pair<String, String>? {
-        fun with(s: String) = if (carrier.isEmpty()) s else "$s · $carrier"
-        return when (status) {
-            "out_for_delivery" -> "Out for delivery" to with("$title · arriving today")
-            "delivered" -> "Delivered" to with("$title was delivered")
-            "exception" -> "Package delayed" to with("$title is delayed")
-            else -> null
+    /** Porch, the packages app, now has the list, the notifications and the background checks. */
+    const val PORCH = "com.post.porch"
+
+    fun porchInstalled(ctx: Context): Boolean = runCatching { ctx.packageManager.getPackageInfo(PORCH, 0); true }.getOrDefault(false)
+
+    /** Opens Porch (at a package, when given); false when Porch isn't installed. */
+    fun openPorch(ctx: Context, packageId: String? = null): Boolean {
+        val i = ctx.packageManager.getLaunchIntentForPackage(PORCH) ?: return false
+        if (packageId != null) i.putExtra("package", packageId)
+        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        return runCatching { ctx.startActivity(i); true }.getOrDefault(false)
+    }
+
+    /** New mail may be a shipping email: Porch looks again shortly (the Worker reads it as it arrives). */
+    fun nudgePorch(ctx: Context) {
+        runCatching { ctx.sendBroadcast(Intent("com.post.porch.CHECK").setPackage(PORCH)) }
+    }
+
+    /** Post used to look for deliveries itself: stop that (Porch does it now). */
+    fun retire(ctx: Context) {
+        runCatching {
+            WorkManager.getInstance(ctx).cancelUniqueWork(PERIODIC)
+            WorkManager.getInstance(ctx).cancelUniqueWork(SOON)
         }
     }
 
-    /** Looks at every Mailflare account's packages and tells the person what changed since the last look. */
-    fun check(ctx: Context) = runBlocking {
-        val ids = AppDatabase.getInstance(ctx).accountDao().getAccounts().get().map { it.id }
-        for (id in ids) {
-            if (target(ctx, id) == null) continue
-            val before = seen(ctx, id)
-            val list = runCatching { call(ctx, id, "list") }.getOrNull() ?: continue
-            // The first look ever only remembers: no notifications for packages that were already there.
-            if (before == null) continue
-            for (p in list) {
-                if (p.archived || before[p.id] == p.status) continue
-                val (title, text) = alert(p.status, p.title, p.carrierName) ?: continue
-                notify(ctx, id, p, title, text)
-            }
-        }
-    }
-
-    private fun notify(ctx: Context, accountId: Long, p: Pkg, title: String, text: String) {
-        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CHANNEL) == null) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Packages", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "When a package goes out for delivery, is delivered or is delayed"
-            })
-        }
-        val open = Intent(ctx, MainActivity::class.java).setAction(ACTION_OPEN)
-            .putExtra(rs.ltt.android.ui.Intents.EXTRA_ACCOUNT_ID, accountId)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val pi = PendingIntent.getActivity(ctx, p.id.hashCode(), open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val n = NotificationCompat.Builder(ctx, CHANNEL)
-            .setSmallIcon(R.drawable.ic_package_24dp)
-            .setContentTitle(title).setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setContentIntent(pi).setAutoCancel(true)
-            .setWhen(System.currentTimeMillis())
-            .build()
-        // One notification per package: Delivered replaces its Out for delivery.
-        runCatching { NotificationManagerCompat.from(ctx).notify("package:$accountId", p.id.hashCode(), n) }
-    }
-
-    // ----- when to look -----
-
-    private val online = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
-
-    /** Every 15 minutes (Android's shortest), and kept across restarts by WorkManager. */
-    fun schedule(ctx: Context) {
-        val req = PeriodicWorkRequest.Builder(CheckWorker::class.java, 15, TimeUnit.MINUTES).setConstraints(online).build()
-        WorkManager.getInstance(ctx).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, req)
-    }
-
-    /** New mail arrived: shipping emails are read as they arrive, so look again shortly. */
-    fun checkSoon(ctx: Context) {
-        val req = OneTimeWorkRequest.Builder(CheckWorker::class.java).setInitialDelay(20, TimeUnit.SECONDS).setConstraints(online).build()
-        WorkManager.getInstance(ctx).enqueueUniqueWork(SOON, ExistingWorkPolicy.REPLACE, req)
-    }
-
+    /** Kept so a check Android scheduled before the update finishes quietly. */
     class CheckWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
-        override fun doWork(): Result {
-            runCatching { check(applicationContext) }.onFailure { android.util.Log.w("Packages", "Check failed", it) }
-            return Result.success()
-        }
+        override fun doWork(): Result = Result.success()
     }
 
     /** For the add, rename and archive calls. */

@@ -9,7 +9,7 @@ import android.os.Binder
 import android.os.Bundle
 
 /**
- * Lets Post Calendar, Post Contacts and Post Drive sign in through Post, without the browser: they ask for a
+ * Lets Post Calendar, Post Contacts, Post Drive and Porch sign in through Post, without the browser: they ask for a
  * one-time "Sign in with Mailflare" code bound to their own PKCE challenge, then trade it themselves for a device
  * key and session of their own. Only those apps, signed with the same key as Post, are answered; Post's own
  * credentials never leave Post.
@@ -19,6 +19,8 @@ class SsoProvider : ContentProvider() {
         "com.post.calendar" to ("post-calendar" to "com.post.calendar:/sso"),
         "com.post.contacts" to ("post-contacts" to "com.post.contacts:/sso"),
         "com.post.drive" to ("post-drive" to "com.post.drive:/sso"),
+        // Porch, the packages app (Packages left Post for it).
+        "com.post.porch" to ("post-porch" to "com.post.porch:/sso"),
     )
 
     override fun onCreate() = true

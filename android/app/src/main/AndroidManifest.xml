@@ -26,6 +26,7 @@
         <package android:name="com.post.calendar" />
         <package android:name="com.post.contacts" />
         <package android:name="com.post.drive" />
+        <package android:name="com.post.porch" />
         <intent>
             <action android:name="com.google.android.c2dm.intent.REGISTER" />
         </intent>

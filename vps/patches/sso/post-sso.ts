@@ -38,6 +38,8 @@ export const SSO_CLIENTS: Record<string, SsoClient> = {
 	// Tasks & Notes, its own app since it left Post Calendar: reminders over CalDAV and notes in Mailflare Drive.
 	"post-tasks": { name: "Tasks & Notes", redirect: scheme("com.post.tasks"), grants: "dav" },
 	"post-drive": { name: "Post Drive", redirect: scheme("com.post.drive"), grants: "session" },
+	// Porch, the packages app (Package Tracking left Post for it): a device key, like the Porch watchapp's.
+	"post-porch": { name: "Porch", redirect: scheme("com.post.porch"), grants: "device" },
 };
 
 export function ssoClient(clientId: string, redirectUri: string): SsoClient | null {

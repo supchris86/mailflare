@@ -121,7 +121,7 @@ fun ThreadScreen(
     settings: Settings,
     onBack: () -> Unit,
     onCompose: (ComposeAction, String) -> Unit,
-    onOpenPackages: () -> Unit = {},
+    onOpenPackages: (String) -> Unit = {},
     onQuickReply: (String, String) -> Unit = { _, _ -> },
 ) {
     val app = LocalContext.current.applicationContext as Application

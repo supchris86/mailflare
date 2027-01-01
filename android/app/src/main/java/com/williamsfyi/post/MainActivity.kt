@@ -94,8 +94,8 @@ class MainActivity : FragmentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) { if (!ssoReturn(intent)) incoming.value = intent }
-        // Packages: look for deliveries every 30 minutes (WorkManager keeps it across restarts).
-        com.williamsfyi.post.packages.Packages.schedule(applicationContext)
+        // Packages moved to Porch (its own app): Post no longer looks for deliveries itself.
+        com.williamsfyi.post.packages.Packages.retire(applicationContext)
         // Read once before the first frame, so no mail shows before the lock does.
         val start = runBlocking { runCatching { AppPrefs.get(applicationContext).current() }.getOrNull() }
         lockOn = start?.appLock == true; lockAfterMs = (start?.lockAfterSeconds ?: 0) * 1000L
@@ -256,7 +256,7 @@ private fun MailNav(
                 onSwitchAccount = onAccount,
                 onAddAccount = { nav.navigate("signin") },
                 onSettings = { nav.navigate("settings") },
-                onPackages = { nav.navigate("packages") },
+                onPackages = { com.williamsfyi.post.packages.Packages.openPorch(this@MainActivity) },
                 onLater = { scheduled -> nav.navigate(if (scheduled) "scheduled" else "snoozed") },
                 onAllInboxes = { vip -> nav.navigate("all-inboxes?vip=$vip") },
                 onFollowUps = { nav.navigate("followups") },
@@ -283,7 +283,7 @@ private fun MailNav(
                             onBack = { paneThread = null },
                             onCompose = { action, emailId -> nav.navigate("compose?action=${action.name}&email=${Uri.encode(emailId)}") },
                             onQuickReply = { emailId, text -> nav.navigate("compose?action=REPLY&email=${Uri.encode(emailId)}&body=${Uri.encode(text)}") },
-                            onOpenPackages = { nav.navigate("packages") { launchSingleTop = true } },
+                            onOpenPackages = { id -> com.williamsfyi.post.packages.Packages.openPorch(this@MainActivity, id) },
                         )
                     }
                 }
@@ -314,7 +314,7 @@ private fun MailNav(
                 onBack = { nav.popBackStack() },
                 onCompose = { action, emailId -> nav.navigate("compose?action=${action.name}&email=${Uri.encode(emailId)}") },
                 onQuickReply = { emailId, text -> nav.navigate("compose?action=REPLY&email=${Uri.encode(emailId)}&body=${Uri.encode(text)}") },
-                onOpenPackages = { nav.navigate("packages") { launchSingleTop = true } },
+                onOpenPackages = { id -> com.williamsfyi.post.packages.Packages.openPorch(this@MainActivity, id) },
             )
         }
         composable("compose?action={action}&email={email}&mailto={mailto}&restore={restore}&body={body}") { entry ->
@@ -361,7 +361,6 @@ private fun MailNav(
         composable("sieve") { com.williamsfyi.post.settings.SieveScreen(accountId) { nav.popBackStack() } }
         composable("snoozed") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = false) { nav.popBackStack() } }
         composable("scheduled") { com.williamsfyi.post.later.LaterScreen(accountId, scheduledSends = true) { nav.popBackStack() } }
-        composable("packages") { com.williamsfyi.post.packages.PackagesScreen(accountId) { nav.popBackStack() } }
         composable("notifications") { com.williamsfyi.post.settings.NotificationsScreen { nav.popBackStack() } }
     }
 }
@@ -378,10 +377,8 @@ private fun handle(intent: Intent, nav: NavHostController, current: Long, switch
     if (intent.getBooleanExtra("post.followups", false)) { nav.navigate("followups") { launchSingleTop = true }; return }
     when (intent.action) {
         com.williamsfyi.post.packages.Packages.ACTION_OPEN -> {
-            // A package notification tapped.
-            val account = intent.getLongExtra(Intents.EXTRA_ACCOUNT_ID, -1)
-            if (account >= 0 && account != current) switch(account)
-            nav.navigate("packages") { launchSingleTop = true }
+            // A package notification from before Packages moved to Porch.
+            com.williamsfyi.post.packages.Packages.openPorch(nav.context)
         }
         Intent.ACTION_VIEW, Intent.ACTION_SENDTO -> {
             val data = intent.data

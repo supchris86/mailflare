@@ -1,5 +1,6 @@
 package com.williamsfyi.post.home
 
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Cloud
 import androidx.compose.ui.draw.clip
 import androidx.compose.material.icons.outlined.CleaningServices
@@ -233,9 +234,9 @@ fun HomeScreen(
     val mailboxes by repo.mailboxes.observeAsState(emptyList())
     val accounts by remember { MainRepository(app).accountNames }.observeAsState(emptyList())
     val account = accounts.firstOrNull { it.id == accountId }
-    // Packages (Mailflare accounts): the drawer shows how many arrive today, from the last look.
-    val hasPackages by androidx.compose.runtime.produceState(false, accountId) { value = com.williamsfyi.post.packages.Packages.available(app, accountId) }
-    val packagesToday = remember(accountId, drawer.isOpen) { com.williamsfyi.post.packages.Packages.arrivingTodayCount(app, accountId) }
+    // Packages live in Porch now: the drawer opens it when it's installed.
+    val hasPackages = remember(drawer.isOpen) { com.williamsfyi.post.packages.Packages.porchInstalled(app) }
+    val packagesToday = 0
 
     var snoozing by remember { mutableStateOf<List<String>?>(null) }
     snoozing?.let { ids ->
@@ -819,7 +820,7 @@ private fun MailDrawer(
             if (onPackages != null) NavigationDrawerItem(
                 label = { Text("Packages") },
                 icon = { Icon(androidx.compose.material.icons.Icons.Outlined.LocalShipping, null) },
-                badge = { if (packagesToday > 0) Text("$packagesToday today", fontWeight = FontWeight.Bold) },
+                badge = { Icon(androidx.compose.material.icons.Icons.AutoMirrored.Outlined.OpenInNew, "Opens Porch", Modifier.size(18.dp)) },
                 selected = false, onClick = onPackages,
             )
             NavigationDrawerItem(label = { Text("Settings") }, icon = { Icon(Icons.Outlined.Settings, null) }, selected = false, onClick = onSettings)
