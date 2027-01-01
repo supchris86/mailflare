@@ -629,19 +629,32 @@ export function MailShell({ active, onSignedOut }: { active: boolean; onSignedOu
       }
       setLoading(true);
       try {
-        const page = await fetchPage(PAGE_SIZE, offset);
-        if (token !== loadToken.current) return;
-        const list = page ?? [];
         const view = `${unified}|${accountId}|${mailboxId}${focusOn ? `#${focus}` : ""}`;
-        const shown = offset === 0 ? keepOpen(overlay(list), view) : overlay(list);
+        // Post: the next page starts at the number of emails shown. Emails deleted or moved here but not yet on the
+        // server make that undercount, so a page can be nothing but emails already shown; it used to add nothing,
+        // the bottom stayed in view and the same page loaded again and again (the list stuck "loading"). Now a
+        // page with nothing new moves on to the one after it, a few times at most, and then stops.
+        let off = offset;
+        let list: EmailSummary[] = [];
+        let fresh: EmailSummary[] = [];
+        const have = new Set(offset === 0 ? [] : emailsRef.current.map(emailKey));
+        for (let tries = 0; tries < 6; tries++) {
+          const page = await fetchPage(PAGE_SIZE, off);
+          if (token !== loadToken.current) return;
+          list = page ?? [];
+          const shown = off === 0 ? keepOpen(overlay(list), view) : overlay(list);
+          fresh = [...fresh, ...shown.filter((e) => !have.has(emailKey(e)))];
+          fresh.forEach((e) => have.add(emailKey(e)));
+          if (offset === 0 || fresh.length > 0 || list.length < PAGE_SIZE) break;
+          off += list.length;
+        }
         listView.current = view;
         setEmails((prev) => {
-          if (offset === 0) return shown;
-          // 乐观移除的邮件让 offset 比服务端少算几封, 下一页开头可能与已有的重叠。
-          const have = new Set(prev.map(emailKey));
-          return [...prev, ...shown.filter((e) => !have.has(emailKey(e)))];
+          if (offset === 0) return fresh;
+          const had = new Set(prev.map(emailKey));
+          return [...prev, ...fresh.filter((e) => !had.has(emailKey(e)))];
         });
-        setHasMore(list.length === PAGE_SIZE);
+        setHasMore(list.length === PAGE_SIZE && (offset === 0 || fresh.length > 0));
       } catch (err) {
         if (token === loadToken.current) toast.error(errorMessage(err));
       } finally {
