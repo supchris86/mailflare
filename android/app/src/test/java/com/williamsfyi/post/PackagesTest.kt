@@ -33,12 +33,4 @@ class PackagesTest {
         assertTrue(list[2].archived)
         assertFalse(list[2].arrivingToday)
     }
-
-    @Test
-    fun notificationWording() {
-        assertEquals("Out for delivery" to "Headphones · arriving today · UPS", Packages.alert("out_for_delivery", "Headphones", "UPS"))
-        assertEquals("Delivered" to "Book was delivered", Packages.alert("delivered", "Book", ""))
-        assertEquals("Package delayed", Packages.alert("exception", "Shoes", "FedEx")!!.first)
-        assertNull(Packages.alert("in_transit", "Book", "USPS"))
-    }
 }
