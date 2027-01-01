@@ -35,6 +35,8 @@ export const SSO_CLIENTS: Record<string, SsoClient> = {
 	"post-android": { name: "Post for Android", redirect: scheme("com.post.email") },
 	"post-calendar": { name: "Post Calendar", redirect: scheme("com.post.calendar"), grants: "dav" },
 	"post-contacts": { name: "Post Contacts", redirect: scheme("com.post.contacts"), grants: "dav" },
+	// Tasks & Notes, its own app since it left Post Calendar: reminders over CalDAV and notes in Mailflare Drive.
+	"post-tasks": { name: "Tasks & Notes", redirect: scheme("com.post.tasks"), grants: "dav" },
 	"post-drive": { name: "Post Drive", redirect: scheme("com.post.drive"), grants: "session" },
 };
 
