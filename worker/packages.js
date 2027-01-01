@@ -39,16 +39,11 @@ export async function handlePackages(request, env, url, deps) {
   if (path === "/packages/icon.svg") {
     return new Response(ICON, { headers: { ...SECURITY_HEADERS, "Content-Type": "image/svg+xml", "Cache-Control": "public, max-age=86400", "Cross-Origin-Resource-Policy": "same-origin" } });
   }
+  // Package Tracking left the web app (Jan 2027): it lives in Porch now (Android, and Porch on Pebble). The old page
+  // address opens the inbox; the API below stays for Porch, Post for Android and Pebble pins.
   if (path === "/packages") {
     if (request.method !== "GET") return methodNotAllowed("GET");
-    return new Response(PAGE, {
-      headers: {
-        ...SECURITY_HEADERS,
-        "Content-Type": "text/html; charset=utf-8",
-        "Content-Security-Policy": "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
-        "X-Frame-Options": "DENY",
-      },
-    });
+    return new Response(null, { status: 302, headers: { ...SECURITY_HEADERS, Location: "/" } });
   }
   if (path === "/packages/hook/17track") return track17Hook(request, env, deps);
   if (!path.startsWith("/packages/api/")) return notFound();
@@ -88,6 +83,10 @@ export async function handlePackages(request, env, url, deps) {
   if (request.method !== "POST") return methodNotAllowed("POST");
   const body = await request.json().catch(() => ({}));
   if (op === "match") {
+    // The web app's package card (the Mailflare image still carries it until its next build) asks with the session
+    // cookie; Packages isn't in the web app anymore, so it gets nothing and shows nothing. Post's apps sign in with
+    // Authorization and still get their cards.
+    if (!request.headers.get("Authorization")) return json({ packages: [] });
     // The package card on an email (Post for Android and Windows): which packages this email is about. A shipment
     // found here that isn't in the list yet is added, like an arriving shipping email.
     const subject = String(body.subject || "").slice(0, 300);
@@ -239,9 +238,8 @@ export function packageAlerts(changes) {
 }
 
 /**
- * Sends each alert as a native Chrome notification (through Clock's browser subscriptions, the Worker's one set of
- * Chrome push devices: phone, computer, and the Pebble through the phone), and through ntfy only when no browser took
- * it. Tapping it opens Packages. `deps`: { getFamilyRoute, ntfyBase, clockStub } from the Worker.
+ * Sends each alert through ntfy (Packages isn't in the web app anymore, so there are no Chrome notifications for it),
+ * unless Porch or a Post app looked recently and tells the person itself. `deps`: { getFamilyRoute, ntfyBase } from the Worker.
  */
 export async function notifyPackages(env, address, changes, deps) {
   const alerts = packageAlerts(changes);
@@ -250,25 +248,16 @@ export async function notifyPackages(env, address, changes, deps) {
   if (!route) return;
   // A Post app (Windows checks every few minutes, Android every 15) tells the person itself: no second alert.
   if (await nativeActive(env, route.address)) return;
+  // Chrome (web app) notifications for packages ended with Packages leaving the web app (Jan 2027); Porch notifies on
+  // Android. ntfy still tells someone without Porch open.
   for (const a of alerts) {
-    let delivered = 0;
-    try {
-      if (env.CLOCK) {
-        const r = await deps.clockStub(env, route.address).fetch("https://clock/push-note", {
-          method: "POST",
-          body: JSON.stringify({ user: route.address, tag: a.tag, title: a.title, body: a.body, url: "/packages", icon: "/packages/icon-192.png" }),
-        });
-        delivered = (await r.json().catch(() => ({}))).devices || 0;
-      }
-    } catch (err) { console.error("Package Chrome push failed:", err && err.message); }
-    if (delivered) continue;
     const ntfy = deps.ntfyBase(env);
     if (!ntfy || !env.NTFY_TOKEN) continue;
     try {
       const res = await fetch(ntfy, {
         method: "POST",
         headers: { Authorization: "Bearer " + env.NTFY_TOKEN, "Content-Type": "application/json" },
-        body: JSON.stringify({ topic: route.topic, sequence_id: a.tag.slice(0, 64), title: a.title, message: a.body, priority: a.status === "delivered" ? 3 : 4, tags: ["package"], click: "https://mail.williamsfyi.com/packages" }),
+        body: JSON.stringify({ topic: route.topic, sequence_id: a.tag.slice(0, 64), title: a.title, message: a.body, priority: a.status === "delivered" ? 3 : 4, tags: ["package"] }),
       });
       if (!res.ok) console.error("Package ntfy push failed:", res.status);
     } catch (err) { console.error("Package ntfy push failed:", err && err.message); }

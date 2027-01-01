@@ -56,7 +56,6 @@ function retiredAppRedirect(url) {
 const WORKER_APPS = [
   { id: "worker-tasks-notes", href: "/tasks-notes", labelKey: "Tasks & Notes", icon: "/tasks-notes/icon-192.png", menu: true, order: 70 },
   { id: "worker-clock", href: "/clock", labelKey: "Clock", icon: "/clock/icon-192.png", menu: true, order: 72 },
-  { id: "worker-packages", href: "/packages", labelKey: "Packages", icon: "/packages/icon.svg", menu: true, order: 74 },
   { id: "worker-messages", href: "/messages", labelKey: "Messages", icon: "/messages/icon-192.png", menu: true, order: 69 }
 ];
 
