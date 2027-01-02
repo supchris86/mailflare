@@ -56,6 +56,28 @@ public class LttrsApplication extends Application {
         applyThemeSettings();
         // Post: keep the inbox widget in step with the mail on the phone.
         com.williamsfyi.post.widget.PostWidgets.watch(this);
+        resyncOnceAfterServerChange();
+    }
+
+    /**
+     * Post 1.0.58: Mailflare 0.7.4 moved JMAP into its Email plugin, and lists Post had saved before the update stopped
+     * matching what the server sends back (the inbox's Focused tab came up empty). Once, every account's saved lists
+     * and mail states are marked out of date, so everything loads again in full.
+     */
+    private void resyncOnceAfterServerChange() {
+        final var prefs = getSharedPreferences("post_migrations", MODE_PRIVATE);
+        if (prefs.getBoolean("resync_0_7_4", false)) return;
+        final Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                for (final var account : rs.ltt.android.database.AppDatabase.getInstance(app).accountDao().getAccounts().get()) {
+                    rs.ltt.android.database.LttrsDatabase.getInstance(app, account.getId()).stateDao().invalidateEmailThreadAndQueryStates();
+                }
+                prefs.edit().putBoolean("resync_0_7_4", true).apply();
+            } catch (final Exception e) {
+                LOGGER.warn("Couldn't mark the saved lists out of date", e);
+            }
+        }, "post-resync").start();
     }
 
     public void applyThemeSettings() {

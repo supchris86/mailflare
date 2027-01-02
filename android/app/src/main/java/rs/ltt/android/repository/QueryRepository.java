@@ -98,6 +98,19 @@ public class QueryRepository extends AbstractMuaRepository {
     }
 
     public void refresh(final EmailQuery emailQuery) {
+        refresh(emailQuery, false);
+    }
+
+    /**
+     * Post: a refresh you ask for (pull to refresh, Refresh in the menu) loads the list again in full instead of only
+     * asking the server what changed since last time, so a list that went wrong (as Focused did after Mailflare's
+     * server moved to 0.7.4) always recovers.
+     */
+    public void refreshFully(final EmailQuery emailQuery) {
+        refresh(emailQuery, true);
+    }
+
+    private void refresh(final EmailQuery emailQuery, final boolean full) {
         final String queryString = emailQuery.asHash();
         synchronized (this) {
             if (!runningQueries.add(queryString)) {
@@ -115,7 +128,12 @@ public class QueryRepository extends AbstractMuaRepository {
         }
         final ListenableFuture<Status> statusFuture =
                 Futures.transformAsync(
-                        mua, mua -> mua.query(emailQuery), MoreExecutors.directExecutor());
+                        mua,
+                        mua -> {
+                            if (full) database.stateDao().invalidateQueryState(queryString);
+                            return mua.query(emailQuery);
+                        },
+                        full ? IO_EXECUTOR : MoreExecutors.directExecutor());
         statusFuture.addListener(
                 () -> {
                     synchronized (runningQueries) {

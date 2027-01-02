@@ -152,7 +152,7 @@ public abstract class AbstractQueryViewModel extends AndroidViewModel {
     public void onRefresh() {
         final EmailQuery emailQuery = getQuery().getValue();
         if (emailQuery != null) {
-            queryRepository.refresh(emailQuery);
+            queryRepository.refreshFully(emailQuery);
         }
     }
 
