@@ -12,7 +12,7 @@ sealed interface MailView {
         override val title: String get() = if (label.role == Role.FLAGGED) "Starred" else label.name
         override val role: Role? get() = label.role
     }
-    /** Every unread conversation, whatever folder or label (except Trash and Spam), like Sterna's Unread view. */
+    /** The unread conversations in the Inbox (Focused and Other). */
     data object Unread : MailView {
         override val title: String get() = "Unread"
         override val role: Role? get() = null

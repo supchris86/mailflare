@@ -118,15 +118,15 @@ class NewestWidget : GlanceAppWidget() {
         return runCatching {
             val db = LttrsDatabase.getInstance(context, a)
             val boxes = db.mailboxDao().getMailboxesNow()
-            val total = boxes.filter { it.role != Role.TRASH && it.role != Role.JUNK }.sumOf { it.unreadThreads ?: 0 }
+            // the Inbox's unread (Focused and Other), the same count and list as the Unread view
+            val inbox = boxes.firstOrNull { it.role == Role.INBOX }
+            val total = inbox?.unreadThreads ?: 0
             // With app lock on, only the count shows (like Sterna): no senders or subjects on the home screen.
             if (locked(context)) return@runCatching Newest(true, a, emptyList(), total)
-            val trashAndJunk = boxes.filter { it.role == Role.TRASH || it.role == Role.JUNK }.mapNotNull { it.id }.toTypedArray()
             val unreadQuery = rs.ltt.jmap.common.entity.query.EmailQuery.of(
-                rs.ltt.jmap.common.entity.filter.EmailFilterCondition.builder().notKeyword("\$seen").apply { if (trashAndJunk.isNotEmpty()) inMailboxOtherThan(trashAndJunk) }.build(),
+                rs.ltt.jmap.common.entity.filter.EmailFilterCondition.builder().notKeyword("\$seen").apply { inbox?.id?.let { inMailbox(it) } }.build(),
                 StandardQueries.SORT_DEFAULT, true,
             )
-            val inbox = boxes.firstOrNull { it.role == Role.INBOX }
             // The Unread view's list when Post has fetched it, else the inbox's unread.
             val fromUnread = db.queryDao().getThreadOverviewItemsNow(unreadQuery.asHash(), 12)
             val items = fromUnread.ifEmpty {

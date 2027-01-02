@@ -798,7 +798,7 @@ private fun MailDrawer(
                 // Snoozed and Scheduled sit under Starred, like Gmail.
                 if (i == starredAt) {
                     NavigationDrawerItem(label = { Text("Unread") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.MarkEmailUnread, null) },
-                        badge = { mailboxes.filter { it.role != Role.TRASH && it.role != Role.JUNK }.sumOf { it.unreadThreads ?: 0 }.takeIf { it > 0 }?.let { Text(if (it > 999) "999+" else "$it") } },
+                        badge = { (mailboxes.firstOrNull { it.role == Role.INBOX }?.unreadThreads ?: 0).takeIf { it > 0 }?.let { Text(if (it > 999) "999+" else "$it") } },
                         selected = current == MailView.Unread, onClick = { onSelect(MailView.Unread) })
                     NavigationDrawerItem(label = { Text("Snoozed") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Snooze, null) }, selected = false, onClick = { onLater(false) })
                     NavigationDrawerItem(label = { Text("Scheduled") }, icon = { Icon(androidx.compose.material.icons.Icons.Outlined.Schedule, null) }, selected = false, onClick = { onLater(true) })

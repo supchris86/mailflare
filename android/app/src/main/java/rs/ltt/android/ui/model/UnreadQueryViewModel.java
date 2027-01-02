@@ -13,22 +13,22 @@ import rs.ltt.jmap.common.entity.query.EmailQuery;
 import rs.ltt.jmap.mua.util.LabelWithCount;
 import rs.ltt.jmap.mua.util.StandardQueries;
 
-/** Post's Unread view (like Sterna's): every unread conversation, whatever folder or label, except Trash and Spam. */
+/** Post's Unread view: the unread conversations in the Inbox (Focused and Other). */
 public class UnreadQueryViewModel extends AbstractQueryViewModel {
 
     private final LiveData<EmailQuery> emailQueryLiveData;
 
     private UnreadQueryViewModel(final Application application, final long accountId) {
         super(application, accountId);
+        // Post 1.0.59: unread mail in the Inbox (Focused and Other), matching the count beside it. It used to take every
+        // folder and label but Trash and Spam, so old unread mail in Archive and elsewhere made the count far too high.
         this.emailQueryLiveData =
                 Transformations.map(
-                        queryRepository.getTrashAndJunk(),
-                        trashAndJunk -> {
+                        queryRepository.getMailboxOverviewItem(null),
+                        inbox -> {
                             final EmailFilterCondition.EmailFilterConditionBuilder filter =
                                     EmailFilterCondition.builder().notKeyword("$seen");
-                            if (trashAndJunk != null && trashAndJunk.length > 0) {
-                                filter.inMailboxOtherThan(trashAndJunk);
-                            }
+                            if (inbox != null) filter.inMailbox(inbox.id);
                             return EmailQuery.of(filter.build(), StandardQueries.SORT_DEFAULT, true);
                         });
         init();
