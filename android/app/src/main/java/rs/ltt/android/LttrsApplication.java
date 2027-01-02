@@ -67,6 +67,18 @@ public class LttrsApplication extends Application {
     private void resyncOnceAfterServerChange() {
         final var prefs = getSharedPreferences("post_migrations", MODE_PRIVATE);
         if (prefs.getBoolean("resync_0_7_4", false)) return;
+        // a fresh install has nothing saved to go stale: only an update from an older Post needs it
+        boolean updated;
+        try {
+            final var info = getPackageManager().getPackageInfo(getPackageName(), 0);
+            updated = info.lastUpdateTime > info.firstInstallTime;
+        } catch (final Exception e) {
+            updated = false;
+        }
+        if (!updated) {
+            prefs.edit().putBoolean("resync_0_7_4", true).apply();
+            return;
+        }
         final Context app = getApplicationContext();
         new Thread(() -> {
             try {
